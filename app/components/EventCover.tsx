@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { categoryAccent, dateBlockIST, monogram } from '@/lib/format';
 
 // Only public Luma asset paths are eligible. Signed URLs and other publishers stay unchanged.
@@ -58,6 +58,10 @@ export default function EventCover({
   const [failedSrc, setFailedSrc] = useState<string>();
   const small = thumbnail ? src?.replace(LUMA_ASSET, LUMA_THUMBNAIL) : undefined;
   const imageSrc = small && small !== failedSrc ? small : src;
+  // A server-rendered image can fail before React attaches its error listener.
+  const checkInitialImage = useCallback((image: HTMLImageElement | null) => {
+    if (image?.complete && image.naturalWidth === 0) setFailedSrc(imageSrc);
+  }, [imageSrc]);
   const accent = categoryAccent(category);
 
   if (!src || src === failedSrc) {
@@ -122,6 +126,8 @@ export default function EventCover({
   return (
     // eslint-disable-next-line @next/next/no-img-element -- third-party CDNs, see file header
     <img
+      key={imageSrc}
+      ref={checkInitialImage}
       src={imageSrc}
       alt=""
       loading="lazy"
