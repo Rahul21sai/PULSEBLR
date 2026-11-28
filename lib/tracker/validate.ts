@@ -55,6 +55,11 @@ export const TRACKER_STATUSES = [
 
 export type TrackerStatus = (typeof TRACKER_STATUSES)[number];
 
+/** Planning, calendar feeds and reminders share the same active pipeline stages. */
+export const ACTIVE_TRACKER_STATUSES = [
+  'New', 'Interested', 'Applied', 'Shortlisted', 'Confirmed',
+] as const satisfies readonly TrackerStatus[];
+
 /**
  * The tracker statuses that get you a folder to scan people into.
  *

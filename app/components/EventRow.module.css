@@ -1,0 +1,78 @@
+.row {
+  --art-size: 54px;
+  display: grid;
+  grid-template-columns: var(--art-size) minmax(0, 1fr) auto;
+  grid-template-areas:
+    "art clock save"
+    "art details save";
+  align-items: start;
+  column-gap: var(--s-3);
+  row-gap: var(--s-1);
+  padding-block: var(--s-4);
+}
+
+.art {
+  grid-area: art;
+  display: block;
+  width: var(--art-size);
+  height: var(--art-size);
+  overflow: hidden;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-touch);
+  background: var(--surface);
+}
+
+.clock {
+  grid-area: clock;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 .4rem;
+}
+
+.end {
+  white-space: nowrap;
+}
+
+.details {
+  grid-area: details;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.save {
+  grid-area: save;
+  max-width: 6rem;
+}
+
+.footer {
+  grid-column: 2;
+}
+
+@media (max-width: 39.999rem) {
+  .row .clock time {
+    margin-block: 0;
+  }
+}
+
+@media (min-width: 40rem) {
+  .row {
+    --art-size: 64px;
+    grid-template-columns: 68px var(--art-size) minmax(0, 1fr) auto;
+    grid-template-areas: "clock art details save";
+    column-gap: var(--s-4);
+  }
+
+  .clock,
+  .end {
+    display: block;
+  }
+
+  .separator {
+    display: none;
+  }
+
+  .footer {
+    grid-column: 3;
+  }
+}

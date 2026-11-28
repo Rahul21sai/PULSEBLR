@@ -5,10 +5,14 @@ import Link from 'next/link';
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useModalDialog } from '../components/useModalDialog';
 import EditTrackerModal from './components/EditTrackerModal';
-import { DesktopNav, MobileBottomNav } from '../components/NavBar';
+import { DesktopNav, MobileBottomNav, MobileHeader } from '../components/NavBar';
 import EventCover from '../components/EventCover';
+import CalendarSyncButton from '../components/CalendarSyncButton';
+import TrackerAgenda from './components/TrackerAgenda';
+import styles from './TrackerPlanning.module.css';
 import { Banner, Button, ButtonLink } from '../components/ui';
 import {
+  dayKeyIST,
   dayLabelIST,
   timeIST,
   relativeTime,
@@ -18,6 +22,7 @@ import {
 } from '@/lib/format';
 // From the PURE validator module, not lib/contacts/service.ts — this is a client component and
 // service.ts imports mongoose.
+import { trackerAgenda, trackerTiming, type TrackedEvent } from '@/lib/tracker/agenda';
 import { FOLDER_ON_TRACKER_STATUS } from '@/lib/tracker/validate';
 import { TIME_TBA } from '@/lib/events/time-known';
 import { loginHref } from '@/lib/auth-callback-url';
@@ -39,24 +44,6 @@ interface Connection {
   context?: string;
   followUpAt?: string;
   followedUp?: boolean;
-}
-
-/**
- * Exactly the event fields `/api/tracker` sends — `TRACKER_EVENT_FIELDS` in
- * lib/tracker/entry-view.ts. Reading a field that is not in that list gets `undefined`, silently, so a
- * new one belongs there first.
- */
-interface TrackedEvent {
-  _id: string;
-  title: string;
-  startDateTime: string;
-  timeTba?: true;
-  venue?: string;
-  area?: string;
-  city?: string;
-  format: string;
-  category: string[];
-  imageUrl?: string;
 }
 
 /** What the user's own folder still says about an event PulseBLR no longer lists. */
@@ -121,13 +108,15 @@ const COLUMN_IDS = COLUMNS.map(c => c.id) as readonly string[];
 const FOLDER_COLUMNS = new Set<string>(FOLDER_ON_TRACKER_STATUS);
 
 function eventStartLabel(event: TrackedEvent): string {
-  const time = event.timeTba ? TIME_TBA : timeIST(event.startDateTime);
+  if (!Number.isFinite(Date.parse(event.startDateTime))) return 'Date TBA';
+  const time = event.timeTba ? TIME_TBA : `${timeIST(event.startDateTime)} IST`;
   return `${dayLabelIST(event.startDateTime)} · ${time}`;
 }
 
 /** The event's start in ms, or null for an entry whose event is no longer listed. */
 function startMs(entry: TrackerEntry): number | null {
-  return entry.eventId ? new Date(entry.eventId.startDateTime).getTime() : null;
+  const start = entry.eventId ? Date.parse(entry.eventId.startDateTime) : NaN;
+  return Number.isFinite(start) ? start : null;
 }
 
 /**
@@ -193,6 +182,7 @@ type ViewMode = 'board' | 'list';
 export default function TrackerPage() {
   const [entries, setEntries] = useState<TrackerEntry[]>([]);
   const [loading, setLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [unauthorized, setUnauthorized] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [relationships, setRelationships] = useState<TrackerRelationships | null>(null);
@@ -275,6 +265,7 @@ export default function TrackerPage() {
        * longer listed" rows, and every read of `eventId` below is null-safe.
        */
       setEntries(data.entries || []);
+      setHasLoaded(true);
       setUnauthorized(false);
       setRelationships(data.relationships ?? null);
       setRelationshipError(data.relationships ? null : 'People counts could not load. Retry to refresh them.');
@@ -337,13 +328,16 @@ export default function TrackerPage() {
     return () => clearTimeout(timer);
   }, [fetchEntries, fetchFollowUps]);
 
-  /**
-   * "Now" captured once per page load rather than read during render.
-   * Calling Date.now() inside a useMemo makes render impure — the same inputs
-   * would produce different output — which React's compiler rules flag. A tracker
-   * view doesn't need a live-ticking clock; it needs a stable reference point.
-   */
-  const [now] = useState(() => Date.now());
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const refresh = () => setNow(Date.now());
+    const timer = setInterval(refresh, 60_000);
+    window.addEventListener('focus', refresh);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', refresh);
+    };
+  }, []);
 
   /**
    * Move an entry, optimistically. The card lands in the new column immediately
@@ -457,18 +451,7 @@ export default function TrackerPage() {
   /** Follow-ups whose date has arrived and that aren't marked done. */
   const dueFollowUps = followUps ?? [];
 
-  const totals = useMemo(() => {
-    // An entry whose event is no longer listed has no date, so it is never "still upcoming".
-    const upcoming = entries.filter(e => {
-      const start = startMs(e);
-      return start !== null && start > now;
-    }).length;
-    return {
-      tracked: entries.length,
-      upcoming,
-      attended: byColumn.Attended?.length || 0,
-    };
-  }, [entries, byColumn, now]);
+  const agenda = useMemo(() => trackerAgenda(entries, now), [entries, now]);
 
   if (unauthorized) {
     return (
@@ -495,58 +478,34 @@ export default function TrackerPage() {
 
   return (
     <Shell>
-      <div className="max-w-[1400px] mx-auto px-4 md:px-8 pt-4" data-pulseblr-route="tracker">
-        {/* Header — ruled, sans, same as every other surface. */}
-        <div className="rule-b flex flex-wrap items-end justify-between gap-4 mb-5 pb-[var(--s-4)]">
+      <div className="max-w-[1240px] mx-auto px-3.5 md:px-8 pt-4" data-pulseblr-route="tracker">
+        <header className={styles.pageHeader}>
           <div>
-            <h1 className="ty-section text-[var(--ink)]">Your tracker</h1>
-            <p className="ty-meta mt-[var(--s-1)]">Events you saved, and what happened next.</p>
+            <h1>Your tracker</h1>
+            <p className="ty-meta mt-1">Your saved events, the people you meet and who to follow up with.</p>
           </div>
-
-          <div className="flex items-center gap-2">
-            {/* 44px TOUCH TARGET OVER A 32px PILL. Measured at 64x32 and 50x32, both under the
-                WCAG 2.5.5 floor. The height is grown with an `::after` overlay so the painted pill
-                and its type scale are untouched (CLAUDE.md section 7, rule 1), and `gap-1` becomes
-                `gap-0` so the two overlays are contiguous rather than separated by a 4px dead
-                strip. Width is already 50-64px, so height was the only failing axis. */}
-            <div className="flex items-center gap-0 bg-[var(--surface)] border border-[var(--rule)] rounded-full p-0.5">
-              {(['board', 'list'] as const).map(mode => (
-                <button
-                  key={mode}
-                  type="button"
-                  onClick={() => setView(mode)}
-                  aria-pressed={view === mode}
-                  className={`relative px-3.5 h-8 rounded-full text-[12.5px] font-semibold transition-colors after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-[''] ${
-                    view === mode ? 'bg-[var(--paper)] text-[var(--ink)]' : 'text-[var(--ink-2)] hover:text-[var(--ink)]'
-                  }`}
-                >
-                  {mode === 'board' ? 'Board' : 'List'}
-                </button>
-              ))}
-            </div>
-            <Link
-              href="/"
-              className="h-9 px-4 rounded-full bg-[var(--ink)] text-[var(--accent-ink)] text-[12.5px] font-semibold flex items-center hover:bg-[var(--ink)] transition-colors"
-            >
-              Find events
-            </Link>
+          <div className={styles.actions}>
+            <CalendarSyncButton returnTo="/tracker" />
+            <ButtonLink href="/" size="sm">Find events</ButtonLink>
           </div>
-        </div>
+        </header>
 
-        {/* Stats */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
+        {!loading && agenda.length > 0 && <TrackerAgenda rows={agenda} now={now} />}
+
+        {(loading || hasLoaded) && <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
           {/* `loading` passes through so the blocks do not print "0 Tracked" above the board
               skeleton - on a phone network that is a seconds-long false statement about the
               user's own data. */}
-          <Stat label="Tracked" value={totals.tracked} loading={loading} />
-          <Stat label="Still upcoming" value={totals.upcoming} loading={loading} />
-          <Stat label="Attended" value={totals.attended} loading={loading} />
+          <Stat label="Tracked" value={entries.length} loading={loading} />
+          <Stat label="On your agenda" value={agenda.length} loading={loading} />
+          <Stat label="Attended" value={byColumn.Attended.length} loading={loading} />
           <Stat label="People across tracked events" value={relationships?.peopleCount ?? '—'} loading={loading} />
-        </div>
+        </div>}
 
         {error && (
-          <div className="mb-4 bg-[var(--paper)] border border-[var(--live)] rounded-xl px-4 py-3 text-[13px] text-[var(--live)]">
-            {error}
+          <div role="alert" className="mb-4 flex flex-wrap items-center gap-3 border border-[var(--live)] px-4 py-2 text-[13px] text-[var(--live)]">
+            <p>{error}</p>
+            {!hasLoaded && <button type="button" className="min-h-11 font-semibold underline" onClick={() => void fetchEntries()}>Retry tracker</button>}
           </div>
         )}
         {relationshipError && !loading && (
@@ -669,10 +628,28 @@ export default function TrackerPage() {
           </section>
         )}
 
+        {!loading && entries.length > 0 && (
+          <div className={styles.pipelineHeading}>
+            <h2>All tracked events</h2>
+            <div role="group" aria-label="Tracker view" className={styles.viewSwitch}>
+              {(['board', 'list'] as const).map(mode => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => setView(mode)}
+                  aria-pressed={view === mode}
+                >
+                  {mode === 'board' ? 'Board' : 'List'}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* Body */}
         {loading ? (
           <BoardSkeleton />
-        ) : entries.length === 0 ? (
+        ) : !hasLoaded ? null : entries.length === 0 ? (
           <div className="rounded-[var(--r-flat)] border border-[var(--rule)] py-20 px-6 text-center">
             <span aria-hidden="true" className="material-symbols-outlined text-[44px] text-[var(--ink-3)] block mb-3">
               bookmarks
@@ -875,6 +852,12 @@ export default function TrackerPage() {
                     </span>
                     {locationLabel(selected.eventId)}
                   </span>
+                  {startMs(selected) !== null && (
+                    <Link href={`/calendar?date=${dayKeyIST(selected.eventId.startDateTime)}`} className={styles.sheetCalendar}>
+                      View day in Calendar
+                      <span aria-hidden="true" className="material-symbols-outlined">arrow_forward</span>
+                    </Link>
+                  )}
                 </div>
               ) : selected.lastKnown?.startDateTime ? (
                 // `lastKnown` carries the folder's date and nothing about the venue, so the date alone.
@@ -1083,7 +1066,7 @@ function TrackerCard({
   const accent = categoryAccent(event.category?.[0]);
   const currentIndex = COLUMN_IDS.indexOf(entry.status);
   const next = currentIndex >= 0 ? COLUMNS[currentIndex + 1] : undefined;
-  const isPast = new Date(event.startDateTime).getTime() < now;
+  const isPast = trackerTiming(event, now) === 'past';
   const followUp = followUpHref(entry);
 
   return (
@@ -1127,6 +1110,7 @@ function TrackerCard({
       <div className="flex gap-2.5">
         <EventCover
           src={event.imageUrl}
+          date={Number.isFinite(Date.parse(event.startDateTime)) ? event.startDateTime : undefined}
           title={event.title}
           category={event.category?.[0]}
           className="w-11 h-11 rounded-lg shrink-0"
@@ -1393,7 +1377,6 @@ function ListView({
             <OrphanRow key={entry._id} entry={entry} className={divider} onOpen={() => onOpen(entry)} />
           );
         }
-        const column = COLUMNS.find(c => c.id === entry.status);
         const followUp = followUpHref(entry);
         return (
           <div
@@ -1407,6 +1390,7 @@ function ListView({
           >
             <EventCover
               src={event.imageUrl}
+              date={Number.isFinite(Date.parse(event.startDateTime)) ? event.startDateTime : undefined}
               title={event.title}
               category={event.category?.[0]}
               className="w-10 h-10 rounded-lg shrink-0"
@@ -1422,7 +1406,7 @@ function ListView({
               onClick={() => onOpen(entry)}
               className="flex min-h-11 min-w-0 flex-1 basis-[calc(100%-52px)] flex-col justify-center text-left sm:basis-auto"
             >
-              <p className="text-[14px] font-semibold text-[var(--ink)] truncate">{event.title}</p>
+              <p className="text-[14px] font-semibold text-[var(--ink)] [overflow-wrap:anywhere]">{event.title}</p>
               <p className="text-[12px] text-[var(--ink-2)] tnum truncate">
                 {eventStartLabel(event)} ·{' '}
                 {locationLabel(event)}
@@ -1445,7 +1429,6 @@ function ListView({
                    type size, weight and radius are untouched, and it is the primary action of the
                    default mobile view. */
                 className="min-h-11 text-[12px] font-semibold rounded-full px-3 py-1.5 border border-[var(--rule)] bg-[var(--surface)] focus:outline-none focus:border-[var(--accent)] cursor-pointer"
-                style={{ color: column?.tint }}
               >
                 {COLUMNS.map(c => (
                   <option key={c.id} value={c.id}>
@@ -1522,12 +1505,7 @@ function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen bg-[var(--paper)]">
       <DesktopNav />
-      <header className="md:hidden fixed top-0 w-full h-14 bg-[var(--surface)]/96 glass-nav z-50 border-b border-[var(--rule)] flex items-center justify-between px-5">
-        <Link href="/" className="text-lg font-bold tracking-tight text-[var(--ink)]">
-          PulseBLR
-        </Link>
-        <span className="text-[var(--ink-2)] text-label-md font-semibold">Tracker</span>
-      </header>
+      <MobileHeader title="Tracker" />
       <main className="pt-14 pb-24 md:pb-10">{children}</main>
       <MobileBottomNav />
     </div>

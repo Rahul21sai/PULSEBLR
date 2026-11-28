@@ -10,8 +10,8 @@
  *
  *   1. `.populate('eventId')` with no projection sent the WHOLE event document with every tracker
  *      entry — dedup and cluster keys, tagger confidence, scraper bookkeeping, and `createdByUserId`,
- *      which on a submitted event is ANOTHER user's id. The tracker page reads nine fields.
- *      `TRACKER_EVENT_FIELDS` is those nine, copied through an allowlist, so a field added to the
+ *      which on a submitted event is ANOTHER user's id. The tracker page reads a small set of fields.
+ *      `TRACKER_EVENT_FIELDS` holds them, copied through an allowlist, so a field added to the
  *      select later still cannot reach the client by accident.
  *
  *   2. Nothing re-decided visibility after the entry was made. `POST /api/tracker` checks
@@ -45,6 +45,7 @@ export const TRACKER_EVENT_FIELDS = [
   '_id',
   'title',
   'startDateTime',
+  'endDateTime',
   'venue',
   'area',
   'city',
@@ -111,8 +112,8 @@ export function toTrackerEvent(event: object | null | undefined, viewerId: strin
     if (doc[field] !== undefined) view[field] = doc[field];
   }
   const start = doc.startDateTime;
-  if ((start instanceof Date || typeof start === 'string') && typeof doc.source === 'string' &&
-      !startTimeKnown({ source: doc.source, startDateTime: start, dateOnlyStart: typeof doc.dateOnlyStart === 'boolean' ? doc.dateOnlyStart : undefined })) {
+  if ((start instanceof Date || typeof start === 'string') &&
+      !startTimeKnown({ source: typeof doc.source === 'string' ? doc.source : undefined, startDateTime: start, dateOnlyStart: typeof doc.dateOnlyStart === 'boolean' ? doc.dateOnlyStart : undefined })) {
     view.timeTba = true;
   }
   return view;

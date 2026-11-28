@@ -196,8 +196,7 @@ export function dayHeading(date: Date | string, now: Date = new Date()): string 
 export const NOW_GROUP_KEY = '0000-00-00';
 
 /** True when the event has started but not yet finished. */
-export function isHappeningNow(start: Date | string, end?: Date | string | null): boolean {
-  const now = Date.now();
+export function isHappeningNow(start: Date | string, end?: Date | string | null, now = Date.now()): boolean {
   const startMs = new Date(start).getTime();
   if (startMs > now) return false;
   // With no end time, treat a 3-hour window as "still on" — long enough to cover
@@ -225,12 +224,12 @@ export function isHappeningNow(start: Date | string, end?: Date | string | null)
  * there merely mislabels a badge. Being wrong HERE offers a ticket to something that has finished, so
  * this takes no grace at all — the moment a start-only event has begun it stops being registrable.
  */
-export function hasEnded(start: Date | string, end?: Date | string | null, dateOnly = false): boolean {
+export function hasEnded(start: Date | string, end?: Date | string | null, dateOnly = false, now = Date.now()): boolean {
   const endsAt = end ?? start;
   if (!endsAt) return false;
   const ms = new Date(endsAt).getTime();
   if (!Number.isFinite(ms)) return false;
-  return dateOnly ? dayKeyIST(endsAt) < todayKeyIST() : ms < Date.now();
+  return dateOnly ? dayKeyIST(endsAt) < todayKeyIST(new Date(now)) : ms < now;
 }
 
 /** "in 2h", "in 3 days", "started 40m ago" — relative to now, IST-agnostic. */

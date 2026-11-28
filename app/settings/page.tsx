@@ -274,7 +274,7 @@ export default function SettingsPage() {
               one-time setup that hands the user a URL, closer in kind to their
               card than to a recurring message. The digest and push sections
               below are the two things that actually arrive. */}
-          {session?.user && <CalendarFeedSection />}
+          {userId && <CalendarFeedSection ownerId={userId} />}
 
           {/* ── Assistant access (MCP tokens) ───────────────────────────── */}
           {session?.user && <McpTokensSection />}

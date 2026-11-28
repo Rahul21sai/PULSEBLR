@@ -235,7 +235,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
     // Coalesced, and AFTER the body is built so a write failure can never cost the user their
     // calendar. Fire-and-forget for the same reason.
-    void recordPoll(user.googleId, user.calendarFeed.lastPolledAt, now);
+    void recordPoll(token, user.calendarFeed.lastPolledAt, now);
 
     if (inm && inm.split(',').some(candidate => candidate.trim().replace(/^W\//, '') === etag)) {
       return new NextResponse(null, { status: 304, headers });
@@ -263,12 +263,22 @@ function laterOf(a?: Date | null, b?: Date | null): Date | null {
  * Never allowed to fail the request: the user's calendar working matters and this is only the
  * "yes, something is fetching it" indicator in Settings.
  */
-async function recordPoll(googleId: string, previous: Date | undefined, now: Date): Promise<void> {
+async function recordPoll(token: string, previous: Date | undefined, now: Date): Promise<void> {
   if (previous && now.getTime() - new Date(previous).getTime() < POLL_WRITE_COALESCE_MS) return;
   try {
-    await User.updateOne({ googleId }, { $set: { 'calendarFeed.lastPolledAt': now } });
-  } catch (error) {
-    console.error('Could not record a calendar-feed poll:', error);
+    await User.updateOne(
+      {
+        'calendarFeed.token': token,
+        'calendarFeed.enabled': true,
+        $or: [
+          { 'calendarFeed.lastPolledAt': null },
+          { 'calendarFeed.lastPolledAt': { $lt: new Date(now.getTime() - POLL_WRITE_COALESCE_MS) } },
+        ],
+      },
+      { $set: { 'calendarFeed.lastPolledAt': now } },
+    );
+  } catch {
+    console.warn('Could not record a calendar-feed poll');
   }
 }
 
