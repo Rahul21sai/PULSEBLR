@@ -6,6 +6,7 @@ import { FeedEvent } from '@/lib/event-types';
 import {
   timeIST,
   shortDateIST,
+  dayKeyIST,
   istDaysSpanned,
   locationLabel,
   priceLabel,
@@ -119,7 +120,7 @@ export default function EventRow({
      * the final group wants a rule anyway: it is what tells the reader the list has ended rather
      * than been cut off.
      */
-    <article className="rule-b">
+    <article className="discovery-row rule-b">
       <div className="flex items-start gap-[var(--s-3)] py-[var(--s-4)] md:gap-[var(--s-4)]">
         {/*
          * THE CLOCK GUTTER — a schedule column read vertically, which is the one thing a card
@@ -146,9 +147,11 @@ export default function EventRow({
          * the scale in one place; the alternative is hand-setting `text-[13px] leading-[1.4]` per
          * element, which is the drift the scale exists to prevent.
          */}
-        <div className="ty-meta w-[54px] shrink-0 md:w-[68px]">
+        <div className="discovery-row-clock ty-meta w-[54px] shrink-0 md:w-[68px]">
           {showDate && (
-            <span className="block whitespace-nowrap">{shortDateIST(event.startDateTime)}</span>
+            <time className="discovery-row-date block whitespace-nowrap" dateTime={dayKeyIST(event.startDateTime)}>
+              {shortDateIST(event.startDateTime)}
+            </time>
           )}
           <span
             /* `--live` on the clock is the ONE place a row spends the second hue, and it replaces

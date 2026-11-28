@@ -231,7 +231,6 @@ function sections(supportEmail: string): LegalSection[] {
             your IP address and browser details, as with any web request:
           </p>
           <Items>
-            <li>Google Fonts (fonts.googleapis.com and fonts.gstatic.com), for the icon font.</li>
             <li>
               Event cover images and host photos, loaded from the event platform or organiser that
               published them. PulseBLR links to these images; it does not copy them to its servers.

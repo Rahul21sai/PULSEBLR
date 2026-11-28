@@ -2,7 +2,7 @@
 import Link from 'next/link';
 
 import { FeedEvent } from '@/lib/event-types';
-import { timeIST, dayLabelIST, isHappeningNow } from '@/lib/format';
+import { timeIST, dayLabelIST, dayKeyIST, isHappeningNow } from '@/lib/format';
 import EventCover from './EventCover';
 import SaveButton from './SaveButton';
 // Imported from the list row rather than copied or given its own file: which facts a card may state
@@ -21,11 +21,11 @@ export default function EventGridCard({ event }: { event: FeedEvent }) {
   const time = timeKnown ? `${timeIST(event.startDateTime)} IST` : TIME_TBA;
 
   return (
-    <article className="group flex h-full min-w-0 flex-col rule-b">
-      <div className="event-card-body flex flex-col sm:flex-1 gap-1.5 pb-3 sm:gap-2 sm:pt-3 sm:pb-4">
-        <time dateTime={event.startDateTime} className="ty-meta">
+    <article className="discovery-card group flex h-full min-w-0 flex-col">
+      <div className="event-card-body flex min-w-0 flex-col gap-2 sm:flex-1">
+        <time dateTime={timeKnown ? event.startDateTime : dayKeyIST(event.startDateTime)} className="event-card-when ty-meta">
           {live && <strong className="text-[var(--live)]">Happening now · </strong>}
-          {date} · {time}
+          <span>{date}</span> · {time}
         </time>
         <h3 className="ty-row-title text-[var(--ink)]">
           <Link href={href} className="block break-words hover:text-[var(--accent)] hover:underline sm:line-clamp-2">
@@ -34,7 +34,7 @@ export default function EventGridCard({ event }: { event: FeedEvent }) {
         </h3>
         <div className="flex items-start justify-between gap-3 pt-1 sm:mt-auto">
           <EventFactsLine event={event} />
-          <div className="flex w-[4.5rem] shrink-0">
+          <div className="flex min-w-[5rem] shrink-0">
             <SaveButton eventId={event._id} initiallySaved={event.tracked} variant="full" />
           </div>
         </div>

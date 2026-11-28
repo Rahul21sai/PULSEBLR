@@ -69,21 +69,9 @@ function getServerSnapshot(): boolean {
 }
 
 /**
- * The Wi-Fi-off glyph, drawn inline — NOT a Material Symbols ligature, and this is the one
- * component where that matters.
- *
- * The icon font is a cross-origin stylesheet (`fonts.googleapis.com`, linked in `app/layout.tsx`)
- * that `public/sw.js` will not store, on two counts: it is fetched `no-cors`, so the response is
- * OPAQUE, and it is served `Cache-Control: private, max-age=86400, stale-while-revalidate=604800`
- * (measured) — `mayStore()` refuses both. Offline it therefore lives only in the browser's own HTTP
- * cache, for a day plus a week of staleness since it was last fetched; after that the `@font-face`
- * never arrives and every ligature renders as its literal name. Elsewhere that is a cosmetic glitch.
- * Here it would print "wifi_off" in the middle of the only message that exists solely for when the
- * network is gone.
- *
- * Geometry: three arcs of radius 4, 8 and 12 about (12, 17.5), each spanning 45° either side of
- * vertical (endpoints at r·√2⁄2), a dot at the centre, one diagonal. Stroke-only and `currentColor`,
- * like `Logo.tsx`, so it takes the text colour beside it.
+ * Draw the offline indicator inline so it also works before the local icon font is cached.
+ * Three arcs of radius 4, 8 and 12 about (12, 17.5), a dot and one diagonal form the Wi-Fi mark.
+ * Like the wordmark, it inherits the color of the text beside it.
  */
 function WifiOffIcon() {
   return (

@@ -124,53 +124,32 @@ export function Well({ children, className = '' }: { children: ReactNode; classN
 type ButtonTone = 'primary' | 'secondary' | 'quiet' | 'danger';
 
 const TONE: Record<ButtonTone, string> = {
-  // Filled dark, not blue: reserving blue for links and state keeps a page from having
-  // three competing "most important" colours.
-  primary: 'bg-[var(--ink)] text-[var(--accent-ink)] hover:bg-[var(--ink)]',
-  secondary: 'bg-[var(--accent)] text-[var(--accent-ink)] hover:bg-[var(--accent)]',
+  primary: 'bg-[var(--accent)] text-[var(--accent-ink)] hover:bg-[var(--accent-hover)]',
+  secondary:
+    'border border-[var(--control-border)] bg-[var(--surface)] text-[var(--accent)] hover:border-[var(--accent)] hover:bg-[var(--accent-soft)]',
   quiet:
-    'bg-[var(--surface)] text-[var(--ink)] shadow-[inset_0_0_0_1px_var(--rule)] hover:bg-[var(--paper)]',
+    'border border-[var(--rule)] bg-transparent text-[var(--ink)] hover:border-[var(--control-border)] hover:bg-[var(--surface)]',
   danger:
-    'bg-[var(--paper)] text-[var(--live)] shadow-[inset_0_0_0_1px_var(--live)] hover:bg-[var(--surface)]',
+    'border border-[var(--live)] bg-[var(--surface)] text-[var(--live)] hover:bg-[var(--live)] hover:text-white',
 };
 
 const SIZES = {
-  sm: 'h-8 px-3.5 text-[12.5px] gap-1',
-  md: 'h-10 px-5 text-[13.5px] gap-1.5',
-  lg: 'h-12 px-6 text-[15px] gap-2',
+  sm: 'min-h-11 min-w-11 px-3.5 py-2 text-[13px] gap-1.5',
+  md: 'min-h-11 min-w-11 px-5 py-2 text-sm gap-2',
+  lg: 'min-h-12 min-w-12 px-6 py-2.5 text-[15px] gap-2',
 };
 
 function buttonClass(tone: ButtonTone, size: keyof typeof SIZES, full?: boolean) {
   return [
     'inline-flex items-center justify-center r-touch font-semibold tracking-[-0.006em]',
-    'pressable disabled:opacity-45 disabled:pointer-events-none',
+    'pressable touch-manipulation text-center leading-snug transition-colors disabled:opacity-55 disabled:pointer-events-none',
     SIZES[size],
     TONE[tone],
     full ? 'w-full' : '',
   ].join(' ');
 }
 
-/**
- * A PASSED `className` USED TO BE SILENTLY DISCARDED, and the mechanism is worth stating because it
- * reads as correct.
- *
- * `className` is part of `ButtonHTMLAttributes`, so it was captured by `...rest` — and `{...rest}`
- * spread AFTER `className={buttonClass(...)}`, so it did not fail to append, it REPLACED the whole
- * thing. `<Button className="mt-2">` rendered a completely unstyled button: no height, no radius, no
- * tone. Worse than a no-op, and invisible in review because the prop is accepted by the type.
- *
- * No caller passed one, so this was latent rather than live. It surfaced from the other direction:
- * `SIZES.sm` is 32px and `SIZES.md` is 40px, both under the 44px tap-target floor (WCAG 2.5.5), and
- * there was no way for a caller to attach the `TAP_44` overlay to fix it.
- *
- * THE OVERLAY IS DELIBERATELY NOT APPLIED TO EVERY BUTTON HERE. It is tempting — one line, every
- * button compliant — and it would introduce a worse bug than the one it fixes. A 44px overlay on a
- * 32px control overhangs 6px per side, so two adjacent controls contest the same band and whichever
- * is later in the DOM wins it: a tap aimed at one button fires the other. That was measured in this
- * repo, not theorised — two icon buttons at `gap-1.5` hit-tested at 38x44 and 44x44. The gap must be
- * at least `44 - height`, which is per-layout arithmetic no shared primitive can do for its callers.
- * So the floor is opt-in via `TAP_44`, and composing it is now possible.
- */
+/** Keep the button's sizing, tone and focus treatment when callers supply layout classes. */
 export function Button({
   children,
   tone = 'primary',
@@ -235,18 +214,7 @@ export function ButtonLink({
   );
 }
 
-/**
- * Segmented control / filter chip. `pressed` is the ARIA state, not just a look.
- *
- * `className` IS MERGED, NOT REPLACED — the identical latent defect `Button` above documents at
- * length, in the same file. `className` is part of `ButtonHTMLAttributes`, so `...rest` captured it
- * and spread AFTER the explicit `className`, which meant a passed class did not append, it replaced
- * the height, the radius and the tone: an unstyled button that the type signature happily accepts.
- * No caller passes one today (all nine call sites checked across `/admin` and `/onboarding`), so this
- * was latent and the fix cannot change any existing render — `[cls, undefined].filter(Boolean)` is
- * `cls`. It matters for the same reason it mattered on `Button`: at `h-9` a chip is 36px against the
- * 44px tap floor, and until now a caller had no way to attach `TAP_44` to fix that.
- */
+/** The selection is exposed to assistive technology and has a visible edge on keyboard focus. */
 export function Chip({
   children,
   pressed,
@@ -263,17 +231,17 @@ export function Chip({
       type="button"
       aria-pressed={pressed}
       className={cn(
-        'inline-flex shrink-0 items-center gap-1.5 r-touch px-3.5 h-9 text-[12.5px] font-semibold transition-colors',
+        'inline-flex min-h-11 min-w-11 shrink-0 touch-manipulation items-center justify-center gap-1.5 r-touch border px-3.5 py-1.5 text-[13px] font-semibold transition-colors',
         pressed
-          ? 'bg-[var(--ink)] text-[var(--accent-ink)]'
-          : 'bg-[var(--surface)] text-[var(--ink)] shadow-[inset_0_0_0_1px_var(--rule)] hover:bg-[var(--paper)]',
+          ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)] shadow-[inset_0_0_0_1px_var(--accent)]'
+          : 'border-[var(--control-border)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--accent)]',
         className
       )}
       {...rest}
     >
       {children}
       {count !== undefined && (
-        <span className={`tnum ${pressed ? 'text-[var(--accent-ink)]/55' : 'text-[var(--ink-2)]'}`}>{count}</span>
+        <span className={`tnum ${pressed ? 'text-[var(--accent)]' : 'text-[var(--ink-2)]'}`}>{count}</span>
       )}
     </button>
   );

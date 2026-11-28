@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { currentPageTarget, LOGIN_PATH, loginHref } from '@/lib/auth-callback-url';
 import { beginSave, saveToTracker } from '@/lib/tracker/save-intent';
 import { announceTrackerSave, TRACKER_SAVED_EVENT } from './TrackerSaveNotice';
+import styles from './EventActions.module.css';
 
 type State = 'idle' | 'saving' | 'saved' | 'unauthorized' | 'error';
 interface Props {
@@ -85,73 +86,34 @@ function SaveControl({
     return (
       <Link
         href={signInHref}
-        onClick={e => e.stopPropagation()}
-        className={
-          variant === 'full'
-            ? 'r-touch flex-1 min-h-11 flex items-center justify-center text-center bg-[var(--accent)] text-[var(--accent-ink)] text-[13.5px] font-semibold py-3 transition-colors'
-            : "relative shrink-0 h-9 px-3 r-touch border border-[var(--rule)] bg-[var(--surface)] text-[11px] font-semibold text-[var(--accent)] hover:bg-[var(--paper)] transition-colors after:absolute after:-inset-1 after:content-['']"
-        }
+        onClick={event => event.stopPropagation()}
+        className={`pressable ${styles.control} ${styles.signIn}`}
       >
         Sign in, then tap Save
       </Link>
     );
   }
 
-  const label = saved
-    ? 'Saved to Tracker'
-    : state === 'saving'
-      ? 'Saving…'
-      : state === 'error'
-        ? 'Try again'
-        : 'Save to Tracker';
-
-  if (variant === 'full') {
-    return (
-      <button
-        type="button"
-        onClick={save}
-        aria-label={label}
-        disabled={sessionLoading || state === 'saving'}
-        aria-pressed={saved}
-        /* EVERY STATE CARRIES AN EDGE. The default used to be `bg-[var(--paper)]` on a --paper
-           page — paper on paper, a word with no button around it. A hairline ring is what separates
-           a surface in this design, so the resting state is `--surface` inside a `--rule` ring and
-           the saved state is the accent's own ring, which reads as "on" without a tint. */
-        className={`r-touch flex-1 min-h-11 text-[13.5px] font-semibold py-3 transition-colors ${
-          saved
-            ? 'bg-[var(--surface)] text-[var(--accent)] shadow-[inset_0_0_0_1px_var(--accent)]'
-            : state === 'error'
-              ? 'bg-[var(--surface)] text-[var(--live)] shadow-[inset_0_0_0_1px_var(--live)]'
-              : 'bg-[var(--surface)] text-[var(--ink)] shadow-[inset_0_0_0_1px_var(--rule)] hover:bg-[var(--paper)]'
-        }`}
-      >
-        {saved ? 'Saved' : state === 'saving' ? 'Saving…' : state === 'error' ? 'Try again' : 'Save'}
-      </button>
-    );
-  }
-
+  const saving = state === 'saving';
+  const retry = state === 'error';
+  const text = saved ? 'Saved' : saving ? 'Saving…' : retry ? 'Try again' : 'Save';
+  const label = saved ? 'Saved to Tracker' : state === 'idle' ? 'Save to Tracker' : text;
+  const icon = saved ? 'check' : saving ? 'more_horiz' : retry ? 'refresh' : 'bookmark';
   return (
     <button
       type="button"
       onClick={save}
-      disabled={sessionLoading || state === 'saving'}
       title={label}
       aria-label={label}
       aria-pressed={saved}
-      className={`relative shrink-0 w-9 h-9 r-touch border flex items-center justify-center transition-colors active:scale-90 after:absolute after:-inset-1 after:content-[''] ${
-        saved
-          ? 'border-[var(--accent)]/25 bg-[var(--accent)]/10 text-[var(--accent)]'
-          : state === 'error'
-            ? 'border-[var(--live)] bg-[var(--surface)] text-[var(--live)]'
-            : 'border-[var(--rule)] bg-[var(--surface)] text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--paper)]'
-      }`}
+      aria-disabled={saved || undefined}
+      aria-busy={saving || undefined}
+      disabled={sessionLoading || saving}
+      data-retry={retry || undefined}
+      className={`pressable ${styles.control} ${styles.save} ${variant === 'icon' ? styles.iconOnly : styles.labelled}`}
     >
-      <span aria-hidden="true"
-        className="material-symbols-outlined text-[18px]"
-        style={{ fontVariationSettings: `'FILL' ${saved ? 1 : 0}` }}
-      >
-        {state === 'error' ? 'refresh' : 'bookmark'}
-      </span>
+      <span aria-hidden="true" className={`material-symbols-outlined ${styles.glyph}`}>{icon}</span>
+      {variant === 'full' && <span>{text}</span>}
     </button>
   );
 }

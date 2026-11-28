@@ -2,6 +2,9 @@
 
 import { useEffect, useState } from 'react';
 
+// The clear margin travels with the code, including in a downloaded PNG.
+const QUIET_ZONE_MODULES = 4;
+
 /**
  * Render a QR code as inline SVG, generated in the browser.
  *
@@ -56,7 +59,7 @@ export default function QrCode({
         mod.toString(value, {
           type: 'svg',
           errorCorrectionLevel: 'M',
-          margin: 1,
+          margin: QUIET_ZONE_MODULES,
           // Pure black on pure white. A tinted QR looks designed and scans worse; contrast
           // is the entire job here, and this is the one surface where the design system's
           // "one accent, rationed" rule means no accent at all.
@@ -89,7 +92,7 @@ export default function QrCode({
     return (
       <div
         className={`grid place-items-center rounded-2xl bg-[var(--paper)] p-4 text-center text-[12.5px] text-[var(--ink-2)] ${className}`}
-        style={{ width: size, height: size }}
+        style={{ width: size, maxWidth: '100%', aspectRatio: '1' }}
       >
         Could not draw the code. The link below still works.
       </div>
@@ -98,8 +101,8 @@ export default function QrCode({
 
   return (
     <div
-      className={`overflow-hidden rounded-2xl bg-[var(--surface)] ${className}`}
-      style={{ width: size, height: size }}
+      className={`overflow-hidden bg-[var(--surface)] ${className}`}
+      style={{ width: size, maxWidth: '100%', aspectRatio: '1' }}
       role="img"
       aria-label={ariaLabel}
     >
@@ -124,7 +127,7 @@ export async function downloadQrPng(value: string, filename: string): Promise<vo
   const mod = await import('qrcode');
   const dataUrl = await mod.toDataURL(value, {
     errorCorrectionLevel: 'M',
-    margin: 2,
+    margin: QUIET_ZONE_MODULES,
     width: 1024,
     color: { dark: '#000000', light: '#FFFFFF' },
   });

@@ -1,0 +1,261 @@
+/* The discovery spread uses the same two typefaces as the event page.
+   The light green introduction groups the ranking controls, while white frames
+   separate independent posters from the schedule printed on the page. */
+.discovery-toolbar {
+  background: var(--paper);
+}
+.discovery-toolbar #event-search {
+  border-radius: .6rem;
+}
+.discovery-toolbar #event-search:hover:not(:focus-visible) {
+  box-shadow: inset 0 0 0 1px var(--ink-3);
+}
+.discovery-windows [aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.discovery-windows button {
+  border-radius: .45rem;
+}
+.discovery-intro {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: clamp(1rem, 2.7vw, 2.4rem);
+  border: 1px solid var(--control-border);
+  border-radius: .75rem;
+  background: var(--accent-soft);
+}
+.discovery-intro h1 {
+  margin: 0;
+  color: var(--accent);
+  font-weight: 570;
+  letter-spacing: -.045em;
+}
+.discovery-intro h1 span:last-child {
+  white-space: nowrap;
+}
+.discovery-intro .ty-lede {
+  max-width: 32ch;
+  margin-top: .875rem;
+  color: var(--ink-2);
+  font: 500 clamp(.95rem, 1.1vw, 1.05rem)/1.55 var(--font-sans);
+}
+.discovery-counts {
+  margin: .5rem 0 .65rem;
+}
+.discovery-counts:empty {
+  display: none;
+}
+.discovery-live {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+}
+.discovery-live::before {
+  width: .4rem;
+  height: .4rem;
+  border-radius: 50%;
+  background: currentColor;
+  content: '';
+}
+.discovery-rank {
+  border: 1px solid var(--control-border);
+  border-radius: .6rem;
+  background: var(--surface);
+}
+.discovery-rank button {
+  border-radius: .45rem;
+}
+.discovery-rank button[aria-pressed="true"] {
+  background: var(--accent);
+}
+.discovery-picks {
+  padding-top: 0;
+  border-top: 0;
+}
+.discovery-picks-heading {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: .5rem;
+  margin-bottom: .5rem;
+}
+.discovery-picks-heading h2 {
+  min-width: 0;
+  color: var(--ink);
+  font: 650 clamp(1.05rem, 1.4vw, 1.35rem)/1.2 var(--font-sans);
+  letter-spacing: -.035em;
+}
+.discovery-picks .feed-picks-grid {
+  gap: .875rem;
+  padding: 2px 1px .25rem;
+}
+.discovery-picks-controls {
+  display: flex;
+  flex: none;
+}
+.discovery-picks-controls button {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: .4rem;
+  color: var(--accent);
+  font: 600 1.15rem/1 var(--font-sans);
+}
+.discovery-picks-controls button span {
+  display: grid;
+  width: 1.9rem;
+  height: 1.9rem;
+  place-items: center;
+  border: 1px solid var(--rule);
+  border-radius: 50%;
+  background: var(--surface);
+}
+.discovery-picks-controls button:disabled {
+  color: var(--ink-3);
+}
+.discovery-picks-controls button:disabled span {
+  background: transparent;
+}
+.discovery-picks-controls button:not(:disabled):hover span {
+  border-color: var(--accent);
+}
+.discovery-card {
+  border: 1px solid var(--rule);
+  border-radius: .65rem;
+  background: var(--surface);
+}
+.discovery-card .event-card-body {
+  padding: .9rem 1rem 1rem;
+}
+.discovery-card .event-card-cover {
+  margin: 0 .35rem .35rem;
+  border-radius: .35rem;
+  background: var(--paper);
+}
+.discovery-card .event-card-when {
+  color: var(--ink-2);
+}
+.discovery-card .event-card-when span {
+  color: var(--accent);
+  font-weight: 700;
+}
+.discovery-card .ty-row-title {
+  font-size: clamp(1.3rem, 1.7vw, 1.55rem);
+  line-height: 1.12;
+  letter-spacing: -.022em;
+}
+.discovery-row .discovery-row-clock {
+  font-variant-numeric: tabular-nums;
+}
+.discovery-row .discovery-row-date {
+  margin-bottom: .25rem;
+  color: var(--accent);
+  font-size: .79rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.discovery-row:focus-within {
+  background: var(--surface);
+}
+.discovery-row h3 a:hover,
+.discovery-card h3 a:hover {
+  text-decoration: underline;
+  text-underline-offset: .14em;
+  text-decoration-thickness: 1px;
+}
+[data-discovery-week] button {
+  border-radius: .5rem;
+}
+[data-discovery-week] [aria-current="date"]:not([aria-pressed="true"]) {
+  box-shadow: inset 0 2px 0 var(--accent), inset 0 0 0 1px var(--rule);
+}
+[data-discovery-week] [aria-pressed="true"] {
+  background: var(--accent);
+}
+
+@media (max-width: 39.999rem) {
+  .feed-opening.discovery-opening {
+    gap: .5rem;
+  }
+  .discovery-intro {
+    padding: .875rem 1rem;
+  }
+  .discovery-intro h1 {
+    font-size: clamp(1.65rem, 7.8vw, 2rem);
+    line-height: 1.05;
+  }
+  .discovery-intro .discovery-counts {
+    margin: .375rem 0 .5rem;
+  }
+  .discovery-picks-heading {
+    margin-bottom: 0;
+  }
+}
+@media (min-width: 40rem) {
+  .discovery-picks .ty-row-title a {
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+  }
+  /* Each pair shares its date, title and action rows. A long organizer or
+     three-line title cannot move one Save button above its neighbour. */
+  @supports (grid-template-rows: subgrid) {
+    .discovery-picks .feed-picks-grid {
+      row-gap: 0;
+    }
+    .discovery-picks .discovery-card {
+      display: grid;
+      grid-row: span 4;
+      grid-template-rows: subgrid;
+    }
+    .discovery-picks .event-card-cover {
+      grid-row: 1;
+    }
+    .discovery-picks .event-card-body {
+      display: grid;
+      grid-row: 2 / span 3;
+      grid-template-rows: subgrid;
+      row-gap: .5rem;
+    }
+    .discovery-picks .event-card-body > div {
+      align-self: start;
+      margin-top: 0;
+    }
+  }
+  .discovery-picks-controls {
+    display: none;
+  }
+  .discovery-card .event-card-cover {
+    margin: .35rem .35rem 0;
+  }
+}
+@media (min-width: 64rem) {
+  .feed-opening.discovery-opening:has(.feed-picks) {
+    grid-template-columns: minmax(0, .85fr) minmax(0, 1.7fr);
+    gap: clamp(1.5rem, 2.3vw, 2.25rem);
+    align-items: start;
+  }
+  .discovery-opening:has(.feed-picks) .discovery-intro {
+    min-height: clamp(21rem, 28vw, 25rem);
+  }
+  .feed-opening.discovery-opening:has(.feed-picks) .discovery-intro h1 {
+    max-width: 100%;
+    font-size: clamp(3rem, 4.4vw, 4.15rem);
+    line-height: .98;
+  }
+  .discovery-opening:has(.feed-picks) .discovery-intro h1 span {
+    display: block;
+  }
+  .discovery-opening:has(.feed-picks) .discovery-counts {
+    width: 100%;
+    margin: auto 0 .8rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--control-border);
+  }
+  .discovery-opening:has(.feed-picks) .ty-lede {
+    margin-bottom: 1.5rem;
+  }
+}

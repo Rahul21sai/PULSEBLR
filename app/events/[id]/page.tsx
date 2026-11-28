@@ -44,6 +44,7 @@ import {
   locationLabel,
   priceLabel,
   dayLabelIST,
+  dayKeyIST,
   shortDateIST,
   hasEnded,
   isHappeningNow,
@@ -450,7 +451,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
             {/* `.ty-h1` — 34px serif at 390, 46px from 768, tracking -0.015em, set in globals.css
                 rather than here so the scale has one definition. The hero of the page: nothing above
                 it now competes, which is what removing the category row bought. */}
-            <h1 className="mt-[var(--s-4)] ty-h1 text-[var(--ink)]">{event.title}</h1>
+            <h1 className="mt-[var(--s-4)] ty-h1 break-words text-balance text-[var(--ink)]">{event.title}</h1>
             {/* `isOwner` is decided in `toEventDetail` from the stored owner id, which never leaves
                 the server. Drawing the controls is a courtesy; the owner-scoped query in
                 PATCH/DELETE /api/events/[id] is the boundary. */}
@@ -764,22 +765,28 @@ function EventFacts({ event, isPast, status }: { event: EventDetail; isPast: boo
   const directions = eventDirectionsUrl(event);
   const audience = (event.audience || []).map(vocabLabel);
   const perks = (event.perks || []).map(vocabLabel);
+  const knownTime = startTimeKnown(event);
+  const spansDays = Boolean(event.endDateTime && dayKeyIST(event.startDateTime) !== dayKeyIST(event.endDateTime));
 
   return (
-    <section>
+    <section aria-label="Event details" className="border-y border-[var(--rule)] py-4 lg:border lg:bg-[var(--surface)] lg:p-5">
       <dl className="grid grid-cols-[62px_minmax(0,1fr)] gap-x-3 gap-y-[var(--s-4)]">
         <Fact label="When">
-          <p className="ty-meta font-semibold text-[var(--ink)]">{fullDateIST(event.startDateTime)}</p>
+          <time dateTime={knownTime ? event.startDateTime : dayKeyIST(event.startDateTime)}
+            className="block text-[15px] leading-snug font-semibold text-[var(--ink)]">
+            {fullDateIST(event.startDateTime)}
+            {!knownTime && spansDays && event.endDateTime && ` – ${fullDateIST(event.endDateTime)}`}
+          </time>
           {/* THE DURATION IS GONE, DELIBERATELY: with a start and an end both printed, "2h" is
               arithmetic the reader can do, and cutting it takes this line from two commas to one.
               `relativeTime` is INK, not blue — it is a fact, and blue on this page means "you can
               act on this". */}
           <p className="mt-0.5 text-[13px] leading-[1.4] text-[color:var(--ink-2)] tnum">
-            {startTimeKnown(event) ? (
+            {knownTime ? (
               <>
                 {timeIST(event.startDateTime)}
-                {event.endDateTime && ` – ${timeIST(event.endDateTime)}`}
-                {`, ${relativeTime(event.startDateTime)}`}
+                {event.endDateTime && ` – ${spansDays ? shortDateIST(event.endDateTime) + ', ' : ''}${timeIST(event.endDateTime)}`}
+                {` IST · ${relativeTime(event.startDateTime)}`}
               </>
             ) : (
               TIME_TBA
@@ -791,7 +798,7 @@ function EventFacts({ event, isPast, status }: { event: EventDetail; isPast: boo
           {/* SERIF. The venue is a thing in the world; the date above it is the app describing that
               thing. A reader should be able to tell those apart without reading a word, which only
               works if the split is applied to the content and not just to headings. */}
-          <p className="ty-row-title text-[var(--ink)]">{locationLabel(event)}</p>
+          <p className="ty-row-title break-words text-[var(--ink)]">{locationLabel(event)}</p>
           {/*
             THE FULL POSTAL ADDRESS IS NOT PRINTED, and that is a removal rather than an oversight.
             Measured in the harness at 1440x900: `event.address` took THREE lines of the 348px
@@ -808,7 +815,7 @@ function EventFacts({ event, isPast, status }: { event: EventDetail; isPast: boo
               href={directions}
               target="_blank"
               rel="noopener noreferrer"
-              className="pressable inline-flex min-h-[44px] items-center text-[13px] font-semibold text-[color:var(--blue)] hover:text-[color:var(--blue-press)] transition-colors"
+              className="pressable inline-flex min-h-11 items-center text-[13px] font-semibold text-[var(--accent)] underline decoration-[var(--rule)] underline-offset-4 hover:decoration-current"
             >
               Open in Maps
             </a>
@@ -860,10 +867,8 @@ function EventFacts({ event, isPast, status }: { event: EventDetail; isPast: boo
         )}
       </dl>
 
-      {/* DESKTOP ONLY. Below `lg` the sticky bar owns the primary action — rendering both would put
-          two Registers on one page, which is two answers to "what do I do next". Measured: Register
-          sits at y=669 at 1280, already above the fold, so the bar earns nothing there. */}
-      <div className="hidden lg:block mt-[var(--s-6)] rule-t pt-[var(--s-4)]">
+      {/* Calendar and sharing stay in the facts panel. The sticky bar supplies the primary phone actions. */}
+      <div className="mt-4 rule-t pt-4">
         <EventActions event={event} isPast={isPast} status={status} />
       </div>
     </section>
@@ -939,7 +944,7 @@ function Provenance({ event }: { event: FeedEvent }) {
                 href={sourceHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="font-semibold text-[color:var(--blue)] hover:underline"
+                className="inline-flex min-h-11 min-w-11 items-center font-semibold text-[var(--accent)] underline underline-offset-4 hover:decoration-current"
               >
                 Organiser&rsquo;s page
               </a>
@@ -954,7 +959,7 @@ function Provenance({ event }: { event: FeedEvent }) {
               href={sourceHref}
               target="_blank"
               rel="noopener noreferrer"
-              className="font-semibold text-[color:var(--blue)] hover:underline capitalize"
+              className="inline-flex min-h-11 min-w-11 items-center font-semibold text-[var(--accent)] underline underline-offset-4 hover:decoration-current capitalize"
             >
               {event.source}
             </a>

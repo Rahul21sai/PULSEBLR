@@ -1,21 +1,23 @@
-'use client';
-
-import { useState } from 'react';
 import type { PublicCardDTO } from '@/lib/contacts/types';
+import Logo from '../Logo';
+import PersonPortrait from '../people/PersonPortrait';
+import styles from './CardDesign.module.css';
 
 export default function CardIdentity({ card, compact = false }: { card: PublicCardDTO; compact?: boolean }) {
-  const [failedPhoto, setFailedPhoto] = useState<string | null>(null);
+  const Name = compact ? 'h2' : 'h1';
+
   return (
-    <div className="min-w-0 text-center">
-      {card.photoUrl && failedPhoto !== card.photoUrl && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={card.photoUrl} alt="" referrerPolicy="no-referrer" onError={() => setFailedPhoto(card.photoUrl ?? null)}
-          className={`mx-auto mb-4 aspect-square object-cover ${compact ? 'h-16 w-16' : 'h-24 w-24'}`} width={compact ? 64 : 96} height={compact ? 64 : 96} />
+    <div className={`${styles.identity} ${compact ? styles.compact : ''}`}>
+      <div className={styles.identityTop}>
+        <span className={styles.wordmark}><Logo className="h-5 w-5" />PulseBLR</span>
+        <PersonPortrait name={card.displayName} photoUrl={card.photoUrl} className={styles.portrait} />
+      </div>
+      <Name className={styles.name}>{card.displayName}</Name>
+      {(card.role || card.company) && (
+        <p className={styles.position}>{[card.role, card.company].filter(Boolean).join(' · ')}</p>
       )}
-      {card.eventLabel && <p className="ty-meta mb-2 break-words">{card.eventLabel}</p>}
-      <h1 className={`${compact ? 'ty-section' : 'ty-h1'} break-words text-[var(--ink)]`}>{card.displayName}</h1>
-      {(card.role || card.company) && <p className="ty-meta mt-[var(--s-2)] break-words">{[card.role, card.company].filter(Boolean).join(' · ')}</p>}
-      {card.headline && <p className="mx-auto mt-2 max-w-[38ch] whitespace-pre-line break-words text-[13.5px] leading-relaxed text-[var(--ink-2)]">{card.headline}</p>}
+      {card.headline && <p className={styles.bio}>{card.headline}</p>}
+      {card.eventLabel && <p className={styles.event}>{card.eventLabel}</p>}
     </div>
   );
 }

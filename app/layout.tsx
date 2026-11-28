@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans, Newsreader } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import Script from "next/script";
 import Providers from "./providers";
@@ -56,6 +57,14 @@ const serif = Newsreader({
   subsets: ["latin"],
   variable: "--font-newsreader",
   display: "swap",
+});
+
+const symbols = localFont({
+  src: "./fonts/pulseblr-symbols.woff2",
+  variable: "--font-symbols",
+  weight: "100 700",
+  display: "block",
+  adjustFontFallback: false,
 });
 
 export const metadata: Metadata = {
@@ -119,7 +128,7 @@ export default function RootLayout({
     <html
       lang="en"
       translate="no"
-      className={`${sans.variable} ${serif.variable} h-full`}
+      className={`${sans.variable} ${serif.variable} ${symbols.variable} h-full`}
     >
       <head>
         <meta name="google" content="notranslate" />
@@ -142,11 +151,6 @@ export default function RootLayout({
           `sizes` attributes read off the actual files. Do not re-add a manual link: it would
           reintroduce the duplicate rather than override it.
         */}
-        {/* Material Symbols — loaded globally for all pages */}
-        <link
-          rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap"
-        />
         {/*
           Catch `beforeinstallprompt` before React exists.
 

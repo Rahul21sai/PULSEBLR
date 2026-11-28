@@ -6,6 +6,7 @@ import { auth } from '@/auth';
 import SaveToFolder from './SaveToFolder';
 import CardIdentity from '@/app/components/cards/CardIdentity';
 import CardLinks from '@/app/components/cards/CardLinks';
+import styles from '@/app/components/cards/CardDesign.module.css';
 
 /**
  * PUBLIC — somebody's card, reached by scanning their QR.
@@ -54,27 +55,20 @@ export default async function PublicCardPage({ params, searchParams }: CardPageP
   const session = await auth();
 
   return (
-    <main className="min-h-screen bg-[var(--paper)] px-4 py-10">
-      <div className="mx-auto max-w-[420px]">
-        {/* ELEVATION IS A RING, NOT A BLUR — `card-shadow` resolves to `--lift-1: none`, so this
-            panel had a 22px radius around nothing. A hairline gives it the edge the fog never did.
-            The NAME is `.ty-h1` serif: a person, which is what this whole page is. */}
-        <section className="bg-[var(--surface)] p-6 text-center shadow-[inset_0_0_0_1px_var(--rule)]">
+    <main className="min-h-screen bg-[var(--paper)] px-3 py-5 sm:px-6 sm:py-12">
+      <div className={styles.publicCard}>
+        <section className={styles.stock}>
           <CardIdentity card={card} />
-
-          <CardLinks card={card} />
-
-          {/**
-           * The path for a visitor WITHOUT the app, which is most of them. A .vcf goes straight
-           * into the phone's address book.
-           */}
-          <a
-            href={`/api/card/${token}?format=vcf${eventToken !== undefined ? `&event=${encodeURIComponent(eventToken)}` : ''}`}
-            className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 r-touch bg-[var(--ink)] text-[14px] font-semibold text-[var(--accent-ink)] pressable"
-          >
-            <span aria-hidden="true" className="material-symbols-outlined text-[18px]">person_add</span>
-            Save to contacts
-          </a>
+          <div className="p-4 sm:p-6">
+            <a
+              href={`/api/card/${token}?format=vcf${eventToken !== undefined ? `&event=${encodeURIComponent(eventToken)}` : ''}`}
+              className="pressable flex min-h-12 w-full items-center justify-center gap-2 r-touch bg-[var(--accent)] px-4 text-[14px] font-semibold text-[var(--accent-ink)]"
+            >
+              <span aria-hidden="true" className="material-symbols-outlined text-[18px]">person_add</span>
+              Save to contacts
+            </a>
+            <CardLinks card={card} />
+          </div>
         </section>
 
         {/**
@@ -89,18 +83,14 @@ export default async function PublicCardPage({ params, searchParams }: CardPageP
         {session?.user?.id ? (
           <SaveToFolder key={`${token}:${eventToken ?? ''}`} card={card} />
         ) : (
-          <section className="mt-4 bg-[var(--surface)] p-5 text-center shadow-[inset_0_0_0_1px_var(--rule)]">
-            <p className="text-[13px] leading-relaxed text-[var(--ink-2)]">
-              PulseBLR finds Bengaluru engineering events worth going to, and keeps track of who
-              you met at them.
-            </p>
+          <div className="mt-3 text-center">
             <Link
               href={`/login?callbackUrl=${encodeURIComponent(`/c/${token}${eventToken !== undefined ? `?event=${encodeURIComponent(eventToken)}` : ''}`)}`}
-              className="pressable mt-3 inline-flex h-10 items-center r-touch bg-[var(--paper)] px-5 text-[13px] font-semibold text-[var(--ink)] shadow-[inset_0_0_0_1px_var(--rule)]"
+              className="pressable inline-flex min-h-11 items-center gap-2 r-touch px-4 text-[13px] font-semibold text-[var(--accent)] hover:underline"
             >
               Sign in to save to People
             </Link>
-          </section>
+          </div>
         )}
       </div>
     </main>

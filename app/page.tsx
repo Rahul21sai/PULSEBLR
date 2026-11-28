@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import './discovery.css';
 import { useRouter } from 'next/navigation';
 
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
@@ -20,6 +21,7 @@ import FilterRail, {
   type FacetsWithCardMeta,
 } from './components/FilterRail';
 import EventShelf from './components/shelves/EventShelf';
+import FeaturedPicks from './components/shelves/FeaturedPicks';
 import SectionHeading from './components/shelves/SectionHeading';
 import WeekAheadStrip, {
   bucketWeek,
@@ -1608,7 +1610,7 @@ export default function Home() {
       {/* Height is pinned to --commandbar-h rather than left to content, so the
           measured offset the rest of the layout depends on stays true. */}
       <div
-        className="fixed top-14 left-0 right-0 z-40 bg-[var(--paper)]/97 glass-nav border-b border-[var(--rule)] overflow-hidden"
+        className="discovery-toolbar fixed top-14 left-0 right-0 z-40 glass-nav border-b border-[var(--rule)] overflow-hidden"
         style={{ height: 'var(--commandbar-h)' }}
       >
         <div className="max-w-[1240px] mx-auto px-4 md:px-8">
@@ -1633,7 +1635,7 @@ export default function Home() {
                 type="search"
                 value={searchInput}
                 onChange={e => setSearchInput(e.target.value)}
-                placeholder="Search"
+                placeholder="Search events"
                 aria-label="Search events by name, host or venue"
                 aria-describedby="search-hint"
                 autoComplete="off"
@@ -1736,7 +1738,7 @@ export default function Home() {
           <div className="flex items-center justify-between gap-2 pb-0 sm:gap-4 sm:pb-1">
             <div
               ref={chipRowRef}
-              className="flex snap-x snap-mandatory gap-1 overflow-x-auto overscroll-x-contain no-scrollbar -mx-1 px-1 scroll-px-1"
+              className="discovery-windows flex snap-x snap-mandatory gap-1 overflow-x-auto overscroll-x-contain no-scrollbar -mx-1 px-1 scroll-px-1"
             >
               {/* `!day` IS PART OF "ACTIVE", AND IT IS NOT COSMETIC. With a day selected from the
                   week strip, `when` is `''` — so without this the "All upcoming" chip would render
@@ -1831,25 +1833,25 @@ export default function Home() {
       {/* `feed-main` supplies padding-top from --feed-offset, the same variable the
           sticky day headings use, so content can never sit under the fixed bars. */}
       <main id="workspace-events" className="feed-main pb-24 md:pb-16">
-        <div className="feed-opening">
-          <header className="feed-intro">
-            <h1 className="ty-h1">Bengaluru tech events</h1>
+        <div className="feed-opening discovery-opening">
+          <header className="feed-intro discovery-intro">
+            <h1 className="ty-h1"><span>Bengaluru</span>{' '}<span>tech events</span></h1>
             <p className="ty-lede mt-2 hidden text-[var(--ink-2)] sm:block">
               Meetups, workshops and conferences for the city’s tech community.
             </p>
-            <div className="ty-meta mt-1 mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 sm:my-3">
+            <div className="discovery-counts ty-meta flex flex-wrap items-center gap-x-4 gap-y-1">
               {eventScopeReady && !loading && !error && (
                 <span><strong className="tnum text-[var(--ink)]">{total.toLocaleString('en-IN')}</strong> upcoming</span>
               )}
               {eventScopeReady && !loading && !error && liveNow.length > 0 && (
-                <span className="font-semibold text-[var(--live)]">{liveNow.length} happening now</span>
+                <span className="discovery-live font-semibold text-[var(--live)]">{liveNow.length} happening now</span>
               )}
             </div>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
               <div
                 role="group"
                 aria-label="Choose how the feed is ranked"
-                className="inline-flex shrink-0 items-center gap-0.5 r-touch bg-[var(--surface)] p-1 shadow-[inset_0_0_0_1px_var(--rule)]"
+                className="discovery-rank inline-flex shrink-0 items-center gap-0.5 p-0.5"
               >
                 {FEED_TABS.map(tab => (
                   <button
@@ -1922,15 +1924,12 @@ export default function Home() {
           </header>
 
           {showPicks && (
-            <section className="feed-picks" aria-labelledby="feed-picks-heading">
-              <h2 className="ty-meta mb-3 font-semibold text-[var(--ink)]" id="feed-picks-heading">
-                {pinnedEvents.length ? 'Picked by the editors' : feed === 'for-you' && personalised ? 'Top picks for you' : 'Top picks for networking'}
-              </h2>
-              <div className="feed-picks-grid">
-                {spotlight.map(event => <EventGridCard key={event._id} event={event} />)}
-              </div>
+            <FeaturedPicks
+              events={spotlight}
+              title={pinnedEvents.length ? 'Picked by the editors' : feed === 'for-you' && personalised ? 'Top picks for you' : 'Top picks for networking'}
+            >
               {feedFollowUp}
-            </section>
+            </FeaturedPicks>
           )}
         </div>
 
