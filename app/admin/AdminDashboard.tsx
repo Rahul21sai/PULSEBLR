@@ -218,10 +218,8 @@ export default function AdminDashboard({
             <Banner tone="warn">
               <strong>{stats.events.withoutClusterKey}</strong> event
               {stats.events.withoutClusterKey === 1 ? '' : 's'} stored without a{' '}
-              <code className="font-mono">clusterKey</code>. These cannot de-duplicate and will show
-              as double cards in the feed. Usually the daily cron running an older default branch —
-              run <code className="font-mono">scripts/migrate-events.ts</code> then{' '}
-              <code className="font-mono">scripts/cleanup-duplicate-clusters.ts --apply</code>.
+              <code className="font-mono">clusterKey</code>. Review possible duplicate listings in
+              the Feed quality tab or run <code className="font-mono">npx tsx scripts/diag-event-duplicates.ts</code>.
             </Banner>
           )}
 

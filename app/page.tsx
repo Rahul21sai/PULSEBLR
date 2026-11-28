@@ -10,6 +10,7 @@ import { Banner, Button, Skeleton } from './components/ui';
 import { preserveWorkspacePeopleParams, readWorkspacePeopleParams } from '@/lib/people/workspace-query';
 import EventRow from './components/EventRow';
 import SeriesRow from './components/SeriesRow';
+import { startTimeKnown } from '@/lib/events/time-known';
 import { groupSeries } from '@/lib/events/series';
 import EventGridCard from './components/EventGridCard';
 import FilterRail, {
@@ -56,23 +57,12 @@ import {
   NOW_GROUP_KEY,
 } from '@/lib/format';
 
-/**
- * The time window chips, BROADEST FIRST — and the order is a fix, not a preference.
- *
- * `All upcoming` (`id: ''`) is the DEFAULT state, so it is the chip that renders active on a cold
- * load. It used to be last in a 518px-wide row inside a 390px viewport, which meant a phone opened
- * on `Today | Tomorrow | …` with **no visible chip highlighted** — the reader could not tell what
- * the feed was showing, and the scroll needed to find out was unsignalled. Putting the default
- * first means the active chip is always at x=0 on a cold load, and the sequence then reads as a
- * narrowing: everything → today → tomorrow → this weekend → this week.
- *
- * Order is not load-bearing anywhere else: the URL reader matches by `id` with `.some()`.
- */
+// The default window and the two quick choices fit together on a phone.
 const WHEN_TABS = [
   { id: '', label: 'All upcoming' },
   { id: 'today', label: 'Today' },
-  { id: 'tomorrow', label: 'Tomorrow' },
   { id: 'weekend', label: 'This weekend' },
+  { id: 'tomorrow', label: 'Tomorrow' },
   { id: 'week', label: 'Next 7 days' },
 ] as const;
 
@@ -1127,7 +1117,7 @@ export default function Home() {
       );
 
       setLiveEvents(
-        rowsOf(liveRes, 'live').filter(e => isHappeningNow(e.startDateTime, e.endDateTime))
+        rowsOf(liveRes, 'live').filter(e => startTimeKnown(e) && isHappeningNow(e.startDateTime, e.endDateTime))
       );
 
       /*
@@ -1296,7 +1286,7 @@ export default function Home() {
     };
 
     for (const event of events) {
-      const live = isHappeningNow(event.startDateTime, event.endDateTime);
+      const live = startTimeKnown(event) && isHappeningNow(event.startDateTime, event.endDateTime);
       push(live ? NOW_GROUP_KEY : dayKeyIST(event.startDateTime), event);
     }
 
@@ -1428,7 +1418,7 @@ export default function Home() {
     const seen = new Set<string>();
     const live: FeedEvent[] = [];
     for (const event of [...liveEvents, ...events]) {
-      if (!isHappeningNow(event.startDateTime, event.endDateTime)) continue;
+      if (!startTimeKnown(event) || !isHappeningNow(event.startDateTime, event.endDateTime)) continue;
       if (seen.has(event._id)) continue;
       seen.add(event._id);
       live.push(event);
@@ -1579,6 +1569,30 @@ export default function Home() {
     [following, followedList]
   );
 
+  const showPicks = eventScopeReady && !loading && !error && spotlight.length > 0;
+  const feedFollowUp = (
+    <div className="flex flex-wrap items-center gap-x-6 gap-y-2 py-2">
+      <Link href="/digest" className="inline-flex min-h-11 items-center gap-2 text-[13px] font-semibold text-[var(--accent)] hover:underline">
+        <span aria-hidden="true" className="material-symbols-outlined text-[18px]">mail</span>
+        Read the event digest
+      </Link>
+      {showFeedSetupPrompt && (
+        <div className="flex flex-wrap items-center gap-x-3">
+          <p className="ty-meta">Choose topics and areas to personalise your feed.</p>
+          <Link
+            href="/onboarding"
+            className="inline-flex min-h-11 items-center text-[13px] font-semibold text-[var(--accent)] hover:underline"
+          >
+            Set it up
+          </Link>
+          <button type="button" onClick={dismissPrompt} className="min-h-11 px-1 text-[13px] font-semibold text-[var(--ink-2)] hover:underline">
+            Not now
+          </button>
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <div className="min-h-screen bg-[var(--paper)]" data-pulseblr-route="home">
       <DesktopNav />
@@ -1619,7 +1633,7 @@ export default function Home() {
                 type="search"
                 value={searchInput}
                 onChange={e => setSearchInput(e.target.value)}
-                placeholder="Search events"
+                placeholder="Search"
                 aria-label="Search events by name, host or venue"
                 aria-describedby="search-hint"
                 autoComplete="off"
@@ -1631,7 +1645,7 @@ export default function Home() {
                    ("Kubernetes, Razorpay, Koramangala"). A placeholder is text and is not exempt from
                    the floor. Height and padding are untouched: `--commandbar-h` is a single source of
                    truth in globals.css that this file may not edit. */
-                className="w-full h-10 pl-10 pr-9 r-touch bg-[var(--surface)] text-[14px] text-[var(--ink)] placeholder:text-[var(--ink-2)] shadow-[inset_0_0_0_1px_var(--rule)] transition-[box-shadow,background-color] focus:outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--accent)] [touch-action:manipulation]"
+                className="w-full h-10 pl-10 pr-9 placeholder-shown:pr-2 r-touch bg-[var(--surface)] text-[14px] text-[var(--ink)] placeholder:text-[var(--ink-2)] shadow-[inset_0_0_0_1px_var(--rule)] transition-[box-shadow,background-color] focus:outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--accent)] [touch-action:manipulation]"
               />
               {searchInput && (
                 <button
@@ -1734,26 +1748,17 @@ export default function Home() {
                 <button
                   key={tab.id || 'all'}
                   type="button"
+                  aria-label={tab.label}
                   data-active={!day && when === tab.id}
                   onClick={() => selectWhen(tab.id)}
                   aria-pressed={!day && when === tab.id}
-                  /* The PAINTED pill stays 32px: its height is part of the command bar's density
-                     and of the type scale the design system pins (CLAUDE.md section 7, rule 1).
-                     The TOUCH TARGET grows to 44px with an `::after` overlay instead — the WCAG
-                     2.5.5 floor, and it matters here more than most places, since this is the
-                     primary filter on a product used one-handed while standing at an event.
-
-                     `-inset-y-1.5` is exactly 6px a side (32 -> 44) and no more, because the
-                     command bar is a fixed `--commandbar-h` with `overflow-hidden`: an overlay
-                     taller than the row's band would be clipped, and a clipped overlay is a dead
-                     strip that MEASURES as a hit area without being one. */
-                  className={`relative shrink-0 snap-start r-touch px-3.5 py-1.5 text-[13px] font-semibold transition-colors after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-[''] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] [touch-action:manipulation] ${
+                  className={`relative min-h-11 shrink-0 snap-start r-touch px-2.5 sm:min-h-0 sm:px-3.5 py-1.5 text-[13px] font-semibold transition-colors after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-[''] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] [touch-action:manipulation] ${
                     !day && when === tab.id
                       ? 'bg-[var(--ink)] text-[var(--accent-ink)]'
                       : 'text-[var(--ink-2)] hover:bg-[var(--surface)] hover:text-[var(--ink)]'
                   }`}
                 >
-                  {tab.label}
+                  {tab.id === '' ? <><span className="sm:hidden">All</span><span className="hidden sm:inline">All upcoming</span></> : tab.label}
                 </button>
               ))}
             </div>
@@ -1829,20 +1834,16 @@ export default function Home() {
         <div className="feed-opening">
           <header className="feed-intro">
             <h1 className="ty-h1">Bengaluru tech events</h1>
-            <p className="ty-lede mt-2 text-[var(--ink-2)]">
-              Discover meetups, workshops and conferences ranked by who you’ll meet.
+            <p className="ty-lede mt-2 hidden text-[var(--ink-2)] sm:block">
+              Meetups, workshops and conferences for the city’s tech community.
             </p>
-            <div className="ty-meta my-3 flex flex-wrap items-center gap-x-4 gap-y-1">
+            <div className="ty-meta mt-1 mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 sm:my-3">
               {eventScopeReady && !loading && !error && (
                 <span><strong className="tnum text-[var(--ink)]">{total.toLocaleString('en-IN')}</strong> upcoming</span>
               )}
               {eventScopeReady && !loading && !error && liveNow.length > 0 && (
                 <span className="font-semibold text-[var(--live)]">{liveNow.length} happening now</span>
               )}
-              <Link href="/digest" className="inline-flex min-h-11 items-center gap-1.5 font-semibold text-[var(--accent)] hover:underline">
-                <span aria-hidden="true" className="material-symbols-outlined text-[18px]">mail</span>
-                Event digest
-              </Link>
             </div>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
               <div
@@ -1877,14 +1878,14 @@ export default function Home() {
                 <p className="ty-meta min-w-0">
                   {status === 'unauthenticated' ? (
                     <>
-                      Showing the usual ranking —{' '}
+                      Showing the usual ranking.{' '}
                       <Link
                         href="/login?callbackUrl=%2Fonboarding"
                         className="font-semibold text-[var(--accent)] hover:underline"
                       >
-                        sign in
+                        Sign in
                       </Link>{' '}
-                      to rank it around your topics, areas and evenings.
+                      to personalise it.
                     </>
                   ) : activePreferences === null ? null : personalised ? (
                     <>
@@ -1918,63 +1919,9 @@ export default function Home() {
               )}
             </div>
 
-            {/* THE INVITATION, for a signed-in user who has never been asked.
-                Deliberately not an interstitial after first sign-in: that would block the feed, which
-                is the entire reason they are here. Dismissing it records the answer server-side (see
-                `dismissPrompt`) so it is asked once, not every visit. */}
-            {/* ── `min-w-0` MADE THIS 251px TALL ON A PHONE, AND THE FIX IS A FLOOR, NOT LESS COPY. ──
-                Measured in a static harness at 390×844: this banner was **251px** — taller than the
-                week-ahead strip and the following shelf combined — for a prompt with one sentence in
-                it. The cause is the flex arithmetic, not the words. `flex-wrap` with a `flex-1 min-w-0`
-                paragraph lets that paragraph shrink to nothing rather than push a sibling onto the next
-                row, so the 20px icon and the ~150px button pair both stayed on row one and the
-                paragraph got the ~140px left over — wrapping to four lines in a column half the width
-                of the card it sits in.
-
-                `min-w-[11rem]` gives it a floor, so the buttons wrap to their own row and the copy gets
-                the full width of row one. Same elements, same order, same wrap rules — 251px → 110px.
-
-                The tail of the sentence is desktop-only for the same reason as the hero paragraph: it
-                enumerates the three questions that the page it links to asks anyway. "Nothing gets
-                hidden either way" is the sentence worth keeping and it is kept, because it is the
-                answer to the objection a reader actually has. */}
-            {showFeedSetupPrompt && (
-              <div className="mt-[var(--s-4)] flex flex-wrap items-center gap-x-3 gap-y-2.5 border-l-2 border-l-[var(--accent)] bg-[var(--paper)] px-4 py-3 sm:gap-x-4 sm:gap-y-2">
-                <span aria-hidden="true" className="material-symbols-outlined shrink-0 text-[20px] text-[var(--accent)]">
-                  tune
-                </span>
-                <p className="ty-meta min-w-[11rem] flex-1">
-                  <span className="font-semibold text-[var(--ink)]">Make this feed yours.</span> Three
-                  questions
-                  <span className="hidden sm:inline">
-                    {' '}
-                    — what you’re into, which areas you can reach, and which evenings work
-                  </span>
-                  . Nothing gets hidden either way.
-                </p>
-                <div className="flex shrink-0 items-center gap-2">
-                  <Link
-                    href="/onboarding"
-                    /* `r-touch` and no hover recolour — see `EmptyState`'s button for why
-                       `hover:bg-black` had to go, and `SaveButton` for the radius rule: 4px means "you
-                       can touch this", and a capsule says nothing this does not. */
-                    className="pressable r-touch inline-flex h-9 items-center bg-[var(--ink)] px-4 text-[13px] font-semibold text-[var(--accent-ink)] hover:bg-[var(--ink)]"
-                  >
-                    Set it up
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={dismissPrompt}
-                    className="h-9 r-touch px-3 text-[13px] font-semibold text-[var(--ink-2)] hover:text-[var(--ink)]"
-                  >
-                    Not now
-                  </button>
-                </div>
-              </div>
-            )}
           </header>
 
-          {eventScopeReady && !loading && !error && spotlight.length > 0 && (
+          {showPicks && (
             <section className="feed-picks" aria-labelledby="feed-picks-heading">
               <h2 className="ty-meta mb-3 font-semibold text-[var(--ink)]" id="feed-picks-heading">
                 {pinnedEvents.length ? 'Picked by the editors' : feed === 'for-you' && personalised ? 'Top picks for you' : 'Top picks for networking'}
@@ -1982,6 +1929,7 @@ export default function Home() {
               <div className="feed-picks-grid">
                 {spotlight.map(event => <EventGridCard key={event._id} event={event} />)}
               </div>
+              {feedFollowUp}
             </section>
           )}
         </div>
@@ -2484,6 +2432,8 @@ export default function Home() {
                 ))}
               </div>
             )}
+
+            {!showPicks && !loading && !error && feedFollowUp}
 
             {/* Infinite-scroll sentinel */}
             {pagination?.hasMore && (

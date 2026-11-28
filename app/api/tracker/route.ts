@@ -95,6 +95,12 @@ export async function POST(request: NextRequest) {
   const userId = await getCurrentUserId();
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
+  // A delayed or resumed Save must never write into a different session's tracker.
+  const expectedOwner = request.headers.get('X-PulseBLR-Tracker-Owner');
+  if (expectedOwner !== null && expectedOwner !== userId) {
+    return NextResponse.json({ error: 'Account has changed' }, { status: 412 });
+  }
+
   // request.json() THROWS on a malformed body — the same 500-for-a-client-error one layer up.
   let body: unknown;
   try {

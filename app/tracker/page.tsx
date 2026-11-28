@@ -951,10 +951,10 @@ export default function TrackerPage() {
               {selected.eventId ? (
                 <div className="flex flex-wrap gap-2">
                   <Link
-                    href={`/events/${selected.eventId._id}`}
+                    href={`/events/${selected.eventId._id}#at-the-event`}
                     className="flex-1 min-w-[120px] text-center bg-[var(--ink)] text-[var(--accent-ink)] text-label-md font-semibold py-3 rounded-full hover:bg-[var(--ink)] transition-colors"
                   >
-                    View event
+                    At the event
                   </Link>
                   <button
                     type="button"

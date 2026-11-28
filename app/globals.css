@@ -913,11 +913,9 @@ html:has(.feed-main) { scroll-padding-top: calc(var(--feed-offset) + var(--s-12)
   }
 }
 
-/* A phone reader can see the title of a pick before its cover reaches the bottom nav. */
 @media (max-width: 39.999rem) {
-  .feed-picks-grid .event-card-body { display: contents; }
-  .feed-picks-grid .event-card-body > time { order: 0; }
-  .feed-picks-grid .event-card-body > h3 { order: 1; margin: .3rem 0 .65rem; }
-  .feed-picks-grid .event-card-cover { order: 2; }
-  .feed-picks-grid .event-card-body > div { order: 3; padding-block: .5rem; }
+  .feed-opening { gap: .75rem; padding-block: .875rem 1rem; }
+  .feed-intro h1 { font-size: clamp(1.75rem, 7.75vw, 2.25rem); line-height: 1.08; }
+  .feed-picks-grid { grid-auto-columns: min(90%, 23rem); padding-inline: 0; }
+  .feed-picks-grid > article:only-child { grid-column: auto; }
 }

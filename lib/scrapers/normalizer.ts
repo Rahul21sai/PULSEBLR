@@ -50,6 +50,8 @@ export interface NormalizedEvent {
   onlineLink?: string;
   imageUrl?: string;
   startDateTime: Date;
+  /** True when the source published a calendar date without a start time. */
+  dateOnlyStart?: boolean;
   endDateTime?: Date;
   timezone?: string;
   applyLink?: string;
@@ -223,7 +225,7 @@ function assemble(raw: RawEvent, tagged: TaggingResult): NormalizedEvent {
     price: pricing.price,
     priceMax: pricing.priceMax,
     currency: pricing.currency,
-    soldOut: raw.soldOut ?? false,
+    soldOut: raw.soldOut,
     venue: raw.venue?.trim(),
     address: raw.address?.trim(),
     area,
@@ -233,6 +235,7 @@ function assemble(raw: RawEvent, tagged: TaggingResult): NormalizedEvent {
     onlineLink: raw.onlineLink?.trim(),
     imageUrl: raw.imageUrl,
     startDateTime: raw.startDateTime,
+    dateOnlyStart: raw.dateOnlyStart,
     endDateTime: raw.endDateTime,
     timezone: raw.timezone,
     applyLink: raw.applyLink?.trim() || raw.sourceUrl,

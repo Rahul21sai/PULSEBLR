@@ -305,6 +305,7 @@ export interface FeedEvent {
    * pass it, and `tests/calendar-ics.test.ts` reads the two route files to check that they do.
    */
   source?: string | null;
+  dateOnlyStart?: boolean;
   startDateTime: Date | string;
   endDateTime?: Date | string | null;
   venue?: string | null;
@@ -413,7 +414,7 @@ interface EventTiming {
  * `tests/calendar-ics.test.ts` holds them to that. A date-only start gives an all-day pair. See "A
  * DATE-ONLY START IS AN ALL-DAY EVENT" in the header for the rule, the IST day and the clamp.
  */
-function eventTiming(event: Pick<FeedEvent, 'source' | 'startDateTime' | 'endDateTime'>): EventTiming {
+function eventTiming(event: Pick<FeedEvent, 'source' | 'startDateTime' | 'dateOnlyStart' | 'endDateTime'>): EventTiming {
   const start = asDate(event.startDateTime);
 
   if (startTimeKnown(event)) {

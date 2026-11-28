@@ -412,6 +412,7 @@ export interface DigestEventView {
   applyLink?: string | null;
   /** The adapter that produced it — decides whether the start TIME is real (lib/events/time-known.ts). */
   source?: string | null;
+  dateOnlyStart?: boolean;
 }
 
 export interface DigestEmail {
@@ -434,7 +435,7 @@ export function digestWhyLine(frequency: DigestFrequency): string {
 }
 
 /** Absolute dates stay accurate when the email is opened later. */
-function whenLabel(event: { startDateTime: Date | string; source?: string | null }): string {
+function whenLabel(event: DigestEventView): string {
   const start = event.startDateTime;
   return `${dayLabelIST(start)} · ${startTimeKnown(event) ? timeIST(start) + ' IST' : TIME_TBA}`;
 }

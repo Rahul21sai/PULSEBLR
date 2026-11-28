@@ -5,6 +5,8 @@ import EventRow from '../EventRow';
 import EventGridCard from '../EventGridCard';
 import SectionHeading from './SectionHeading';
 import { FeedEvent } from '@/lib/event-types';
+import { registrationStatus } from '@/lib/events/registration';
+import { TIME_TBA, startTimeKnown } from '@/lib/events/time-known';
 import { dayHeading, timeIST, locationLabel } from '@/lib/format';
 
 /**
@@ -48,6 +50,7 @@ function CompactShelfCard({
    */
   const matched = event.companies?.find(company => highlight.includes(company));
   const place = locationLabel(event);
+  const status = registrationStatus(event);
 
   return (
     <Link
@@ -83,9 +86,10 @@ function CompactShelfCard({
       <span className="mt-auto truncate text-[11.5px] text-[var(--ink-2)]">
         <span className="font-semibold text-[var(--ink-2)]">{dayHeading(event.startDateTime)}</span>
         {' · '}
-        {timeIST(event.startDateTime)}
+        {startTimeKnown(event) ? timeIST(event.startDateTime) : TIME_TBA}
         {place && ` · ${place}`}
       </span>
+      {status && <span className="ty-meta font-semibold">{status}</span>}
     </Link>
   );
 }

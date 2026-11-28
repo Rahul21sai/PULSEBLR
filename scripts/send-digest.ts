@@ -35,10 +35,8 @@
  * the schedule, and an operator running this by hand against the same Atlas database all converge on
  * at most one digest per person per period. The guard is a unique index, not a check in this file.
  *
- * IT EXITS 0 WHEN IT IS NOT CONFIGURED, as it always has, for the reason recorded here originally: a
- * hard failure turns the scheduled Action red and emails a failure every single morning, and a cron
- * that cries wolf daily gets muted — after which real breakage goes unnoticed. A genuine send failure
- * DOES exit 1, because that is a fault worth waking up to.
+ * Missing delivery configuration fails the scheduled Action. A local unconfigured run skips.
+ * A provider failure exits 1 even when other recipients were accepted.
  */
 
 import './load-env'; // MUST be first — populates process.env from .env.local
@@ -116,6 +114,9 @@ async function main() {
 
     if (report.notConfigured.length > 0) {
       console.error(`Digest skipped. Check configuration for ${report.notConfigured.join(', ')}.`);
+      if (report.notConfigured.includes('EMAIL_FROM')) {
+        console.error('Set EMAIL_FROM to an address on your Resend-verified domain for subscriber delivery.');
+      }
       process.exit(process.env.GITHUB_ACTIONS === 'true' ? 1 : 0);
     }
 

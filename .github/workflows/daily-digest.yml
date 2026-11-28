@@ -65,10 +65,6 @@ jobs:
           if [[ "$DRY_RUN" == "true" ]]; then
             args+=(--dry)
           else
-            if [[ -z "$EMAIL_FROM" ]]; then
-              echo "::error::Configure EMAIL_FROM with a verified sender for subscriber mail."
-              exit 1
-            fi
             case "$NEXTAUTH_SECRET" in
               http://*|https://*)
                 echo "::error::NEXTAUTH_SECRET must contain the app signing secret. Set the deployment URL in NEXTAUTH_URL."

@@ -76,7 +76,7 @@ function parseIcsDate(prop: IcsProperty): Date | undefined {
   const raw = prop.value.trim();
   if (!raw) return undefined;
 
-  // Date-only → treat as 19:00 local, same rationale as JSON-LD date-only values.
+  // Match the historical JSON-LD anchor so occurrence keys survive a re-scrape.
   if (/^\d{8}$/.test(raw)) {
     const [y, m, d] = [raw.slice(0, 4), raw.slice(4, 6), raw.slice(6, 8)];
     return new Date(`${y}-${m}-${d}T19:00:00+05:30`);
@@ -166,6 +166,15 @@ function veventToRawEvent(
   // It is not a real event; keeping it would pollute the feed with a 1970 entry.
   if (dtstart.getUTCFullYear() < 2000) return null;
 
+  const dateOnlyStart = /^\d{8}$/.test(props.DTSTART.value.trim());
+  let endDateTime = props.DTEND ? parseIcsDate(props.DTEND) : undefined;
+  if (dateOnlyStart && endDateTime && /^\d{8}$/.test(props.DTEND.value.trim())) {
+    // ICS DATE ends are exclusive. The event model's end is inclusive.
+    const date = props.DTEND.value.trim();
+    const exclusiveDay = date.slice(0, 4) + '-' + date.slice(4, 6) + '-' + date.slice(6);
+    endDateTime = new Date(Date.parse(exclusiveDay + 'T00:00:00+05:30') - 1);
+  }
+
   const status = props.STATUS?.value?.toUpperCase() || '';
   if (status === 'CANCELLED') return null;
 
@@ -190,7 +199,8 @@ function veventToRawEvent(
     address: isOnline ? undefined : location || undefined,
     onlineLink: isOnline ? url : undefined,
     startDateTime: dtstart,
-    endDateTime: props.DTEND ? parseIcsDate(props.DTEND) : undefined,
+    dateOnlyStart,
+    endDateTime,
     timezone: props.DTSTART?.params.TZID,
     rawFormat: isOnline ? 'online' : 'offline',
   };

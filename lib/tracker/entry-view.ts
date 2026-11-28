@@ -63,7 +63,7 @@ export const TRACKER_EVENT_FIELDS = [
 export const TRACKER_EVENT_GUARD_FIELDS = ['visibility', 'createdByUserId', 'deletedAt'] as const;
 
 /** Source is used to distinguish a published start time from a date-only listing. */
-export const TRACKER_EVENT_SELECT = [...TRACKER_EVENT_FIELDS, ...TRACKER_EVENT_GUARD_FIELDS, 'source'].join(' ');
+export const TRACKER_EVENT_SELECT = [...TRACKER_EVENT_FIELDS, ...TRACKER_EVENT_GUARD_FIELDS, 'source', 'dateOnlyStart'].join(' ');
 
 export type TrackerEventField = (typeof TRACKER_EVENT_FIELDS)[number];
 export type TrackerEventView = Partial<Record<TrackerEventField, unknown>> & { timeTba?: true };
@@ -112,7 +112,7 @@ export function toTrackerEvent(event: object | null | undefined, viewerId: strin
   }
   const start = doc.startDateTime;
   if ((start instanceof Date || typeof start === 'string') && typeof doc.source === 'string' &&
-      !startTimeKnown({ source: doc.source, startDateTime: start })) {
+      !startTimeKnown({ source: doc.source, startDateTime: start, dateOnlyStart: typeof doc.dateOnlyStart === 'boolean' ? doc.dateOnlyStart : undefined })) {
     view.timeTba = true;
   }
   return view;

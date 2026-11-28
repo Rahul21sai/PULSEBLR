@@ -174,8 +174,9 @@ export default function ScanScreen({ trustedOrigin }: { trustedOrigin: string })
     if (choices.loading || choices.error || !folders.length) return;
     const timer = setTimeout(() => {
       setFolderId(current => {
-        if (current === WITHOUT_EVENT) return current;
-        if (folders.some(item => item._id === current)) return current;
+        // A supplied folder may be archived, deleted or owned by another account.
+        // Keep that selection unresolved until the person chooses a new destination.
+        if (current) return current;
         const today = dayKeyIST(new Date());
         return (folders.find(item => item.eventDate && dayKeyIST(item.eventDate) === today) ?? folders[0])._id;
       });
@@ -334,6 +335,14 @@ export default function ScanScreen({ trustedOrigin }: { trustedOrigin: string })
     return () => clearTimeout(timer);
   }, [initialMode, mode, folder, withoutEvent, startTyping]);
 
+  function selectMode(next: CaptureMode) {
+    setMode(next);
+    if (next === 'type' && (folder || withoutEvent)) {
+      initialTypeOpenedRef.current = true;
+      startTyping();
+    }
+  }
+
   const chooseWithoutEvent = () => {
     setFolderId(WITHOUT_EVENT);
     setChoosingFolder(false);
@@ -457,7 +466,8 @@ export default function ScanScreen({ trustedOrigin }: { trustedOrigin: string })
        */
       if (thenScanNext) {
         if (capture.via === 'manual') startTyping();
-      } else {
+      } else if (result.outcome === 'saved') {
+        // Keep the owner-scoped retry status visible after a device-only save.
         router.push(returnTo ?? (withoutEvent ? '/people' : `/folders/${folderId}`));
       }
     },
@@ -536,7 +546,9 @@ export default function ScanScreen({ trustedOrigin }: { trustedOrigin: string })
             <div>
               <p className="text-[15px] font-semibold text-[var(--accent-ink)]">{choices.loading ? 'Loading your folders' : choices.error ? 'Your folders could not load' : 'Choose where to save'}</p>
               <p className="mt-1.5 text-[13px] leading-relaxed text-white/70">
-                {choices.error ?? 'Choose an event folder, or save people without an event.'}
+                {choices.error ?? (!choices.loading && folderId
+                  ? 'That event folder is unavailable. Choose where to save this person.'
+                  : 'Choose an event folder, or save people without an event.')}
               </p>
               <div className="mt-5 flex items-center justify-center gap-2">
                 <Button className="min-h-11" tone="secondary" onClick={() => setChoosingFolder(true)}>
@@ -547,7 +559,7 @@ export default function ScanScreen({ trustedOrigin }: { trustedOrigin: string })
             </div>
           </div>
         ) : mode === 'qr' ? (
-          <QrScanner onDetect={onDetect} paused={Boolean(capture)} />
+          <QrScanner onDetect={onDetect} paused={Boolean(capture)} onTypeDetails={() => selectMode('type')} />
         ) : mode === 'type' ? (
           /**
            * The typed panel. Its whole job is one big target.
@@ -601,7 +613,7 @@ export default function ScanScreen({ trustedOrigin }: { trustedOrigin: string })
               you the same editable form to correct first.
             </p>
             <div className="mt-6">
-              <Button tone="secondary" full onClick={() => { setMode('type'); startTyping(); }}>
+              <Button tone="secondary" full onClick={() => selectMode('type')}>
                 Type it instead
               </Button>
             </div>
@@ -686,14 +698,7 @@ export default function ScanScreen({ trustedOrigin }: { trustedOrigin: string })
               type="button"
               role="tab"
               aria-selected={active}
-              onClick={() => {
-                setMode(option.id);
-                // Entering typed mode opens the sheet straight away: the user tapped "Type it"
-                // because they have somebody in front of them, so making them tap "Add someone"
-                // as well is a tap that answers a question they already answered. Dismissing the
-                // sheet leaves the panel behind, so there is no reopen loop.
-                if (option.id === 'type' && (folder || withoutEvent)) startTyping();
-              }}
+              onClick={() => selectMode(option.id)}
               className={`flex h-11 flex-1 items-center justify-center gap-1.5 r-touch text-[12.5px] font-semibold [touch-action:manipulation] ${
                 active ? 'bg-[var(--surface)] text-[var(--ink)]' : 'bg-[var(--surface)]/15 text-white'
               }`}

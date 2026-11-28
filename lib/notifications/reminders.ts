@@ -135,6 +135,7 @@ type EventRow = {
   format?: string | null;
   applyLink?: string | null;
   source?: string | null;
+  dateOnlyStart?: boolean;
 };
 
 function isDuplicateKey(error: unknown): boolean {
@@ -260,7 +261,7 @@ export async function sendEventReminders(
     }
 
     const events = (await Event.find({ _id: { $in: eventIds } })
-      .select('title source startDateTime venue area city format applyLink')
+      .select('title source startDateTime dateOnlyStart venue area city format applyLink')
       .lean()) as unknown as EventRow[];
 
     const due = events
@@ -405,6 +406,7 @@ export async function sendEventReminders(
       format: event.format ?? null,
       applyLink: event.applyLink ?? null,
       source: event.source ?? null,
+      dateOnlyStart: event.dateOnlyStart,
     }));
 
     const unsubscribeUrl = buildUnsubscribeUrl(APP_URL, userId, secret);

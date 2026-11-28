@@ -76,7 +76,8 @@ export function istDayGap(a: Date, b: Date): number {
  * date-only, and treating it as such would let the next precise sighting overwrite the time
  * again. The midnight alone is not enough either: a real event can start at 05:30 IST.
  */
-export function isDateOnlyStart(source: string | undefined, start: Date): boolean {
+export function isDateOnlyStart(source: string | undefined, start: Date, dateOnlyStart?: boolean): boolean {
+  if (dateOnlyStart !== undefined) return dateOnlyStart;
   if (!source || !DATE_ONLY_SOURCES.has(source)) return false;
   return start.toISOString().endsWith('T00:00:00.000Z');
 }
@@ -114,6 +115,7 @@ function canonicalCity(city: string | undefined): string {
 export interface MatchSighting {
   title: string;
   startDateTime: Date;
+  dateOnlyStart?: boolean;
   source?: string;
   city?: string;
   venue?: string;
@@ -155,7 +157,8 @@ export function isNearTwin(a: MatchSighting, b: MatchSighting): boolean {
 
   const gap = istDayGap(a.startDateTime, b.startDateTime);
   const eitherDateOnly =
-    isDateOnlyStart(a.source, a.startDateTime) || isDateOnlyStart(b.source, b.startDateTime);
+    isDateOnlyStart(a.source, a.startDateTime, a.dateOnlyStart) ||
+    isDateOnlyStart(b.source, b.startDateTime, b.dateOnlyStart);
   const va = venueKey(a.venue);
   const vb = venueKey(b.venue);
   if (va && vb && va !== vb) return false;
@@ -164,7 +167,11 @@ export function isNearTwin(a: MatchSighting, b: MatchSighting): boolean {
   if (aid && bid && aid !== bid) return false;
   if (a.source && a.source === b.source && a.source !== 'devevents' &&
       a.sourceEventId && b.sourceEventId && a.sourceEventId !== b.sourceEventId) return false;
-  return gap <= (eitherDateOnly ? 1 : 0);
+  // Legacy developers.events dates can disagree with an organizer by one day.
+  // Other date-only inputs establish the local day, never a neighboring performance.
+  if (gap === 0) return true;
+  return gap === 1 && [a, b].some(row =>
+    row.source === 'devevents' && isDateOnlyStart(row.source, row.startDateTime, row.dateOnlyStart));
 }
 
 /**
@@ -179,7 +186,9 @@ export function pickNearTwin<T extends MatchSighting>(
   let bestRank = Infinity;
   for (const candidate of candidates) {
     if (!isNearTwin(incoming, candidate)) continue;
-    const rank = +incoming.startDateTime === +candidate.startDateTime ? 0 :
+    const bothTimed = !isDateOnlyStart(incoming.source, incoming.startDateTime, incoming.dateOnlyStart) &&
+      !isDateOnlyStart(candidate.source, candidate.startDateTime, candidate.dateOnlyStart);
+    const rank = bothTimed && +incoming.startDateTime === +candidate.startDateTime ? 0 :
       1 + istDayGap(incoming.startDateTime, candidate.startDateTime);
     if (rank < bestRank) {
       bestRank = rank;
@@ -204,11 +213,11 @@ export const NEAR_TWIN_QUERY_WINDOW_MS = 2 * DAY_MS;
  * this case, and the date-only side is the one its organiser's own page agrees with.
  */
 export function preciseTimingUpgrade(
-  existing: { source?: string; startDateTime: Date; endDateTime?: Date | null },
-  incoming: { source?: string; startDateTime: Date; endDateTime?: Date | null }
+  existing: { source?: string; startDateTime: Date; dateOnlyStart?: boolean; endDateTime?: Date | null },
+  incoming: { source?: string; startDateTime: Date; dateOnlyStart?: boolean; endDateTime?: Date | null }
 ): { startDateTime: Date; endDateTime?: Date } | null {
-  if (!isDateOnlyStart(existing.source, existing.startDateTime)) return null;
-  if (isDateOnlyStart(incoming.source, incoming.startDateTime)) return null;
+  if (!isDateOnlyStart(existing.source, existing.startDateTime, existing.dateOnlyStart)) return null;
+  if (isDateOnlyStart(incoming.source, incoming.startDateTime, incoming.dateOnlyStart)) return null;
   if (istDayGap(existing.startDateTime, incoming.startDateTime) !== 0) return null;
   return {
     startDateTime: incoming.startDateTime,

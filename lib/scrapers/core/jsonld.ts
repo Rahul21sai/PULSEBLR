@@ -166,7 +166,7 @@ function parseOffers(offers: unknown): {
 
   const prices: number[] = [];
   let currency: string | undefined;
-  let soldOut: boolean | undefined;
+  const availability: string[] = [];
 
   for (const offer of list) {
     if (!offer || typeof offer !== 'object') continue;
@@ -176,10 +176,14 @@ function parseOffers(offers: unknown): {
     if (low !== undefined) prices.push(low);
     if (high !== undefined) prices.push(high);
     currency = currency ?? scalar(o.priceCurrency);
-    const availability = scalar(o.availability) || '';
-    if (/SoldOut/i.test(availability)) soldOut = true;
+    availability.push(scalar(o.availability) ?? '');
   }
 
+  const soldOut = availability.length > 0 && availability.every(value => /(?:^|\/)SoldOut$/i.test(value))
+    ? true
+    : availability.some(value => /(?:^|\/)(?:InStock|LimitedAvailability|PreSale)$/i.test(value))
+      ? false
+      : undefined;
   if (prices.length === 0) return { currency, soldOut };
 
   const min = Math.min(...prices);
@@ -199,7 +203,7 @@ function offerUrl(offers: unknown): string | undefined {
   for (const offer of list) {
     if (offer && typeof offer === 'object') {
       const url = scalar((offer as Record<string, unknown>).url);
-      if (url) return url;
+      if (url && !/(?:^|\/)SoldOut$/i.test(scalar((offer as Record<string, unknown>).availability) ?? '')) return url;
     }
   }
   return undefined;
@@ -209,9 +213,7 @@ function offerUrl(offers: unknown): string | undefined {
 function parseDate(value: unknown): Date | undefined {
   const text = scalar(value);
   if (!text) return undefined;
-  // Date-only values ("2026-12-05") are common on AllEvents.in. Anchor them to
-  // 19:00 IST rather than UTC midnight, which would otherwise render as
-  // "5 Dec, 5:30 AM" in the feed and read as a data bug to the user.
+  // Keep the original storage anchor stable for occurrence keys. dateOnlyStart hides its clock.
   if (/^\d{4}-\d{2}-\d{2}$/.test(text)) {
     return new Date(`${text}T19:00:00+05:30`);
   }
@@ -282,6 +284,7 @@ export function eventNodeToRawEvent(
     lng: location.lng,
     onlineLink: isOnline || isHybrid ? location.onlineLink || url : undefined,
     startDateTime,
+    dateOnlyStart: /^\d{4}-\d{2}-\d{2}$/.test(scalar(node.startDate) ?? ''),
     endDateTime: parseDate(node.endDate),
     imageUrl: image,
     isFree: offers.isFree,

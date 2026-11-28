@@ -2,6 +2,7 @@
 
 import { SessionProvider } from 'next-auth/react';
 import OutboxOwner from './components/OutboxOwner';
+import TrackerSaveNotice from './components/TrackerSaveNotice';
 
 export default function Providers({ children }: { children: React.ReactNode }) {
   return (
@@ -14,6 +15,7 @@ export default function Providers({ children }: { children: React.ReactNode }) {
         screen is open. See the header of OutboxOwner.tsx.
       */}
       <OutboxOwner />
+      <TrackerSaveNotice />
       {children}
     </SessionProvider>
   );

@@ -57,7 +57,7 @@ import { invalidArgs, toolResult, type ToolOutcome } from './server';
 /** Same list projection the public tools use, plus the two fields `canViewEvent` re-decides on. */
 const SAVED_EVENT_FIELDS = [
   '_id title slug organizer category format isFree price priceMax currency',
-  'venue area city onlineLink startDateTime endDateTime applyLink attendeeCount',
+  'venue area city onlineLink startDateTime dateOnlyStart endDateTime applyLink attendeeCount',
   'companies connectionScore source sourceUrl',
   // Carried because `canViewEvent` reads all three and treats a field it was NOT GIVEN as the
   // permissive case — so an incomplete projection here does not throw and does not deny, it silently

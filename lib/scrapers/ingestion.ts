@@ -12,7 +12,8 @@ import {
 } from './core/event-match';
 // The ONE definition of who may see which event, shared with the feed rather than re-stated here.
 // `lib/events/query.ts` imports nothing, so this cannot create a cycle.
-import { visibilityClause } from '../events/query';
+import { availableRegistrationFilter } from '../events/registration';
+import { buildEventFilter } from '../events/query';
 import { Types } from 'mongoose';
 import { decodeEntities } from './core/text';
 import type { MatchSighting } from './core/event-match';
@@ -168,7 +169,16 @@ function mergeInto(existing: IEvent, incoming: NormalizedEvent): boolean {
   const timing = preciseTimingUpgrade(existing, incoming);
   if (timing) {
     existing.startDateTime = timing.startDateTime;
+    existing.dateOnlyStart = false;
     if (timing.endDateTime) existing.endDateTime = timing.endDateTime;
+    changed = true;
+  }
+
+  // A re-scrape can recover precision lost before this field existed. A verified
+  // exact time from another source takes precedence over a date-only re-sighting.
+  if (existing.dateOnlyStart === undefined && existing.source === incoming.source &&
+      +existing.startDateTime === +incoming.startDateTime && incoming.dateOnlyStart !== undefined) {
+    existing.dateOnlyStart = incoming.dateOnlyStart;
     changed = true;
   }
 
@@ -208,6 +218,12 @@ function mergeInto(existing: IEvent, incoming: NormalizedEvent): boolean {
     incoming.attendeeCount > (existing.attendeeCount ?? -1)
   ) {
     existing.attendeeCount = incoming.attendeeCount;
+    changed = true;
+  }
+
+  if (existing.source === incoming.source && incoming.registrationDeadline &&
+      +incoming.registrationDeadline !== +(existing.registrationDeadline ?? 0)) {
+    existing.registrationDeadline = incoming.registrationDeadline;
     changed = true;
   }
 
@@ -388,7 +404,7 @@ export async function ingestEvents(events: NormalizedEvent[]): Promise<Ingestion
             $lte: new Date(start + NEAR_TWIN_QUERY_WINDOW_MS),
           },
         })
-          .select('_id title startDateTime source city venue sourceUrl sourceEventId')
+          .select('_id title startDateTime dateOnlyStart source city venue sourceUrl sourceEventId')
           .lean<Array<MatchSighting & { _id: Types.ObjectId }>>();
         const twin = pickNearTwin(event, candidates);
         if (twin) {
@@ -406,13 +422,16 @@ export async function ingestEvents(events: NormalizedEvent[]): Promise<Ingestion
           // A date-only re-sighting must not undo a precise time a merge already adopted for the
           // same IST day — that would put "05:30" back on a card that had its real start.
           const keepsUpgradedTime =
-            isDateOnlyStart(event.source, event.startDateTime) &&
-            !isDateOnlyStart(existing.source, existing.startDateTime) &&
+            isDateOnlyStart(event.source, event.startDateTime, event.dateOnlyStart) &&
+            !isDateOnlyStart(existing.source, existing.startDateTime, existing.dateOnlyStart) &&
             istDayGap(existing.startDateTime, event.startDateTime) === 0;
           const timeMoved = +existing.startDateTime !== +event.startDateTime && !keepsUpgradedTime;
           if (existing.title !== event.title || timeMoved) {
             existing.title = event.title;
-            if (timeMoved) existing.startDateTime = event.startDateTime;
+            if (timeMoved) {
+              existing.startDateTime = event.startDateTime;
+              existing.dateOnlyStart = event.dateOnlyStart;
+            }
             existing.dedupHash = event.dedupHash;
             existing.clusterKey = event.clusterKey;
             existing.lastSeenAt = new Date();
@@ -480,7 +499,13 @@ export async function ingestEvents(events: NormalizedEvent[]): Promise<Ingestion
  */
 export async function getNewEventsSince(viewerId: string | null, since: Date): Promise<IEvent[]> {
   await connectDB();
-  return Event.find({ $and: [visibilityClause(viewerId), { createdAt: { $gte: since } }] })
+  return Event.find({
+    $and: [
+      buildEventFilter({ includeOngoing: true }, viewerId),
+      availableRegistrationFilter(new Date()),
+      { createdAt: { $gte: since } },
+    ],
+  })
     .sort({ createdAt: -1 })
     .lean() as unknown as Promise<IEvent[]>;
 }
@@ -499,7 +524,11 @@ export async function getEventsWithDeadlineSoon(
   const now = new Date();
   const future = new Date(now.getTime() + daysAhead * 24 * 3600 * 1000);
   return Event.find({
-    $and: [visibilityClause(viewerId), { registrationDeadline: { $gte: now, $lte: future } }],
+    $and: [
+      buildEventFilter({ includeOngoing: true }, viewerId),
+      availableRegistrationFilter(now),
+      { registrationDeadline: { $gte: now, $lte: future } },
+    ],
   })
     .sort({ registrationDeadline: 1 })
     .lean() as unknown as Promise<IEvent[]>;

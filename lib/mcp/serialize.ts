@@ -73,6 +73,7 @@ export interface StoredEvent {
   companies?: string[] | null;
   connectionScore?: number | null;
   source?: string | null;
+  dateOnlyStart?: boolean;
   sourceUrl?: string | null;
   seenInSources?: string[] | null;
   visibility?: string | null;

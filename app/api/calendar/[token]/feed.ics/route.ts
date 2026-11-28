@@ -140,7 +140,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       .populate({
         path: 'eventId',
         select:
-          'title description source startDateTime endDateTime venue address area city organizer ' +
+          'title description source startDateTime dateOnlyStart endDateTime venue address area city organizer ' +
           'onlineLink sourceUrl updatedAt visibility createdByUserId deletedAt',
       })
       .lean();
@@ -154,6 +154,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
             title?: string;
             description?: string;
             source?: string;
+            dateOnlyStart?: boolean;
             startDateTime?: Date;
             endDateTime?: Date;
             venue?: string;
@@ -187,6 +188,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         title: event.title,
         description: event.description ?? null,
         source: event.source ?? null,
+        dateOnlyStart: event.dateOnlyStart,
         startDateTime: start,
         endDateTime: event.endDateTime ?? null,
         venue: event.venue ?? null,

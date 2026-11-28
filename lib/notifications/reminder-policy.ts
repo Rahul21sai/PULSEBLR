@@ -393,6 +393,7 @@ export interface ReminderEventView {
   applyLink?: string | null;
   /** The adapter that produced it — decides whether the start TIME is real (lib/events/time-known.ts). */
   source?: string | null;
+  dateOnlyStart?: boolean;
 }
 
 export interface ReminderEmail {
@@ -408,7 +409,7 @@ export interface ReminderEmail {
  * about which day an event is on. The failure this avoids is an email saying "tomorrow" about
  * something the app lists as today.
  */
-function whenLabel(event: { startDateTime: Date | string; source?: string | null }, now: Date): string {
+function whenLabel(event: ReminderEventView, now: Date): string {
   // `now` is THREADED, not defaulted, and the parameter is required on purpose: this function
   // exists inside a formatter that already takes an explicit clock, and letting it fall back to
   // the ambient one is precisely the bug this signature closes. See the note in `lib/format.ts`.

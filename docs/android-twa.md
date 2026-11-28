@@ -169,12 +169,10 @@ in any resource, and the presence of every icon family.
   shim over the new Android CLI: `--licenses` is a no-op, metrics are sent unless `--no-metrics` is
   passed, and the shim rejects that flag. Its launcher also downloads the CLI itself from
   `dl.google.com/android/cli/latest/`. Locally, call the CLI directly with `--no-metrics` and set
-  `ANDROID_USER_HOME` to an isolated directory. CI does not use it: **Android TWA debug gate** pins
-  setup-android to cmdline-tools 16.0 (build 12266719, the classic sdkmanager, no metrics), then
-  fails the job if the resolved `sdkmanager` is anything else, including the shim. It accepts
-  licences with a bounded `printf` instead of `yes |`, which exits 141 under `pipefail`.
-  `android-release.yml` still has the old `yes | sdkmanager --licenses` step and implicit
-  cmdline-tools version; it needs the same change, owned separately.
+  `ANDROID_USER_HOME` to an isolated directory. Both Android build jobs pin command-line tools
+  build 12266719. Their shared setup script verifies the SDK root and classic revision 16.0,
+  accepts licenses with bounded input, and installs platform-tools, platform 36 and build-tools
+  36.0.0. A license or package installation error stops the build before generation.
 - **Gradle memory.** `android-gradle.mjs` runs `--no-daemon` with
   `-Dorg.gradle.jvmargs=-Xmx1024m -XX:MaxMetaspaceSize=512m -Dorg.gradle.workers.max=2`, which
   override the template's `-Xmx1536m`. Override per process with `PULSEBLR_GRADLE_JVMARGS` (it must

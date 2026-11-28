@@ -31,6 +31,8 @@ export interface FeedEvent {
   onlineLink?: string;
   imageUrl?: string;
   startDateTime: string;
+  /** True when the source published a calendar date without a start time. */
+  dateOnlyStart?: boolean;
   endDateTime?: string;
   timezone?: string;
   applyLink?: string;

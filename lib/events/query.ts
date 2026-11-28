@@ -567,7 +567,7 @@ export function buildSort(sort: SortKey, hasTextSearch: boolean): Record<string,
 export const FEED_FIELDS = [
   'title', 'source', 'sourceUrl', 'slug', 'organizer', 'hostAvatarUrl', 'category', 'tags',
   'format', 'hasFood', 'isFree', 'price', 'priceMax', 'currency', 'soldOut', 'venue', 'area',
-  'city', 'lat', 'lng', 'onlineLink', 'imageUrl', 'startDateTime', 'endDateTime', 'applyLink',
+  'city', 'lat', 'lng', 'onlineLink', 'imageUrl', 'startDateTime', 'dateOnlyStart', 'endDateTime', 'applyLink',
   'registrationDeadline', 'attendeeCount', 'capacity', 'isTechEvent', 'companies',
   'connectionScore', 'isTargetCompany', 'recruiterMentioned', 'seenInSources', 'spotlightAt',
   'createdAt',

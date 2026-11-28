@@ -3,12 +3,13 @@ import connectDB from '@/lib/mongodb';
 import User from '@/lib/models/User';
 import DigestLog from '@/lib/models/DigestLog';
 import Event from '@/lib/models/Event';
+import { getNewEventsSince, getEventsWithDeadlineSoon } from '@/lib/scrapers/ingestion';
 import { isMailRecipient, sendDigestEmail } from '@/lib/notifications/email';
-import { sendScheduledDigests } from '@/lib/notifications/digest';
+import { getPublicDigestWeek, sendScheduledDigests } from '@/lib/notifications/digest';
 
 vi.mock('@/lib/mongodb', () => ({ default: vi.fn() }));
 vi.mock('@/lib/models/User', () => ({ default: { find: vi.fn() } }));
-vi.mock('@/lib/models/Event', () => ({ default: { aggregate: vi.fn() } }));
+vi.mock('@/lib/models/Event', () => ({ default: { aggregate: vi.fn(), find: vi.fn(), countDocuments: vi.fn() } }));
 vi.mock('@/lib/models/DigestLog', () => ({
   default: { init: vi.fn(), findOne: vi.fn(), countDocuments: vi.fn(), create: vi.fn(),
     findOneAndUpdate: vi.fn(), updateOne: vi.fn() },
@@ -31,6 +32,7 @@ function selected<T>(value: T) {
 beforeEach(() => {
   vi.resetAllMocks();
   vi.stubEnv('RESEND_API_KEY', 'test-key');
+  vi.stubEnv('EMAIL_FROM', 'PulseBLR <events@pulseblr.example.com>');
   vi.stubEnv('NEXTAUTH_SECRET', 'test-secret');
   vi.stubEnv('NEXTAUTH_URL', 'https://pulseblr.example.com');
   vi.mocked(User.find).mockReturnValue(selected([user]));
@@ -50,8 +52,43 @@ describe('scheduled digest delivery', () => {
     expect(connectDB).not.toHaveBeenCalled();
   });
 
+  it.each([' ', 'onboarding@resend.dev', 'PulseBLR <Digest@RESEND.DEV> '])(
+    'rejects subscriber delivery from %j before reading accounts or claiming mail', async from => {
+      vi.stubEnv('EMAIL_FROM', from);
+      expect((await sendScheduledDigests({ now })).notConfigured).toEqual(['EMAIL_FROM']);
+      expect(connectDB).not.toHaveBeenCalled();
+      expect(DigestLog.create).not.toHaveBeenCalled();
+      expect(sendDigestEmail).not.toHaveBeenCalled();
+    }
+  );
+
+  it('allows the Resend test sender for a single explicitly selected account', async () => {
+    vi.stubEnv('EMAIL_FROM', 'PulseBLR <onboarding@resend.dev>');
+    vi.mocked(DigestLog.create).mockResolvedValue({ id: 'test-claim' } as never);
+    const report = await sendScheduledDigests({ now, onlyEmail: user.email });
+    expect(User.find).toHaveBeenCalledWith({ email: user.email });
+    expect(report.emailsSent).toBe(1);
+  });
+
+  it('counts a provider failure even when another recipient succeeds', async () => {
+    vi.mocked(User.find).mockReturnValue(selected([
+      user, { ...user, googleId: 'subject-b', email: 'second@example.com' },
+    ]));
+    vi.mocked(DigestLog.create)
+      .mockResolvedValueOnce({ id: 'first' } as never)
+      .mockResolvedValueOnce({ id: 'second' } as never);
+    vi.mocked(sendDigestEmail)
+      .mockResolvedValueOnce({ ok: true, id: 'receipt' })
+      .mockResolvedValueOnce({ ok: false, error: 'provider rejected' });
+    const report = await sendScheduledDigests({ now });
+    expect(report).toMatchObject({ emailsSent: 1, emailsFailed: 1 });
+    expect(DigestLog.updateOne).toHaveBeenCalledWith(
+      { _id: 'second', status: 'pending' }, { $set: { status: 'failed', error: 'provider rejected' } }
+    );
+  });
+
   it('makes a dry run without email credentials, claims or delivery', async () => {
-    for (const key of ['RESEND_API_KEY', 'NEXTAUTH_SECRET', 'NEXTAUTH_URL']) vi.stubEnv(key, '');
+    for (const key of ['RESEND_API_KEY', 'EMAIL_FROM', 'NEXTAUTH_SECRET', 'NEXTAUTH_URL']) vi.stubEnv(key, '');
     const report = await sendScheduledDigests({ now, dryRun: true });
     expect(report.perUser[0]?.outcome).toBe('dry-run');
     expect(DigestLog.create).not.toHaveBeenCalled();
@@ -77,8 +114,7 @@ describe('scheduled digest delivery', () => {
     expect(result.perUser[0]?.events).toBe(2);
     const match = vi.mocked(Event.aggregate).mock.calls[0]?.[0]?.[0];
     expect(match).toMatchObject({ $match: { $and: expect.arrayContaining([
-      { soldOut: { $ne: true } },
-      { $or: [{ registrationDeadline: null }, { registrationDeadline: { $gte: now } }] },
+      { soldOut: { $ne: true }, $or: [{ registrationDeadline: null }, { registrationDeadline: { $gte: now } }] },
     ]) } });
     vi.mocked(DigestLog.create).mockResolvedValue({ id: 'claim' } as never);
     await sendScheduledDigests({ now, maxEvents: 2 });
@@ -103,5 +139,56 @@ describe('scheduled digest delivery', () => {
     expect(sendDigestEmail).toHaveBeenCalledWith(expect.objectContaining({
       to: user.email, idempotencyKey: 'digest/claim',
     }));
+  });
+});
+
+describe('public digest availability', () => {
+  it('applies the open-registration condition to the events and every summary count', async () => {
+    const query = { select: () => query, sort: () => query, limit: () => query, lean: () => [] };
+    vi.mocked(Event.find).mockReturnValue(query as never);
+    vi.mocked(Event.countDocuments).mockResolvedValue(0);
+    await getPublicDigestWeek({ now });
+    const filter = {
+      $and: expect.arrayContaining([{
+        soldOut: { $ne: true }, $or: [{ registrationDeadline: null }, { registrationDeadline: { $gte: now } }],
+      }]),
+    };
+    expect(Event.find).toHaveBeenCalledWith(expect.objectContaining(filter));
+    expect(Event.countDocuments).toHaveBeenCalledTimes(3);
+    for (const [conditions] of vi.mocked(Event.countDocuments).mock.calls) {
+      expect(conditions).toMatchObject(filter);
+    }
+  });
+});
+
+describe('personal digest recommendations', () => {
+  it('checks owner visibility, soft deletion, registration and occurrence in both queries', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(now);
+      vi.mocked(Event.find).mockReturnValue({ sort: () => ({ lean: () => [] }) } as never);
+      const since = new Date(+now - 86400_000);
+      await getNewEventsSince(user.googleId, since);
+      await getEventsWithDeadlineSoon(user.googleId);
+      const baseScope = {
+        deletedAt: null,
+        $and: expect.arrayContaining([
+          { $or: [{ visibility: 'public' }, { visibility: { $exists: false } }, { createdByUserId: user.googleId }] },
+          { $or: [
+            { startDateTime: { $gte: now } },
+            { startDateTime: { $gte: new Date(+now - 3 * 86400_000) }, endDateTime: { $gte: now } },
+          ] },
+        ]),
+      };
+      expect(Event.find).toHaveBeenCalledTimes(2);
+      for (const [filter] of vi.mocked(Event.find).mock.calls) {
+        expect(filter).toMatchObject({ $and: expect.arrayContaining([
+          expect.objectContaining(baseScope),
+          { soldOut: { $ne: true }, $or: [{ registrationDeadline: null }, { registrationDeadline: { $gte: now } }] },
+        ]) });
+      }
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

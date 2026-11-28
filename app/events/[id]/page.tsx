@@ -11,6 +11,7 @@ import { canViewEvent } from '@/lib/events/visibility';
 import { DETAIL_SELECT } from '@/lib/events/query';
 import { toEventDetail, toFeedEvents, type EventDetail } from '@/lib/events/serialize';
 import { loadViewerStates } from '@/lib/events/viewer-state';
+import { registrationStatus, type RegistrationStatus } from '@/lib/events/registration';
 import { usableLink } from '@/lib/events/placeholder';
 import {
   buildEventJsonLd,
@@ -31,6 +32,8 @@ import { FeedEvent } from '@/lib/event-types';
 import { DesktopNav, MobileBottomNav } from '../../components/NavBar';
 import EventCover from '../../components/EventCover';
 import EventActions from './EventDetailClient';
+import AtTheEvent from './AtTheEvent';
+import { eventDirectionsUrl } from '@/lib/events/directions';
 import OwnerControls from './OwnerControls';
 import Description from './Description';
 import { loadSpeakerMatches } from './load-speaker-matches';
@@ -217,7 +220,7 @@ const loadEvent = cache(async (id: string): Promise<LoadedEvent | null> => {
    * at all, just a visit to any event.
    */
   const related = onePerSeries(await Event.find(relatedEventsFilter(doc, viewerId, new Date()))
-    .select('title source startDateTime venue area format imageUrl category isFree price organizer')
+    .select('title source startDateTime dateOnlyStart venue area format imageUrl category isFree price organizer')
     .sort(RELATED_SORT)
     .limit(RELATED_FETCH)
     .lean());
@@ -341,11 +344,13 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
   const speakerMatches = await loadSpeakerMatches(event.speakers, loaded.viewerId);
 
 
-  const live = isHappeningNow(event.startDateTime, event.endDateTime);
+  const knownTime = startTimeKnown(event);
+  const live = knownTime && isHappeningNow(event.startDateTime, event.endDateTime);
 
   /* DECIDED HERE, ON THE SERVER, and passed to `EventActions` as a boolean — see `hasEnded`'s own
      docblock for why the client must never ask the time itself. */
-  const isPast = hasEnded(event.startDateTime, event.endDateTime);
+  const isPast = hasEnded(event.startDateTime, event.endDateTime, !knownTime);
+  const status = registrationStatus(event);
 
   return (
     <Shell>
@@ -450,6 +455,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
                 the server. Drawing the controls is a courtesy; the owner-scoped query in
                 PATCH/DELETE /api/events/[id] is the boundary. */}
             {event.isOwner && <OwnerControls event={event} />}
+            {event.tracked && <AtTheEvent eventId={event._id} title={event.title} directions={eventDirectionsUrl(event)} />}
           </header>
 
           {/* ── Decide: the verdict, the facts, the action ───────────────────
@@ -474,7 +480,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
                 lead with the verdict, which asks the reader to judge "worth going" before they know
                 when or where it is. The argument follows the proposition. */}
             <div className="mt-[var(--s-6)] lg:mt-0 lg:sticky lg:top-[84px] flex flex-col gap-[var(--s-6)]">
-              <EventFacts event={event} isPast={isPast} />
+              <EventFacts event={event} isPast={isPast} status={status} />
               {typeof event.connectionScore === 'number' && <WorthGoing event={event} />}
             </div>
           </aside>
@@ -619,7 +625,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
 
           Measured baseline this replaces: Register at y=942 (sparse) and y=1026 (rich) at 390px, and
           y=1097 at 768px — the tablet was the worst width and nobody had measured it. */}
-      <EventActions event={event} variant="bar" isPast={isPast} />
+      <EventActions event={event} variant="bar" isPast={isPast} status={status} />
     </Shell>
   );
 }
@@ -754,10 +760,8 @@ function WorthGoing({ event }: { event: FeedEvent }) {
  * `registrationDeadline` **0** — so that last row is correct, guarded and currently dormant on the
  * whole tech corpus, which is worth knowing before debugging it as a bug.
  */
-function EventFacts({ event, isPast }: { event: EventDetail; isPast: boolean }) {
-  const mapsQuery = encodeURIComponent(
-    [event.venue, event.address, event.area, 'Bengaluru'].filter(Boolean).join(', ')
-  );
+function EventFacts({ event, isPast, status }: { event: EventDetail; isPast: boolean; status: RegistrationStatus }) {
+  const directions = eventDirectionsUrl(event);
   const audience = (event.audience || []).map(vocabLabel);
   const perks = (event.perks || []).map(vocabLabel);
 
@@ -775,11 +779,11 @@ function EventFacts({ event, isPast }: { event: EventDetail; isPast: boolean }) 
               <>
                 {timeIST(event.startDateTime)}
                 {event.endDateTime && ` – ${timeIST(event.endDateTime)}`}
+                {`, ${relativeTime(event.startDateTime)}`}
               </>
             ) : (
-              'Time to be announced'
+              TIME_TBA
             )}
-            {`, ${relativeTime(event.startDateTime)}`}
           </p>
         </Fact>
 
@@ -795,13 +799,13 @@ function EventFacts({ event, isPast }: { event: EventDetail; isPast: boolean }) 
             directly under a venue name that had already wrapped. `locationLabel` folds the area in,
             and venue-plus-area is the whole commute signal for a Bengaluru reader — "Church Street"
             or "Whitefield" answers it; a PIN code does not. Nothing is lost: the address is still in
-            the `mapsQuery` below, so Maps resolves the exact door. Coverage is 70 of 277 anyway.
+            the directions link, so Maps resolves the exact door.
           */}
-          {event.format !== 'online' && (
+          {!event.tracked && directions && (
             /* 44px, and it earns the space: "how far is the commute" is half the question this
                page exists to answer, and nothing sits beside this link to contest the band. */
             <a
-              href={`https://www.google.com/maps/search/?api=1&query=${mapsQuery}`}
+              href={directions}
               target="_blank"
               rel="noopener noreferrer"
               className="pressable inline-flex min-h-[44px] items-center text-[13px] font-semibold text-[color:var(--blue)] hover:text-[color:var(--blue-press)] transition-colors"
@@ -843,12 +847,12 @@ function EventFacts({ event, isPast }: { event: EventDetail; isPast: boolean }) 
 
         <Fact label="Ticket">
           <p className="text-[14.5px] font-semibold leading-[1.3] text-[var(--ink)]">
-            {event.soldOut ? 'Sold out' : priceLabel(event)}
+            {priceLabel(event)}
           </p>
         </Fact>
 
         {event.registrationDeadline && (
-          <Fact label="Closes">
+          <Fact label="Deadline">
             <p className="text-[14.5px] leading-[1.3] text-[var(--ink)]">
               {relativeTime(event.registrationDeadline)}
             </p>
@@ -860,7 +864,7 @@ function EventFacts({ event, isPast }: { event: EventDetail; isPast: boolean }) 
           two Registers on one page, which is two answers to "what do I do next". Measured: Register
           sits at y=669 at 1280, already above the fold, so the bar earns nothing there. */}
       <div className="hidden lg:block mt-[var(--s-6)] rule-t pt-[var(--s-4)]">
-        <EventActions event={event} isPast={isPast} />
+        <EventActions event={event} isPast={isPast} status={status} />
       </div>
     </section>
   );

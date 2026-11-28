@@ -6,11 +6,16 @@ document and `app/globals.css`'s four settled rules disagree, globals.css wins.*
 
 ## Events release candidate, 28 November 2026
 
-The Events opening pairs the city and networking ranking with up to two actual picks. On a phone,
-the same cards form a swipeable row. Keep the digest accessible from the opening and Add people
-and My card in the shared header. The week strip, filter rail and ranked schedule retain their
-existing data and the schedule and grid controls are available at phone widths. Once a shelf
-displays an event, both views exclude that event from the rest of the ranked feed.
+The Events opening pairs the city heading and ranking controls with up to two event picks.
+On phones, the picks form a swipeable row. Show the time in IST (or “Time TBA”), the full title,
+locality, price, any registration status and Save above each poster. Keep Today, This weekend
+and Filters within reach. On desktop, place the picks beside the introduction with each poster
+above its event details. Keep Add people immediately before My card in the shared header.
+
+Place the link to the event digest below the picks, or after the results when there are no picks.
+Signed-out visitors can read the digest there. Keep both schedule and grid views available on
+phones. The week strip, filter rail and schedule use the current results. An event featured on
+a shelf appears only once in either view.
 
 ## Earlier update — main-style Events, 31 October 2026
 

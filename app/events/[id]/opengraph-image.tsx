@@ -66,6 +66,7 @@ const BLUE = '#12513C';
 interface CardEvent {
   title: string;
   source?: string | null;
+  dateOnlyStart?: boolean;
   startDateTime: Date;
   venue?: string | null;
   area?: string | null;
@@ -80,7 +81,7 @@ async function loadCardEvent(id: string): Promise<CardEvent | null> {
 
   await connectDB();
   const doc = await Event.findById(id)
-    .select('title source startDateTime venue area city format organizer isFree visibility deletedAt')
+    .select('title source startDateTime dateOnlyStart venue area city format organizer isFree visibility deletedAt')
     .lean();
   if (!doc) return null;
 
@@ -95,6 +96,7 @@ async function loadCardEvent(id: string): Promise<CardEvent | null> {
   return {
     title: doc.title,
     source: doc.source ?? null,
+    dateOnlyStart: doc.dateOnlyStart,
     startDateTime: doc.startDateTime,
     venue: doc.venue ?? null,
     area: doc.area ?? null,

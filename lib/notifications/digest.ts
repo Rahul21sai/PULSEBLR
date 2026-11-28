@@ -13,6 +13,7 @@ import User from '../models/User';
 import DigestLog from '../models/DigestLog';
 import { getPendingFollowUps, type PendingFollowUp } from '../helpers/phase6';
 import { PEOPLE_FOLLOW_UPS_PATH } from '../people/workspace-context';
+import { availableRegistrationFilter } from '../events/registration';
 import { buildEventFilter, buildForYouPipeline, buildSort, FEED_SELECT } from '../events/query';
 import { readPreferences } from '../events/relevance';
 import { toFeedEvents } from '../events/serialize';
@@ -582,13 +583,7 @@ async function selectDigestEvents(
   type Candidate = Record<string, unknown> & MatchSighting;
   const docs = await Event.aggregate<Candidate>(
     buildForYouPipeline(
-      {
-        $and: [
-          filter,
-          { soldOut: { $ne: true } },
-          { $or: [{ registrationDeadline: null }, { registrationDeadline: { $gte: now } }] },
-        ],
-      },
+      { $and: [filter, availableRegistrationFilter(now)] },
       {
         preferences: readPreferences(user.preferences),
         targetCompanies: user.targetCompanies ?? [],
@@ -626,6 +621,7 @@ function toDigestEventView(doc: Record<string, unknown>): DigestEventView {
     isFree: (doc.isFree as boolean) ?? null,
     applyLink: (doc.applyLink as string) ?? null,
     source: (doc.source as string) ?? null,
+    dateOnlyStart: doc.dateOnlyStart as boolean | undefined,
   };
 }
 
@@ -668,6 +664,11 @@ export async function sendScheduledDigests(
   const appUrl = digestMailOrigin(process.env.NEXTAUTH_URL);
   const secret = process.env.NEXTAUTH_SECRET || '';
   if (!dryRun) {
+    const from = process.env.EMAIL_FROM?.trim();
+    // Resend's shared domain can only deliver to the account owner's test mailbox.
+    if (!options.onlyEmail && (!from || /@resend\.dev\s*>?$/i.test(from))) {
+      report.notConfigured.push('EMAIL_FROM');
+    }
     if (!process.env.RESEND_API_KEY) report.notConfigured.push('RESEND_API_KEY');
     if (!secret) report.notConfigured.push('NEXTAUTH_SECRET');
     if (!appUrl) report.notConfigured.push('NEXTAUTH_URL');
@@ -930,10 +931,8 @@ export async function getPublicDigestWeek(options?: {
 
   await connectDB();
 
-  const filter = buildEventFilter(
-    { techOnly: true, from: now, to, includeOngoing: false },
-    null
-  );
+  const publicEvents = buildEventFilter({ techOnly: true, from: now, to, includeOngoing: false }, null);
+  const filter = { $and: [publicEvents, availableRegistrationFilter(now)] };
 
   const [docs, total, inPerson, free] = await Promise.all([
     Event.find(filter)

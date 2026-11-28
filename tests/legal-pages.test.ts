@@ -30,6 +30,7 @@ const read = (path: string) => readFileSync(join(ROOT, path), 'utf8');
 const textOf = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&#x27;|&apos;/g, "'").replace(/\s+/g, ' ');
 
 vi.mock('next/navigation', () => ({
+  useRouter: () => ({ replace: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
 }));
 
@@ -187,6 +188,7 @@ const code = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"
 
 /** Every file that touches browser storage, and the key it uses. A new one must be added here AND to the page. */
 const STORAGE_SITES: Record<string, string> = {
+  'lib/tracker/save-intent.ts': 'pulseblr.tracker-save.v1',
   'app/components/InstallPrompt.tsx': 'pblr-install-dismissed',
   'lib/scan/outbox.ts': 'pulseblr-outbox',
   'app/layout.tsx': 'sw-cleaned',

@@ -84,6 +84,7 @@ export async function GET(
         // Decides whether the start is a real time or only a date, which is then an all-day
         // event. Absent reads as "real", so dropping this line fails silently. See `FeedEvent`.
         source: event.source,
+        dateOnlyStart: event.dateOnlyStart,
         startDateTime: event.startDateTime,
         endDateTime: event.endDateTime,
         venue: event.venue,

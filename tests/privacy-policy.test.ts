@@ -5,6 +5,7 @@ import LoginPage from '../app/login/page';
 import PrivacyPage from '../app/privacy/page';
 
 vi.mock('next/navigation', () => ({
+  useRouter: () => ({ replace: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
 }));
 

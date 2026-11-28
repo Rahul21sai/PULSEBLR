@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { load } from 'js-yaml';
 import { afterEach, describe, expect, it } from 'vitest';
 
 const root = path.resolve(import.meta.dirname, '..');
@@ -166,6 +167,28 @@ afterEach(() => {
 });
 
 describe('Android protected release workflow boundary', () => {
+  it.each([
+    ['android-twa.yml', 'debug-aab'],
+    ['android-release.yml', 'unsigned-aab'],
+  ])('%s uses the pinned SDK installer before checking the toolchain', (file, job) => {
+    const workflow = load(readWorkflowText(path.join(root, '.github', 'workflows', file))) as {
+      jobs: Record<string, { steps: Array<{ uses?: string; with?: Record<string, string>; run?: string }> }>;
+    };
+    const steps = workflow.jobs[job].steps;
+    const setup = steps.findIndex(step => step.uses?.startsWith('android-actions/setup-android@'));
+    expect(setup).toBeGreaterThanOrEqual(0);
+    expect(steps[setup].with).toEqual({
+      'cmdline-tools-version': '12266719',
+      'accept-android-sdk-licenses': 'true',
+      'log-accepted-android-sdk-licenses': 'false',
+      packages: '',
+    });
+    const install = steps.findIndex(step => step.run === 'bash scripts/android-install-sdk.sh');
+    const check = steps.findIndex(step => step.run === 'npm run android:toolchain');
+    expect(install).toBeGreaterThan(setup);
+    expect(check).toBeGreaterThan(install);
+  });
+
   it('accepts the canonical protected release workflow', () => {
     const result = runValidator(currentReleaseWorkflow());
     expect(result.status, `${result.stdout}${result.stderr}`).toBe(0);

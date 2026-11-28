@@ -33,6 +33,8 @@ export interface RawEvent {
 
   // ── when (always absolute instants; adapters resolve timezones themselves) ─
   startDateTime: Date;
+  /** True when the source published a calendar date without a start time. */
+  dateOnlyStart?: boolean;
   endDateTime?: Date;
   /** IANA zone the organizer published in, e.g. "Asia/Kolkata". */
   timezone?: string;

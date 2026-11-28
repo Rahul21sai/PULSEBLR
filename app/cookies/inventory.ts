@@ -17,7 +17,7 @@
 
 export interface StorageItem {
   name: string;
-  kind: 'Cookie' | 'Local storage' | 'IndexedDB' | 'Cache storage';
+  kind: 'Cookie' | 'Session storage' | 'Local storage' | 'IndexedDB' | 'Cache storage';
   set: string;
   purpose: string;
   lasts: string;
@@ -77,6 +77,13 @@ export const DEVICE_STORAGE: StorageItem[] = [
     purpose:
       'Holds each capture on your device first, so a person you scanned is not lost on a bad venue connection. Removed once it uploads, when you discard it, or when you delete your account from this device.',
     lasts: 'Until it uploads or you discard it',
+  },
+  {
+    name: 'pulseblr.tracker-save.v1',
+    kind: 'Session storage',
+    set: 'When you choose Save and need to sign in',
+    purpose: 'Remembers the event and page while you sign in. Once signed in, retries stay with the same account.',
+    lasts: 'Valid for 10 minutes. Cleared on completion, cancellation, or when the tab closes.',
   },
   {
     name: 'pblr-install-dismissed',

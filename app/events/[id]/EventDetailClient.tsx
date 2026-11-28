@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import SaveButton from '../../components/SaveButton';
-import { registrationUrl } from '@/lib/events/placeholder';
+import type { RegistrationStatus } from '@/lib/events/registration';
+import { registrationUrl, usableLink } from '@/lib/events/placeholder';
 import type { EventDetail } from '@/lib/events/serialize';
 
 /**
@@ -49,11 +50,13 @@ export default function EventActions({
   event,
   variant = 'rail',
   isPast = false,
+  status,
 }: {
   event: EventDetail;
   variant?: 'rail' | 'bar';
   /** Decided on the SERVER — see the note above the component. Never recomputed here. */
   isPast?: boolean;
+  status: RegistrationStatus;
 }) {
   const [copied, setCopied] = useState(false);
 
@@ -90,12 +93,18 @@ export default function EventActions({
    * failed — the same reason the ended state is a sentence.
    */
   const registerHref = registrationUrl(event);
-  const platform = event.source ? event.source.charAt(0).toUpperCase() + event.source.slice(1) : '';
-  const registerLabel = event.soldOut
-    ? event.source === 'manual' || !platform
-      ? "View organiser's page"
-      : `View on ${platform}`
-    : 'Register';
+  const sourceHref = usableLink(event.sourceUrl) ?? usableLink(event.applyLink);
+  const closedAction = status && (
+    <div className="flex flex-1 flex-wrap items-center justify-between gap-x-3">
+      <span className="ty-meta font-semibold">{status}</span>
+      {sourceHref && (
+        <a href={sourceHref} target="_blank" rel="noopener noreferrer"
+          className="pressable inline-flex min-h-11 items-center ty-meta font-semibold underline underline-offset-4">
+          View source
+        </a>
+      )}
+    </div>
+  );
   const noLinkLine = event.isOwner
     ? 'No registration link yet. Add one with Edit.'
     : 'No registration link has been added.';
@@ -131,14 +140,14 @@ export default function EventActions({
             <p className="flex-1 min-h-[48px] flex items-center ty-meta font-semibold text-[color:var(--live)]">
               This event has ended
             </p>
-          ) : registerHref ? (
+          ) : closedAction ? closedAction : registerHref ? (
             <a
               href={registerHref}
               target="_blank"
               rel="noopener noreferrer"
               className="pressable r-touch flex-1 min-h-[48px] flex items-center justify-center bg-[var(--accent)] text-[var(--accent-ink)] text-[15px] font-semibold"
             >
-              {registerLabel}
+              Register
             </a>
           ) : (
             <p className="flex-1 min-h-[48px] flex items-center ty-meta font-semibold">
@@ -155,7 +164,7 @@ export default function EventActions({
     <div className="flex flex-col gap-2 pt-1">
       {isPast ? (
         <p className="ty-meta font-semibold text-[color:var(--live)] py-3">This event has ended</p>
-      ) : !registerHref ? (
+      ) : closedAction ? closedAction : !registerHref ? (
         <p className="ty-meta py-3">{noLinkLine}</p>
       ) : (
         <a
@@ -166,7 +175,7 @@ export default function EventActions({
              every interactive surface in the app, and a hover-grow has no touch equivalent. */
           className="pressable r-touch w-full text-center bg-[var(--accent)] text-[var(--accent-ink)] text-[15px] font-semibold py-3"
         >
-          {registerLabel}
+          Register
         </a>
       )}
       <div className="flex gap-2">

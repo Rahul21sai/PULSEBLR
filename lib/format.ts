@@ -225,11 +225,12 @@ export function isHappeningNow(start: Date | string, end?: Date | string | null)
  * there merely mislabels a badge. Being wrong HERE offers a ticket to something that has finished, so
  * this takes no grace at all — the moment a start-only event has begun it stops being registrable.
  */
-export function hasEnded(start: Date | string, end?: Date | string | null): boolean {
+export function hasEnded(start: Date | string, end?: Date | string | null, dateOnly = false): boolean {
   const endsAt = end ?? start;
   if (!endsAt) return false;
   const ms = new Date(endsAt).getTime();
-  return Number.isFinite(ms) && ms < Date.now();
+  if (!Number.isFinite(ms)) return false;
+  return dateOnly ? dayKeyIST(endsAt) < todayKeyIST() : ms < Date.now();
 }
 
 /** "in 2h", "in 3 days", "started 40m ago" — relative to now, IST-agnostic. */

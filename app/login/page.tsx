@@ -2,9 +2,10 @@
 
 import Link from 'next/link';
 import { signIn, useSession } from 'next-auth/react';
-import { useSearchParams } from 'next/navigation';
-import { Suspense, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useState } from 'react';
 import { safeCallbackUrl } from '@/lib/auth-callback-url';
+import { discardSave, interruptedSaveLogin, saveReturnHref } from '@/lib/tracker/save-intent';
 
 /**
  * Sign-in.
@@ -53,11 +54,30 @@ function LoginBody() {
    */
   const callbackUrl = safeCallbackUrl(searchParams.get('callbackUrl'));
 
+  const saveNonce = searchParams.get('saveIntent');
+  const afterSignIn = saveNonce ? saveReturnHref(saveNonce, callbackUrl) : callbackUrl;
+
+  const router = useRouter();
+  const authError = searchParams.get('error');
+  useEffect(() => {
+    if (!authError || saveNonce || searchParams.has('callbackUrl')) return;
+    try {
+      const interrupted = interruptedSaveLogin();
+      if (interrupted) router.replace(interrupted + '&error=' + encodeURIComponent(authError));
+    } catch { /* Storage can be disabled. */ }
+  }, [authError, router, saveNonce, searchParams]);
+
+  function cancelPendingSave() {
+    try {
+      if (saveNonce) discardSave(saveNonce);
+    } catch { /* Storage can be disabled. */ }
+  }
+
   async function handleGoogleSignIn() {
     setLoading(true);
     setError(null);
     try {
-      await signIn('google', { callbackUrl });
+      await signIn('google', { callbackUrl: afterSignIn });
     } catch {
       // signIn normally navigates away, so reaching here means it never got started.
       setError('Could not reach Google. Check your connection and try again.');
@@ -89,6 +109,7 @@ function LoginBody() {
         <div className="mb-10 md:mb-0">
           <Link
             href="/"
+            onClick={cancelPendingSave}
             className="inline-flex items-center gap-2 text-[15px] font-bold tracking-[-0.02em] text-[var(--ink)]"
             style={{ fontFamily: 'var(--font-display)' }}
           >
@@ -145,7 +166,7 @@ function LoginBody() {
         {/* ── The action ─────────────────────────────────────────────────── */}
         <div className="rounded-[var(--r-flat)] border border-[var(--rule)] p-7 md:p-8">
           <h2 className="t-head text-[var(--ink)]">
-            {signedIn ? 'You’re already signed in' : 'Sign in'}
+            {signedIn ? 'You’re already signed in' : saveNonce ? 'Sign in to save this event' : 'Sign in'}
           </h2>
           <p className="mt-1 text-[13.5px] leading-relaxed text-[var(--ink-2)]">
             {signedIn ? (
@@ -166,7 +187,7 @@ function LoginBody() {
               the loop is visible to the user rather than spinning invisibly. */}
           {signedIn && (
             <Link
-              href={callbackUrl}
+              href={afterSignIn}
               className="pressable mt-6 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[var(--accent)] px-6 text-[14.5px] font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent)]"
             >
               Continue
@@ -220,9 +241,9 @@ function LoginBody() {
             </p>
           )}
 
-          {error && (
+          {(error || authError) && (
             <p className="mt-3 rounded-xl border-l-2 border-l-[var(--live)] bg-[var(--paper)] px-3.5 py-2.5 text-[12.5px] text-[var(--live)]" role="alert">
-              {error}
+              {error || "Sign-in did not finish. Try again or return to browsing."}
             </p>
           )}
 
@@ -234,7 +255,8 @@ function LoginBody() {
 
           {/* The honest escape hatch: the whole feed is public. */}
           <Link
-            href="/"
+            href={saveNonce ? callbackUrl : '/'}
+            onClick={cancelPendingSave}
             className="pressable mt-6 flex h-11 w-full items-center justify-center gap-1.5 rounded-full bg-[var(--surface)] text-[13.5px] font-semibold text-[var(--ink)] shadow-[inset_0_0_0_1px_var(--hairline-strong)] hover:bg-[var(--paper)]"
           >
             Browse events without an account
