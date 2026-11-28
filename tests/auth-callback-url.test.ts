@@ -12,7 +12,33 @@
  * on somebody else's page.
  */
 import { describe, it, expect } from 'vitest';
-import { safeCallbackUrl, DEFAULT_CALLBACK_URL } from '../lib/auth-callback-url';
+import { safeCallbackUrl, signInPathFor, DEFAULT_CALLBACK_URL } from '../lib/auth-callback-url';
+
+describe('sign-in destinations for capture and people', () => {
+  it('preserves typed capture and its nested feed filters through both callback guards', () => {
+    const feed = '/?q=React%20hooks&company=R%26D#workspace-events';
+    const scan = `/scan?${new URLSearchParams({ mode: 'type', returnTo: encodeURIComponent(feed) })}`;
+    const login = new URL(signInPathFor(scan), 'http://localhost');
+    const destination = safeCallbackUrl(login.searchParams.get('callbackUrl'));
+    const capture = new URL(destination, 'http://localhost');
+    expect(capture.pathname).toBe('/scan');
+    expect(capture.searchParams.get('mode')).toBe('type');
+    expect(safeCallbackUrl(capture.searchParams.get('returnTo'))).toBe(feed);
+  });
+
+  it('retains the selected event and people search after sign-in', () => {
+    const target = '/people?eventId=507f1f77bcf86cd799439011&q=Alex%20Smith';
+    const login = new URL(signInPathFor(target), 'http://localhost');
+    expect(safeCallbackUrl(login.searchParams.get('callbackUrl'))).toBe(target);
+  });
+
+  it('keeps external destinations and sign-in loops closed', () => {
+    for (const value of ['//evil.example', 'https://evil.example', '%2F%2Fevil.example', '/login?callbackUrl=%2Fscan']) {
+      const login = new URL(signInPathFor(value), 'http://localhost');
+      expect(safeCallbackUrl(login.searchParams.get('callbackUrl'))).toBe('/');
+    }
+  });
+});
 
 describe('safeCallbackUrl: paths that must be honoured', () => {
   it('keeps the protected paths the proxy actually redirects from', () => {

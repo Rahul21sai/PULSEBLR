@@ -247,4 +247,24 @@ describe('parsePersonQuery', () => {
     const params = parsePersonQuery(new URLSearchParams('includeMerged=true'));
     expect(params.includeMerged).toBeUndefined();
   });
+
+  it('parses event and folder ids without truncating or changing their identity', () => {
+    const params = parsePersonQuery(new URLSearchParams(
+      'eventId=68B5F0C1A2B3C4D5E6F70819&folderId=68b5f0c1a2b3c4d5e6f7081a'
+    ));
+    expect(params.eventId).toBe('68b5f0c1a2b3c4d5e6f70819');
+    expect(params.folderId).toBe('68b5f0c1a2b3c4d5e6f7081a');
+  });
+
+  it.each(['eventId', 'folderId'])('refuses a malformed %s rather than removing its constraint', key => {
+    for (const value of ['not-an-id', 'abcdefghijkl', '68b5f0c1a2b3c4d5e6f70819extra', '.*']) {
+      expect(() => parsePersonQuery(new URLSearchParams({ [key]: value }))).toThrow();
+    }
+  });
+
+  it('treats blank context ids as absent', () => {
+    const params = parsePersonQuery(new URLSearchParams('eventId=+++&folderId='));
+    expect(params.eventId).toBeUndefined();
+    expect(params.folderId).toBeUndefined();
+  });
 });

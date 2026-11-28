@@ -1,0 +1,19 @@
+{
+  "phase": "multiline-green",
+  "responseLost": false,
+  "postRequests": 0,
+  "createdResponses": 0,
+  "folderCount": 0,
+  "previewRestored": false,
+  "sameDraft": false,
+  "savedDraft": false,
+  "preexistingCollisionRefused": false,
+  "baseBioPersisted": true,
+  "textareas": false,
+  "vcfEscapedBio": false,
+  "horizontalOverflow": 0,
+  "consoleErrors": [],
+  "expectedNetworkFailures": [],
+  "failureStage": "fill-new-event",
+  "failureType": "TimeoutError"
+}

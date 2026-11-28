@@ -1,0 +1,8 @@
+{
+  "sourceCommit": "26b6f59",
+  "sourceFile": "scripts/diag-combined-browser.js",
+  "sourceSha256": "7d1acbce23b5cdec0b83fdc9ad9f9a1e44ed2078fe495ed805c8a0836eef1142",
+  "outputDirectory": "C:\\Users\\LOCAL_USER\\.codex\\worktrees\\hobnob-people\\pulseblr\\docs\\verification\\local-review-2026-10-31",
+  "configurationOverride": "OUTPUT directory only; QA behavior and assertions unchanged",
+  "runAt": "2026-10-31T05:05:12.742Z"
+}

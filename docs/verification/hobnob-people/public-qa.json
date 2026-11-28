@@ -1,0 +1,130 @@
+{
+  "results": [
+    "390px actual People: actions visible, folder/event controls query server successfully, Add person uses typed capture and returns to preserved filters, no horizontal overflow",
+    "1280px actual People: actions visible, folder/event controls query server successfully, Add person uses typed capture and returns to preserved filters, no horizontal overflow",
+    "Owner settings base editor, event presentation preview and /card show published label/bio with a stable QR; no owner API mutation occurred",
+    "Actual public SaveToFolder reaches eighth owned folder; rapid double click writes one disposable visitor Contact, confirmed by read-back; hidden phone absent, published snapshot and return-to-folder retained",
+    "Actual public-page component at desktop: simulated folder failure remains distinct from empty and recovers its complete list",
+    "Public-page zero-folder/create responses simulated: inline creation continues the pending card save without losing its fields (no folder or contact DB write in this scenario)",
+    "Resolved public card with a simulated failed POST is explicitly queued on this device and retains the next exchange action",
+    "Signed-out public card retains anonymous VCF download; unpublished phone is absent and signed-in folder-save controls are not rendered"
+  ],
+  "findings": [],
+  "actionSizes": [
+    {
+      "viewport": 390,
+      "label": "My card",
+      "height": 44
+    },
+    {
+      "viewport": 390,
+      "label": "Add person",
+      "height": 44
+    },
+    {
+      "viewport": 390,
+      "label": "Scan",
+      "height": 44
+    },
+    {
+      "viewport": 1280,
+      "label": "My card",
+      "height": 44
+    },
+    {
+      "viewport": 1280,
+      "label": "Add person",
+      "height": 44
+    },
+    {
+      "viewport": 1280,
+      "label": "Scan",
+      "height": 44
+    }
+  ],
+  "createdContacts": [
+    "6ae062a551d2b975453a4141"
+  ],
+  "limitations": [
+    "Synthetic image host intercepted with a local fixture image",
+    "Zero-folder and folder-error/queued states use browser API interception; one public exchange uses real disposable visitor persistence",
+    "Owner card and settings were read-only; no publish/disable/rotate requests"
+  ],
+  "finalPeopleLayout": [
+    {
+      "width": 390,
+      "rows": 2,
+      "actions": [
+        {
+          "label": "Select",
+          "y": 202,
+          "height": 44
+        },
+        {
+          "label": "Folders",
+          "y": 202,
+          "height": 44
+        },
+        {
+          "label": "My card",
+          "y": 202,
+          "height": 44
+        },
+        {
+          "label": "Add person",
+          "y": 254,
+          "height": 44
+        },
+        {
+          "label": "Scan",
+          "y": 254,
+          "height": 44
+        }
+      ],
+      "horizontalOverflow": false,
+      "returnLinksPreserveFolder": true,
+      "pageErrors": 0
+    },
+    {
+      "width": 1280,
+      "rows": 1,
+      "actions": [
+        {
+          "label": "Select",
+          "y": 152,
+          "height": 44
+        },
+        {
+          "label": "Folders",
+          "y": 152,
+          "height": 44
+        },
+        {
+          "label": "My card",
+          "y": 152,
+          "height": 44
+        },
+        {
+          "label": "Add person",
+          "y": 152,
+          "height": 44
+        },
+        {
+          "label": "Scan",
+          "y": 152,
+          "height": 44
+        }
+      ],
+      "horizontalOverflow": false,
+      "returnLinksPreserveFolder": true,
+      "pageErrors": 0
+    }
+  ],
+  "publicReconnectDrainsOutbox": {
+    "verified": true,
+    "queuedViaFailedPost": true,
+    "onlineEventIssuedSync": true,
+    "databaseWrites": 0,
+    "note": "Sync response deliberately503; proves listener/request without claiming a completed upload"
+  }
+}

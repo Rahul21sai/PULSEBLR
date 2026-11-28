@@ -1,0 +1,11 @@
+
+C:\Users\LOCAL_USER\.codex\worktrees\hobnob-people\pulseblr\app\components\people\PeopleWorkspace.tsx
+  295:83  warning  The ref value 'latestRequest.current' will likely have changed by the time this effect cleanup function runs. If this ref points to a node rendered by React, copy 'latestRequest.current' to a variable inside the effect, and use that variable in the cleanup function  react-hooks/exhaustive-deps
+
+C:\Users\LOCAL_USER\.codex\worktrees\hobnob-people\pulseblr\app\layout.tsx
+  112:9  warning  Custom fonts not added in `pages/_document.js` will only load for a single page. This is discouraged. See: https://nextjs.org/docs/messages/no-page-custom-font  @next/next/no-page-custom-font
+
+C:\Users\LOCAL_USER\.codex\worktrees\hobnob-people\pulseblr\scripts\diag-combined-browser.js
+  48:55  warning  Expected an assignment or function call and instead saw an expression  @typescript-eslint/no-unused-expressions
+
+✖ 3 problems (0 errors, 3 warnings)

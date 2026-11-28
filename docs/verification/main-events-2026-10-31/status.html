@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PulseBLR — main-style Events with header actions</title>
+<style>:root{color-scheme:light;--paper:#FAF9F5;--ink:#121417;--muted:#55595F;--accent:#12513C;--rule:#E4E2DC}*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.6 system-ui,sans-serif}main{max-width:1040px;margin:auto;padding:40px 24px}h1,h2{font-weight:600;letter-spacing:-.035em;line-height:1.15}h1{font-size:clamp(30px,5vw,48px);max-width:25ch}h2{font-size:26px;margin-top:36px}a{color:var(--accent);text-underline-offset:4px}p{max-width:78ch}.meta{color:var(--muted);font-size:14px}.actions{display:flex;gap:12px;flex-wrap:wrap}.actions a{display:inline-flex;min-height:46px;align-items:center;padding:8px 16px;border:1px solid var(--rule);text-decoration:none;font-weight:600}.actions a:first-child{background:var(--accent);color:white}table{width:100%;border-collapse:collapse}th,td{text-align:left;vertical-align:top;padding:12px 16px 12px 0;border-bottom:1px solid var(--rule)}th{font-size:13px;color:var(--muted)}img{display:block;max-width:100%;height:auto;border:1px solid var(--rule)}.phone{max-width:390px}code{overflow-wrap:anywhere}footer{border-top:1px solid var(--rule);margin-top:36px;padding-top:18px;color:var(--muted);font-size:14px}@media(max-width:600px){main{padding:24px 16px}td,th{font-size:14px}}</style>
+<main>
+<p class="meta">31 October 2026 · <code>codex/hobnob-people</code> · Main reference <code>a7182e1</code></p>
+<h1>Main’s Events layout, with Add people and My card</h1>
+<p>The Events page again uses main’s large ranking headline, live statistics, visible week-ahead strip, event shelves, desktop filters and normal row/grid presentation. Add people and My card remain in the shared header. People stays on its own private page.</p>
+<div class="actions"><a href="http://localhost:3208/">Open verified preview</a><a href="http://localhost:3207/__local-preview.html">Local test sign-in</a></div>
+<p class="meta">If you need the test account, sign in on 3207, then return to the verified preview on 3208. The compiled app has no development login provider; the existing local helper issues only the approved test session. No Google OAuth credentials were added.</p>
+<h2>Restored from main</h2>
+<ul><li>“Bengaluru tech events, ranked by who you’ll meet”, its introductory paragraph and API-backed live counts.</li><li>The visible week-ahead strip, Spotlight and event shelves. Top events are claimed by their visible sections using main’s existing precedence.</li><li>The desktop filter rail, mobile filter control, regular event rows and grid, plus infinite pagination and its manual fallback.</li></ul>
+<p>The feature branch retains its account/request fences, safe sign-in returns, shared mobile header and 44px controls. The mobile filter uses the existing accessible sheet. The hero’s People link opens the private People page, and capture copy describes supported card/LinkedIn QR capture. My card now honors an explicit return to the Events root.</p>
+<h2>Verification</h2>
+<table><thead><tr><th>Check</th><th>Result</th></tr></thead><tbody>
+<tr><td>Compiled browser</td><td><strong>10/10 passed</strong>, with zero console, page, parse, HTTP, unexpected network or image errors. <a href="built-preview/browser-qa.json">Report</a></td></tr>
+<tr><td>Main layout</td><td>Exact headline; seven visible week tiles; API-derived hero count; visible Spotlight and 248px desktop filter rail; no inline People panel or extra per-row People/Scan frame.</td></tr>
+<tr><td>Header and return paths</td><td>Add people opens typed capture; anonymous callbacks retain mode/event/search. People navigation and event-scoped recall work. My card closes to both filtered Events and an explicitly requested root.</td></tr>
+<tr><td>Pagination and grid</td><td>Actual page-two response added 30 rows; unique loaded events increased from 37 to 62. Row/grid switching passed.</td></tr>
+<tr><td>Responsive</td><td>1280, 768, 390, 375 and 320px; no horizontal overflow or header overlap. Phone checks used touch simulation.</td></tr>
+<tr><td>Data preservation</td><td>Same hash before/after for the retained card and saved records: four captures, three folders, three people, four interactions and two tracked events. Zero forbidden writes. Retained card was already initialized; no disposable card actor was needed.</td></tr>
+<tr><td>Code checks</td><td>78 focused tests across three suites passed. Scoped source/script lint, syntax and whitespace checks passed. Ordinary production build passed with TypeScript checking and 88/88 pages. <a href="production-build.txt">Build</a> · <a href="summary.json">Summary</a></td></tr>
+</tbody></table>
+<p class="meta">Screenshot counts remain real dataset values. The reference image’s 150 upcoming / 7 live / 66 this week are not hard-coded. The local review account’s unconfigured preferences explain its setup prompt; main uses that same conditional prompt. The screenshot account’s Admin role and avatar are not copied.</p>
+<h2>Rendered result</h2>
+<a href="built-preview/home-1280.png"><img src="built-preview/home-1280.png" alt="Main-style Events hero, live statistics and visible week-ahead with Add people and My card in the header"></a>
+<p><a href="built-preview/home-768.png">Tablet</a> · <a href="built-preview/home-320.png">320px phone</a></p>
+<a class="phone" href="built-preview/home-390.png"><img class="phone" src="built-preview/home-390.png" alt="Main-style Events layout on a touch-enabled phone with both header actions"></a>
+<footer>Feature branch only. Main remains unmerged; no push or deployment. Public events and labelled test people use the isolated preview database. Physical camera, Google OAuth and production service-worker behavior remain outside this check.</footer>
+</main></html>

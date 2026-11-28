@@ -1,0 +1,16 @@
+{
+  "scope": "Actual public component and disposable API persistence; folder-list GET alone intercepted as empty; no root/review user data touched",
+  "passed": true,
+  "assertions": [
+    "Just save them works with no folder choices",
+    "rapid double tap issues one Contact POST",
+    "withoutEvent positive flag sent with no fake folder ID",
+    "server derives owned implicit folder and exactly one Contact read-back",
+    "saved person has zero real events",
+    "publisher contact count unchanged",
+    "next exchange action returns to People",
+    "no document overflow or page errors"
+  ],
+  "createdContactId": "6ae0de3f0f217544f27e7e25",
+  "cleanup": "Existing dedicated no-event fixture cleanup removes this exact synthetic visitor identity and its rows"
+}

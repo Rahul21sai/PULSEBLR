@@ -1,0 +1,181 @@
+{
+  "startedAt": "2026-10-29T06:27:34.573Z",
+  "completedAt": "2026-10-29T06:27:58.645Z",
+  "baseURL": "http://localhost:3207",
+  "database": "pulseblr_hobnob_20261027",
+  "passed": 34,
+  "failed": 0,
+  "contexts": [
+    {
+      "eventId": "6ad5cf28dbec857d6821d2b3",
+      "title": "Agentic Mixer | State of Agentic AI"
+    },
+    {
+      "eventId": "6addb45ce5b176187cb4b860",
+      "title": "React Meetup #109"
+    }
+  ],
+  "checks": [
+    {
+      "name": "anonymous invalid GET is refused before validation",
+      "passed": true
+    },
+    {
+      "name": "anonymous malformed POST is refused before JSON parsing",
+      "passed": true
+    },
+    {
+      "name": "existing fresh canary passed before diagnostic sign-in and writes",
+      "passed": true
+    },
+    {
+      "name": "only the two dedicated actors are reset before running",
+      "passed": true
+    },
+    {
+      "name": "two dedicated diagnostic actors sign in as distinct non-production identities",
+      "passed": true
+    },
+    {
+      "name": "GET missing context returns folder:null",
+      "passed": true
+    },
+    {
+      "name": "GET missing context creates zero folders",
+      "passed": true
+    },
+    {
+      "name": "GET capture context is private and no-store",
+      "passed": true
+    },
+    {
+      "name": "POST requires an explicit boolean confirmation (missing)",
+      "passed": true
+    },
+    {
+      "name": "POST requires an explicit boolean confirmation (false)",
+      "passed": true
+    },
+    {
+      "name": "POST requires an explicit boolean confirmation (\"true\")",
+      "passed": true
+    },
+    {
+      "name": "rejected unconfirmed requests create zero folders",
+      "passed": true
+    },
+    {
+      "name": "GET ignores a same-name owned folder bound to another event",
+      "passed": true
+    },
+    {
+      "name": "GET collision lookup creates zero folders",
+      "passed": true
+    },
+    {
+      "name": "confirmed preparation succeeds",
+      "passed": true,
+      "detail": "status=201"
+    },
+    {
+      "name": "explicit preparation creates an owned folder bound to the chosen real event",
+      "passed": true
+    },
+    {
+      "name": "strict preparation uses a suffix beyond both name collisions",
+      "passed": true
+    },
+    {
+      "name": "prepared response is private and no-store",
+      "passed": true
+    },
+    {
+      "name": "GET existing context returns the prepared folder",
+      "passed": true
+    },
+    {
+      "name": "six parallel replays all reuse the same folder ID",
+      "passed": true
+    },
+    {
+      "name": "parallel replays retain exactly one owned folder for the chosen event",
+      "passed": true
+    },
+    {
+      "name": "same-name folder bound elsewhere is neither returned nor repointed",
+      "passed": true
+    },
+    {
+      "name": "unlinked manual collision remains unlinked and unchanged",
+      "passed": true
+    },
+    {
+      "name": "another actor cannot resolve the first actor's prepared folder",
+      "passed": true
+    },
+    {
+      "name": "six simultaneous first preparations settle on one new folder ID",
+      "passed": true
+    },
+    {
+      "name": "simultaneous first preparation persists exactly one event-bound folder",
+      "passed": true
+    },
+    {
+      "name": "strict preparation does not adopt an unlinked same-name manual folder",
+      "passed": true
+    },
+    {
+      "name": "GET an archived capture folder returns 409",
+      "passed": true
+    },
+    {
+      "name": "POST an archived capture folder returns 409",
+      "passed": true
+    },
+    {
+      "name": "archive refusal does not restore or replace the folder",
+      "passed": true
+    },
+    {
+      "name": "archived refusal responses remain private and no-store",
+      "passed": true
+    },
+    {
+      "name": "archiving one actor's folder leaves the other actor's folder usable",
+      "passed": true
+    },
+    {
+      "name": "cleanup removes every row belonging to the two exact diagnostic actors",
+      "passed": true
+    },
+    {
+      "name": "both imported event contexts retain their original stored fields",
+      "passed": true
+    }
+  ],
+  "cleanup": {
+    "exactActors": [
+      "workspace-capture-diag",
+      "workspace-capture-other"
+    ],
+    "remaining": {
+      "folders": 0,
+      "contacts": 0,
+      "people": 0,
+      "interactions": 0,
+      "tracker": 0,
+      "users": 0
+    },
+    "importedEventsDeleted": false,
+    "eventDocumentsBefore": 137,
+    "eventDocumentsAfter": 137
+  },
+  "boundaries": {
+    "sourceDatabaseOpened": false,
+    "localReviewAccountTouched": false,
+    "importedEventWrites": false,
+    "privateSourcePeopleReadOrCopied": false,
+    "cookiesSavedToDisk": false
+  }
+}

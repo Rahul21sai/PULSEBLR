@@ -1,0 +1,13 @@
+{
+  "passed": true,
+  "scope": "Actual disposable Hobnob fixture public page and visitor Contact POST; no publisher writes",
+  "assertions": [
+    "Explicit event URL renders published event bio and Instagram/named links",
+    "Show my code return preserves explicit event query",
+    "Just save them retains event introduction, Instagram and named links as encounter snapshot",
+    "Transport URL retained verbatim; unpublished phone absent",
+    "Recipient saves to own General context without increasing real event count"
+  ],
+  "createdContactId": "6ae0dfa60f217544f27e7e3f",
+  "cleanup": "Existing Hobnob fixture exact visitor-user cleanup"
+}

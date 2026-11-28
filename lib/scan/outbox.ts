@@ -32,6 +32,7 @@
  * ─────────────────────────────────────────────────────────────────────────────────────
  */
 import type { ContactInput } from '../contacts/types';
+import { editableCapturePatch } from '../contacts/source-profile';
 import { classifyStatus, refusalMessage, type FailureKind } from './failure';
 
 const DB_NAME = 'pulseblr-outbox';
@@ -262,6 +263,12 @@ function tx<T>(
 /* ────────────────────────────── queue + read ────────────────────────────── */
 
 export async function queueContact(record: ContactInput, blockedReason?: string): Promise<void> {
+  const capturedOwner = owner;
+  if (!capturedOwner) throw new Error('Wait for your account to finish signing in before saving.');
+  return queueOwnedContact(record, capturedOwner, blockedReason);
+}
+
+async function queueOwnedContact(record: ContactInput, capturedOwner: string, blockedReason?: string): Promise<void> {
   // A blank `clientId` would be stored under an unusable key AND echoed back by the server as
   // the literal '(missing)', which matches nothing on the way home — so the record's verdict is
   // silently discarded and it sits in the queue forever, counted as waiting and appearing in no
@@ -272,7 +279,7 @@ export async function queueContact(record: ContactInput, blockedReason?: string)
       ...record,
       clientId,
       queuedAt: Date.now(),
-      ...(owner ? { queuedFor: owner } : {}),
+      queuedFor: capturedOwner,
       // Queued already-blocked when the server has ALREADY refused this exact record. Waiting
       // for a drain to rediscover that would show the user a reassuring "will upload on their
       // own" for the seconds or minutes until the next one, which is the wrong first
@@ -309,9 +316,9 @@ export interface SaveResult {
  * 'lost' is the honest outcome for that, and it is the ONLY one that means the record is gone.
  * It exists so the UI can say "write this down" instead of freezing.
  */
-async function queueOrReport(record: ContactInput, blockedReason?: string): Promise<SaveResult> {
+async function queueOrReport(record: ContactInput, capturedOwner: string, blockedReason?: string): Promise<SaveResult> {
   try {
-    await queueContact(record, blockedReason);
+    await queueOwnedContact(record, capturedOwner, blockedReason);
   } catch {
     return {
       outcome: 'lost',
@@ -348,6 +355,8 @@ async function queueOrReport(record: ContactInput, blockedReason?: string): Prom
  *              flagged, so the folders page can say what is wrong and offer a way out.
  */
 export async function saveContact(record: ContactInput): Promise<SaveResult> {
+  const capturedOwner = owner;
+  if (!capturedOwner) return { outcome: 'lost', reason: 'Wait for your account to finish signing in, then save again. Your details are still in this form.' };
   let response: Response;
   try {
     response = await fetch('/api/contacts', {
@@ -362,7 +371,7 @@ export async function saveContact(record: ContactInput): Promise<SaveResult> {
     // `fetch` rejected or timed out, so there is no response and the server formed no opinion.
     // This is the ONLY case that is genuinely "the request never left", and the only one the
     // original code was actually right about.
-    return queueOrReport(record);
+    return queueOrReport(record, capturedOwner);
   }
 
   if (response.ok) {
@@ -387,15 +396,15 @@ export async function saveContact(record: ContactInput): Promise<SaveResult> {
     if (data && typeof data === 'object' && data.contact) {
       return { outcome: 'saved', contact: data.contact };
     }
-    return queueOrReport(record);
+    return queueOrReport(record, capturedOwner);
   }
 
   const body = (await response.json().catch(() => ({}))) as { error?: string; refusal?: string };
   const kind = classifyStatus(response.status);
 
   if (kind === 'auth') {
-    noteAuthExpired();
-    const queued = await queueOrReport(record);
+    if (owner === capturedOwner) noteAuthExpired();
+    const queued = await queueOrReport(record, capturedOwner);
     if (queued.outcome === 'lost') return queued;
     return {
       outcome: 'auth',
@@ -404,10 +413,10 @@ export async function saveContact(record: ContactInput): Promise<SaveResult> {
   }
 
   if (kind === 'permanent') {
-    return queueOrReport(record, refusalMessage(body.refusal, body.error));
+    return queueOrReport(record, capturedOwner, refusalMessage(body.refusal, body.error));
   }
 
-  return queueOrReport(record);
+  return queueOrReport(record, capturedOwner);
 }
 
 /**
@@ -430,6 +439,8 @@ export interface SaveFolderResult {
 export async function saveFolder(
   record: Omit<QueuedFolderRecord, 'queuedAt'>
 ): Promise<SaveFolderResult> {
+  const capturedOwner = owner;
+  if (!capturedOwner) return { outcome: 'lost', reason: 'Wait for your account to finish signing in, then save again. Your folder details are still in this form.' };
   const body = {
     name: record.name,
     eventDate: record.eventDate,
@@ -446,7 +457,7 @@ export async function saveFolder(
       signal: AbortSignal.timeout(SAVE_TIMEOUT_MS),
     });
   } catch {
-    return queueFolderOrReport(record);
+    return queueFolderOrReport(record, capturedOwner);
   }
 
   if (response.ok) {
@@ -456,7 +467,7 @@ export async function saveFolder(
     }
     // Same evidence rule as `saveContact`: a 200 that is not the API's JSON is a portal, not a
     // created folder.
-    return queueFolderOrReport(record);
+    return queueFolderOrReport(record, capturedOwner);
   }
 
   if (response.status === 409) {
@@ -467,23 +478,24 @@ export async function saveFolder(
   const kind = classifyStatus(response.status);
 
   if (kind === 'auth') {
-    noteAuthExpired();
-    const queued = await queueFolderOrReport(record);
+    if (owner === capturedOwner) noteAuthExpired();
+    const queued = await queueFolderOrReport(record, capturedOwner);
     if (queued.outcome === 'lost') return queued;
     return { outcome: 'auth', reason: 'Your session expired. Sign in again and this will upload.' };
   }
   if (kind === 'permanent') {
-    return queueFolderOrReport(record, refusalMessage(parsed.refusal, parsed.error));
+    return queueFolderOrReport(record, capturedOwner, refusalMessage(parsed.refusal, parsed.error));
   }
-  return queueFolderOrReport(record);
+  return queueFolderOrReport(record, capturedOwner);
 }
 
 async function queueFolderOrReport(
   record: Omit<QueuedFolderRecord, 'queuedAt'>,
+  capturedOwner: string,
   blockedReason?: string
 ): Promise<SaveFolderResult> {
   try {
-    await queueFolder(record, blockedReason);
+    await queueOwnedFolder(record, capturedOwner, blockedReason);
   } catch {
     return {
       outcome: 'lost',
@@ -498,13 +510,23 @@ export async function queueFolder(
   record: Omit<QueuedFolderRecord, 'queuedAt'>,
   blockedReason?: string
 ): Promise<void> {
+  const capturedOwner = owner;
+  if (!capturedOwner) throw new Error('Wait for your account to finish signing in before saving.');
+  return queueOwnedFolder(record, capturedOwner, blockedReason);
+}
+
+async function queueOwnedFolder(
+  record: Omit<QueuedFolderRecord, 'queuedAt'>,
+  capturedOwner: string,
+  blockedReason?: string
+): Promise<void> {
   const clientId = record.clientId?.trim() || newClientId();
   await tx<IDBValidKey>(FOLDERS, 'readwrite', s =>
     s.put({
       ...record,
       clientId,
       queuedAt: Date.now(),
-      ...(owner ? { queuedFor: owner } : {}),
+      queuedFor: capturedOwner,
       // `queueContact` grew this parameter and `queueFolder` did not, which meant a folder could
       // only ever be queued as "waiting" — so a refusal from `POST /api/folders` was filed under
       // "the network ate it" and the user learned nothing until a later drain rediscovered it.
@@ -636,8 +658,7 @@ export async function updateQueuedContact(
   // `clientId` is never patchable — it is the idempotency key, and changing it would let the same
   // capture upload twice. Rebuilt with the original id last rather than destructured away, so the
   // guarantee is visible in the assignment instead of relying on a discarded binding.
-  const fields = { ...patch };
-  delete fields.clientId;
+  const fields = editableCapturePatch(patch);
   const next: QueuedContactRecord = { ...record, ...fields, clientId: record.clientId };
   delete next.blocked;
   delete next.blockedReason;
@@ -662,6 +683,7 @@ export async function moveQueuedContact(clientId: string, folderId: string): Pro
   if (!record) return;
   const moved: QueuedContactRecord = { ...record, folderId };
   delete moved.folderClientId;
+  delete moved.withoutEvent;
   delete moved.blocked;
   delete moved.blockedReason;
   await tx<IDBValidKey>(CONTACTS, 'readwrite', s => s.put(moved));
@@ -978,6 +1000,8 @@ async function applyItemResults<T extends QueuedContactRecord | QueuedFolderReco
  * `discardFolder`, at the user's explicit request, can do that.
  */
 export async function drain(options: { force?: boolean } = {}): Promise<DrainResult> {
+  const drainOwner = owner;
+  if (!drainOwner) return skip('no-owner');
   const now = Date.now();
   if (drainStartedAt !== null && now - drainStartedAt < STALE_DRAIN_MS) return skip('busy');
 
@@ -998,6 +1022,7 @@ export async function drain(options: { force?: boolean } = {}): Promise<DrainRes
   drainStartedAt = now;
   try {
     const [allContacts, allFolders] = await Promise.all([pendingContacts(), pendingFolders()]);
+    if (owner !== drainOwner) return skip('no-owner');
     const contacts = allContacts.filter(ownedByCurrentUser);
     const folders = allFolders.filter(ownedByCurrentUser);
     const queued = [...contacts, ...folders];
@@ -1041,6 +1066,7 @@ export async function drain(options: { force?: boolean } = {}): Promise<DrainRes
 
     for (const chunk of chunks) {
       if (!chunk.folders.length && !chunk.contacts.length) continue;
+      if (owner !== drainOwner) return skip('no-owner');
 
       let response: Response;
       try {
@@ -1063,6 +1089,8 @@ export async function drain(options: { force?: boolean } = {}): Promise<DrainRes
           skipped: false,
         };
       }
+
+      if (owner !== drainOwner) return skip('no-owner');
 
       if (!response.ok) {
         /**

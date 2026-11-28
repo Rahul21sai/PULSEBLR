@@ -1,0 +1,63 @@
+{
+  "database": "pulseblr_hobnob_20261027",
+  "baseURL": "http://localhost:3207",
+  "checks": [
+    {
+      "label": "existing isolated database/API pairing proof succeeds",
+      "passed": true
+    },
+    {
+      "label": "barrier exercises a completed capture before the loser marker",
+      "passed": true
+    },
+    {
+      "label": "post-marker catch-up moves that late Contact and its one met row",
+      "passed": true
+    },
+    {
+      "label": "initial card capture also belongs to the live winner",
+      "passed": true
+    },
+    {
+      "label": "unmerge returns the late source capture to its source owner",
+      "passed": true
+    },
+    {
+      "label": "unmerge preserves the original plain LinkedIn winner capture",
+      "passed": true
+    },
+    {
+      "label": "the loser marker is committed before the paused stale attachment resumes",
+      "passed": true
+    },
+    {
+      "label": "post-write canonical settlement repairs the stale Contact and one met row",
+      "passed": true
+    },
+    {
+      "label": "destination counters are recomputed after settlement",
+      "passed": true
+    },
+    {
+      "label": "source replay repairs an existing nonempty tombstone pointer without a new Contact",
+      "passed": true
+    },
+    {
+      "label": "replay leaves exactly one Contact and one met interaction",
+      "passed": true
+    },
+    {
+      "label": "the unique source claim stays on its original merge tombstone",
+      "passed": true
+    },
+    {
+      "label": "the dedicated fixture has no Contact pointing to a tombstone",
+      "passed": true
+    },
+    {
+      "label": "only dedicated handoff fixture rows are cleaned",
+      "passed": true
+    }
+  ],
+  "scope": "Two deterministic service-level barriers in an isolated DB; temporary save wrappers exist in this diagnostic process only and are restored; no production hooks or reference browser changes"
+}

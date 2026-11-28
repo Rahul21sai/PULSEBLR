@@ -1,0 +1,603 @@
+{
+  "startedAt": "2026-10-31T08:22:49.460Z",
+  "baseURL": "http://localhost:3207",
+  "database": "pulseblr_hobnob_20261027",
+  "account": "local-review@pulseblr.test",
+  "guard": "Fresh existing isolated database/server canary passed before sign-in",
+  "cases": [
+    {
+      "name": "Anonymous Explore renders real events without the inline People panel or People requests",
+      "passed": true,
+      "durationMs": 4040
+    },
+    {
+      "name": "Anonymous Add people sign-in preserves typed mode and the filtered feed return path",
+      "passed": false,
+      "durationMs": 90405,
+      "error": "locator.waitFor: Timeout 90000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('heading', { name: 'Sign in to continue', exact: true }) to be visible\u001b[22m\n"
+    },
+    {
+      "name": "Anonymous event-scoped People sign-in preserves event and people search filters",
+      "passed": false,
+      "durationMs": 91441,
+      "error": "locator.waitFor: Timeout 90000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('heading', { name: 'Sign in to continue', exact: true }) to be visible\u001b[22m\n"
+    },
+    {
+      "name": "Signed-in Explore uses the full feed width and the header actions are ordered and reachable",
+      "passed": false,
+      "durationMs": 91607,
+      "error": "Timed out: Real event rows finish loading"
+    },
+    {
+      "name": "Header Add people opens typed capture, preserves feed return filters, and closes without saving",
+      "passed": false,
+      "durationMs": 90082,
+      "error": "locator.waitFor: Timeout 90000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('[data-workspace-event=\"6ad5cf28dbec857d6821d2b3\"]') to be visible\u001b[22m\n"
+    },
+    {
+      "name": "People navigation opens all retained people on the separate People page",
+      "passed": false,
+      "durationMs": 22381,
+      "error": "locator.count: Target page, context or browser has been closed"
+    },
+    {
+      "name": "Event People link preserves its real event scope and displays Preview Alex",
+      "passed": false,
+      "durationMs": 2,
+      "error": "page.goto: Target page, context or browser has been closed"
+    },
+    {
+      "name": "Event Scan action reuses an existing owned folder and returns to the feed",
+      "passed": false,
+      "durationMs": 3,
+      "error": "page.goto: Target page, context or browser has been closed"
+    },
+    {
+      "name": "Tablet and phone headers fit without overlap; People remains a separate route",
+      "passed": false,
+      "durationMs": 2,
+      "error": "page.goto: Target page, context or browser has been closed"
+    }
+  ],
+  "readiness": [
+    {
+      "label": "Explore #workspace-people",
+      "durationMs": 2561,
+      "eventRows": 32
+    },
+    {
+      "label": "Filtered Agentic",
+      "durationMs": 47,
+      "eventRows": 32
+    },
+    {
+      "label": "Explore ",
+      "durationMs": 90089,
+      "eventRows": 0
+    }
+  ],
+  "layouts": [
+    {
+      "label": "anonymous1280",
+      "viewport": 1280,
+      "maxTouchPoints": 0,
+      "scrollWidth": 1280,
+      "bodyScrollWidth": 1280,
+      "links": [
+        {
+          "text": "PulseBLR",
+          "x": 52,
+          "y": 13.5,
+          "width": 117.09375,
+          "height": 28,
+          "right": 169.09375,
+          "bottom": 41.5
+        },
+        {
+          "text": "Explore",
+          "x": 367.265625,
+          "y": 5.5,
+          "width": 47.828125,
+          "height": 44,
+          "right": 415.09375,
+          "bottom": 49.5
+        },
+        {
+          "text": "Calendar",
+          "x": 435.09375,
+          "y": 5.5,
+          "width": 56.8125,
+          "height": 44,
+          "right": 491.90625,
+          "bottom": 49.5
+        },
+        {
+          "text": "Tracker",
+          "x": 511.90625,
+          "y": 5.5,
+          "width": 45.53125,
+          "height": 44,
+          "right": 557.4375,
+          "bottom": 49.5
+        },
+        {
+          "text": "People",
+          "x": 577.4375,
+          "y": 5.5,
+          "width": 44.375,
+          "height": 44,
+          "right": 621.8125,
+          "bottom": 49.5
+        },
+        {
+          "text": "Add event",
+          "x": 641.8125,
+          "y": 5.5,
+          "width": 63.453125,
+          "height": 44,
+          "right": 705.265625,
+          "bottom": 49.5
+        },
+        {
+          "text": "Settings",
+          "x": 725.265625,
+          "y": 5.5,
+          "width": 52.515625,
+          "height": 44,
+          "right": 777.78125,
+          "bottom": 49.5
+        },
+        {
+          "text": "Add people",
+          "x": 975.9375,
+          "y": 5.5,
+          "width": 129.46875,
+          "height": 44,
+          "right": 1105.40625,
+          "bottom": 49.5
+        },
+        {
+          "text": "My card",
+          "x": 1113.40625,
+          "y": 5.5,
+          "width": 65.78125,
+          "height": 44,
+          "right": 1179.1875,
+          "bottom": 49.5
+        },
+        {
+          "text": "Sign in",
+          "x": 1187.1875,
+          "y": 5.5,
+          "width": 40.8125,
+          "height": 44,
+          "right": 1228,
+          "bottom": 49.5
+        }
+      ],
+      "eventSection": {
+        "x": 52,
+        "y": 234.3125,
+        "width": 1176,
+        "height": 7338.8125,
+        "right": 1228,
+        "bottom": 7573.125
+      },
+      "addBox": {
+        "x": 975.9375,
+        "y": 5.5,
+        "width": 129.46875,
+        "height": 44
+      },
+      "cardBox": {
+        "x": 1113.40625,
+        "y": 5.5,
+        "width": 65.78125,
+        "height": 44
+      },
+      "overlappingHeaderLinks": []
+    }
+  ],
+  "requests": [
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous Explore renders real events without the inline People panel or People requests",
+      "method": "GET",
+      "path": "/api/auth/session"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous Explore renders real events without the inline People panel or People requests",
+      "method": "GET",
+      "path": "/api/auth/session"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous Explore renders real events without the inline People panel or People requests",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous Explore renders real events without the inline People panel or People requests",
+      "method": "GET",
+      "path": "/api/events/facets?techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous Explore renders real events without the inline People panel or People requests",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=soonest&page=1&limit=20"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous Explore renders real events without the inline People panel or People requests",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=2&spotlight=true"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous Explore renders real events without the inline People panel or People requests",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=soonest&page=1&limit=6&source=manual"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous Explore renders real events without the inline People panel or People requests",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=6&followed=true"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous Explore renders real events without the inline People panel or People requests",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=100&from=2026-10-30T18%3A30%3A00.000Z&to=2026-11-06T18%3A30%3A00.000Z"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous Explore renders real events without the inline People panel or People requests",
+      "method": "GET",
+      "path": "/api/auth/session"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous Explore renders real events without the inline People panel or People requests",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous Explore renders real events without the inline People panel or People requests",
+      "method": "GET",
+      "path": "/api/events/facets?techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous Explore renders real events without the inline People panel or People requests",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=soonest&page=1&limit=20"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous Explore renders real events without the inline People panel or People requests",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=2&spotlight=true"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous Explore renders real events without the inline People panel or People requests",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=soonest&page=1&limit=6&source=manual"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous Explore renders real events without the inline People panel or People requests",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=6&followed=true"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous Explore renders real events without the inline People panel or People requests",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=100&from=2026-10-30T18%3A30%3A00.000Z&to=2026-11-06T18%3A30%3A00.000Z"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous Explore renders real events without the inline People panel or People requests",
+      "method": "GET",
+      "path": "/api/auth/session"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous Add people sign-in preserves typed mode and the filtered feed return path",
+      "method": "GET",
+      "path": "/api/events?q=Agentic&techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous Add people sign-in preserves typed mode and the filtered feed return path",
+      "method": "GET",
+      "path": "/api/events/facets?q=Agentic&techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous Add people sign-in preserves typed mode and the filtered feed return path",
+      "method": "GET",
+      "path": "/api/events?q=Agentic&techOnly=true&sort=soonest&page=1&limit=20"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous event-scoped People sign-in preserves event and people search filters",
+      "method": "GET",
+      "path": "/api/auth/session"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous event-scoped People sign-in preserves event and people search filters",
+      "method": "GET",
+      "path": "/api/auth/session"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous event-scoped People sign-in preserves event and people search filters",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous event-scoped People sign-in preserves event and people search filters",
+      "method": "GET",
+      "path": "/api/events/facets?techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous event-scoped People sign-in preserves event and people search filters",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=soonest&page=1&limit=20"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous event-scoped People sign-in preserves event and people search filters",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=2&spotlight=true"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous event-scoped People sign-in preserves event and people search filters",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=soonest&page=1&limit=6&source=manual"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous event-scoped People sign-in preserves event and people search filters",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=6&followed=true"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous event-scoped People sign-in preserves event and people search filters",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=100&from=2026-10-30T18%3A30%3A00.000Z&to=2026-11-06T18%3A30%3A00.000Z"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous event-scoped People sign-in preserves event and people search filters",
+      "method": "GET",
+      "path": "/api/events?q=Agentic&techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous event-scoped People sign-in preserves event and people search filters",
+      "method": "GET",
+      "path": "/api/events/facets?q=Agentic&techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous event-scoped People sign-in preserves event and people search filters",
+      "method": "GET",
+      "path": "/api/events?q=Agentic&techOnly=true&sort=soonest&page=1&limit=20"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous event-scoped People sign-in preserves event and people search filters",
+      "method": "GET",
+      "path": "/api/auth/session"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous event-scoped People sign-in preserves event and people search filters",
+      "method": "GET",
+      "path": "/api/events?q=Agentic&techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous event-scoped People sign-in preserves event and people search filters",
+      "method": "GET",
+      "path": "/api/events/facets?q=Agentic&techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous event-scoped People sign-in preserves event and people search filters",
+      "method": "GET",
+      "path": "/api/events?q=Agentic&techOnly=true&sort=soonest&page=1&limit=20"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous event-scoped People sign-in preserves event and people search filters",
+      "method": "GET",
+      "path": "/api/auth/session"
+    }
+  ],
+  "responses": [],
+  "consoleErrors": [],
+  "pageErrors": [
+    {
+      "actor": "retained-local-review",
+      "phase": "People navigation opens all retained people on the separate People page",
+      "text": "Invalid or unexpected token"
+    }
+  ],
+  "networkFailures": [],
+  "failedToParse": [
+    {
+      "actor": "retained-local-review",
+      "phase": "People navigation opens all retained people on the separate People page",
+      "url": "http://localhost:3207/_next/static/chunks/app/layout.js",
+      "line": 0,
+      "column": 0,
+      "engineHash": "aff80a07a2c16459693c97fbd69d2c92d51c9fbba08866e8057412cb718b7934",
+      "bytes": 262144,
+      "sha256": "aff80a07a2c16459693c97fbd69d2c92d51c9fbba08866e8057412cb718b7934"
+    }
+  ],
+  "screenshots": [
+    "anonymous-home-1280.png",
+    "failure-2.png",
+    "failure-3.png",
+    "failure-4.png",
+    "failure-5.png"
+  ],
+  "warmup": [
+    {
+      "actor": "anonymous",
+      "path": "/api/auth/session",
+      "status": 200,
+      "durationMs": 2423
+    },
+    {
+      "actor": "anonymous",
+      "path": "/api/auth/csrf",
+      "status": 200,
+      "durationMs": 26
+    },
+    {
+      "actor": "anonymous",
+      "path": "/login",
+      "status": 200,
+      "durationMs": 2141
+    },
+    {
+      "actor": "anonymous",
+      "path": "/",
+      "status": 200,
+      "durationMs": 224
+    },
+    {
+      "actor": "anonymous",
+      "path": "/scan?mode=type",
+      "status": 200,
+      "durationMs": 155
+    },
+    {
+      "actor": "anonymous",
+      "path": "/people",
+      "status": 200,
+      "durationMs": 200
+    },
+    {
+      "actor": "anonymous",
+      "path": "/api/events?techOnly=true&limit=1",
+      "status": 200,
+      "durationMs": 976
+    },
+    {
+      "actor": "anonymous",
+      "path": "/api/events/facets?techOnly=true",
+      "status": 200,
+      "durationMs": 1486
+    },
+    {
+      "actor": "retained-local-review",
+      "path": "/api/people?eventId=6ad5cf28dbec857d6821d2b3",
+      "status": 200,
+      "durationMs": 2080
+    },
+    {
+      "actor": "retained-local-review",
+      "path": "/api/people/facets?eventId=6ad5cf28dbec857d6821d2b3",
+      "status": 200,
+      "durationMs": 2596
+    },
+    {
+      "actor": "retained-local-review",
+      "path": "/api/people/merge",
+      "status": 200,
+      "durationMs": 2173
+    },
+    {
+      "actor": "retained-local-review",
+      "path": "/api/people?limit=100",
+      "status": 200,
+      "durationMs": 518
+    },
+    {
+      "actor": "retained-local-review",
+      "path": "/api/folders",
+      "status": 200,
+      "durationMs": 1132
+    },
+    {
+      "actor": "retained-local-review",
+      "path": "/api/contacts/tags",
+      "status": 200,
+      "durationMs": 2265
+    },
+    {
+      "actor": "retained-local-review",
+      "path": "/api/me/preferences",
+      "status": 200,
+      "durationMs": 986
+    },
+    {
+      "actor": "retained-local-review",
+      "path": "/api/folders/for-event?eventId=6ad5cf28dbec857d6821d2b3",
+      "status": 200,
+      "durationMs": 2394
+    }
+  ],
+  "forbiddenMutations": [],
+  "exclusions": [
+    "No physical camera or QR decoding; media permission is not granted",
+    "No Google OAuth",
+    "No production performance or service-worker verification"
+  ],
+  "passed": false,
+  "before": {
+    "sha256": "27f15922e6b917bc2e03ee790613ad629c174bb6d84832b73f1e402e035d9202",
+    "counts": {
+      "contacts": 4,
+      "folders": 3,
+      "people": 3,
+      "interactions": 4,
+      "trackerentries": 2
+    }
+  },
+  "previousEvidence": "history/2026-10-31T08-22-51-916Z",
+  "eventContext": {
+    "id": "6ad5cf28dbec857d6821d2b3",
+    "query": "Agentic",
+    "expectedPeople": 2
+  },
+  "existingFolderId": "6ae2ebbfd36f0ba46548169b",
+  "fatal": "locator.evaluateAll: Target page, context or browser has been closed",
+  "after": {
+    "sha256": "27f15922e6b917bc2e03ee790613ad629c174bb6d84832b73f1e402e035d9202",
+    "counts": {
+      "contacts": 4,
+      "folders": 3,
+      "people": 3,
+      "interactions": 4,
+      "trackerentries": 2
+    }
+  },
+  "userRecordsAndCardUnchanged": true,
+  "finishedAt": "2026-10-31T08:29:46.344Z",
+  "health": {
+    "consoleErrors": 0,
+    "pageErrors": 1,
+    "failedParses": 1,
+    "badResponses": 0,
+    "unexpectedNetworkFailures": 0,
+    "imageFailures": 0
+  }
+}

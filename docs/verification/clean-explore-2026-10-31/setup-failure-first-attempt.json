@@ -1,0 +1,8 @@
+{
+  "observedAt": "2026-10-31T08:15:35.767Z",
+  "stage": "After successful isolated canary and cleanup, before launching any browser",
+  "error": "Direct read-only MongoDB monitor connection closed",
+  "browserLaunched": false,
+  "casesRun": 0,
+  "savedRecordMutations": false
+}

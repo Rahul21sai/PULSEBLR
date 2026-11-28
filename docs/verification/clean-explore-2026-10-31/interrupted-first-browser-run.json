@@ -1,0 +1,10 @@
+{
+  "at": "2026-10-31T08:20:13.630Z",
+  "reason": "Parent requested pause for required query-preserving sign-in fix; runner also had wrong ARIA search-role selector and lacked an async People URL wait",
+  "knownFunctionalPassed": [
+    "Anonymous real feed/no People sidebar or requests",
+    "Signed-in full-width feed/header order and geometry"
+  ],
+  "operatorAction": "Stopped only the owned Playwright Chromium child of QA node70820 so pending waits could exit and the retained-record snapshot could finish",
+  "notAProductPass": true
+}

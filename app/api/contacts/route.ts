@@ -6,19 +6,21 @@ import {
   attachFolderNames,
   contactKeyEventCounts,
   contactToDTO,
-  findOwnedFolder,
+  resolveOwnedCaptureFolder,
   isValidId,
   upsertContact,
 } from '@/lib/contacts/service';
 import {
   buildContactFilter,
   buildContactSort,
-  repeatKeys,
   parseContactQuery,
   type ContactSort,
 } from '@/lib/contacts/query';
 import { ITEM_REFUSALS } from '@/lib/scan/failure';
 import type { ContactDTO, ContactInput } from '@/lib/contacts/types';
+import { validateCaptureContext } from '@/lib/contacts/capture-context';
+import { validateSourceProfileInput } from '@/lib/contacts/source-profile';
+import { contactEventCount, repeatContactFilter } from '@/lib/contacts/event-counts';
 
 /**
  * GET  /api/contacts?folderId=… — list, optionally scoped to one folder.
@@ -75,7 +77,7 @@ export async function GET(request: NextRequest) {
     let repeatCounts: Map<string, number> | null = null;
     if (params.repeatOnly) {
       repeatCounts = await contactKeyEventCounts(gate.userId);
-      filter.contactKey = { $in: repeatKeys(repeatCounts) };
+      filter.$and = [...(Array.isArray(filter.$and) ? filter.$and : []), repeatContactFilter(repeatCounts)];
     }
 
     const limit = Math.min(
@@ -102,8 +104,9 @@ export async function GET(request: NextRequest) {
           : Promise.resolve(new Map<string, number>()),
     ]);
 
-    let contacts: ContactDTO[] = rows.map(contactToDTO).map(c => {
-      const metCount = counts.get(c.contactKey);
+    let contacts: ContactDTO[] = rows.map((row) => {
+      const c = contactToDTO(row);
+      const metCount = contactEventCount(counts, row);
       // Spread conditionally rather than assigning `undefined`: `metCount` is optional on the DTO,
       // and writing the key with an undefined value makes the object a different (wider) type and
       // puts a null in the JSON for every row when the count was not requested.
@@ -135,8 +138,11 @@ export async function POST(request: NextRequest) {
   let body: Record<string, unknown> = {};
 
   try {
-    await connectDB();
-    body = await request.json().catch(() => ({}));
+    const parsed: unknown = await request.json().catch(() => null);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return NextResponse.json({ error: 'Provide a contact object.', refusal: 'shape-rejected' }, { status: 400 });
+    }
+    body = parsed as Record<string, unknown>;
 
     const clientId = typeof body.clientId === 'string' ? body.clientId.trim() : '';
     if (!clientId) {
@@ -153,13 +159,21 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const folderId = typeof body.folderId === 'string' ? body.folderId : '';
-    const folder = await findOwnedFolder(gate.userId, folderId);
+    const source = validateSourceProfileInput(body.sourceProfileId);
+    if (!source.ok) {
+      return NextResponse.json({ error: source.error, field: source.field, refusal: 'shape-rejected' }, { status: 400 });
+    }
+    const context = validateCaptureContext(body);
+    if (!context.ok) {
+      return NextResponse.json({ error: context.error, field: context.field, refusal: 'shape-rejected' }, { status: 400 });
+    }
+    await connectDB();
+    const folder = await resolveOwnedCaptureFolder(gate.userId, context.value);
     if (!folder) {
       return NextResponse.json(
         {
-          error: ITEM_REFUSALS[folderId ? 'folder-not-found' : 'no-folder'],
-          refusal: folderId ? 'folder-not-found' : 'no-folder',
+          error: ITEM_REFUSALS['folder-not-found'],
+          refusal: 'folder-not-found',
         },
         { status: 404 }
       );
@@ -184,7 +198,7 @@ export async function POST(request: NextRequest) {
       // job; read the winner back and answer as if this request had been the replay.
       const existing = await Contact.findOne({
         userId: gate.userId,
-        clientId: String(body.clientId ?? ''),
+        clientId: String(body.clientId ?? '').trim(),
       }).lean();
       if (existing) {
         return NextResponse.json({ contact: contactToDTO(existing), created: false });

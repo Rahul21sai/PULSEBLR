@@ -119,7 +119,8 @@
      replace this with a literal: the inset is 0 in a headless browser and ~34px on a notched phone,
      so a measured constant is correct exactly where nobody is looking and wrong on the device. */
   --bottomnav-h: calc(50px + 6px + max(6px, env(safe-area-inset-bottom)));
-  --commandbar-h: 98px;
+  /* The mobile filter control paints a full 44px target. */
+  --commandbar-h: 102px;
   --feed-offset: calc(var(--topbar-h) + var(--commandbar-h));
 }
 
@@ -145,6 +146,7 @@
 
 /* ─── Base ────────────────────────────────────────────────────────────────── */
 html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+
 body {
   background: var(--paper);
   color: var(--ink);

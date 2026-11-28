@@ -1,0 +1,877 @@
+{
+  "startedAt": "2026-10-31T08:15:57.218Z",
+  "baseURL": "http://localhost:3207",
+  "database": "pulseblr_hobnob_20261027",
+  "account": "local-review@pulseblr.test",
+  "guard": "Fresh existing isolated database/server canary passed before sign-in",
+  "cases": [
+    {
+      "name": "Anonymous Explore renders real events without the inline People panel or People requests",
+      "passed": true,
+      "durationMs": 6915
+    },
+    {
+      "name": "Signed-in Explore uses the full feed width and the header actions are ordered and reachable",
+      "passed": true,
+      "durationMs": 8603
+    },
+    {
+      "name": "Header Add people opens typed capture, preserves feed return filters, and closes without saving",
+      "passed": false,
+      "durationMs": 90009,
+      "error": "locator.fill: Timeout 90000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('textbox', { name: 'Search events by name, host or venue', exact: true })\u001b[22m\n"
+    },
+    {
+      "name": "People navigation opens all retained people on the separate People page",
+      "passed": false,
+      "durationMs": 84,
+      "error": "Expected values to be strictly equal:\n\n'/' !== '/people'\n"
+    },
+    {
+      "name": "Event People link preserves its real event scope and displays Preview Alex",
+      "passed": false,
+      "durationMs": 90017,
+      "error": "locator.fill: Timeout 90000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('textbox', { name: 'Search events by name, host or venue', exact: true })\u001b[22m\n"
+    },
+    {
+      "name": "Event Scan action reuses an existing owned folder and returns to the feed",
+      "passed": false,
+      "durationMs": 63484,
+      "error": "locator.fill: Target page, context or browser has been closed\nCall log:\n\u001b[2m  - waiting for getByRole('textbox', { name: 'Search events by name, host or venue', exact: true })\u001b[22m\n"
+    },
+    {
+      "name": "Tablet and phone headers fit without overlap; People remains a separate route",
+      "passed": false,
+      "durationMs": 1,
+      "error": "page.setViewportSize: Target page, context or browser has been closed"
+    }
+  ],
+  "readiness": [
+    {
+      "label": "Explore ",
+      "durationMs": 1927,
+      "eventRows": 32
+    },
+    {
+      "label": "Explore ",
+      "durationMs": 4369,
+      "eventRows": 32
+    },
+    {
+      "label": "Explore ",
+      "durationMs": 9069,
+      "eventRows": 32
+    }
+  ],
+  "layouts": [
+    {
+      "label": "anonymous1280",
+      "viewport": 1280,
+      "maxTouchPoints": 0,
+      "scrollWidth": 1280,
+      "bodyScrollWidth": 1280,
+      "links": [
+        {
+          "text": "PulseBLR",
+          "x": 52,
+          "y": 13.5,
+          "width": 117.09375,
+          "height": 28,
+          "right": 169.09375,
+          "bottom": 41.5
+        },
+        {
+          "text": "Explore",
+          "x": 367.265625,
+          "y": 5.5,
+          "width": 47.828125,
+          "height": 44,
+          "right": 415.09375,
+          "bottom": 49.5
+        },
+        {
+          "text": "Calendar",
+          "x": 435.09375,
+          "y": 5.5,
+          "width": 56.8125,
+          "height": 44,
+          "right": 491.90625,
+          "bottom": 49.5
+        },
+        {
+          "text": "Tracker",
+          "x": 511.90625,
+          "y": 5.5,
+          "width": 45.53125,
+          "height": 44,
+          "right": 557.4375,
+          "bottom": 49.5
+        },
+        {
+          "text": "People",
+          "x": 577.4375,
+          "y": 5.5,
+          "width": 44.375,
+          "height": 44,
+          "right": 621.8125,
+          "bottom": 49.5
+        },
+        {
+          "text": "Add event",
+          "x": 641.8125,
+          "y": 5.5,
+          "width": 63.453125,
+          "height": 44,
+          "right": 705.265625,
+          "bottom": 49.5
+        },
+        {
+          "text": "Settings",
+          "x": 725.265625,
+          "y": 5.5,
+          "width": 52.515625,
+          "height": 44,
+          "right": 777.78125,
+          "bottom": 49.5
+        },
+        {
+          "text": "Add people",
+          "x": 975.9375,
+          "y": 5.5,
+          "width": 129.46875,
+          "height": 44,
+          "right": 1105.40625,
+          "bottom": 49.5
+        },
+        {
+          "text": "My card",
+          "x": 1113.40625,
+          "y": 5.5,
+          "width": 65.78125,
+          "height": 44,
+          "right": 1179.1875,
+          "bottom": 49.5
+        },
+        {
+          "text": "Sign in",
+          "x": 1187.1875,
+          "y": 5.5,
+          "width": 40.8125,
+          "height": 44,
+          "right": 1228,
+          "bottom": 49.5
+        }
+      ],
+      "eventSection": {
+        "x": 52,
+        "y": 234.3125,
+        "width": 1176,
+        "height": 7338.8125,
+        "right": 1228,
+        "bottom": 7573.125
+      },
+      "addBox": {
+        "x": 975.9375,
+        "y": 5.5,
+        "width": 129.46875,
+        "height": 44
+      },
+      "cardBox": {
+        "x": 1113.40625,
+        "y": 5.5,
+        "width": 65.78125,
+        "height": 44
+      },
+      "overlappingHeaderLinks": []
+    },
+    {
+      "label": "signed-in1280",
+      "viewport": 1280,
+      "maxTouchPoints": 0,
+      "scrollWidth": 1280,
+      "bodyScrollWidth": 1280,
+      "links": [
+        {
+          "text": "PulseBLR",
+          "x": 52,
+          "y": 13.5,
+          "width": 117.09375,
+          "height": 28,
+          "right": 169.09375,
+          "bottom": 41.5
+        },
+        {
+          "text": "Explore",
+          "x": 365.671875,
+          "y": 5.5,
+          "width": 47.828125,
+          "height": 44,
+          "right": 413.5,
+          "bottom": 49.5
+        },
+        {
+          "text": "Calendar",
+          "x": 433.5,
+          "y": 5.5,
+          "width": 56.8125,
+          "height": 44,
+          "right": 490.3125,
+          "bottom": 49.5
+        },
+        {
+          "text": "Tracker",
+          "x": 510.3125,
+          "y": 5.5,
+          "width": 45.53125,
+          "height": 44,
+          "right": 555.84375,
+          "bottom": 49.5
+        },
+        {
+          "text": "People",
+          "x": 575.84375,
+          "y": 5.5,
+          "width": 44.375,
+          "height": 44,
+          "right": 620.21875,
+          "bottom": 49.5
+        },
+        {
+          "text": "Add event",
+          "x": 640.21875,
+          "y": 5.5,
+          "width": 63.453125,
+          "height": 44,
+          "right": 703.671875,
+          "bottom": 49.5
+        },
+        {
+          "text": "Settings",
+          "x": 723.671875,
+          "y": 5.5,
+          "width": 52.515625,
+          "height": 44,
+          "right": 776.1875,
+          "bottom": 49.5
+        },
+        {
+          "text": "Add people",
+          "x": 972.75,
+          "y": 5.5,
+          "width": 129.46875,
+          "height": 44,
+          "right": 1102.21875,
+          "bottom": 49.5
+        },
+        {
+          "text": "My card",
+          "x": 1110.21875,
+          "y": 5.5,
+          "width": 65.78125,
+          "height": 44,
+          "right": 1176,
+          "bottom": 49.5
+        },
+        {
+          "text": "L",
+          "x": 1184,
+          "y": 5.5,
+          "width": 44,
+          "height": 44,
+          "right": 1228,
+          "bottom": 49.5
+        }
+      ],
+      "eventSection": {
+        "x": 52,
+        "y": 234.3125,
+        "width": 1176,
+        "height": 7422.8125,
+        "right": 1228,
+        "bottom": 7657.125
+      },
+      "addBox": {
+        "x": 972.75,
+        "y": 5.5,
+        "width": 129.46875,
+        "height": 44
+      },
+      "cardBox": {
+        "x": 1110.21875,
+        "y": 5.5,
+        "width": 65.78125,
+        "height": 44
+      },
+      "overlappingHeaderLinks": []
+    }
+  ],
+  "requests": [
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous Explore renders real events without the inline People panel or People requests",
+      "method": "GET",
+      "path": "/api/auth/session"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous Explore renders real events without the inline People panel or People requests",
+      "method": "GET",
+      "path": "/api/auth/session"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous Explore renders real events without the inline People panel or People requests",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous Explore renders real events without the inline People panel or People requests",
+      "method": "GET",
+      "path": "/api/events/facets?techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous Explore renders real events without the inline People panel or People requests",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=soonest&page=1&limit=20"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous Explore renders real events without the inline People panel or People requests",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=2&spotlight=true"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous Explore renders real events without the inline People panel or People requests",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=soonest&page=1&limit=6&source=manual"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous Explore renders real events without the inline People panel or People requests",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=6&followed=true"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous Explore renders real events without the inline People panel or People requests",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=100&from=2026-10-30T18%3A30%3A00.000Z&to=2026-11-06T18%3A30%3A00.000Z"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous Explore renders real events without the inline People panel or People requests",
+      "method": "GET",
+      "path": "/api/auth/session"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous Explore renders real events without the inline People panel or People requests",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous Explore renders real events without the inline People panel or People requests",
+      "method": "GET",
+      "path": "/api/events/facets?techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous Explore renders real events without the inline People panel or People requests",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=soonest&page=1&limit=20"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous Explore renders real events without the inline People panel or People requests",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=2&spotlight=true"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous Explore renders real events without the inline People panel or People requests",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=soonest&page=1&limit=6&source=manual"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous Explore renders real events without the inline People panel or People requests",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=6&followed=true"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous Explore renders real events without the inline People panel or People requests",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=100&from=2026-10-30T18%3A30%3A00.000Z&to=2026-11-06T18%3A30%3A00.000Z"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous Explore renders real events without the inline People panel or People requests",
+      "method": "GET",
+      "path": "/api/auth/session"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Signed-in Explore uses the full feed width and the header actions are ordered and reachable",
+      "method": "GET",
+      "path": "/api/auth/session"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Signed-in Explore uses the full feed width and the header actions are ordered and reachable",
+      "method": "GET",
+      "path": "/api/auth/session"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Signed-in Explore uses the full feed width and the header actions are ordered and reachable",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Signed-in Explore uses the full feed width and the header actions are ordered and reachable",
+      "method": "GET",
+      "path": "/api/events/facets?techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Signed-in Explore uses the full feed width and the header actions are ordered and reachable",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=soonest&page=1&limit=20"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Signed-in Explore uses the full feed width and the header actions are ordered and reachable",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=2&spotlight=true"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Signed-in Explore uses the full feed width and the header actions are ordered and reachable",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=soonest&page=1&limit=6&source=manual"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Signed-in Explore uses the full feed width and the header actions are ordered and reachable",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=6&followed=true"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Signed-in Explore uses the full feed width and the header actions are ordered and reachable",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=100&from=2026-10-30T18%3A30%3A00.000Z&to=2026-11-06T18%3A30%3A00.000Z"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Signed-in Explore uses the full feed width and the header actions are ordered and reachable",
+      "method": "GET",
+      "path": "/api/auth/session"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Signed-in Explore uses the full feed width and the header actions are ordered and reachable",
+      "method": "GET",
+      "path": "/api/me/preferences"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Signed-in Explore uses the full feed width and the header actions are ordered and reachable",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Signed-in Explore uses the full feed width and the header actions are ordered and reachable",
+      "method": "GET",
+      "path": "/api/events/facets?techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Signed-in Explore uses the full feed width and the header actions are ordered and reachable",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=soonest&page=1&limit=20"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Signed-in Explore uses the full feed width and the header actions are ordered and reachable",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=2&spotlight=true"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Signed-in Explore uses the full feed width and the header actions are ordered and reachable",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=soonest&page=1&limit=6&source=manual"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Signed-in Explore uses the full feed width and the header actions are ordered and reachable",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=6&followed=true"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Signed-in Explore uses the full feed width and the header actions are ordered and reachable",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=100&from=2026-10-30T18%3A30%3A00.000Z&to=2026-11-06T18%3A30%3A00.000Z"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Signed-in Explore uses the full feed width and the header actions are ordered and reachable",
+      "method": "GET",
+      "path": "/api/auth/session"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Event People link preserves its real event scope and displays Preview Alex",
+      "method": "GET",
+      "path": "/api/people/merge"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Event People link preserves its real event scope and displays Preview Alex",
+      "method": "GET",
+      "path": "/api/people?sort=recent"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Event People link preserves its real event scope and displays Preview Alex",
+      "method": "GET",
+      "path": "/api/people/facets?sort=recent"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Event Scan action reuses an existing owned folder and returns to the feed",
+      "method": "GET",
+      "path": "/api/people?sort=recent"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Event Scan action reuses an existing owned folder and returns to the feed",
+      "method": "GET",
+      "path": "/api/people/facets?sort=recent"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Event Scan action reuses an existing owned folder and returns to the feed",
+      "method": "GET",
+      "path": "/api/people/merge"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Event Scan action reuses an existing owned folder and returns to the feed",
+      "method": "GET",
+      "path": "/api/auth/session"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Event Scan action reuses an existing owned folder and returns to the feed",
+      "method": "GET",
+      "path": "/api/auth/session"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Event Scan action reuses an existing owned folder and returns to the feed",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Event Scan action reuses an existing owned folder and returns to the feed",
+      "method": "GET",
+      "path": "/api/events/facets?techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Event Scan action reuses an existing owned folder and returns to the feed",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=soonest&page=1&limit=20"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Event Scan action reuses an existing owned folder and returns to the feed",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=2&spotlight=true"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Event Scan action reuses an existing owned folder and returns to the feed",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=soonest&page=1&limit=6&source=manual"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Event Scan action reuses an existing owned folder and returns to the feed",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=6&followed=true"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Event Scan action reuses an existing owned folder and returns to the feed",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=100&from=2026-10-30T18%3A30%3A00.000Z&to=2026-11-06T18%3A30%3A00.000Z"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Event Scan action reuses an existing owned folder and returns to the feed",
+      "method": "GET",
+      "path": "/api/auth/session"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Event Scan action reuses an existing owned folder and returns to the feed",
+      "method": "GET",
+      "path": "/api/me/preferences"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Event Scan action reuses an existing owned folder and returns to the feed",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Event Scan action reuses an existing owned folder and returns to the feed",
+      "method": "GET",
+      "path": "/api/events/facets?techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Event Scan action reuses an existing owned folder and returns to the feed",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=soonest&page=1&limit=20"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Event Scan action reuses an existing owned folder and returns to the feed",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=2&spotlight=true"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Event Scan action reuses an existing owned folder and returns to the feed",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=soonest&page=1&limit=6&source=manual"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Event Scan action reuses an existing owned folder and returns to the feed",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=6&followed=true"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Event Scan action reuses an existing owned folder and returns to the feed",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=100&from=2026-10-30T18%3A30%3A00.000Z&to=2026-11-06T18%3A30%3A00.000Z"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Event Scan action reuses an existing owned folder and returns to the feed",
+      "method": "GET",
+      "path": "/api/auth/session"
+    }
+  ],
+  "responses": [],
+  "consoleErrors": [],
+  "pageErrors": [],
+  "networkFailures": [
+    {
+      "actor": "retained-local-review",
+      "phase": "Header Add people opens typed capture, preserves feed return filters, and closes without saving",
+      "path": "/?_rsc=bFe_VC0g8VplWXKP",
+      "kind": "fetch",
+      "error": "net::ERR_ABORTED",
+      "navigationAbort": true
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Event Scan action reuses an existing owned folder and returns to the feed",
+      "path": "/api/people/merge",
+      "kind": "fetch",
+      "error": "net::ERR_ABORTED",
+      "navigationAbort": true
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Event Scan action reuses an existing owned folder and returns to the feed",
+      "path": "/api/people?sort=recent",
+      "kind": "fetch",
+      "error": "net::ERR_ABORTED",
+      "navigationAbort": true
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Event Scan action reuses an existing owned folder and returns to the feed",
+      "path": "/api/people/facets?sort=recent",
+      "kind": "fetch",
+      "error": "net::ERR_ABORTED",
+      "navigationAbort": true
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Event Scan action reuses an existing owned folder and returns to the feed",
+      "path": "/people?_rsc=EdIKap0JGe4_QKqm",
+      "kind": "fetch",
+      "error": "net::ERR_ABORTED",
+      "navigationAbort": true
+    }
+  ],
+  "failedToParse": [],
+  "screenshots": [
+    "anonymous-home-1280.png",
+    "home-1280.png",
+    "failure-3.png",
+    "failure-4.png",
+    "failure-5.png"
+  ],
+  "warmup": [
+    {
+      "actor": "anonymous",
+      "path": "/api/auth/session",
+      "status": 200,
+      "durationMs": 3329
+    },
+    {
+      "actor": "anonymous",
+      "path": "/api/auth/csrf",
+      "status": 200,
+      "durationMs": 33
+    },
+    {
+      "actor": "anonymous",
+      "path": "/login",
+      "status": 200,
+      "durationMs": 3142
+    },
+    {
+      "actor": "anonymous",
+      "path": "/",
+      "status": 200,
+      "durationMs": 321
+    },
+    {
+      "actor": "anonymous",
+      "path": "/scan?mode=type",
+      "status": 200,
+      "durationMs": 190
+    },
+    {
+      "actor": "anonymous",
+      "path": "/people",
+      "status": 200,
+      "durationMs": 3378
+    },
+    {
+      "actor": "anonymous",
+      "path": "/api/events?techOnly=true&limit=1",
+      "status": 200,
+      "durationMs": 2336
+    },
+    {
+      "actor": "anonymous",
+      "path": "/api/events/facets?techOnly=true",
+      "status": 200,
+      "durationMs": 1775
+    },
+    {
+      "actor": "retained-local-review",
+      "path": "/api/people?eventId=6ad5cf28dbec857d6821d2b3",
+      "status": 200,
+      "durationMs": 3663
+    },
+    {
+      "actor": "retained-local-review",
+      "path": "/api/people/facets?eventId=6ad5cf28dbec857d6821d2b3",
+      "status": 200,
+      "durationMs": 2618
+    },
+    {
+      "actor": "retained-local-review",
+      "path": "/api/people/merge",
+      "status": 200,
+      "durationMs": 2578
+    },
+    {
+      "actor": "retained-local-review",
+      "path": "/api/people?limit=100",
+      "status": 200,
+      "durationMs": 513
+    },
+    {
+      "actor": "retained-local-review",
+      "path": "/api/folders",
+      "status": 200,
+      "durationMs": 1128
+    },
+    {
+      "actor": "retained-local-review",
+      "path": "/api/contacts/tags",
+      "status": 200,
+      "durationMs": 1563
+    },
+    {
+      "actor": "retained-local-review",
+      "path": "/api/me/preferences",
+      "status": 200,
+      "durationMs": 1080
+    },
+    {
+      "actor": "retained-local-review",
+      "path": "/api/folders/for-event?eventId=6ad5cf28dbec857d6821d2b3",
+      "status": 200,
+      "durationMs": 1554
+    }
+  ],
+  "forbiddenMutations": [],
+  "exclusions": [
+    "No physical camera or QR decoding; media permission is not granted",
+    "No Google OAuth",
+    "No production performance or service-worker verification"
+  ],
+  "passed": false,
+  "before": {
+    "sha256": "27f15922e6b917bc2e03ee790613ad629c174bb6d84832b73f1e402e035d9202",
+    "counts": {
+      "contacts": 4,
+      "folders": 3,
+      "people": 3,
+      "interactions": 4,
+      "trackerentries": 2
+    }
+  },
+  "eventContext": {
+    "id": "6ad5cf28dbec857d6821d2b3",
+    "query": "Agentic",
+    "expectedPeople": 2
+  },
+  "existingFolderId": "6ae2ebbfd36f0ba46548169b",
+  "fatal": "locator.evaluateAll: Target page, context or browser has been closed",
+  "after": {
+    "sha256": "27f15922e6b917bc2e03ee790613ad629c174bb6d84832b73f1e402e035d9202",
+    "counts": {
+      "contacts": 4,
+      "folders": 3,
+      "people": 3,
+      "interactions": 4,
+      "trackerentries": 2
+    }
+  },
+  "userRecordsAndCardUnchanged": true,
+  "finishedAt": "2026-10-31T08:20:49.020Z",
+  "health": {
+    "consoleErrors": 0,
+    "pageErrors": 0,
+    "failedParses": 0,
+    "badResponses": 0,
+    "unexpectedNetworkFailures": 0,
+    "imageFailures": 0
+  }
+}

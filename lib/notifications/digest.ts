@@ -11,6 +11,7 @@ import Event, { IEvent } from '../models/Event';
 import User from '../models/User';
 import DigestLog from '../models/DigestLog';
 import { getPendingFollowUps, type PendingFollowUp } from '../helpers/phase6';
+import { PEOPLE_FOLLOW_UPS_PATH } from '../people/workspace-context';
 import { buildEventFilter, buildForYouPipeline, buildSort, FEED_SELECT } from '../events/query';
 import { readPreferences } from '../events/relevance';
 import { toFeedEvents } from '../events/serialize';
@@ -235,6 +236,7 @@ export function formatDigestAsText(digest: DigestData): string {
   lines.push('─'.repeat(47));
   lines.push(`View full details: ${APP_URL}`);
   lines.push(`Manage tracker: ${APP_URL}/tracker`);
+  lines.push(`Open follow-ups: ${APP_URL}${PEOPLE_FOLLOW_UPS_PATH}`);
   lines.push('');
 
   return lines.join('\n');
@@ -407,6 +409,7 @@ export function formatDigestAsHTML(digest: DigestData): string {
   <div class="footer">
     <a href="${APP_URL}" class="button">View All Events</a>
     <a href="${APP_URL}/tracker" class="button">Manage Tracker</a>
+    <a href="${APP_URL}${PEOPLE_FOLLOW_UPS_PATH}" class="button">Open follow-ups</a>
     <p>You're receiving this because you're using PulseBLR</p>
   </div>
 </body>

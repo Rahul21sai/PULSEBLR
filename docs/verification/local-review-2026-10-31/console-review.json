@@ -1,0 +1,93 @@
+{
+  "observedAt": "2026-10-31T05:13:38.470Z",
+  "caseResults": [
+    {
+      "name": "Anonymous: both sections mount, public imported events render, zero private API requests",
+      "passed": true
+    },
+    {
+      "name": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "passed": true
+    },
+    {
+      "name": "Keyboard: contextual Add person confirmation, focus trap/return, Cancel creates no folder",
+      "passed": true
+    },
+    {
+      "name": "Typed capture: explicitly create folder, review synthetic name, save through real API, return to Person",
+      "passed": true
+    },
+    {
+      "name": "Durable paths: reload and My card close retain selected event and both query namespaces",
+      "passed": true
+    },
+    {
+      "name": "Mobile: real Okta selection, both sections remain mounted, anchors, no body overflow, reduced motion",
+      "passed": true
+    },
+    {
+      "name": "Offline recovery: People failure is distinct from empty, Events remain usable, real retry recovers",
+      "passed": true
+    },
+    {
+      "name": "Race: delayed unmodified real event response cannot replace a newer Agentic selection",
+      "passed": true
+    },
+    {
+      "name": "Invalid event selection remains explicit until cleared",
+      "passed": true
+    }
+  ],
+  "functionalPassed": 9,
+  "total": 9,
+  "rawSuitePassed": false,
+  "unexpectedConsole": [
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Offline recovery: People failure is distinct from empty, Events remain usable, real retry recovers",
+      "at": "2026-10-31T05:10:00.255Z",
+      "text": "ClientFetchError: Failed to fetch. Read more at https://errors.authjs.dev#autherror\n    at fetchData (webpack-internal:///(app-pages-browser)/../../../../Desktop/pulseblr/node_modules/next-auth/lib/client.js:47:22)\n    at async getSession (webpack-internal:///(app-pages-browser)/../../../../Desktop/pulseblr/node_modules/next-auth/react.js:120:21)\n    at async SessionProvider.useEffect [as _getSession] (webpack-internal:///(app-pages-browser)/../../../../Desktop/pulseblr/node_modules/next-auth/react.js:278:51)",
+      "location": {
+        "url": "webpack-internal:///(app-pages-browser)/../../../../Desktop/pulseblr/node_modules/next/dist/next-devtools/userspace/app/errors/intercept-console-error.js",
+        "line": 57,
+        "column": 31,
+        "lineNumber": 57,
+        "columnNumber": 31
+      },
+      "classification": "unexpected"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Offline recovery: People failure is distinct from empty, Events remain usable, real retry recovers",
+      "at": "2026-10-31T05:10:00.256Z",
+      "text": "ClientFetchError: Failed to fetch. Read more at https://errors.authjs.dev#autherror\n    at fetchData (webpack-internal:///(app-pages-browser)/../../../../Desktop/pulseblr/node_modules/next-auth/lib/client.js:47:22)\n    at async getSession (webpack-internal:///(app-pages-browser)/../../../../Desktop/pulseblr/node_modules/next-auth/react.js:120:21)\n    at async SessionProvider.useEffect [as _getSession] (webpack-internal:///(app-pages-browser)/../../../../Desktop/pulseblr/node_modules/next-auth/react.js:278:51)",
+      "location": {
+        "url": "webpack-internal:///(app-pages-browser)/../../../../Desktop/pulseblr/node_modules/next/dist/next-devtools/userspace/app/errors/intercept-console-error.js",
+        "line": 57,
+        "column": 31,
+        "lineNumber": 57,
+        "columnNumber": 31
+      },
+      "classification": "unexpected"
+    }
+  ],
+  "analysis": {
+    "observation": "Two Auth.js ClientFetchError messages during hard navigation into the offline test. The same phase records two aborted /api/auth/session fetches. Deliberate offline flag had not yet been set, so raw health correctly remains failed.",
+    "sourceEvidence": "Installed next-auth/lib/client.js fetchData catch logs ClientFetchError for a rejected fetch and returns null.",
+    "limits": "Timing indicates cancelled session requests; this does not prove the lower-level reason for the cancellations or absence of a session-state race. No console suppression or reclassification was applied.",
+    "followUp": "Run separate read-only initial/mobile scenarios and retain both results before judging normal operation."
+  },
+  "fixtureCleanup": {
+    "scope": "devlogin:workspace-browser-qa@pulseblr.test",
+    "counts": {
+      "contacts": 0,
+      "folders": 0,
+      "people": 0,
+      "interactions": 0,
+      "trackerentries": 0
+    },
+    "users": 0,
+    "passed": true
+  },
+  "eventsUnchanged": true
+}

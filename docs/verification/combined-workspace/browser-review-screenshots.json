@@ -1,0 +1,3441 @@
+{
+  "startedAt": "2026-10-29T08:10:35.065Z",
+  "baseURL": "http://localhost:3207",
+  "database": "pulseblr_hobnob_20261027",
+  "account": "local-review@pulseblr.test",
+  "mode": "read-only-approval-screenshots",
+  "guard": "Existing isolated database/server canary passed",
+  "mutations": "Auth.js dev-login only; no contact/folder/person/tracker/card writes or cleanup",
+  "loads": [
+    {
+      "phase": "initial",
+      "status": 200,
+      "personRows": 1,
+      "hydrated": true
+    },
+    {
+      "phase": "mobile-approval",
+      "hydrated": true,
+      "personRows": 1,
+      "viewport": 390,
+      "scrollWidth": 390,
+      "eventsMounted": true,
+      "peopleMounted": true
+    }
+  ],
+  "exceptions": [],
+  "failedToParse": [],
+  "scriptResponses": [
+    {
+      "phase": "initial",
+      "url": "http://localhost:3207/_next/static/chunks/webpack.js?v=1793261492748",
+      "status": 200,
+      "contentType": "application/javascript; charset=UTF-8",
+      "declaredContentLength": null,
+      "bodyBytes": 142828,
+      "sha256": "9cc86b1127f85c2340ff461aad017aae396bad3fcba7cb71e4aebb783293ed4e",
+      "disk": [
+        {
+          "path": ".next-combined-dev/dev/static/chunks/webpack.js",
+          "bytes": 142828,
+          "sha256": "9cc86b1127f85c2340ff461aad017aae396bad3fcba7cb71e4aebb783293ed4e"
+        },
+        {
+          "path": ".next-hobnob-dev/dev/static/chunks/webpack.js",
+          "bytes": 142828,
+          "sha256": "ff31e7d32c42e4a25da63f4f0e7973702d629b840f8f3ce9f71aa8620a451c2a"
+        }
+      ]
+    },
+    {
+      "phase": "initial",
+      "url": "http://localhost:3207/_next/static/chunks/app-pages-internals.js",
+      "status": 200,
+      "contentType": "application/javascript; charset=UTF-8",
+      "declaredContentLength": null,
+      "bodyBytes": 274647,
+      "sha256": "87f8cf5175827f09d767d9745492c9229035930060e5082775ac4c056b26a309",
+      "disk": [
+        {
+          "path": ".next-combined-dev/dev/static/chunks/app-pages-internals.js",
+          "bytes": 274647,
+          "sha256": "87f8cf5175827f09d767d9745492c9229035930060e5082775ac4c056b26a309"
+        },
+        {
+          "path": ".next-hobnob-dev/dev/static/chunks/app-pages-internals.js",
+          "bytes": 274651,
+          "sha256": "77dcc24eb50d0425a85e7cc5f8922f6109143bffb9e244b2d6ef7ffd97e851e7"
+        }
+      ]
+    },
+    {
+      "phase": "initial",
+      "url": "http://localhost:3207/_next/static/chunks/app/layout.js",
+      "status": 200,
+      "contentType": "application/javascript; charset=UTF-8",
+      "declaredContentLength": null,
+      "bodyBytes": 691360,
+      "sha256": "ed6e56c86637c23b88d8bb567222356dc00e1b6ce0b181c32fb6a69881a991a0",
+      "disk": [
+        {
+          "path": ".next-combined-dev/dev/static/chunks/app/layout.js",
+          "bytes": 691360,
+          "sha256": "ed6e56c86637c23b88d8bb567222356dc00e1b6ce0b181c32fb6a69881a991a0"
+        },
+        {
+          "path": ".next-hobnob-dev/dev/static/chunks/app/layout.js",
+          "bytes": 691360,
+          "sha256": "798b1cf8b17f7e7e2cc791f1f6a64dfe4a481da5755cc9e5eb288b69dc056d2e"
+        }
+      ]
+    },
+    {
+      "phase": "initial",
+      "url": "http://localhost:3207/_next/static/chunks/app/page.js",
+      "status": 200,
+      "contentType": "application/javascript; charset=UTF-8",
+      "declaredContentLength": null,
+      "bodyBytes": 2655205,
+      "sha256": "6a013e7eb585d77d21fd6495eae9bcf1d979c5996a4ef86f0ae0f0566ceec204",
+      "disk": [
+        {
+          "path": ".next-combined-dev/dev/static/chunks/app/page.js",
+          "bytes": 2655205,
+          "sha256": "6a013e7eb585d77d21fd6495eae9bcf1d979c5996a4ef86f0ae0f0566ceec204"
+        },
+        {
+          "path": ".next-hobnob-dev/dev/static/chunks/app/page.js",
+          "bytes": 2656497,
+          "sha256": "25be1033b11456ee684bafade3d418076fa6e990b4a35e574686d178d9ee08b1"
+        }
+      ]
+    },
+    {
+      "phase": "initial",
+      "url": "http://localhost:3207/_next/static/chunks/main-app.js?v=1793261492748",
+      "status": 200,
+      "contentType": "application/javascript; charset=UTF-8",
+      "declaredContentLength": null,
+      "bodyBytes": 13291336,
+      "sha256": "d1b6218c7ebaa4ba749f27a7fc8191bc2f1d04a94a4b2ddcc3a7fd580d484e37",
+      "disk": [
+        {
+          "path": ".next-combined-dev/dev/static/chunks/main-app.js",
+          "bytes": 13291336,
+          "sha256": "d1b6218c7ebaa4ba749f27a7fc8191bc2f1d04a94a4b2ddcc3a7fd580d484e37"
+        },
+        {
+          "path": ".next-hobnob-dev/dev/static/chunks/main-app.js",
+          "bytes": 13291342,
+          "sha256": "c5c06497ca88cea4fe06ff2d15f88befc94e92ed0c91aa5f4555948349c6903c"
+        }
+      ]
+    },
+    {
+      "phase": "initial",
+      "url": "http://localhost:3207/_next/static/webpack/app/layout.c3278d96817fd48a.hot-update.js",
+      "status": 200,
+      "contentType": "application/javascript; charset=UTF-8",
+      "declaredContentLength": null,
+      "bodyBytes": 1851,
+      "sha256": "be57346c8eb8f513c4d060940d855a7730548838fc45ae3d937c22b1ffe16134",
+      "disk": [
+        {
+          "path": ".next-combined-dev/dev/static/webpack/app/layout.c3278d96817fd48a.hot-update.js",
+          "bytes": 1851,
+          "sha256": "be57346c8eb8f513c4d060940d855a7730548838fc45ae3d937c22b1ffe16134"
+        }
+      ]
+    },
+    {
+      "phase": "initial",
+      "url": "http://localhost:3207/_next/static/webpack/webpack.c3278d96817fd48a.hot-update.js",
+      "status": 200,
+      "contentType": "application/javascript; charset=UTF-8",
+      "declaredContentLength": null,
+      "bodyBytes": 1157,
+      "sha256": "689d51449db4aafc12e789fbb35d74baf5f6658ed8e456225e0731070a71a8f7",
+      "disk": [
+        {
+          "path": ".next-combined-dev/dev/static/webpack/webpack.c3278d96817fd48a.hot-update.js",
+          "bytes": 1157,
+          "sha256": "689d51449db4aafc12e789fbb35d74baf5f6658ed8e456225e0731070a71a8f7"
+        }
+      ]
+    },
+    {
+      "phase": "mobile-approval",
+      "url": "http://localhost:3207/_next/static/webpack/app/layout.2934947f187de5fa.hot-update.js",
+      "status": 200,
+      "contentType": "application/javascript; charset=UTF-8",
+      "declaredContentLength": null,
+      "bodyBytes": 1851,
+      "sha256": "db35ef229433b3e2e26dd9dacddd8c264077cc07bcb0cd3fcc735746e2245d15",
+      "disk": [
+        {
+          "path": ".next-combined-dev/dev/static/webpack/app/layout.2934947f187de5fa.hot-update.js",
+          "bytes": 1851,
+          "sha256": "db35ef229433b3e2e26dd9dacddd8c264077cc07bcb0cd3fcc735746e2245d15"
+        }
+      ]
+    },
+    {
+      "phase": "mobile-approval",
+      "url": "http://localhost:3207/_next/static/webpack/webpack.2934947f187de5fa.hot-update.js",
+      "status": 200,
+      "contentType": "application/javascript; charset=UTF-8",
+      "declaredContentLength": null,
+      "bodyBytes": 1157,
+      "sha256": "eb08d48cd0613004f0f90a8e314360c77913a1116168471e8d10fe80248b6bfe",
+      "disk": [
+        {
+          "path": ".next-combined-dev/dev/static/webpack/webpack.2934947f187de5fa.hot-update.js",
+          "bytes": 1157,
+          "sha256": "eb08d48cd0613004f0f90a8e314360c77913a1116168471e8d10fe80248b6bfe"
+        }
+      ]
+    },
+    {
+      "phase": "mobile-approval",
+      "url": "http://localhost:3207/_next/static/chunks/webpack.js?v=1793261512990",
+      "status": 200,
+      "contentType": "application/javascript; charset=UTF-8",
+      "declaredContentLength": null,
+      "bodyBytes": 142828,
+      "sha256": "ff451395415e18557e0cc7796ac1c841e2179560d7d19a3fff1cab91e6f64f6f",
+      "disk": [
+        {
+          "path": ".next-combined-dev/dev/static/chunks/webpack.js",
+          "bytes": 142828,
+          "sha256": "ff451395415e18557e0cc7796ac1c841e2179560d7d19a3fff1cab91e6f64f6f"
+        },
+        {
+          "path": ".next-hobnob-dev/dev/static/chunks/webpack.js",
+          "bytes": 142828,
+          "sha256": "ff31e7d32c42e4a25da63f4f0e7973702d629b840f8f3ce9f71aa8620a451c2a"
+        }
+      ]
+    },
+    {
+      "phase": "mobile-approval",
+      "url": "http://localhost:3207/_next/static/chunks/app-pages-internals.js",
+      "status": 200,
+      "contentType": "application/javascript; charset=UTF-8",
+      "declaredContentLength": null,
+      "bodyBytes": 274647,
+      "sha256": "87f8cf5175827f09d767d9745492c9229035930060e5082775ac4c056b26a309",
+      "disk": [
+        {
+          "path": ".next-combined-dev/dev/static/chunks/app-pages-internals.js",
+          "bytes": 274647,
+          "sha256": "87f8cf5175827f09d767d9745492c9229035930060e5082775ac4c056b26a309"
+        },
+        {
+          "path": ".next-hobnob-dev/dev/static/chunks/app-pages-internals.js",
+          "bytes": 274651,
+          "sha256": "77dcc24eb50d0425a85e7cc5f8922f6109143bffb9e244b2d6ef7ffd97e851e7"
+        }
+      ]
+    },
+    {
+      "phase": "mobile-approval",
+      "url": "http://localhost:3207/_next/static/chunks/app/page.js",
+      "status": 200,
+      "contentType": "application/javascript; charset=UTF-8",
+      "declaredContentLength": null,
+      "bodyBytes": 2655205,
+      "sha256": "6a013e7eb585d77d21fd6495eae9bcf1d979c5996a4ef86f0ae0f0566ceec204",
+      "disk": [
+        {
+          "path": ".next-combined-dev/dev/static/chunks/app/page.js",
+          "bytes": 2655205,
+          "sha256": "6a013e7eb585d77d21fd6495eae9bcf1d979c5996a4ef86f0ae0f0566ceec204"
+        },
+        {
+          "path": ".next-hobnob-dev/dev/static/chunks/app/page.js",
+          "bytes": 2656497,
+          "sha256": "25be1033b11456ee684bafade3d418076fa6e990b4a35e574686d178d9ee08b1"
+        }
+      ]
+    },
+    {
+      "phase": "mobile-approval",
+      "url": "http://localhost:3207/_next/static/chunks/app/layout.js",
+      "status": 200,
+      "contentType": "application/javascript; charset=UTF-8",
+      "declaredContentLength": null,
+      "bodyBytes": 691360,
+      "sha256": "e4693e17a7991dc9995e15f06f565d2aca9222e31164a9cac3316a55e35f5938",
+      "disk": [
+        {
+          "path": ".next-combined-dev/dev/static/chunks/app/layout.js",
+          "bytes": 691360,
+          "sha256": "e4693e17a7991dc9995e15f06f565d2aca9222e31164a9cac3316a55e35f5938"
+        },
+        {
+          "path": ".next-hobnob-dev/dev/static/chunks/app/layout.js",
+          "bytes": 691360,
+          "sha256": "798b1cf8b17f7e7e2cc791f1f6a64dfe4a481da5755cc9e5eb288b69dc056d2e"
+        }
+      ]
+    },
+    {
+      "phase": "mobile-approval",
+      "url": "http://localhost:3207/_next/static/chunks/main-app.js?v=1793261512990",
+      "status": 200,
+      "contentType": "application/javascript; charset=UTF-8",
+      "declaredContentLength": null,
+      "bodyBytes": 13291336,
+      "sha256": "d1b6218c7ebaa4ba749f27a7fc8191bc2f1d04a94a4b2ddcc3a7fd580d484e37",
+      "disk": [
+        {
+          "path": ".next-combined-dev/dev/static/chunks/main-app.js",
+          "bytes": 13291336,
+          "sha256": "d1b6218c7ebaa4ba749f27a7fc8191bc2f1d04a94a4b2ddcc3a7fd580d484e37"
+        },
+        {
+          "path": ".next-hobnob-dev/dev/static/chunks/main-app.js",
+          "bytes": 13291342,
+          "sha256": "c5c06497ca88cea4fe06ff2d15f88befc94e92ed0c91aa5f4555948349c6903c"
+        }
+      ]
+    }
+  ],
+  "scriptNetwork": [
+    {
+      "phase": "initial",
+      "url": "http://localhost:3207/_next/static/chunks/webpack.js?v=1793261492748",
+      "status": 200,
+      "fromDiskCache": false,
+      "fromServiceWorker": false,
+      "mimeType": "application/javascript",
+      "encodedDataLength": 370
+    },
+    {
+      "phase": "initial",
+      "url": "http://localhost:3207/_next/static/chunks/app-pages-internals.js",
+      "status": 200,
+      "fromDiskCache": false,
+      "fromServiceWorker": false,
+      "mimeType": "application/javascript",
+      "encodedDataLength": 370
+    },
+    {
+      "phase": "initial",
+      "url": "http://localhost:3207/_next/static/chunks/app/layout.js",
+      "status": 200,
+      "fromDiskCache": false,
+      "fromServiceWorker": false,
+      "mimeType": "application/javascript",
+      "encodedDataLength": 370
+    },
+    {
+      "phase": "initial",
+      "url": "http://localhost:3207/_next/static/chunks/app/page.js",
+      "status": 200,
+      "fromDiskCache": false,
+      "fromServiceWorker": false,
+      "mimeType": "application/javascript",
+      "encodedDataLength": 371
+    },
+    {
+      "phase": "initial",
+      "url": "http://localhost:3207/_next/static/chunks/main-app.js?v=1793261492748",
+      "status": 200,
+      "fromDiskCache": false,
+      "fromServiceWorker": false,
+      "mimeType": "application/javascript",
+      "encodedDataLength": 371
+    },
+    {
+      "phase": "initial",
+      "url": "http://localhost:3207/_next/static/webpack/app/layout.c3278d96817fd48a.hot-update.js",
+      "status": 200,
+      "fromDiskCache": false,
+      "fromServiceWorker": false,
+      "mimeType": "application/javascript",
+      "encodedDataLength": 368
+    },
+    {
+      "phase": "initial",
+      "url": "http://localhost:3207/_next/static/webpack/webpack.c3278d96817fd48a.hot-update.js",
+      "status": 200,
+      "fromDiskCache": false,
+      "fromServiceWorker": false,
+      "mimeType": "application/javascript",
+      "encodedDataLength": 368
+    },
+    {
+      "phase": "mobile-approval",
+      "url": "http://localhost:3207/_next/static/webpack/app/layout.2934947f187de5fa.hot-update.js",
+      "status": 200,
+      "fromDiskCache": false,
+      "fromServiceWorker": false,
+      "mimeType": "application/javascript",
+      "encodedDataLength": 368
+    },
+    {
+      "phase": "mobile-approval",
+      "url": "http://localhost:3207/_next/static/webpack/webpack.2934947f187de5fa.hot-update.js",
+      "status": 200,
+      "fromDiskCache": false,
+      "fromServiceWorker": false,
+      "mimeType": "application/javascript",
+      "encodedDataLength": 368
+    },
+    {
+      "phase": "mobile-approval",
+      "url": "http://localhost:3207/_next/static/chunks/webpack.js?v=1793261512990",
+      "status": 200,
+      "fromDiskCache": false,
+      "fromServiceWorker": false,
+      "mimeType": "application/javascript",
+      "encodedDataLength": 370
+    },
+    {
+      "phase": "mobile-approval",
+      "url": "http://localhost:3207/_next/static/chunks/app-pages-internals.js",
+      "status": 200,
+      "fromDiskCache": false,
+      "fromServiceWorker": false,
+      "mimeType": "application/javascript",
+      "encodedDataLength": 252
+    },
+    {
+      "phase": "mobile-approval",
+      "url": "http://localhost:3207/_next/static/chunks/app/page.js",
+      "status": 200,
+      "fromDiskCache": false,
+      "fromServiceWorker": false,
+      "mimeType": "application/javascript",
+      "encodedDataLength": 253
+    },
+    {
+      "phase": "mobile-approval",
+      "url": "http://localhost:3207/_next/static/chunks/app/layout.js",
+      "status": 200,
+      "fromDiskCache": false,
+      "fromServiceWorker": false,
+      "mimeType": "application/javascript",
+      "encodedDataLength": 370
+    },
+    {
+      "phase": "mobile-approval",
+      "url": "http://localhost:3207/_next/static/chunks/main-app.js?v=1793261512990",
+      "status": 200,
+      "fromDiskCache": false,
+      "fromServiceWorker": false,
+      "mimeType": "application/javascript",
+      "encodedDataLength": 371
+    }
+  ],
+  "consoleErrors": [],
+  "screenshots": [
+    "review-desktop-1280.png",
+    "review-mobile-events-390.png",
+    "review-mobile-people-390.png"
+  ],
+  "warmup": [
+    {
+      "path": "/api/auth/session",
+      "actor": "anonymous",
+      "status": 200,
+      "durationMs": 8022
+    },
+    {
+      "path": "/api/auth/csrf",
+      "actor": "anonymous",
+      "status": 200,
+      "durationMs": 29
+    },
+    {
+      "path": "/login",
+      "actor": "anonymous",
+      "status": 200,
+      "durationMs": 5942
+    },
+    {
+      "path": "/card",
+      "actor": "anonymous",
+      "status": 200,
+      "durationMs": 1261
+    },
+    {
+      "path": "/scan?mode=type",
+      "actor": "anonymous",
+      "status": 200,
+      "durationMs": 181
+    },
+    {
+      "path": "/people",
+      "actor": "anonymous",
+      "status": 200,
+      "durationMs": 1227
+    },
+    {
+      "path": "/tracker",
+      "actor": "anonymous",
+      "status": 200,
+      "durationMs": 1434
+    },
+    {
+      "path": "/settings",
+      "actor": "anonymous",
+      "status": 200,
+      "durationMs": 1499
+    },
+    {
+      "path": "/calendar",
+      "actor": "anonymous",
+      "status": 200,
+      "durationMs": 1547
+    },
+    {
+      "path": "/folders",
+      "actor": "anonymous",
+      "status": 200,
+      "durationMs": 1795
+    },
+    {
+      "path": "/add-event",
+      "actor": "anonymous",
+      "status": 200,
+      "durationMs": 1610
+    },
+    {
+      "path": "/events/6addb45ce5b176187cb4b860",
+      "actor": "anonymous",
+      "status": 200,
+      "durationMs": 6461
+    },
+    {
+      "path": "/?q=React",
+      "actor": "anonymous",
+      "status": 200,
+      "durationMs": 289
+    },
+    {
+      "path": "/api/events?techOnly=true&q=React",
+      "actor": "anonymous",
+      "status": 200,
+      "durationMs": 4054
+    },
+    {
+      "path": "/api/events/facets?techOnly=true&q=React",
+      "actor": "anonymous",
+      "status": 200,
+      "durationMs": 3674
+    },
+    {
+      "path": "/api/people?sort=recent",
+      "actor": "retained-local-review",
+      "status": 200,
+      "durationMs": 6065
+    },
+    {
+      "path": "/api/people/facets?sort=recent",
+      "actor": "retained-local-review",
+      "status": 200,
+      "durationMs": 4585
+    },
+    {
+      "path": "/api/folders",
+      "actor": "retained-local-review",
+      "status": 200,
+      "durationMs": 2678
+    },
+    {
+      "path": "/api/me/preferences",
+      "actor": "retained-local-review",
+      "status": 200,
+      "durationMs": 3995
+    }
+  ],
+  "previousEvidence": {
+    "directory": "review-history/2026-10-29T08-10-35-066Z",
+    "files": [
+      "browser-review-screenshots.json",
+      "review-desktop-1280.png",
+      "review-mobile-events-390.png",
+      "review-mobile-people-390.png"
+    ]
+  },
+  "geometry": [
+    {
+      "scene": "mobile-events-top",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "scrollY": 0,
+      "scrollWidth": 390,
+      "usableTop": 158,
+      "usableBottom": 782,
+      "bottomNav": {
+        "x": 0,
+        "y": 782,
+        "top": 782,
+        "bottom": 844,
+        "left": 0,
+        "right": 390,
+        "width": 390,
+        "height": 62
+      },
+      "heading": {
+        "x": 0,
+        "y": 158,
+        "top": 158,
+        "bottom": 243.296875,
+        "left": 0,
+        "right": 390,
+        "width": 390,
+        "height": 85.296875
+      },
+      "headingTitle": {
+        "x": 16,
+        "y": 170,
+        "top": 170,
+        "bottom": 197.296875,
+        "left": 16,
+        "right": 374,
+        "width": 358,
+        "height": 27.296875
+      },
+      "anchorContextCaptionVisible": false,
+      "setupBanner": {
+        "x": 16,
+        "y": 366.296875,
+        "top": 366.296875,
+        "bottom": 470.671875,
+        "left": 16,
+        "right": 374,
+        "width": 358,
+        "height": 104.375
+      },
+      "firstEventTitle": {
+        "text": "Zero-Churn Utopia: Is It Possible to Engineer the Customer Journey to Eliminate Unwanted Downgrades and Cancellations?",
+        "rect": {
+          "x": 95,
+          "y": 672.234375,
+          "top": 672.234375,
+          "bottom": 722.234375,
+          "left": 95,
+          "right": 313,
+          "width": 218,
+          "height": 50
+        },
+        "center": {
+          "checked": true,
+          "hitsTarget": true,
+          "hitTag": "A"
+        },
+        "fullyWithinUsableViewport": true,
+        "bottomClearance": 59.765625
+      },
+      "targets": [
+        {
+          "label": "My card",
+          "scope": "global",
+          "rect": {
+            "x": 324.046875,
+            "y": 5.5,
+            "top": 5.5,
+            "bottom": 49.5,
+            "left": 324.046875,
+            "right": 370,
+            "width": 45.953125,
+            "height": 44
+          },
+          "fullyInUsableViewport": false,
+          "center": {
+            "checked": false,
+            "reason": "outside usable viewport"
+          },
+          "paintedAtLeast44": true,
+          "targetAtLeast44": true,
+          "probesAt44Band": [
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            }
+          ],
+          "after": {
+            "content": "none",
+            "width": "auto",
+            "height": "auto"
+          }
+        },
+        {
+          "label": "Filters",
+          "scope": "global",
+          "rect": {
+            "x": 271.5625,
+            "y": 62,
+            "top": 62,
+            "bottom": 106,
+            "left": 271.5625,
+            "right": 374,
+            "width": 102.4375,
+            "height": 44
+          },
+          "fullyInUsableViewport": false,
+          "center": {
+            "checked": false,
+            "reason": "outside usable viewport"
+          },
+          "paintedAtLeast44": true,
+          "targetAtLeast44": true,
+          "probesAt44Band": [
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            }
+          ],
+          "after": {
+            "content": "none",
+            "width": "auto",
+            "height": "auto"
+          }
+        },
+        {
+          "label": "Browse events",
+          "scope": "anchors",
+          "rect": {
+            "x": 16,
+            "y": 247.296875,
+            "top": 247.296875,
+            "bottom": 293.296875,
+            "left": 16,
+            "right": 108.453125,
+            "width": 92.453125,
+            "height": 46
+          },
+          "fullyInUsableViewport": true,
+          "center": {
+            "checked": true,
+            "hitsTarget": true,
+            "hitTag": "A"
+          },
+          "paintedAtLeast44": true,
+          "targetAtLeast44": true,
+          "probesAt44Band": [
+            {
+              "checked": true,
+              "hitsTarget": true,
+              "hitTag": "A"
+            },
+            {
+              "checked": true,
+              "hitsTarget": true,
+              "hitTag": "A"
+            },
+            {
+              "checked": true,
+              "hitsTarget": true,
+              "hitTag": "A"
+            },
+            {
+              "checked": true,
+              "hitsTarget": true,
+              "hitTag": "A"
+            }
+          ],
+          "after": {
+            "content": "none",
+            "width": "auto",
+            "height": "auto"
+          }
+        },
+        {
+          "label": "Your people",
+          "scope": "anchors",
+          "rect": {
+            "x": 132.453125,
+            "y": 247.296875,
+            "top": 247.296875,
+            "bottom": 293.296875,
+            "left": 132.453125,
+            "right": 207.765625,
+            "width": 75.3125,
+            "height": 46
+          },
+          "fullyInUsableViewport": true,
+          "center": {
+            "checked": true,
+            "hitsTarget": true,
+            "hitTag": "A"
+          },
+          "paintedAtLeast44": true,
+          "targetAtLeast44": true,
+          "probesAt44Band": [
+            {
+              "checked": true,
+              "hitsTarget": true,
+              "hitTag": "A"
+            },
+            {
+              "checked": true,
+              "hitsTarget": true,
+              "hitTag": "A"
+            },
+            {
+              "checked": true,
+              "hitsTarget": true,
+              "hitTag": "A"
+            },
+            {
+              "checked": true,
+              "hitsTarget": true,
+              "hitTag": "A"
+            }
+          ],
+          "after": {
+            "content": "none",
+            "width": "auto",
+            "height": "auto"
+          }
+        },
+        {
+          "label": "Set it up",
+          "scope": "setup",
+          "rect": {
+            "x": 34,
+            "y": 418.671875,
+            "top": 418.671875,
+            "bottom": 462.671875,
+            "left": 34,
+            "right": 116.984375,
+            "width": 82.984375,
+            "height": 44
+          },
+          "fullyInUsableViewport": true,
+          "center": {
+            "checked": true,
+            "hitsTarget": true,
+            "hitTag": "A"
+          },
+          "paintedAtLeast44": true,
+          "targetAtLeast44": true,
+          "probesAt44Band": [
+            {
+              "checked": true,
+              "hitsTarget": true,
+              "hitTag": "A"
+            },
+            {
+              "checked": true,
+              "hitsTarget": true,
+              "hitTag": "A"
+            },
+            {
+              "checked": true,
+              "hitsTarget": true,
+              "hitTag": "A"
+            },
+            {
+              "checked": true,
+              "hitsTarget": true,
+              "hitTag": "A"
+            }
+          ],
+          "after": {
+            "content": "none",
+            "width": "auto",
+            "height": "auto"
+          }
+        },
+        {
+          "label": "Not now",
+          "scope": "setup",
+          "rect": {
+            "x": 124.984375,
+            "y": 418.671875,
+            "top": 418.671875,
+            "bottom": 462.671875,
+            "left": 124.984375,
+            "right": 201.59375,
+            "width": 76.609375,
+            "height": 44
+          },
+          "fullyInUsableViewport": true,
+          "center": {
+            "checked": true,
+            "hitsTarget": true,
+            "hitTag": "BUTTON"
+          },
+          "paintedAtLeast44": true,
+          "targetAtLeast44": true,
+          "probesAt44Band": [
+            {
+              "checked": true,
+              "hitsTarget": true,
+              "hitTag": "BUTTON"
+            },
+            {
+              "checked": true,
+              "hitsTarget": true,
+              "hitTag": "BUTTON"
+            },
+            {
+              "checked": true,
+              "hitsTarget": true,
+              "hitTag": "BUTTON"
+            },
+            {
+              "checked": true,
+              "hitsTarget": true,
+              "hitTag": "BUTTON"
+            }
+          ],
+          "after": {
+            "content": "none",
+            "width": "auto",
+            "height": "auto"
+          }
+        },
+        {
+          "label": "People here",
+          "scope": "event",
+          "rect": {
+            "x": 29,
+            "y": 789.609375,
+            "top": 789.609375,
+            "bottom": 833.609375,
+            "left": 29,
+            "right": 124.234375,
+            "width": 95.234375,
+            "height": 44
+          },
+          "fullyInUsableViewport": false,
+          "center": {
+            "checked": false,
+            "reason": "outside usable viewport"
+          },
+          "paintedAtLeast44": true,
+          "targetAtLeast44": true,
+          "probesAt44Band": [
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            }
+          ],
+          "after": {
+            "content": "none",
+            "width": "auto",
+            "height": "auto"
+          }
+        },
+        {
+          "label": "Scan here",
+          "scope": "event",
+          "rect": {
+            "x": 132.234375,
+            "y": 789.609375,
+            "top": 789.609375,
+            "bottom": 833.609375,
+            "left": 132.234375,
+            "right": 265.78125,
+            "width": 133.546875,
+            "height": 44
+          },
+          "fullyInUsableViewport": false,
+          "center": {
+            "checked": false,
+            "reason": "outside usable viewport"
+          },
+          "paintedAtLeast44": true,
+          "targetAtLeast44": true,
+          "probesAt44Band": [
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            }
+          ],
+          "after": {
+            "content": "none",
+            "width": "auto",
+            "height": "auto"
+          }
+        },
+        {
+          "label": "Selected event",
+          "scope": "event",
+          "rect": {
+            "x": 29,
+            "y": 999.796875,
+            "top": 999.796875,
+            "bottom": 1043.796875,
+            "left": 29,
+            "right": 142.890625,
+            "width": 113.890625,
+            "height": 44
+          },
+          "fullyInUsableViewport": false,
+          "center": {
+            "checked": false,
+            "reason": "outside usable viewport"
+          },
+          "paintedAtLeast44": true,
+          "targetAtLeast44": true,
+          "probesAt44Band": [
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            }
+          ],
+          "after": {
+            "content": "none",
+            "width": "auto",
+            "height": "auto"
+          }
+        },
+        {
+          "label": "Scan here",
+          "scope": "event",
+          "rect": {
+            "x": 150.890625,
+            "y": 999.796875,
+            "top": 999.796875,
+            "bottom": 1043.796875,
+            "left": 150.890625,
+            "right": 284.4375,
+            "width": 133.546875,
+            "height": 44
+          },
+          "fullyInUsableViewport": false,
+          "center": {
+            "checked": false,
+            "reason": "outside usable viewport"
+          },
+          "paintedAtLeast44": true,
+          "targetAtLeast44": true,
+          "probesAt44Band": [
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            }
+          ],
+          "after": {
+            "content": "none",
+            "width": "auto",
+            "height": "auto"
+          }
+        },
+        {
+          "label": "People here",
+          "scope": "event",
+          "rect": {
+            "x": 29,
+            "y": 1253.171875,
+            "top": 1253.171875,
+            "bottom": 1297.171875,
+            "left": 29,
+            "right": 124.234375,
+            "width": 95.234375,
+            "height": 44
+          },
+          "fullyInUsableViewport": false,
+          "center": {
+            "checked": false,
+            "reason": "outside usable viewport"
+          },
+          "paintedAtLeast44": true,
+          "targetAtLeast44": true,
+          "probesAt44Band": [
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            }
+          ],
+          "after": {
+            "content": "none",
+            "width": "auto",
+            "height": "auto"
+          }
+        },
+        {
+          "label": "Scan here",
+          "scope": "event",
+          "rect": {
+            "x": 132.234375,
+            "y": 1253.171875,
+            "top": 1253.171875,
+            "bottom": 1297.171875,
+            "left": 132.234375,
+            "right": 265.78125,
+            "width": 133.546875,
+            "height": 44
+          },
+          "fullyInUsableViewport": false,
+          "center": {
+            "checked": false,
+            "reason": "outside usable viewport"
+          },
+          "paintedAtLeast44": true,
+          "targetAtLeast44": true,
+          "probesAt44Band": [
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            }
+          ],
+          "after": {
+            "content": "none",
+            "width": "auto",
+            "height": "auto"
+          }
+        },
+        {
+          "label": "People here",
+          "scope": "event",
+          "rect": {
+            "x": 29,
+            "y": 1488.359375,
+            "top": 1488.359375,
+            "bottom": 1532.359375,
+            "left": 29,
+            "right": 124.234375,
+            "width": 95.234375,
+            "height": 44
+          },
+          "fullyInUsableViewport": false,
+          "center": {
+            "checked": false,
+            "reason": "outside usable viewport"
+          },
+          "paintedAtLeast44": true,
+          "targetAtLeast44": true,
+          "probesAt44Band": [
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            }
+          ],
+          "after": {
+            "content": "none",
+            "width": "auto",
+            "height": "auto"
+          }
+        },
+        {
+          "label": "Scan here",
+          "scope": "event",
+          "rect": {
+            "x": 132.234375,
+            "y": 1488.359375,
+            "top": 1488.359375,
+            "bottom": 1532.359375,
+            "left": 132.234375,
+            "right": 265.78125,
+            "width": 133.546875,
+            "height": 44
+          },
+          "fullyInUsableViewport": false,
+          "center": {
+            "checked": false,
+            "reason": "outside usable viewport"
+          },
+          "paintedAtLeast44": true,
+          "targetAtLeast44": true,
+          "probesAt44Band": [
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            }
+          ],
+          "after": {
+            "content": "none",
+            "width": "auto",
+            "height": "auto"
+          }
+        },
+        {
+          "label": "People here",
+          "scope": "event",
+          "rect": {
+            "x": 29,
+            "y": 1723.546875,
+            "top": 1723.546875,
+            "bottom": 1767.546875,
+            "left": 29,
+            "right": 124.234375,
+            "width": 95.234375,
+            "height": 44
+          },
+          "fullyInUsableViewport": false,
+          "center": {
+            "checked": false,
+            "reason": "outside usable viewport"
+          },
+          "paintedAtLeast44": true,
+          "targetAtLeast44": true,
+          "probesAt44Band": [
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            }
+          ],
+          "after": {
+            "content": "none",
+            "width": "auto",
+            "height": "auto"
+          }
+        },
+        {
+          "label": "Scan here",
+          "scope": "event",
+          "rect": {
+            "x": 132.234375,
+            "y": 1723.546875,
+            "top": 1723.546875,
+            "bottom": 1767.546875,
+            "left": 132.234375,
+            "right": 265.78125,
+            "width": 133.546875,
+            "height": 44
+          },
+          "fullyInUsableViewport": false,
+          "center": {
+            "checked": false,
+            "reason": "outside usable viewport"
+          },
+          "paintedAtLeast44": true,
+          "targetAtLeast44": true,
+          "probesAt44Band": [
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            }
+          ],
+          "after": {
+            "content": "none",
+            "width": "auto",
+            "height": "auto"
+          }
+        },
+        {
+          "label": "People here",
+          "scope": "event",
+          "rect": {
+            "x": 29,
+            "y": 1976.921875,
+            "top": 1976.921875,
+            "bottom": 2020.921875,
+            "left": 29,
+            "right": 124.234375,
+            "width": 95.234375,
+            "height": 44
+          },
+          "fullyInUsableViewport": false,
+          "center": {
+            "checked": false,
+            "reason": "outside usable viewport"
+          },
+          "paintedAtLeast44": true,
+          "targetAtLeast44": true,
+          "probesAt44Band": [
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            }
+          ],
+          "after": {
+            "content": "none",
+            "width": "auto",
+            "height": "auto"
+          }
+        },
+        {
+          "label": "Scan here",
+          "scope": "event",
+          "rect": {
+            "x": 132.234375,
+            "y": 1976.921875,
+            "top": 1976.921875,
+            "bottom": 2020.921875,
+            "left": 132.234375,
+            "right": 265.78125,
+            "width": 133.546875,
+            "height": 44
+          },
+          "fullyInUsableViewport": false,
+          "center": {
+            "checked": false,
+            "reason": "outside usable viewport"
+          },
+          "paintedAtLeast44": true,
+          "targetAtLeast44": true,
+          "probesAt44Band": [
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            }
+          ],
+          "after": {
+            "content": "none",
+            "width": "auto",
+            "height": "auto"
+          }
+        },
+        {
+          "label": "People here",
+          "scope": "event",
+          "rect": {
+            "x": 29,
+            "y": 2230.296875,
+            "top": 2230.296875,
+            "bottom": 2274.296875,
+            "left": 29,
+            "right": 124.234375,
+            "width": 95.234375,
+            "height": 44
+          },
+          "fullyInUsableViewport": false,
+          "center": {
+            "checked": false,
+            "reason": "outside usable viewport"
+          },
+          "paintedAtLeast44": true,
+          "targetAtLeast44": true,
+          "probesAt44Band": [
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            }
+          ],
+          "after": {
+            "content": "none",
+            "width": "auto",
+            "height": "auto"
+          }
+        },
+        {
+          "label": "Scan here",
+          "scope": "event",
+          "rect": {
+            "x": 132.234375,
+            "y": 2230.296875,
+            "top": 2230.296875,
+            "bottom": 2274.296875,
+            "left": 132.234375,
+            "right": 265.78125,
+            "width": 133.546875,
+            "height": 44
+          },
+          "fullyInUsableViewport": false,
+          "center": {
+            "checked": false,
+            "reason": "outside usable viewport"
+          },
+          "paintedAtLeast44": true,
+          "targetAtLeast44": true,
+          "probesAt44Band": [
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            }
+          ],
+          "after": {
+            "content": "none",
+            "width": "auto",
+            "height": "auto"
+          }
+        },
+        {
+          "label": "Clear selection",
+          "scope": "people",
+          "rect": {
+            "x": 256.828125,
+            "y": 2541.671875,
+            "top": 2541.671875,
+            "bottom": 2585.671875,
+            "left": 256.828125,
+            "right": 374,
+            "width": 117.171875,
+            "height": 44
+          },
+          "fullyInUsableViewport": false,
+          "center": {
+            "checked": false,
+            "reason": "outside usable viewport"
+          },
+          "paintedAtLeast44": true,
+          "targetAtLeast44": true,
+          "probesAt44Band": [
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            }
+          ],
+          "after": {
+            "content": "none",
+            "width": "auto",
+            "height": "auto"
+          }
+        },
+        {
+          "label": "My card",
+          "scope": "people",
+          "rect": {
+            "x": 16,
+            "y": 2597.671875,
+            "top": 2597.671875,
+            "bottom": 2641.671875,
+            "left": 16,
+            "right": 119.34375,
+            "width": 103.34375,
+            "height": 44
+          },
+          "fullyInUsableViewport": false,
+          "center": {
+            "checked": false,
+            "reason": "outside usable viewport"
+          },
+          "paintedAtLeast44": true,
+          "targetAtLeast44": true,
+          "probesAt44Band": [
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            }
+          ],
+          "after": {
+            "content": "none",
+            "width": "auto",
+            "height": "auto"
+          }
+        },
+        {
+          "label": "Scan",
+          "scope": "people",
+          "rect": {
+            "x": 127.34375,
+            "y": 2597.671875,
+            "top": 2597.671875,
+            "bottom": 2641.671875,
+            "left": 127.34375,
+            "right": 229.59375,
+            "width": 102.25,
+            "height": 44
+          },
+          "fullyInUsableViewport": false,
+          "center": {
+            "checked": false,
+            "reason": "outside usable viewport"
+          },
+          "paintedAtLeast44": true,
+          "targetAtLeast44": true,
+          "probesAt44Band": [
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            }
+          ],
+          "after": {
+            "content": "none",
+            "width": "auto",
+            "height": "auto"
+          }
+        },
+        {
+          "label": "Add person",
+          "scope": "people",
+          "rect": {
+            "x": 16,
+            "y": 2649.671875,
+            "top": 2649.671875,
+            "bottom": 2693.671875,
+            "left": 16,
+            "right": 160.5625,
+            "width": 144.5625,
+            "height": 44
+          },
+          "fullyInUsableViewport": false,
+          "center": {
+            "checked": false,
+            "reason": "outside usable viewport"
+          },
+          "paintedAtLeast44": true,
+          "targetAtLeast44": true,
+          "probesAt44Band": [
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            }
+          ],
+          "after": {
+            "content": "none",
+            "width": "auto",
+            "height": "auto"
+          }
+        },
+        {
+          "label": "Full People view",
+          "scope": "people",
+          "rect": {
+            "x": 168.5625,
+            "y": 2649.671875,
+            "top": 2649.671875,
+            "bottom": 2693.671875,
+            "left": 168.5625,
+            "right": 291.40625,
+            "width": 122.84375,
+            "height": 44
+          },
+          "fullyInUsableViewport": false,
+          "center": {
+            "checked": false,
+            "reason": "outside usable viewport"
+          },
+          "paintedAtLeast44": true,
+          "targetAtLeast44": true,
+          "probesAt44Band": [
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            }
+          ],
+          "after": {
+            "content": "none",
+            "width": "auto",
+            "height": "auto"
+          }
+        },
+        {
+          "label": "View person",
+          "scope": "people",
+          "rect": {
+            "x": 272.25,
+            "y": 2722.671875,
+            "top": 2722.671875,
+            "bottom": 2766.671875,
+            "left": 272.25,
+            "right": 374,
+            "width": 101.75,
+            "height": 44
+          },
+          "fullyInUsableViewport": false,
+          "center": {
+            "checked": false,
+            "reason": "outside usable viewport"
+          },
+          "paintedAtLeast44": true,
+          "targetAtLeast44": true,
+          "probesAt44Band": [
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            }
+          ],
+          "after": {
+            "content": "none",
+            "width": "auto",
+            "height": "auto"
+          }
+        },
+        {
+          "label": "Recent",
+          "scope": "people",
+          "rect": {
+            "x": 16,
+            "y": 2851.671875,
+            "top": 2851.671875,
+            "bottom": 2895.671875,
+            "left": 16,
+            "right": 86.640625,
+            "width": 70.640625,
+            "height": 44
+          },
+          "fullyInUsableViewport": false,
+          "center": {
+            "checked": false,
+            "reason": "outside usable viewport"
+          },
+          "paintedAtLeast44": true,
+          "targetAtLeast44": true,
+          "probesAt44Band": [
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            }
+          ],
+          "after": {
+            "content": "none",
+            "width": "auto",
+            "height": "auto"
+          }
+        },
+        {
+          "label": "Follow-ups",
+          "scope": "people",
+          "rect": {
+            "x": 94.640625,
+            "y": 2851.671875,
+            "top": 2851.671875,
+            "bottom": 2895.671875,
+            "left": 94.640625,
+            "right": 191.203125,
+            "width": 96.5625,
+            "height": 44
+          },
+          "fullyInUsableViewport": false,
+          "center": {
+            "checked": false,
+            "reason": "outside usable viewport"
+          },
+          "paintedAtLeast44": true,
+          "targetAtLeast44": true,
+          "probesAt44Band": [
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            }
+          ],
+          "after": {
+            "content": "none",
+            "width": "auto",
+            "height": "auto"
+          }
+        },
+        {
+          "label": "Met again",
+          "scope": "people",
+          "rect": {
+            "x": 199.203125,
+            "y": 2851.671875,
+            "top": 2851.671875,
+            "bottom": 2895.671875,
+            "left": 199.203125,
+            "right": 285.390625,
+            "width": 86.1875,
+            "height": 44
+          },
+          "fullyInUsableViewport": false,
+          "center": {
+            "checked": false,
+            "reason": "outside usable viewport"
+          },
+          "paintedAtLeast44": true,
+          "targetAtLeast44": true,
+          "probesAt44Band": [
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            }
+          ],
+          "after": {
+            "content": "none",
+            "width": "auto",
+            "height": "auto"
+          }
+        },
+        {
+          "label": "Filters",
+          "scope": "people",
+          "rect": {
+            "x": 16,
+            "y": 2903.671875,
+            "top": 2903.671875,
+            "bottom": 2947.671875,
+            "left": 16,
+            "right": 108.4375,
+            "width": 92.4375,
+            "height": 44
+          },
+          "fullyInUsableViewport": false,
+          "center": {
+            "checked": false,
+            "reason": "outside usable viewport"
+          },
+          "paintedAtLeast44": true,
+          "targetAtLeast44": true,
+          "probesAt44Band": [
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            }
+          ],
+          "after": {
+            "content": "none",
+            "width": "auto",
+            "height": "auto"
+          }
+        }
+      ],
+      "tapTargetShortfalls": []
+    },
+    {
+      "scene": "mobile-people-anchor",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "scrollY": 2307,
+      "scrollWidth": 390,
+      "usableTop": 158,
+      "usableBottom": 782,
+      "bottomNav": {
+        "x": 0,
+        "y": 782,
+        "top": 782,
+        "bottom": 844,
+        "left": 0,
+        "right": 390,
+        "width": 390,
+        "height": 62
+      },
+      "heading": {
+        "x": 0,
+        "y": -2149,
+        "top": -2149,
+        "bottom": -2063.703125,
+        "left": 0,
+        "right": 390,
+        "width": 390,
+        "height": 85.296875
+      },
+      "headingTitle": {
+        "x": 16,
+        "y": -2137,
+        "top": -2137,
+        "bottom": -2109.703125,
+        "left": 16,
+        "right": 374,
+        "width": 358,
+        "height": 27.296875
+      },
+      "anchorContextCaptionVisible": false,
+      "setupBanner": {
+        "x": 16,
+        "y": -1940.703125,
+        "top": -1940.703125,
+        "bottom": -1836.328125,
+        "left": 16,
+        "right": 374,
+        "width": 358,
+        "height": 104.375
+      },
+      "firstEventTitle": {
+        "text": "Zero-Churn Utopia: Is It Possible to Engineer the Customer Journey to Eliminate Unwanted Downgrades and Cancellations?",
+        "rect": {
+          "x": 95,
+          "y": -1634.765625,
+          "top": -1634.765625,
+          "bottom": -1584.765625,
+          "left": 95,
+          "right": 313,
+          "width": 218,
+          "height": 50
+        },
+        "center": {
+          "checked": false,
+          "reason": "outside usable viewport"
+        },
+        "fullyWithinUsableViewport": false,
+        "bottomClearance": 2366.765625
+      },
+      "targets": [
+        {
+          "label": "My card",
+          "scope": "global",
+          "rect": {
+            "x": 324.046875,
+            "y": 5.5,
+            "top": 5.5,
+            "bottom": 49.5,
+            "left": 324.046875,
+            "right": 370,
+            "width": 45.953125,
+            "height": 44
+          },
+          "fullyInUsableViewport": false,
+          "center": {
+            "checked": false,
+            "reason": "outside usable viewport"
+          },
+          "paintedAtLeast44": true,
+          "targetAtLeast44": true,
+          "probesAt44Band": [
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            }
+          ],
+          "after": {
+            "content": "none",
+            "width": "auto",
+            "height": "auto"
+          }
+        },
+        {
+          "label": "Filters",
+          "scope": "global",
+          "rect": {
+            "x": 271.5625,
+            "y": 62,
+            "top": 62,
+            "bottom": 106,
+            "left": 271.5625,
+            "right": 374,
+            "width": 102.4375,
+            "height": 44
+          },
+          "fullyInUsableViewport": false,
+          "center": {
+            "checked": false,
+            "reason": "outside usable viewport"
+          },
+          "paintedAtLeast44": true,
+          "targetAtLeast44": true,
+          "probesAt44Band": [
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            }
+          ],
+          "after": {
+            "content": "none",
+            "width": "auto",
+            "height": "auto"
+          }
+        },
+        {
+          "label": "Browse events",
+          "scope": "anchors",
+          "rect": {
+            "x": 16,
+            "y": -2059.703125,
+            "top": -2059.703125,
+            "bottom": -2013.703125,
+            "left": 16,
+            "right": 108.453125,
+            "width": 92.453125,
+            "height": 46
+          },
+          "fullyInUsableViewport": false,
+          "center": {
+            "checked": false,
+            "reason": "outside usable viewport"
+          },
+          "paintedAtLeast44": true,
+          "targetAtLeast44": true,
+          "probesAt44Band": [
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            }
+          ],
+          "after": {
+            "content": "none",
+            "width": "auto",
+            "height": "auto"
+          }
+        },
+        {
+          "label": "Your people",
+          "scope": "anchors",
+          "rect": {
+            "x": 132.453125,
+            "y": -2059.703125,
+            "top": -2059.703125,
+            "bottom": -2013.703125,
+            "left": 132.453125,
+            "right": 207.765625,
+            "width": 75.3125,
+            "height": 46
+          },
+          "fullyInUsableViewport": false,
+          "center": {
+            "checked": false,
+            "reason": "outside usable viewport"
+          },
+          "paintedAtLeast44": true,
+          "targetAtLeast44": true,
+          "probesAt44Band": [
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            }
+          ],
+          "after": {
+            "content": "none",
+            "width": "auto",
+            "height": "auto"
+          }
+        },
+        {
+          "label": "Set it up",
+          "scope": "setup",
+          "rect": {
+            "x": 34,
+            "y": -1888.328125,
+            "top": -1888.328125,
+            "bottom": -1844.328125,
+            "left": 34,
+            "right": 116.984375,
+            "width": 82.984375,
+            "height": 44
+          },
+          "fullyInUsableViewport": false,
+          "center": {
+            "checked": false,
+            "reason": "outside usable viewport"
+          },
+          "paintedAtLeast44": true,
+          "targetAtLeast44": true,
+          "probesAt44Band": [
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            }
+          ],
+          "after": {
+            "content": "none",
+            "width": "auto",
+            "height": "auto"
+          }
+        },
+        {
+          "label": "Not now",
+          "scope": "setup",
+          "rect": {
+            "x": 124.984375,
+            "y": -1888.328125,
+            "top": -1888.328125,
+            "bottom": -1844.328125,
+            "left": 124.984375,
+            "right": 201.59375,
+            "width": 76.609375,
+            "height": 44
+          },
+          "fullyInUsableViewport": false,
+          "center": {
+            "checked": false,
+            "reason": "outside usable viewport"
+          },
+          "paintedAtLeast44": true,
+          "targetAtLeast44": true,
+          "probesAt44Band": [
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            }
+          ],
+          "after": {
+            "content": "none",
+            "width": "auto",
+            "height": "auto"
+          }
+        },
+        {
+          "label": "People here",
+          "scope": "event",
+          "rect": {
+            "x": 29,
+            "y": -1517.390625,
+            "top": -1517.390625,
+            "bottom": -1473.390625,
+            "left": 29,
+            "right": 124.234375,
+            "width": 95.234375,
+            "height": 44
+          },
+          "fullyInUsableViewport": false,
+          "center": {
+            "checked": false,
+            "reason": "outside usable viewport"
+          },
+          "paintedAtLeast44": true,
+          "targetAtLeast44": true,
+          "probesAt44Band": [
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            }
+          ],
+          "after": {
+            "content": "none",
+            "width": "auto",
+            "height": "auto"
+          }
+        },
+        {
+          "label": "Scan here",
+          "scope": "event",
+          "rect": {
+            "x": 132.234375,
+            "y": -1517.390625,
+            "top": -1517.390625,
+            "bottom": -1473.390625,
+            "left": 132.234375,
+            "right": 265.78125,
+            "width": 133.546875,
+            "height": 44
+          },
+          "fullyInUsableViewport": false,
+          "center": {
+            "checked": false,
+            "reason": "outside usable viewport"
+          },
+          "paintedAtLeast44": true,
+          "targetAtLeast44": true,
+          "probesAt44Band": [
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            }
+          ],
+          "after": {
+            "content": "none",
+            "width": "auto",
+            "height": "auto"
+          }
+        },
+        {
+          "label": "Selected event",
+          "scope": "event",
+          "rect": {
+            "x": 29,
+            "y": -1307.203125,
+            "top": -1307.203125,
+            "bottom": -1263.203125,
+            "left": 29,
+            "right": 142.890625,
+            "width": 113.890625,
+            "height": 44
+          },
+          "fullyInUsableViewport": false,
+          "center": {
+            "checked": false,
+            "reason": "outside usable viewport"
+          },
+          "paintedAtLeast44": true,
+          "targetAtLeast44": true,
+          "probesAt44Band": [
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            }
+          ],
+          "after": {
+            "content": "none",
+            "width": "auto",
+            "height": "auto"
+          }
+        },
+        {
+          "label": "Scan here",
+          "scope": "event",
+          "rect": {
+            "x": 150.890625,
+            "y": -1307.203125,
+            "top": -1307.203125,
+            "bottom": -1263.203125,
+            "left": 150.890625,
+            "right": 284.4375,
+            "width": 133.546875,
+            "height": 44
+          },
+          "fullyInUsableViewport": false,
+          "center": {
+            "checked": false,
+            "reason": "outside usable viewport"
+          },
+          "paintedAtLeast44": true,
+          "targetAtLeast44": true,
+          "probesAt44Band": [
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            }
+          ],
+          "after": {
+            "content": "none",
+            "width": "auto",
+            "height": "auto"
+          }
+        },
+        {
+          "label": "People here",
+          "scope": "event",
+          "rect": {
+            "x": 29,
+            "y": -1053.828125,
+            "top": -1053.828125,
+            "bottom": -1009.828125,
+            "left": 29,
+            "right": 124.234375,
+            "width": 95.234375,
+            "height": 44
+          },
+          "fullyInUsableViewport": false,
+          "center": {
+            "checked": false,
+            "reason": "outside usable viewport"
+          },
+          "paintedAtLeast44": true,
+          "targetAtLeast44": true,
+          "probesAt44Band": [
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            }
+          ],
+          "after": {
+            "content": "none",
+            "width": "auto",
+            "height": "auto"
+          }
+        },
+        {
+          "label": "Scan here",
+          "scope": "event",
+          "rect": {
+            "x": 132.234375,
+            "y": -1053.828125,
+            "top": -1053.828125,
+            "bottom": -1009.828125,
+            "left": 132.234375,
+            "right": 265.78125,
+            "width": 133.546875,
+            "height": 44
+          },
+          "fullyInUsableViewport": false,
+          "center": {
+            "checked": false,
+            "reason": "outside usable viewport"
+          },
+          "paintedAtLeast44": true,
+          "targetAtLeast44": true,
+          "probesAt44Band": [
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            }
+          ],
+          "after": {
+            "content": "none",
+            "width": "auto",
+            "height": "auto"
+          }
+        },
+        {
+          "label": "People here",
+          "scope": "event",
+          "rect": {
+            "x": 29,
+            "y": -818.640625,
+            "top": -818.640625,
+            "bottom": -774.640625,
+            "left": 29,
+            "right": 124.234375,
+            "width": 95.234375,
+            "height": 44
+          },
+          "fullyInUsableViewport": false,
+          "center": {
+            "checked": false,
+            "reason": "outside usable viewport"
+          },
+          "paintedAtLeast44": true,
+          "targetAtLeast44": true,
+          "probesAt44Band": [
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            }
+          ],
+          "after": {
+            "content": "none",
+            "width": "auto",
+            "height": "auto"
+          }
+        },
+        {
+          "label": "Scan here",
+          "scope": "event",
+          "rect": {
+            "x": 132.234375,
+            "y": -818.640625,
+            "top": -818.640625,
+            "bottom": -774.640625,
+            "left": 132.234375,
+            "right": 265.78125,
+            "width": 133.546875,
+            "height": 44
+          },
+          "fullyInUsableViewport": false,
+          "center": {
+            "checked": false,
+            "reason": "outside usable viewport"
+          },
+          "paintedAtLeast44": true,
+          "targetAtLeast44": true,
+          "probesAt44Band": [
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            }
+          ],
+          "after": {
+            "content": "none",
+            "width": "auto",
+            "height": "auto"
+          }
+        },
+        {
+          "label": "People here",
+          "scope": "event",
+          "rect": {
+            "x": 29,
+            "y": -583.453125,
+            "top": -583.453125,
+            "bottom": -539.453125,
+            "left": 29,
+            "right": 124.234375,
+            "width": 95.234375,
+            "height": 44
+          },
+          "fullyInUsableViewport": false,
+          "center": {
+            "checked": false,
+            "reason": "outside usable viewport"
+          },
+          "paintedAtLeast44": true,
+          "targetAtLeast44": true,
+          "probesAt44Band": [
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            }
+          ],
+          "after": {
+            "content": "none",
+            "width": "auto",
+            "height": "auto"
+          }
+        },
+        {
+          "label": "Scan here",
+          "scope": "event",
+          "rect": {
+            "x": 132.234375,
+            "y": -583.453125,
+            "top": -583.453125,
+            "bottom": -539.453125,
+            "left": 132.234375,
+            "right": 265.78125,
+            "width": 133.546875,
+            "height": 44
+          },
+          "fullyInUsableViewport": false,
+          "center": {
+            "checked": false,
+            "reason": "outside usable viewport"
+          },
+          "paintedAtLeast44": true,
+          "targetAtLeast44": true,
+          "probesAt44Band": [
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            }
+          ],
+          "after": {
+            "content": "none",
+            "width": "auto",
+            "height": "auto"
+          }
+        },
+        {
+          "label": "People here",
+          "scope": "event",
+          "rect": {
+            "x": 29,
+            "y": -330.078125,
+            "top": -330.078125,
+            "bottom": -286.078125,
+            "left": 29,
+            "right": 124.234375,
+            "width": 95.234375,
+            "height": 44
+          },
+          "fullyInUsableViewport": false,
+          "center": {
+            "checked": false,
+            "reason": "outside usable viewport"
+          },
+          "paintedAtLeast44": true,
+          "targetAtLeast44": true,
+          "probesAt44Band": [
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            }
+          ],
+          "after": {
+            "content": "none",
+            "width": "auto",
+            "height": "auto"
+          }
+        },
+        {
+          "label": "Scan here",
+          "scope": "event",
+          "rect": {
+            "x": 132.234375,
+            "y": -330.078125,
+            "top": -330.078125,
+            "bottom": -286.078125,
+            "left": 132.234375,
+            "right": 265.78125,
+            "width": 133.546875,
+            "height": 44
+          },
+          "fullyInUsableViewport": false,
+          "center": {
+            "checked": false,
+            "reason": "outside usable viewport"
+          },
+          "paintedAtLeast44": true,
+          "targetAtLeast44": true,
+          "probesAt44Band": [
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            }
+          ],
+          "after": {
+            "content": "none",
+            "width": "auto",
+            "height": "auto"
+          }
+        },
+        {
+          "label": "People here",
+          "scope": "event",
+          "rect": {
+            "x": 29,
+            "y": -76.703125,
+            "top": -76.703125,
+            "bottom": -32.703125,
+            "left": 29,
+            "right": 124.234375,
+            "width": 95.234375,
+            "height": 44
+          },
+          "fullyInUsableViewport": false,
+          "center": {
+            "checked": false,
+            "reason": "outside usable viewport"
+          },
+          "paintedAtLeast44": true,
+          "targetAtLeast44": true,
+          "probesAt44Band": [
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            }
+          ],
+          "after": {
+            "content": "none",
+            "width": "auto",
+            "height": "auto"
+          }
+        },
+        {
+          "label": "Scan here",
+          "scope": "event",
+          "rect": {
+            "x": 132.234375,
+            "y": -76.703125,
+            "top": -76.703125,
+            "bottom": -32.703125,
+            "left": 132.234375,
+            "right": 265.78125,
+            "width": 133.546875,
+            "height": 44
+          },
+          "fullyInUsableViewport": false,
+          "center": {
+            "checked": false,
+            "reason": "outside usable viewport"
+          },
+          "paintedAtLeast44": true,
+          "targetAtLeast44": true,
+          "probesAt44Band": [
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            },
+            {
+              "checked": false,
+              "reason": "outside usable viewport"
+            }
+          ],
+          "after": {
+            "content": "none",
+            "width": "auto",
+            "height": "auto"
+          }
+        },
+        {
+          "label": "Clear selection",
+          "scope": "people",
+          "rect": {
+            "x": 256.828125,
+            "y": 234.671875,
+            "top": 234.671875,
+            "bottom": 278.671875,
+            "left": 256.828125,
+            "right": 374,
+            "width": 117.171875,
+            "height": 44
+          },
+          "fullyInUsableViewport": true,
+          "center": {
+            "checked": true,
+            "hitsTarget": true,
+            "hitTag": "BUTTON"
+          },
+          "paintedAtLeast44": true,
+          "targetAtLeast44": true,
+          "probesAt44Band": [
+            {
+              "checked": true,
+              "hitsTarget": true,
+              "hitTag": "BUTTON"
+            },
+            {
+              "checked": true,
+              "hitsTarget": true,
+              "hitTag": "BUTTON"
+            },
+            {
+              "checked": true,
+              "hitsTarget": true,
+              "hitTag": "BUTTON"
+            },
+            {
+              "checked": true,
+              "hitsTarget": true,
+              "hitTag": "BUTTON"
+            }
+          ],
+          "after": {
+            "content": "none",
+            "width": "auto",
+            "height": "auto"
+          }
+        },
+        {
+          "label": "My card",
+          "scope": "people",
+          "rect": {
+            "x": 16,
+            "y": 290.671875,
+            "top": 290.671875,
+            "bottom": 334.671875,
+            "left": 16,
+            "right": 119.34375,
+            "width": 103.34375,
+            "height": 44
+          },
+          "fullyInUsableViewport": true,
+          "center": {
+            "checked": true,
+            "hitsTarget": true,
+            "hitTag": "A"
+          },
+          "paintedAtLeast44": true,
+          "targetAtLeast44": true,
+          "probesAt44Band": [
+            {
+              "checked": true,
+              "hitsTarget": true,
+              "hitTag": "A"
+            },
+            {
+              "checked": true,
+              "hitsTarget": true,
+              "hitTag": "A"
+            },
+            {
+              "checked": true,
+              "hitsTarget": true,
+              "hitTag": "SPAN"
+            },
+            {
+              "checked": true,
+              "hitsTarget": true,
+              "hitTag": "A"
+            }
+          ],
+          "after": {
+            "content": "none",
+            "width": "auto",
+            "height": "auto"
+          }
+        },
+        {
+          "label": "Scan",
+          "scope": "people",
+          "rect": {
+            "x": 127.34375,
+            "y": 290.671875,
+            "top": 290.671875,
+            "bottom": 334.671875,
+            "left": 127.34375,
+            "right": 229.59375,
+            "width": 102.25,
+            "height": 44
+          },
+          "fullyInUsableViewport": true,
+          "center": {
+            "checked": true,
+            "hitsTarget": true,
+            "hitTag": "BUTTON"
+          },
+          "paintedAtLeast44": true,
+          "targetAtLeast44": true,
+          "probesAt44Band": [
+            {
+              "checked": true,
+              "hitsTarget": true,
+              "hitTag": "BUTTON"
+            },
+            {
+              "checked": true,
+              "hitsTarget": true,
+              "hitTag": "BUTTON"
+            },
+            {
+              "checked": true,
+              "hitsTarget": true,
+              "hitTag": "SPAN"
+            },
+            {
+              "checked": true,
+              "hitsTarget": true,
+              "hitTag": "BUTTON"
+            }
+          ],
+          "after": {
+            "content": "none",
+            "width": "auto",
+            "height": "auto"
+          }
+        },
+        {
+          "label": "Add person",
+          "scope": "people",
+          "rect": {
+            "x": 16,
+            "y": 342.671875,
+            "top": 342.671875,
+            "bottom": 386.671875,
+            "left": 16,
+            "right": 160.5625,
+            "width": 144.5625,
+            "height": 44
+          },
+          "fullyInUsableViewport": true,
+          "center": {
+            "checked": true,
+            "hitsTarget": true,
+            "hitTag": "BUTTON"
+          },
+          "paintedAtLeast44": true,
+          "targetAtLeast44": true,
+          "probesAt44Band": [
+            {
+              "checked": true,
+              "hitsTarget": true,
+              "hitTag": "BUTTON"
+            },
+            {
+              "checked": true,
+              "hitsTarget": true,
+              "hitTag": "BUTTON"
+            },
+            {
+              "checked": true,
+              "hitsTarget": true,
+              "hitTag": "BUTTON"
+            },
+            {
+              "checked": true,
+              "hitsTarget": true,
+              "hitTag": "BUTTON"
+            }
+          ],
+          "after": {
+            "content": "none",
+            "width": "auto",
+            "height": "auto"
+          }
+        },
+        {
+          "label": "Full People view",
+          "scope": "people",
+          "rect": {
+            "x": 168.5625,
+            "y": 342.671875,
+            "top": 342.671875,
+            "bottom": 386.671875,
+            "left": 168.5625,
+            "right": 291.40625,
+            "width": 122.84375,
+            "height": 44
+          },
+          "fullyInUsableViewport": true,
+          "center": {
+            "checked": true,
+            "hitsTarget": true,
+            "hitTag": "A"
+          },
+          "paintedAtLeast44": true,
+          "targetAtLeast44": true,
+          "probesAt44Band": [
+            {
+              "checked": true,
+              "hitsTarget": true,
+              "hitTag": "A"
+            },
+            {
+              "checked": true,
+              "hitsTarget": true,
+              "hitTag": "A"
+            },
+            {
+              "checked": true,
+              "hitsTarget": true,
+              "hitTag": "A"
+            },
+            {
+              "checked": true,
+              "hitsTarget": true,
+              "hitTag": "A"
+            }
+          ],
+          "after": {
+            "content": "none",
+            "width": "auto",
+            "height": "auto"
+          }
+        },
+        {
+          "label": "View person",
+          "scope": "people",
+          "rect": {
+            "x": 272.25,
+            "y": 415.671875,
+            "top": 415.671875,
+            "bottom": 459.671875,
+            "left": 272.25,
+            "right": 374,
+            "width": 101.75,
+            "height": 44
+          },
+          "fullyInUsableViewport": true,
+          "center": {
+            "checked": true,
+            "hitsTarget": true,
+            "hitTag": "A"
+          },
+          "paintedAtLeast44": true,
+          "targetAtLeast44": true,
+          "probesAt44Band": [
+            {
+              "checked": true,
+              "hitsTarget": true,
+              "hitTag": "A"
+            },
+            {
+              "checked": true,
+              "hitsTarget": true,
+              "hitTag": "A"
+            },
+            {
+              "checked": true,
+              "hitsTarget": true,
+              "hitTag": "A"
+            },
+            {
+              "checked": true,
+              "hitsTarget": true,
+              "hitTag": "A"
+            }
+          ],
+          "after": {
+            "content": "none",
+            "width": "auto",
+            "height": "auto"
+          }
+        },
+        {
+          "label": "Recent",
+          "scope": "people",
+          "rect": {
+            "x": 16,
+            "y": 544.671875,
+            "top": 544.671875,
+            "bottom": 588.671875,
+            "left": 16,
+            "right": 86.640625,
+            "width": 70.640625,
+            "height": 44
+          },
+          "fullyInUsableViewport": true,
+          "center": {
+            "checked": true,
+            "hitsTarget": true,
+            "hitTag": "BUTTON"
+          },
+          "paintedAtLeast44": true,
+          "targetAtLeast44": true,
+          "probesAt44Band": [
+            {
+              "checked": true,
+              "hitsTarget": true,
+              "hitTag": "BUTTON"
+            },
+            {
+              "checked": true,
+              "hitsTarget": true,
+              "hitTag": "BUTTON"
+            },
+            {
+              "checked": true,
+              "hitsTarget": true,
+              "hitTag": "BUTTON"
+            },
+            {
+              "checked": true,
+              "hitsTarget": true,
+              "hitTag": "BUTTON"
+            }
+          ],
+          "after": {
+            "content": "none",
+            "width": "auto",
+            "height": "auto"
+          }
+        },
+        {
+          "label": "Follow-ups",
+          "scope": "people",
+          "rect": {
+            "x": 94.640625,
+            "y": 544.671875,
+            "top": 544.671875,
+            "bottom": 588.671875,
+            "left": 94.640625,
+            "right": 191.203125,
+            "width": 96.5625,
+            "height": 44
+          },
+          "fullyInUsableViewport": true,
+          "center": {
+            "checked": true,
+            "hitsTarget": true,
+            "hitTag": "BUTTON"
+          },
+          "paintedAtLeast44": true,
+          "targetAtLeast44": true,
+          "probesAt44Band": [
+            {
+              "checked": true,
+              "hitsTarget": true,
+              "hitTag": "BUTTON"
+            },
+            {
+              "checked": true,
+              "hitsTarget": true,
+              "hitTag": "BUTTON"
+            },
+            {
+              "checked": true,
+              "hitsTarget": true,
+              "hitTag": "BUTTON"
+            },
+            {
+              "checked": true,
+              "hitsTarget": true,
+              "hitTag": "BUTTON"
+            }
+          ],
+          "after": {
+            "content": "none",
+            "width": "auto",
+            "height": "auto"
+          }
+        },
+        {
+          "label": "Met again",
+          "scope": "people",
+          "rect": {
+            "x": 199.203125,
+            "y": 544.671875,
+            "top": 544.671875,
+            "bottom": 588.671875,
+            "left": 199.203125,
+            "right": 285.390625,
+            "width": 86.1875,
+            "height": 44
+          },
+          "fullyInUsableViewport": true,
+          "center": {
+            "checked": true,
+            "hitsTarget": true,
+            "hitTag": "BUTTON"
+          },
+          "paintedAtLeast44": true,
+          "targetAtLeast44": true,
+          "probesAt44Band": [
+            {
+              "checked": true,
+              "hitsTarget": true,
+              "hitTag": "BUTTON"
+            },
+            {
+              "checked": true,
+              "hitsTarget": true,
+              "hitTag": "BUTTON"
+            },
+            {
+              "checked": true,
+              "hitsTarget": true,
+              "hitTag": "BUTTON"
+            },
+            {
+              "checked": true,
+              "hitsTarget": true,
+              "hitTag": "BUTTON"
+            }
+          ],
+          "after": {
+            "content": "none",
+            "width": "auto",
+            "height": "auto"
+          }
+        },
+        {
+          "label": "Filters",
+          "scope": "people",
+          "rect": {
+            "x": 16,
+            "y": 596.671875,
+            "top": 596.671875,
+            "bottom": 640.671875,
+            "left": 16,
+            "right": 108.4375,
+            "width": 92.4375,
+            "height": 44
+          },
+          "fullyInUsableViewport": true,
+          "center": {
+            "checked": true,
+            "hitsTarget": true,
+            "hitTag": "BUTTON"
+          },
+          "paintedAtLeast44": true,
+          "targetAtLeast44": true,
+          "probesAt44Band": [
+            {
+              "checked": true,
+              "hitsTarget": true,
+              "hitTag": "BUTTON"
+            },
+            {
+              "checked": true,
+              "hitsTarget": true,
+              "hitTag": "BUTTON"
+            },
+            {
+              "checked": true,
+              "hitsTarget": true,
+              "hitTag": "SPAN"
+            },
+            {
+              "checked": true,
+              "hitsTarget": true,
+              "hitTag": "BUTTON"
+            }
+          ],
+          "after": {
+            "content": "none",
+            "width": "auto",
+            "height": "auto"
+          }
+        }
+      ],
+      "tapTargetShortfalls": []
+    }
+  ],
+  "visualChecks": [
+    {
+      "name": "First mobile event title is fully visible above bottom navigation",
+      "passed": true
+    },
+    {
+      "name": "Visible measured actions have a 44px target",
+      "passed": true
+    },
+    {
+      "name": "Visible measured action centers are not covered",
+      "passed": true
+    }
+  ],
+  "relationshipsAndCardUnchanged": true,
+  "finishedAt": "2026-10-29T08:12:01.839Z",
+  "passed": true
+}

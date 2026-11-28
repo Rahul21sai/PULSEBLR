@@ -9,6 +9,8 @@ import {
   isSchemaRejection,
 } from '@/lib/tracker/validate';
 import { canViewEvent } from '@/lib/events/visibility';
+import { publicEventScope } from '@/lib/events/query';
+import { getTrackerRelationships } from '@/lib/tracker/relationships';
 
 // GET /api/tracker — list entries for the signed-in user
 export async function GET(request: NextRequest) {
@@ -24,11 +26,21 @@ export async function GET(request: NextRequest) {
     if (status) filter.status = { $in: status.split(',') };
 
     const entries = await TrackerEntry.find(filter)
-      .populate('eventId')
+      .populate({ path: 'eventId', match: publicEventScope(userId) })
       .sort({ updatedAt: -1 })
       .lean();
 
-    return NextResponse.json({ entries });
+    let relationships;
+    try {
+      relationships = await getTrackerRelationships(userId, entries.filter(entry => entry.eventId).map(entry => ({
+        ...entry, eventId: (entry.eventId as unknown as { _id: unknown })._id,
+      })));
+    } catch (error) {
+      console.error('Error fetching tracker relationships:', error);
+    }
+    return NextResponse.json({ entries, relationships: relationships ?? null }, {
+      headers: { 'Cache-Control': 'private, no-store' },
+    });
   } catch (error) {
     console.error('Error fetching tracker entries:', error);
     return NextResponse.json({ error: 'Failed to fetch tracker entries' }, { status: 500 });

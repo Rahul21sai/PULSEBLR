@@ -1,0 +1,13 @@
+{
+  "scope": "Actual folder page with intercepted APIs; no DB writes",
+  "checks": [
+    {
+      "name": "General context settings exposes only editable private notes",
+      "passed": true
+    },
+    {
+      "name": "Saving general-context note PATCHes only the allowed note and closes after success",
+      "passed": true
+    }
+  ]
+}

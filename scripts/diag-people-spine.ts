@@ -30,6 +30,8 @@ import connectDB from '../lib/mongodb';
 import Contact from '../lib/models/Contact';
 import Person from '../lib/models/Person';
 import Interaction from '../lib/models/Interaction';
+import { isCardProfileId } from '../lib/cards/profile-id';
+import { sharedKeyConflictIsReviewable } from '../lib/people/identity-resolution';
 import {
   derivePersonFields,
   derivePersonCounters,
@@ -147,21 +149,32 @@ async function main() {
    * later capture arrives carrying an old key. Asserting global uniqueness would report every
    * successful merge as corruption.
    */
-  const keyOwners = new Map<string, string[]>();
+  const keyOwners = new Map<string, typeof persons>();
   for (const person of persons) {
     if (person.mergedInto) continue;
     for (const key of person.contactKeys ?? []) {
       const composite = `${person.userId}::${key}`;
       if (!keyOwners.has(composite)) keyOwners.set(composite, []);
-      keyOwners.get(composite)!.push(`${person.displayName} (${String(person._id)})`);
+      keyOwners.get(composite)!.push(person);
     }
   }
   const shared = [...keyOwners.entries()].filter(([, owners]) => owners.length > 1);
+  const unexpected = shared.filter(([composite, owners]) => !sharedKeyConflictIsReviewable(composite.split('::')[1], owners.map(person => ({
+    id: String(person._id), contactKeys: person.contactKeys, sourceProfileId: person.sourceProfileId,
+  }))));
   check(
-    `no contactKey is held by two live Persons (${keyOwners.size} keys)`,
-    shared.length === 0,
-    shared.map(([composite, owners]) => `${composite.split('::')[1]} → ${owners.join('  ,  ')}`)
+    `no duplicate source key or unexplained legacy key (${keyOwners.size} keys; ${shared.length - unexpected.length} source-aware alias reviews)`,
+    unexpected.length === 0,
+    unexpected.map(([composite, owners]) => `${composite.split('::')[1]} → ${owners.map(person => `${person.displayName} (${String(person._id)})`).join('  ,  ')}`)
   );
+  const sourceClaims = new Map<string, number>();
+  const malformedClaims = persons.filter(person => person.sourceProfileId !== undefined && !isCardProfileId(person.sourceProfileId));
+  for (const person of persons) if (isCardProfileId(person.sourceProfileId)) {
+    const key = `${person.userId}::${person.sourceProfileId}`;
+    sourceClaims.set(key, (sourceClaims.get(key) ?? 0) + 1);
+  }
+  check('every source profile claim has the strict public format', malformedClaims.length === 0);
+  check('source profile claims remain unique across live rows and tombstones', [...sourceClaims.values()].every(count => count === 1));
 
   /* ── 4 & 5. the met interactions ────────────────────────────────────────────────────────────── */
   const metRows = interactions.filter(i => i.kind === 'met');

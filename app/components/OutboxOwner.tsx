@@ -27,17 +27,14 @@ import { setOutboxOwner } from '@/lib/scan/outbox';
  * the owner in a module variable rather than reading the session itself, because it is imported
  * by non-React code and by `tests/`.
  *
- * `status === 'loading'` is deliberately NOT treated as signed out. Writing `null` during the
- * first render would stamp a capture made in that window as ownerless — harmless today, since
- * unstamped records still drain, but it would quietly defeat the check for exactly the records
- * captured fastest after a page load.
+ * Loading clears the current owner so a new capture waits for a known account. Existing stamped
+ * captures remain in IndexedDB; the outbox keeps the account captured when each save began.
  */
 export default function OutboxOwner() {
   const { data: session, status } = useSession();
 
   useEffect(() => {
-    if (status === 'loading') return;
-    setOutboxOwner(session?.user?.id ?? null);
+    setOutboxOwner(status === 'loading' ? null : session?.user?.id ?? null);
   }, [session?.user?.id, status]);
 
   return null;

@@ -5,6 +5,7 @@ import Event from '@/lib/models/Event';
 import { requireUser } from '@/lib/api-auth';
 import { findOwnedFolder, folderToDTO, contactToDTO, isValidId } from '@/lib/contacts/service';
 import { canViewEvent } from '@/lib/events/visibility';
+import { canPatchImplicitFolder } from '@/lib/contacts/capture-context';
 
 /**
  * One folder: read it with its contacts, rename it, archive it, or delete it.
@@ -45,12 +46,21 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   if ('response' in gate) return gate.response;
 
   try {
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return NextResponse.json({ error: 'A folder update must be an object.' }, { status: 400 });
+    }
     await connectDB();
     const { id } = await params;
     const folder = await findOwnedFolder(gate.userId, id);
     if (!folder) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
-    const body = await request.json().catch(() => ({}));
+    if (folder.implicit && !canPatchImplicitFolder(body)) {
+      return NextResponse.json(
+        { error: 'The folder for people met outside an event cannot be renamed, archived or linked to an event.' },
+        { status: 400 }
+      );
+    }
 
     // `userId` is never assignable — ownership cannot be transferred by a request body.
     if (typeof body.name === 'string' && body.name.trim()) folder.name = body.name.trim();

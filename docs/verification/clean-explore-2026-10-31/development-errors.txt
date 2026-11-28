@@ -1,0 +1,14 @@
+Development run retained two HTTP500s for /api/me/preferences and a Home RSC request. Server log excerpts follow; the specific JSON file/cause was not located. The separately compiled preview uses the same app code and passed all nine checks without these errors.
+
+ GET /api/me/preferences 200 in 1172ms (next.js: 4ms, application-code: 1169ms)
+⨯ SyntaxError: Unexpected end of JSON input
+    at JSON.parse (<anonymous>) {
+  page: '/api/me/preferences'
+}
+ GET /?q=Agentic 200 in 351ms (next.js: 6ms, proxy.ts: 6ms, application-code: 340ms)
+○ Compiling /_error ...
+ GET /?q=Agentic 200 in 500ms (next.js: 334ms, proxy.ts: 24ms, application-code: 141ms)
+  page: '/'
+ GET /?q=Agentic 200 in 627ms (next.js: 13ms, proxy.ts: 24ms, application-code: 590ms)
+ GET /api/me/preferences 500 in 7.0s (next.js: 6.6s, application-code: 457ms)
+ GET /?q=Agentic 500 in 1723ms (next.js: 1641ms, proxy.ts: 63ms, application-code: 20ms)

@@ -1,0 +1,50 @@
+{
+  "verifiedAt": "2026-10-31T09:22:15.885Z",
+  "branch": "codex/hobnob-people",
+  "baseCommit": "e3ab582",
+  "mainReference": "a7182e1",
+  "preview": "http://localhost:3208/",
+  "userDirection": "Main Events layout with existing Add people and My card header actions",
+  "focusedUnit": {
+    "tests": 78,
+    "suites": 3,
+    "passed": true
+  },
+  "scopedSourceLint": {
+    "exitCode": 0,
+    "errors": 0,
+    "warnings": 0
+  },
+  "productionBuild": {
+    "exitCode": 0,
+    "typescriptChecked": true,
+    "pages": 88,
+    "report": "production-build.txt"
+  },
+  "browser": {
+    "mode": "main-events-built-preview",
+    "passed": true,
+    "cases": 10,
+    "health": {
+      "consoleErrors": 0,
+      "pageErrors": 0,
+      "failedParses": 0,
+      "badResponses": 0,
+      "unexpectedNetworkFailures": 0,
+      "imageFailures": 0
+    },
+    "viewports": [
+      1280,
+      768,
+      390,
+      375,
+      320
+    ],
+    "recordAndCardHashUnchanged": true,
+    "forbiddenWrites": 0,
+    "retainedCardInitialized": true,
+    "report": "built-preview/browser-qa.json"
+  },
+  "mainMerge": "pending user approval",
+  "pushOrDeployment": false
+}

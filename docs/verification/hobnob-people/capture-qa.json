@@ -1,0 +1,18 @@
+{
+  "scope": "Actual Chromium app UI with intercepted APIs; no database writes; physical camera not used",
+  "results": [
+    "390px: all eight folders reachable by scroll and click; long label wraps; no horizontal overflow",
+    "1280px: all eight folders reachable by scroll and click; no horizontal overflow",
+    "Zero folders: inline creation returns a folder and continues directly to typed review",
+    "Folder fetch failure shows retry without claiming empty; retry restores the complete list",
+    "Rapid double taps issue one POST per attempt; a lost save retains fields and its retry reuses clientId and scannedAt",
+    "Real QR PNG decodes through the production engine; own-card local API retry opens published ContactFields and saves rawPayload, separate website and encounter snapshot",
+    "Unavailable card cannot be saved as a resolved card; deliberate manual fallback retains the decoded URL without website or cardSnapshot",
+    "Offline card resolution makes no API request or Save action; reconnect and retry loads the card",
+    "Dismissed slow card fetch cannot overwrite a newer typed capture"
+  ],
+  "notes": [
+    "Last stale-fetch scenario passed in a separate run after an earlier full run stalled at initial dev hydration before scanning; no application pageerror was observed",
+    "Physical camera, public SaveToFolder server-rendered path and real persistence were not exercised by this intercepted-API scanner run"
+  ]
+}

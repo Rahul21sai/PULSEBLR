@@ -1,0 +1,19 @@
+{
+  "sourceBaseCommit": "26b6f59",
+  "scriptWorkingTreeChanges": "Read-only screenshot readiness helper; no product changes",
+  "sourceFile": "scripts/diag-combined-browser.js",
+  "sourceSha256": "4920ff11c77db17f9aa83b9459dc9a09e7894d34091d8d04057b44268f5948bd",
+  "outputDirectory": "C:\\Users\\LOCAL_USER\\.codex\\worktrees\\hobnob-people\\pulseblr\\docs\\verification\\local-review-2026-10-31\\default-settled",
+  "target": "http://localhost:3207/",
+  "configurationOverrides": [
+    "OUTPUT directory only",
+    "diagnoseReload target = baseURL + slash"
+  ],
+  "arguments": [
+    "--run",
+    "--review-screenshots"
+  ],
+  "qaAssertions": "unchanged",
+  "readinessTimeoutMs": 90000,
+  "runAt": "2026-10-31T05:20:35.047Z"
+}

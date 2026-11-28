@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import Person from '@/lib/models/Person';
 import Interaction from '@/lib/models/Interaction';
+import { loadInteractionContexts } from '@/lib/people/interaction-context';
+import { publicEventScope } from '@/lib/events/query';
 import Contact from '@/lib/models/Contact';
 // Registers the `Event` model this process needs for the title join below. A model that has never
 // been imported is not registered, which surfaces as `MissingSchemaError` far from the cause.
@@ -64,11 +66,12 @@ async function withEventTitles(
     eventId?: unknown;
     contactId?: unknown;
     note?: string | null;
-  }>
+  }>,
+  userId: string
 ): Promise<InteractionDTO[]> {
   const ids = [...new Set(rows.filter(r => r.eventId).map(r => String(r.eventId)))];
   const events = ids.length
-    ? await Event.find({ _id: { $in: ids } })
+    ? await Event.find({ ...publicEventScope(userId), _id: { $in: ids } })
         .select('title startDateTime')
         .lean()
     : [];
@@ -79,6 +82,7 @@ async function withEventTitles(
     ])
   );
 
+  const contexts = await loadInteractionContexts(userId, rows.flatMap(row => row.contactId ? [String(row.contactId)] : []));
   return rows.map(row => {
     const event = row.eventId ? titles.get(String(row.eventId)) : undefined;
     return {
@@ -90,6 +94,7 @@ async function withEventTitles(
       eventStartAt: event?.startAt ? new Date(event.startAt).toISOString() : null,
       contactId: row.contactId ? String(row.contactId) : null,
       note: row.note ?? null,
+      context: row.contactId ? contexts.get(String(row.contactId)) : undefined,
     };
   });
 }
@@ -133,7 +138,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
       person: personToDTO(person as unknown as LeanPerson),
       contacts,
       interactions: await withEventTitles(
-        interactionRows as unknown as Parameters<typeof withEventTitles>[0]
+        interactionRows as unknown as Parameters<typeof withEventTitles>[0], gate.userId
       ),
       timelineTruncated: interactionRows.length === TIMELINE_LIMIT,
       suggestions,

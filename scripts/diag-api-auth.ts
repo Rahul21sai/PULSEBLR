@@ -91,6 +91,8 @@ const MUST_REFUSE: Case[] = [
     why: 'bulk-write contacts via the offline outbox drain',
   },
   { method: 'GET', path: '/api/me/card', why: 'read a user’s own card, including an unpublished phone number' },
+  { method: 'GET', path: '/api/folders/for-event?eventId=not-an-id', why: 'resolve a private capture destination before invalid event validation' },
+  { method: 'POST', path: '/api/folders/for-event', body: { eventId: 'not-an-id', confirm: false }, why: 'prepare a contextual capture folder before validation' },
   { method: 'PUT', path: '/api/me/card', body: { enabled: true }, why: 'publish somebody’s card without their say' },
 
   // ── Tracker & career intelligence ────────────────────────────────────────

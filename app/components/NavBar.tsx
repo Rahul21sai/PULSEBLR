@@ -1,9 +1,39 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import Logo from './Logo';
+import type { MouseEvent } from 'react';
+
+function headerActionHref(route: '/scan' | '/card', returnTo: string) {
+  const params = new URLSearchParams({ returnTo: encodeURIComponent(returnTo) });
+  if (route === '/scan') params.set('mode', 'type');
+  return `${route}?${params}`;
+}
+
+function HeaderActions({ mobile = false }: { mobile?: boolean }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const navigate = (event: MouseEvent<HTMLAnchorElement>, route: '/scan' | '/card') => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    const returnTo = window.location.pathname + window.location.search + window.location.hash;
+    router.push(headerActionHref(route, returnTo));
+  };
+
+  return <>
+    <Link href={headerActionHref('/scan', pathname || '/')} onClick={event => navigate(event, '/scan')}
+      aria-label="Add people" title="Add people"
+      className={`pressable inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 r-touch border border-[var(--rule)] text-[var(--accent)] font-semibold transition-colors hover:bg-[var(--paper)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${mobile ? 'px-2 text-[12px]' : 'px-2 lg:px-3 text-[13px]'}`}>
+      <span aria-hidden="true" className="material-symbols-outlined text-[18px]">person_add</span>
+      <span className={mobile ? '' : 'hidden lg:inline'}>Add people</span>
+    </Link>
+    <Link href={headerActionHref('/card', '/')} onClick={event => navigate(event, '/card')}
+      className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center r-touch font-semibold text-[var(--accent)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${mobile ? 'px-1 text-[12px]' : 'px-2 text-[13px]'}`}>My card</Link>
+  </>;
+}
+
 
 /**
  * The full navigation, as shown on desktop where there is room for all of it.
@@ -76,7 +106,7 @@ const NAV_LINKS: NavLink[] = [
    * The curation concern it named is answered by the review queue at /admin → Submissions rather
    * than by hiding the entry point.
    */
-  { href: '/add-event', label: 'Add', icon: 'add_circle', mobile: false },
+  { href: '/add-event', label: 'Add event', icon: 'add_circle', mobile: false },
   { href: '/settings', label: 'Settings', icon: 'settings', mobile: true },
 ];
 
@@ -85,7 +115,7 @@ const MOBILE_NAV_LINKS = NAV_LINKS.filter(link => link.mobile);
 
 function useIsActive() {
   const pathname = usePathname();
-  return (href: string) => (href === '/' ? pathname === '/' : pathname.startsWith(href));
+  return (href: string) => href === '/' ? pathname === '/' : pathname.startsWith(href);
 }
 
 export function DesktopNav() {
@@ -94,18 +124,18 @@ export function DesktopNav() {
 
   return (
     <nav className="hidden md:flex fixed top-0 w-full h-14 bg-[var(--surface)]/96 glass-nav z-50 border-b border-black/5">
-      <div className="flex justify-between items-center w-full max-w-[1240px] mx-auto px-8">
+      <div className="flex justify-between items-center gap-4 w-full max-w-[1240px] mx-auto px-4 lg:px-8">
         {/* The mark inherits this link's colour, so it goes ink -> blue on hover with the
             wordmark rather than carrying a brand colour of its own. See app/components/Logo.tsx. */}
         <Link
           href="/"
-          className="flex items-center gap-2 text-xl font-bold tracking-[-0.02em] text-[var(--ink)] hover:text-[var(--accent)] transition-colors select-none"
+          className="flex shrink-0 items-center gap-2 text-xl font-bold tracking-[-0.02em] text-[var(--ink)] hover:text-[var(--accent)] transition-colors select-none"
         >
           <Logo className="w-[22px] h-[22px] shrink-0" />
           PulseBLR
         </Link>
 
-        <div className="flex items-center gap-7">
+        <div className="flex items-center gap-3 lg:gap-5">
           {NAV_LINKS.filter(link => !link.adminOnly || session?.user?.isAdmin).map(link => {
             const active = isActive(link.href);
             return (
@@ -113,7 +143,7 @@ export function DesktopNav() {
                 key={link.href}
                 href={link.href}
                 aria-current={active ? 'page' : undefined}
-                className={`text-[13.5px] font-medium transition-colors ${
+                className={`inline-flex min-h-11 items-center whitespace-nowrap text-[13px] font-medium transition-colors ${
                   active
                     ? 'text-[var(--accent)] font-semibold'
                     : 'text-[var(--ink-2)] hover:text-[var(--ink)]'
@@ -132,7 +162,7 @@ export function DesktopNav() {
             <Link
               href="/admin"
               aria-current={isActive('/admin') ? 'page' : undefined}
-              className={`flex items-center gap-1 text-[13.5px] font-semibold transition-colors ${
+              className={`flex min-h-11 items-center gap-1 whitespace-nowrap text-[13px] font-semibold transition-colors ${
                 isActive('/admin') ? 'text-[var(--accent)]' : 'text-[var(--ink)] hover:text-[var(--accent)]'
               }`}
             >
@@ -142,7 +172,8 @@ export function DesktopNav() {
           )}
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex shrink-0 items-center gap-2">
+          <HeaderActions />
           {/**
            * Branch on whether there IS a user, not on whether they have an avatar.
            *
@@ -151,7 +182,7 @@ export function DesktopNav() {
            * sat right next to it. A monogram fallback covers the missing image.
            */}
           {session?.user ? (
-            <Link href="/dashboard" className="flex items-center hover:opacity-80 transition-opacity">
+            <Link href="/dashboard" className="flex min-h-11 min-w-11 items-center justify-center hover:opacity-80 transition-opacity">
               {session.user.image ? (
                 // eslint-disable-next-line @next/next/no-img-element -- Google avatar CDN
                 <img
@@ -171,7 +202,7 @@ export function DesktopNav() {
           ) : (
             <Link
               href="/login"
-              className="text-[13px] font-semibold text-[var(--accent)] hover:underline"
+              className="inline-flex min-h-11 items-center whitespace-nowrap text-[13px] font-semibold text-[var(--accent)] hover:underline"
             >
               Sign in
             </Link>
@@ -184,15 +215,16 @@ export function DesktopNav() {
 
 export function MobileHeader({ title }: { title?: string }) {
   return (
-    <header className="md:hidden fixed top-0 w-full h-14 bg-[var(--surface)]/96 glass-nav z-50 border-b border-black/5 flex items-center justify-between px-5">
+    <header className="md:hidden fixed top-0 w-full h-14 bg-[var(--surface)]/96 glass-nav z-50 border-b border-black/5 flex items-center justify-between gap-2 px-4">
       <Link
         href="/"
-        className="flex items-center gap-1.5 text-lg font-bold tracking-tight text-[var(--ink)]"
+        className="flex min-h-11 shrink-0 items-center gap-1.5 text-lg font-bold tracking-tight text-[var(--ink)]"
       >
         <Logo className="w-[19px] h-[19px] shrink-0" />
         PulseBLR
       </Link>
-      {title && <span className="text-[var(--ink-2)] text-label-md font-semibold">{title}</span>}
+      {title && <span className="sr-only">{title}</span>}
+      <div className="flex shrink-0 items-center gap-1 sm:gap-2"><HeaderActions mobile /></div>
     </header>
   );
 }

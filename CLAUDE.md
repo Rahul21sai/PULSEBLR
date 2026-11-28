@@ -4,6 +4,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 @AGENTS.md
 
+> **START AT [`docs/CONTEXT.md`](docs/CONTEXT.md).** It is a one-screen index mapping the four
+> questions — what are we building, how should the agent work, how should it look, how should it
+> connect — to the single file that owns each answer. It exists so the answer to "where is that
+> decided" is never a search, and so nobody adds a `PRD.md` or `DESIGN_SYSTEM.md` beside documents
+> that already own those concerns. Read it before this file; read this file before changing code.
+
 > **Next.js version warning (from AGENTS.md, repeated because it governs almost every change here):** This repo pins Next.js `16.3.4` (exactly, no caret), which has breaking changes from older releases. Before writing any Next.js code, read the relevant guide in `node_modules/next/dist/docs/` and heed deprecation notices. Notably, route protection lives in **`proxy.ts`** at the repo root (this version's middleware equivalent) — there is no `middleware.ts`, and route-handler `params` is a `Promise` you must `await`.
 
 > **Why it moved off 16.2.9 (2026-08-23):** `npm audit` reported 9 vulnerabilities, and two mattered
@@ -1124,6 +1130,14 @@ person with a given name, because `ConnectionSchema` is `{ _id: false }` and the
 better to address them by. Grouping is now by `contactKey` (which prefers a scanned LinkedIn
 slug) and completion is by `Contact._id`, via `completeContactFollowUp()`.
 
+**UPDATE 2026-10-28 — repeat grouping now follows persisted Person identity**, with a legacy key
+fallback. A prior LinkedIn capture and a later stable-card capture can have different primary keys
+for the same Person. Legacy tracker aliases bridge only unambiguous owned evidence; weak names never
+bridge into card-backed identities. Coerce a pasted LinkedIn URL before deriving its key, and retain
+raw tracker event IDs when joining titles: populating a pruned Event erases the ID and invents a
+second event through the tracker-row fallback. `diag-repeat-card-identity.ts` measured all three
+regressions after the fixes; its fixtures also assert cross-recipient exclusion.
+
 Every function here **unions both stores** and tags each result with
 `source: 'contact' | 'tracker'`, so nothing disappears while
 `migrate-connections-to-contacts.ts` has not been run yet; `POST /api/phase6/follow-ups`
@@ -2147,3 +2161,137 @@ still unverified at **0 of 277** · the 768 two-column facts/verdict band from t
 built, the measured goal having been met without it · and the daily **digest email** (`digest.ts`, 18
 hexes of purple gradient and Chakra slate) is untouched, because a gradient has no counterpart in nine
 values and an email is not a route the direction scopes — an owner's decision, not a sweep's.
+
+---
+
+### 18. Card exchange and recall — 2026-10-27, `codex/hobnob-people`
+
+The architecture owner is `docs/superpowers/specs/2026-09-09-system-architecture.md` §9; the
+implementation and verification index is `docs/verification/hobnob-people/status.html`.
+
+`User.card` keeps its revocable capability token; the base card never inherits the active event.
+**Corrected 2026-10-28 after direct reference measurement on 2026-10-27:** activating a distinct
+Hobnob event left the base QR/profile unchanged, while its explicit event URL kept the bio after
+deactivation. An owned `Folder.cardPresentation` therefore supplies an explicitly selected event
+photo URL, bio and label through `?event=<opaque publicToken>`. Invalid contexts 404; they never
+silently show the base card. A private folder name is never the default
+public label. `lib/cards/public-card.ts` is the single allowlist; `loadPublicCard()` is the shared
+public loader. Google account images/emails are not automatic published fields. Photo URLs remain
+external references; disabling a card cannot revoke a recipient's saved information or the image URL.
+
+`Contact.cardSnapshot` is the introduction saved at capture time. The update path ignores attempts to
+rewrite it. Person portraits are recomputed from encounters, never unioned with an old derived value.
+The card token is not a contact identity key: rotating it must not manufacture another person.
+
+**Stable public card identity was approved 2026-10-28.** `card.profileId` is a random public `cp_`
+identifier, distinct from URL tokens and all account IDs. Atomic initialization and nested card
+updates preserve it during concurrent reads/edits/rotation. `Contact.sourceProfileId` is immutable;
+its `card:` key precedes channel keys. Recognised source cards never acquire a weak name alias.
+Recipient-scoped Person claims include tombstones so later captures follow merges. Conflicting
+strong aliases stay reviewable. Merge provenance protects original loser captures during unmerge;
+never replace it with a blanket shared-key move. Canonical Person IDs group repeat counts, and an
+implicit no-event folder contributes no event. The profile ID is an identifier, not a read credential:
+already reviewed offline captures still sync after the sharing token is revoked.
+
+**Two concurrency traps measured 2026-10-28:** a capture can attach after merge's first repoint, so
+the loser marker needs catch-up and each capture/met write needs bounded canonical settlement.
+`diag-merge-handoff.ts` reproduces both sides with process-only barriers. A new queue record must
+also capture its account before awaiting HTTP/IndexedDB; reading the account only after a deferred
+failure stamps A's private capture as B's. Unknown-owner saves now wait without writing and retain
+their form; `diag-outbox-ownership.js` verifies the actual IndexedDB account switch. Preserve existing
+legacy migration separately, and never create a new unstamped record to imitate that legacy state.
+
+### 19. Combined Explore — 2026-10-29, feature branch
+
+**Main-layout refinement approved 2026-10-31:** Rahul's latest screenshots request Events similar
+to main while keeping this branch's Add people and My card header actions. Main at `a7182e1` is the
+presentation reference: hero, real live counts, visible week-ahead/event shelves, desktop filter rail
+and normal row/grid feed/pagination. The compact heading, optional Featured/week disclosure and
+extra per-row action frame from the preceding cleanup are superseded. The inline People panel stays
+removed; private People, typed capture, card behavior, sign-in return paths and scoped account/request
+fences remain with their existing owners. Do not copy the screenshot's event counts or restore
+unsupported badge-QR claims. Main is a reference, not a branch reset or merge approval. Earlier
+measured warnings below remain unchanged and apply on the paths that use them; fresh checks must
+verify the restored presentation.
+
+**Presentation override approved 2026-10-31:** Rahul's annotated screenshot marks the inline People
+area as 1 to remove because it is messy, and the header area immediately before My card as 2 for
+Add people. Explore now follows an events-focused, full-width single-column direction. Shared People
+navigation and event-scoped People links use the existing `/people` page. Header Add people starts
+the existing typed scanner with the explicit folder/event or no-event choice; event-row Scan keeps
+its event context and folder confirmation. New links must not lead to a removed home People anchor.
+This supersedes only the older home-panel/mounted-section presentation and its routing below; the
+scoped ownership, request fences, folder preparation, stable identity, privacy and replay warnings
+remain load-bearing on the paths that use them. No backend, dependency, model, data deletion or
+production change is introduced. Main integration still requires Rahul's later approval. The prior
+measurements and results below are retained as dated evidence, not proof of the cleaned layout.
+Current presentation owner: `docs/superpowers/specs/2026-10-29-people-engagement-ui-design.md`.
+
+**Sign-in return paths, 2026-10-31:** the shared gate must retain query state, including typed
+`mode=type`, scoped People `eventId` and the nested encoded feed return URL. Use `signInPathFor`
+with the unchanged callback guard; a pathname-only callback drops the requested action after login.
+
+Approved implementation: `docs/superpowers/plans/2026-10-29-combined-workspace.md`; current evidence
+and review entry point: `docs/verification/combined-workspace/status.html`. Main integration is held
+for Rahul's separate approval. Preview uses 137 copied public scraped tech Events and explicitly
+labelled synthetic captures in the guarded test database; source accounts/People are never copied.
+
+`PeopleWorkspace` is the single full/embedded People owner. The standalone route is a thin wrapper.
+Home owns `people.eventId`; embedded query keys use the `people.` namespace and the same ordinary
+API parameter names after decoding. A feed URL write must preserve that namespace, and an embedded
+write must not resurrect a cleared event. Invalid event selection stays explicit, never All People.
+Account/query fences hide old People/next-action results immediately. Selected-event summaries use
+actual membership and only a matching encounter date; expanded history is explicitly across events.
+
+Browsing/selection creates no folder. `for-event` GET is read-only; POST needs explicit confirmation.
+Capture preparation must recheck its epoch AFTER awaiting the JSON body, not merely after response
+headers. Login callbacks use the clicked event's adjusted return path, even when another event was
+selected. Name collision recovery reuses only the same bound event; strict explicit preparation
+does not adopt/repoint an unrelated manual folder or another event's folder. Tracker's existing
+adoption remains available for an unlinked same-name folder; archived folders are not auto-restored.
+
+Collapsed Featured content cannot subtract its events from the visible ranking. Expanded highlights
+apply the existing precedence; closed highlights keep best-ranked events in the main list. Load
+more is explicit so reaching the mobile People section cannot trigger repeated additions above it.
+The 44px Filters target requires 102px command-bar reservation; sticky/feed offsets derive from it.
+
+Tracker summaries now batch the canonical relationship union over visible tracked events, reuse
+tombstone/migration helpers, and complete Contact or legacy reminders through the existing endpoint.
+They must not revert to counting only `TrackerEntry.connections[]` or label a global People total
+as the tracked-event total. Existing People `followUpDue` means outstanding scheduled reminders,
+including future dates; only a clock-qualified record may be described as overdue.
+
+`completeContactFollowUp` must settle the canonical Person after saving the Contact. The guarded
+Tracker diagnostic observed RED on 2026-10-29: Done removed the capture reminder but left the
+Person's `nextActionAt` and People `followUpDue` membership unchanged. Reusing `settleContactPerson`
+fixes the persisted derived state and retains repeat-Done idempotency without another met interaction.
+
+Transient development failures remain evidence, not guessed fixes. Instrumentation located a hard
+navigation parse failure in `app/layout.js`: Chromium executed a 327,680-byte strict prefix of the
+691,360-byte disk/fresh-HTTP file, with an identical prefix SHA-256. That identifies a truncated
+development asset, not invalid event-selection data; the lower-level delivery cause is unproven.
+A separate initial load plus three reloads hydrated without exceptions and matched 20 script bodies
+to disk. The browser diagnostic now prewarms required page/API modules before launching Chromium;
+do not call this a proven cache cause or silently count a cold-compilation timeout as a product pass.
+
+`lib/people/recall.ts` resolves owned event/folder/note matches before list/count/facets/export query
+execution. An empty context set means no matches. An empty note set still permits a name/company
+match. Do not post-filter a fetched page or route around the shared resolver.
+
+**The worker is v5.** v4 omitted `/api/people`, `/api/card` and public card HTML from its sensitive
+paths. Response `no-store` alone could not help: the worker wrote successful responses explicitly.
+v5 makes sensitive paths network-only, honours private/no-store on other writes, skips external photo
+requests and clears older caches on activation. IndexedDB is untouched. Private reads still require
+a connection; a resolved, reviewed capture can queue offline. Production-worker verification lives
+in `worker-qa.json`, not a dev-server screenshot.
+
+Two existing verification blockers were measured while implementing this branch: `load-env.ts`
+split only on LF and silently skipped CRLF assignments; its actual loader now has LF/CRLF regression
+coverage. An unused exported `AdminUnavailable` function in `app/admin/page.tsx` passed bare TypeScript
+and failed Next's generated page export check; the unreferenced function was removed. Run the real
+production build, even after a clean `tsc`.
+
+The new fixture diagnostic refuses non-test database names and proves the API server reads a fresh
+canary from that same database before sign-in or mutating API calls. A localhost URL alone is not
+proof that its server uses the diagnostic's database. Test cookies and fixture state stay in OS temp
+storage; `--cleanup` deletes only its exact synthetic users and recorded fixture events.

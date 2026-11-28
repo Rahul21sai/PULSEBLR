@@ -49,8 +49,8 @@
 // The cache NAMES are bumped so existing clients drop an already-poisoned cache
 // on activate rather than keeping it.
 // ─────────────────────────────────────────────────────────────────────────────
-const STATIC_CACHE = 'pulseblr-static-v4';
-const DYNAMIC_CACHE = 'pulseblr-dynamic-v4';
+const STATIC_CACHE = 'pulseblr-static-v5';
+const DYNAMIC_CACHE = 'pulseblr-dynamic-v5';
 
 // Everything under these prefixes is one user's private data.
 const PRIVATE_API = [
@@ -59,6 +59,8 @@ const PRIVATE_API = [
   '/api/events',
   '/api/tracker',
   '/api/contacts',
+  '/api/people',
+  '/api/card',
   '/api/folders',
   '/api/me/',
   '/api/phase6',
@@ -68,7 +70,8 @@ const PRIVATE_API = [
 ];
 
 function isPrivateApi(pathname) {
-  return PRIVATE_API.some(prefix => pathname.startsWith(prefix));
+  return PRIVATE_API.some(prefix => pathname.startsWith(prefix)) ||
+    ['/c/', '/card', '/settings', '/people/'].some(prefix => pathname.startsWith(prefix));
 }
 
 // Only truly-immutable, hand-authored assets are precached.
@@ -105,6 +108,7 @@ self.addEventListener('fetch', (event) => {
 
   if (request.method !== 'GET') return;
   if (!url.protocol.startsWith('http')) return;
+  if (url.origin !== self.location.origin) return;
   // Never touch Next.js dev/build assets or HMR — let the browser go direct.
   if (url.pathname.startsWith('/_next/')) return;
 
@@ -128,7 +132,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          if (response.ok) {
+          if (response.ok && !/\b(?:no-store|private)\b/i.test(response.headers.get('Cache-Control') || '')) {
             const clone = response.clone();
             caches.open(DYNAMIC_CACHE).then((cache) => cache.put(request, clone));
           }
@@ -153,7 +157,7 @@ self.addEventListener('fetch', (event) => {
     caches.match(request).then((cached) => {
       if (cached) return cached;
       return fetch(request).then((response) => {
-        if (response.ok) {
+        if (response.ok && !/\b(?:no-store|private)\b/i.test(response.headers.get('Cache-Control') || '')) {
           const clone = response.clone();
           caches.open(DYNAMIC_CACHE).then((cache) => cache.put(request, clone));
         }

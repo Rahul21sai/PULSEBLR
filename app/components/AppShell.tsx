@@ -1,8 +1,7 @@
 'use client';
 
-import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { DesktopNav, MobileBottomNav } from './NavBar';
+import { DesktopNav, MobileBottomNav, MobileHeader } from './NavBar';
 
 /**
  * The standard page frame: desktop nav, mobile header, bottom nav, and the top/bottom
@@ -21,7 +20,7 @@ export default function AppShell({
   bare = false,
 }: {
   children: ReactNode;
-  /** Shown on the right of the mobile header, naming the current section. */
+  /** Accessible mobile section label; each page supplies its visible heading. */
   title?: string;
   bare?: boolean;
 }) {
@@ -30,12 +29,7 @@ export default function AppShell({
   return (
     <div className="min-h-screen bg-[var(--paper)]">
       <DesktopNav />
-      <header className="md:hidden fixed top-0 w-full h-14 bg-[var(--surface)]/96 glass-nav z-50 border-b border-black/5 flex items-center justify-between px-5">
-        <Link href="/" className="text-lg font-bold tracking-tight text-[var(--ink)]">
-          PulseBLR
-        </Link>
-        {title && <span className="text-[var(--ink-2)] text-label-md font-semibold">{title}</span>}
-      </header>
+      <MobileHeader title={title} />
       <main className="pt-14 pb-24 md:pb-10">{children}</main>
       <MobileBottomNav />
     </div>

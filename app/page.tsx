@@ -1,9 +1,13 @@
 'use client';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useSession } from 'next-auth/react';
-import { DesktopNav, MobileBottomNav } from './components/NavBar';
+import { DesktopNav, MobileBottomNav, MobileHeader } from './components/NavBar';
+import Sheet from './components/Sheet';
+import { Button, Skeleton } from './components/ui';
+import { preserveWorkspacePeopleParams, readWorkspacePeopleParams } from '@/lib/people/workspace-query';
 import EventRow from './components/EventRow';
 import EventGridCard from './components/EventGridCard';
 import FilterRail, {
@@ -213,6 +217,21 @@ function sameList(a: string[], b: string[]): boolean {
 }
 
 export default function Home() {
+  const router = useRouter();
+  const { data: session, status } = useSession();
+  const workspaceOwner = status === 'loading' ? 'loading' : session?.user?.id ?? 'anonymous';
+  const [eventOwner, setEventOwner] = useState<string | null>(null);
+  const requestOwner = useRef<string | null>(null);
+  const eventScopeReady = eventOwner === workspaceOwner && status !== 'loading';
+
+  useEffect(() => {
+    const people = readWorkspacePeopleParams(new URLSearchParams(window.location.search));
+    if (people.size) router.replace(`/people?${people}`);
+    else if (window.location.hash === '#workspace-people') {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
+  }, [router]);
+
   const [events, setEvents] = useState<FeedEvent[]>([]);
   /**
    * Events in progress right now, fetched SEPARATELY from the ranked page — see the note in
@@ -592,9 +611,10 @@ export default function Home() {
     // would be a promise the feed no longer keeps.
 
 
-    const qs = p.toString();
-    const next = `${window.location.pathname}${qs ? `?${qs}` : ''}`;
-    if (next !== window.location.pathname + window.location.search) {
+    const merged = preserveWorkspacePeopleParams(new URLSearchParams(window.location.search), p);
+    const qs = merged.toString();
+    const next = `${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash}`;
+    if (next !== window.location.pathname + window.location.search + window.location.hash) {
       window.history.replaceState(null, '', next);
     }
   }, [query, when, day, sort, view, feed, filters]);
@@ -611,7 +631,6 @@ export default function Home() {
    * ranking is computed server-side from the same stored row, so an unreadable copy here degrades
    * the explanation and never the list. Blanking the feed over it would be absurd.
    */
-  const { data: session, status } = useSession();
   const sessionUserId = session?.user?.id ?? null;
   useEffect(() => {
     if (!sessionUserId) return;
@@ -754,6 +773,11 @@ export default function Home() {
 
   const load = useCallback(async () => {
     const generation = ++requestGeneration.current;
+    if (requestOwner.current !== workspaceOwner) {
+      requestOwner.current = workspaceOwner;
+      setEvents([]); setLiveEvents([]); setPinnedEvents([]); setCuratedEvents([]);
+      setFollowingEvents([]); setFollowedList([]); setWeekDays([]); setFacets(null);
+    }
     setLoading(true);
     setError(null);
     // Clear pagination up front so the infinite-scroll sentinel cannot fire
@@ -970,13 +994,13 @@ export default function Home() {
       setError(err instanceof Error ? err.message : 'Something went wrong');
       setEvents([]);
     } finally {
-      if (generation === requestGeneration.current) setLoading(false);
+      if (generation === requestGeneration.current) { setLoading(false); setEventOwner(workspaceOwner); }
     }
     // `query`, `filters` and `sort` are listed even though `buildParams` already closes over all
     // three, so `load` would change anyway. Naming them is not redundant: `wantsSpotlight` reads
     // them DIRECTLY now, and depending on that only transitively means the day someone narrows
     // `buildParams`'s own deps, this callback goes stale with no warning. The lint rule was right.
-  }, [buildParams, query, filters, effectiveSort]);
+  }, [buildParams, query, filters, effectiveSort, workspaceOwner]);
 
   // Deferred by a tick rather than called synchronously. Two reasons: React's
   // compiler rules (correctly) reject a synchronous setState inside an effect, and
@@ -1287,16 +1311,7 @@ export default function Home() {
           the nine, and a hairline has exactly one value in this system — the whole point of `--rule`
           being solid and warm is that alpha black composites differently on `--surface` than on
           `--paper`, so the same class was drawing two different lines. */}
-      <header className="md:hidden fixed top-0 w-full h-14 bg-[var(--surface)]/96 glass-nav z-50 border-b border-[var(--rule)] flex items-center justify-between px-5">
-        <span className="text-lg font-bold tracking-tight text-[var(--ink)]">PulseBLR</span>
-        <Link
-          href="/tracker"
-          aria-label="Open your tracker"
-          className="text-[var(--ink-2)] hover:text-[var(--accent)] transition-colors"
-        >
-          <span aria-hidden="true" className="material-symbols-outlined text-[24px]">bookmarks</span>
-        </Link>
-      </header>
+      <MobileHeader title="Events" />
 
       {/* ── Command bar: search, time window, sort, view ─────────────────── */}
       {/* Height is pinned to --commandbar-h rather than left to content, so the
@@ -1307,8 +1322,8 @@ export default function Home() {
       >
         <div className="max-w-[1240px] mx-auto px-4 md:px-8">
           {/* `py-1.5` below `md`, and the 4px a side it gives up is spent deliberately.
-              `--commandbar-h` is 98px and lives in globals.css, which this change does not touch,
-              so both rows have to fit inside it. Row 1 at `py-2.5` was 60px, leaving 34px for the
+              The 102px command-bar reservation includes the painted 44px Filters target.
+              Row 1 at `py-2.5` was 60px, leaving too little room for the
               chip row — not enough for the 44px touch target the chips were measured below. At
               `py-1.5` row 1 is 52px and the chip band is 46px, so a 44px overlay fits with 1px of
               slack top and bottom.
@@ -1357,7 +1372,7 @@ export default function Home() {
             <button
               type="button"
               onClick={() => setSheetOpen(true)}
-              className="lg:hidden shrink-0 h-10 px-4 r-touch bg-[var(--surface)] border border-[var(--rule)] text-[13px] font-semibold text-[var(--ink)] flex items-center gap-1.5 hover:bg-[var(--paper)] transition-colors"
+              className="lg:hidden shrink-0 min-h-11 px-4 r-touch bg-[var(--surface)] border border-[var(--rule)] text-[13px] font-semibold text-[var(--ink)] flex items-center gap-1.5 hover:bg-[var(--paper)] transition-colors"
             >
               <span aria-hidden="true" className="material-symbols-outlined text-[18px]">tune</span>
               Filters
@@ -1516,7 +1531,7 @@ export default function Home() {
       {/* ── Body ─────────────────────────────────────────────────────────── */}
       {/* `feed-main` supplies padding-top from --feed-offset, the same variable the
           sticky day headings use, so content can never sit under the fixed bars. */}
-      <main className="feed-main pb-24 md:pb-16">
+      <main id="workspace-events" className="feed-main pb-24 md:pb-16">
         {/* ── Hero ───────────────────────────────────────────────────────────
             WHY THIS EXISTS. The page used to open on a search box, a filter button, five date
             chips and a sort dropdown, then a title and a list. A first-time visitor got the
@@ -1586,7 +1601,7 @@ export default function Home() {
             <span className="hidden sm:inline">
               {' '}
               — sorted by whether you’ll leave with useful contacts, not just by what’s on soonest.
-              Scan a badge and keep the people you met.
+              Scan a card or LinkedIn QR and keep the people you met.
             </span>
           </p>
           <div className="ty-meta mt-[var(--s-4)] flex flex-wrap items-center gap-x-4 gap-y-1.5">
@@ -1604,7 +1619,7 @@ export default function Home() {
                 skeleton, never a zero), nothing at all when the request failed (the error card in the
                 feed says what happened, and a second voice here would be noise), and the figure once
                 it is a figure. */}
-            {error ? null : loading ? (
+            {error ? null : !eventScopeReady || loading ? (
               <span
                 aria-hidden="true"
                 className="skeleton inline-block h-3 w-[86px] rounded align-middle"
@@ -1617,7 +1632,7 @@ export default function Home() {
                 upcoming
               </span>
             )}
-            {liveNow.length > 0 && (
+            {eventScopeReady && liveNow.length > 0 && (
               <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--live)]">
                 <span className="live-dot h-1.5 w-1.5 rounded-full bg-[var(--live)]" />
                 <span className="tnum">{liveNow.length}</span> happening now
@@ -1625,7 +1640,7 @@ export default function Home() {
             )}
             {/* No trailing `→`. A link says what happens; the arrow is decoration, and it is on
                 `docs/design-direction.md`'s list of patterns to remove. */}
-            <Link href="/folders" className="font-semibold text-[var(--accent)] hover:underline">
+            <Link href="/people" className="font-semibold text-[var(--accent)] hover:underline">
               Keep the people you meet
             </Link>
           </div>
@@ -1655,10 +1670,7 @@ export default function Home() {
                   type="button"
                   aria-pressed={feed === tab.id}
                   onClick={() => setFeed(tab.id)}
-                  /* 36px painted inside a 44px row (`p-1` on the container plus this height), so the
-                     WCAG 2.5.5 floor is met without an `::after` overlay — unlike the chips in the
-                     command bar, nothing clips here. */
-                  className={`pressable relative h-9 r-touch px-4 text-[13px] font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] [touch-action:manipulation] ${
+                  className={`pressable relative min-h-11 r-touch px-4 text-[13px] font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] [touch-action:manipulation] ${
                     feed === tab.id
                       ? 'bg-[var(--ink)] text-[var(--accent-ink)]'
                       : 'text-[var(--ink-2)] hover:bg-[var(--paper)] hover:text-[var(--ink)]'
@@ -1776,6 +1788,7 @@ export default function Home() {
           )}
         </div>
 
+        {eventScopeReady ? <>
         {/* ── The week ahead ─────────────────────────────────────────────────
             FIRST OF THE SECTIONS, above every shelf, because it is the only one that is NAVIGATION
             rather than content: it answers "what does my week look like" and then lets a reader
@@ -2354,64 +2367,13 @@ export default function Home() {
             )}
           </div>
         </div>
+        </> : <div className="mx-auto max-w-[1240px] px-4 md:px-8"><FeedSkeleton view={view} /></div>}
       </main>
 
-      {/* ── Mobile filter sheet ──────────────────────────────────────────── */}
-      {sheetOpen && (
-        <div className="lg:hidden fixed inset-0 z-[60] flex items-end">
-          <button
-            type="button"
-            aria-label="Close filters"
-            onClick={() => setSheetOpen(false)}
-            /* `bg-[var(--ink)]/45`, was `bg-black/40`. A scrim's job is to darken whatever is behind
-               it, so it genuinely needs a near-black — but the nine already contain one, and `--ink`
-               is warm where Tailwind's `black` is neutral, which is visible against this paper. 45%
-               rather than 40% because `--ink` is #121417 and not #000. */
-            className="absolute inset-0 bg-[var(--ink)]/45 backdrop-blur-sm"
-          />
-          {/* Three-row flex column, and ONLY the middle row scrolls.
-              The header and footer used to be `sticky` inside a single scrolling
-              box, which meant the "Show N events" button permanently overlaid the
-              bottom of the filter list — measured with a clip-aware overlap probe,
-              the "Event type" group heading sat 100% underneath it. A sticky
-              element still occupies its place in flow, so no amount of bottom
-              padding fixes that; the footer has to leave the scrollport. */}
-          <div className="relative flex w-full max-h-[85vh] flex-col bg-[var(--paper)]">
-            <div className="shrink-0 bg-[var(--paper)]/97 glass-nav px-5 pt-3 pb-3 flex items-center justify-between border-b border-[var(--rule)]">
-              <span className="ty-body font-semibold text-[var(--ink)]">Filters</span>
-              <button
-                type="button"
-                onClick={() => setSheetOpen(false)}
-                className="w-8 h-8 r-touch bg-[var(--surface)] flex items-center justify-center"
-                aria-label="Close filters"
-              >
-                <span aria-hidden="true" className="material-symbols-outlined text-[18px]">close</span>
-              </button>
-            </div>
-            {/* min-h-0 is required: without it a flex child refuses to shrink below
-                its content height and the panel grows past max-h instead of
-                scrolling. */}
-            <div className="min-h-0 flex-1 overflow-y-auto p-5">
-              <FilterRail
-                facets={facets}
-                filters={filters}
-                onChange={setFilters}
-                loading={loading}
-                onRetry={load}
-              />
-            </div>
-            <div className="shrink-0 bg-[var(--paper)]/97 glass-nav p-4 border-t border-[var(--rule)]">
-              <button
-                type="button"
-                onClick={() => setSheetOpen(false)}
-                className="pressable r-touch w-full py-3 bg-[var(--ink)] text-[var(--accent-ink)] text-[14px] font-semibold"
-              >
-                Show {total.toLocaleString('en-IN')} event{total === 1 ? '' : 's'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <Sheet open={sheetOpen} onClose={() => setSheetOpen(false)} title="Filter events" labelledBy="workspace-filter-title"
+        footer={<Button className="w-full min-h-11" onClick={() => setSheetOpen(false)}>Show events</Button>}>
+        {eventScopeReady ? <FilterRail facets={facets} filters={filters} onChange={setFilters} loading={loading} onRetry={load} /> : <Skeleton className="h-32 w-full" />}
+      </Sheet>
 
       <MobileBottomNav />
     </div>

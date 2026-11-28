@@ -85,3 +85,8 @@ export function safeCallbackUrl(raw: string | null | undefined): string {
 
   return value;
 }
+
+export function signInPathFor(destination: string): string {
+  const path = safeCallbackUrl(encodeURIComponent(destination));
+  return `/login?${new URLSearchParams({ callbackUrl: encodeURIComponent(path) })}`;
+}

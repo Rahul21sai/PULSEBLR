@@ -290,7 +290,7 @@ export default function QrScanner({
       <div className="pointer-events-none absolute inset-x-0 top-0 p-4 text-center">
         <p className="inline-block rounded-full bg-black/55 px-3 py-1.5 text-[12.5px] font-semibold text-white">
           {status === 'starting' && 'Starting the camera…'}
-          {status === 'scanning' && !paused && 'Point at their LinkedIn QR'}
+          {status === 'scanning' && !paused && 'Point at their QR code'}
           {status === 'scanning' && paused && 'Got it'}
           {status === 'paused' && 'Camera paused'}
           {status === 'error' && 'Camera unavailable'}

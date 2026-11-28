@@ -4,6 +4,80 @@ Binding on every UI change. Four agents work from this so the app reads as one p
 than four dialects. **Where this document and a component disagree, this document wins; where this
 document and `app/globals.css`'s four settled rules disagree, globals.css wins.**
 
+## Current update — main-style Events, 31 October 2026
+
+Rahul's latest screenshots select main's Events presentation while keeping this branch's shared
+**Add people** and **My card** actions. Use main at `a7182e1` as the presentation reference for this
+pass: its ranking hero, live counts, visible week-ahead and event shelves, desktop filter rail,
+event row/grid treatments and feed pagination. This supersedes the compact Events heading,
+collapsed Featured/week disclosure and extra per-row action frame from the earlier cleanup below.
+
+The Events page has no inline People panel. Add people remains immediately before My card in the
+shared header and opens the existing typed capture flow. Private People remains on `/people`, with
+the existing card, event-scoped capture, sign-in return paths and account/data fences retained.
+Restoring presentation from main is not a reset of those feature-branch safeguards.
+
+All event counts and week labels come from the current API/filter results. The screenshot's 150
+upcoming, 7 happening now and 66 in 7 days are reference data, not values to reproduce. Capture copy
+must describe the supported card/LinkedIn QR flow rather than imply conference-ticket QR support.
+Fresh desktop/mobile checks must establish this layout; prior screenshots describe earlier versions.
+Work stays on `codex/hobnob-people`; main integration still needs Rahul's later approval.
+
+## Earlier update — compact clean Explore, 31 October 2026
+
+This records the preceding cleanup. Its compact Events presentation is superseded by the main-style
+selection above; retaining the two header actions and keeping People off the home page still apply.
+
+Rahul's annotated screenshot explicitly removes the inline People area from Explore and places
+**Add people** in the shared header immediately before **My card**. This supersedes the 29 October
+requirement to keep Events and People mounted together on the home page. Work remains on
+`codex/hobnob-people`; merging to main still needs Rahul's later approval.
+
+Explore gives the event feed the full available content width in one column. Keep event search,
+time/topic/area filters, ranking, Save, inline event details and explicit Load more. Remove the
+People list, its filters and next-action strip from this surface, along with navigation to a removed
+home-page People anchor. The shared People destination opens the existing private `/people` page;
+an event's People link opens that page with its event filter.
+
+The header Add people action uses the existing typed capture flow. The user chooses an owned
+folder/event or the existing explicit no-event option; event-row Scan keeps its event context and
+existing confirmation when a folder must be created. Preserve the current page's return path and
+filters. Keep Add people and My card readable and reachable on desktop and mobile with 44px actions,
+using the existing tokens and shared navigation owner.
+
+This is a presentation change. Private People, card identity, encounter snapshots, follow-ups and
+Tracker relationships retain their current owners and privacy boundaries. No backend, dependency,
+model, data deletion or production change is introduced. New rendered checks are required for this
+layout; measurements and results recorded below describe the earlier layout.
+
+## Earlier accepted update — combined Explore, 29 October 2026
+
+The following records the earlier layout and its measured evidence. Its side-by-side/stacked People
+presentation is superseded by the 31 October update above; its unrelated design and data rules remain.
+
+Rahul approved building the combined Events + People concept on the feature branch, with main
+integration held for later approval. The event feed and private People panel now share one Explore
+page: two columns on wide screens and stacked, anchor-linked sections on mobile. Search, ranking,
+event details, selected-event capture, private recall, advanced filters and next actions remain
+connected. Existing card, scanner and full person screens remain focused drill-downs with return
+paths; they are not replacement primary modes for event discovery.
+
+The compact introductory heading replaces the older tall hero. Event rows retain their existing
+facts and Save action, with a shared contextual action frame and inline details. The existing white,
+paper, ink and canopy palette and semantic fonts stay in use. No numerical relationship score,
+invented usage claims, automatic public attendee list or decorative perpetual animation is added.
+
+Featured/week content is a disclosure. When closed, its featured IDs stay in the main ranking;
+when open, visible section precedence avoids duplicate events. Explicit Load more keeps the mobile
+People anchor stable instead of repeatedly adding rows above it. Shared chrome reserves 102px for
+the event controls, including a painted 44px Filters target; feed/sticky offsets use the same token.
+Acceptance evidence lives in `docs/verification/combined-workspace/`.
+
+At 390×844, the final real-data review places the first event title at y=672–722, above the bottom
+navigation at y=782. The workspace heading shares the global My card action rather than repeating
+it, and the selected context remains in People and the event frame instead of another mobile
+caption row. Compact spacing keeps the setup prompt available with painted 44px actions.
+
 ---
 
 ## What this product is

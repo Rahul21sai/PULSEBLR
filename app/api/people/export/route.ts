@@ -6,7 +6,8 @@ import Interaction from '@/lib/models/Interaction';
 import Contact from '@/lib/models/Contact';
 import Event from '@/lib/models/Event';
 import { requireUser } from '@/lib/api-auth';
-import { buildPersonFilter, buildPersonSort, type PersonSort, parsePersonQuery } from '@/lib/people/query';
+import { buildPersonSort, type PersonSort, parsePersonQuery, PersonQueryError } from '@/lib/people/query';
+import { resolvePersonRecallFilter } from '@/lib/people/recall';
 import { PERSON_CSV_COLUMNS, type PersonCsvRow } from '@/lib/contacts/export-columns';
 import { toCsv, exportFilename } from '@/lib/scan/csv';
 import { personToDTO, type LeanPerson } from '@/lib/person-types';
@@ -26,7 +27,7 @@ import { personToDTO, type LeanPerson } from '@/lib/person-types';
  * lifecycle gap that must close "in the same commit as the cutover"; this is that close.
  *
  * THE EQUIVALENCE IS THE WHOLE POINT, so it is enforced structurally rather than by comment: the same
- * `parsePersonQuery` reads the same query string, the same `buildPersonFilter` and `buildPersonSort`
+ * `parsePersonQuery` reads the same query string, the same `resolvePersonRecallFilter` and `buildPersonSort`
  * produce the filter and order, and each row is built from the same `personToDTO` the list serves. The
  * page hands this route its own `params` object verbatim. There is no second definition of "matching"
  * anywhere in the path.
@@ -73,11 +74,11 @@ export async function GET(request: NextRequest) {
   if ('response' in gate) return gate.response;
 
   try {
-    await connectDB();
     const search = request.nextUrl.searchParams;
     const params = parsePersonQuery(search);
 
-    const filter = buildPersonFilter(gate.userId, params);
+    await connectDB();
+    const filter = await resolvePersonRecallFilter(gate.userId, params);
     const sort = buildPersonSort((search.get('sort') as PersonSort) ?? 'recent');
 
     const rows = await Person.find(filter).sort(sort).limit(MAX_ROWS).lean();
@@ -199,6 +200,9 @@ export async function GET(request: NextRequest) {
       },
     });
   } catch (error) {
+    if (error instanceof PersonQueryError) {
+      return NextResponse.json({ error: error.message, field: error.field }, { status: 400 });
+    }
     console.error('Error exporting people:', error);
     /**
      * JSON, not an HTML error page, and the client is a fetch rather than a bare `<a>` for exactly

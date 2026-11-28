@@ -1,0 +1,550 @@
+{
+  "startedAt": "2026-10-29T07:05:42.170Z",
+  "baseURL": "http://localhost:3207",
+  "database": "pulseblr_hobnob_20261027",
+  "account": "local-review@pulseblr.test",
+  "mode": "read-only-reload-diagnostic",
+  "guard": "Existing isolated database/server canary passed",
+  "mutations": "Auth.js dev-login only; no contact/folder/person/tracker/card writes or cleanup",
+  "loads": [
+    {
+      "phase": "initial",
+      "status": 200,
+      "personRows": 1,
+      "hydrated": true
+    },
+    {
+      "phase": "hard-reload-1",
+      "status": 200,
+      "personRows": 1,
+      "hydrated": true
+    },
+    {
+      "phase": "hard-reload-2",
+      "status": 200,
+      "personRows": 1,
+      "hydrated": true
+    },
+    {
+      "phase": "hard-reload-3",
+      "status": 200,
+      "personRows": 1,
+      "hydrated": true
+    }
+  ],
+  "exceptions": [],
+  "failedToParse": [],
+  "scriptResponses": [
+    {
+      "phase": "initial",
+      "url": "http://localhost:3207/_next/static/chunks/webpack.js?v=1793257545273",
+      "status": 200,
+      "contentType": "application/javascript; charset=UTF-8",
+      "declaredContentLength": null,
+      "bodyBytes": 142828,
+      "sha256": "1bc20a3ae4fe9fabf7bcb3b63382c363fa2af9c346633ff82e9095c4aeeec5e9",
+      "disk": [
+        {
+          "path": ".next-hobnob-dev/dev/static/chunks/webpack.js",
+          "bytes": 142828,
+          "sha256": "1bc20a3ae4fe9fabf7bcb3b63382c363fa2af9c346633ff82e9095c4aeeec5e9"
+        }
+      ]
+    },
+    {
+      "phase": "initial",
+      "url": "http://localhost:3207/_next/static/chunks/app-pages-internals.js",
+      "status": 200,
+      "contentType": "application/javascript; charset=UTF-8",
+      "declaredContentLength": null,
+      "bodyBytes": 274651,
+      "sha256": "77dcc24eb50d0425a85e7cc5f8922f6109143bffb9e244b2d6ef7ffd97e851e7",
+      "disk": [
+        {
+          "path": ".next-hobnob-dev/dev/static/chunks/app-pages-internals.js",
+          "bytes": 274651,
+          "sha256": "77dcc24eb50d0425a85e7cc5f8922f6109143bffb9e244b2d6ef7ffd97e851e7"
+        }
+      ]
+    },
+    {
+      "phase": "initial",
+      "url": "http://localhost:3207/_next/static/chunks/app/layout.js",
+      "status": 200,
+      "contentType": "application/javascript; charset=UTF-8",
+      "declaredContentLength": null,
+      "bodyBytes": 691360,
+      "sha256": "ced3af5eb483b6231183f83b4da7b1c8de7dcee1503d83e54bf2cce3f8f1e9b7",
+      "disk": [
+        {
+          "path": ".next-hobnob-dev/dev/static/chunks/app/layout.js",
+          "bytes": 691360,
+          "sha256": "ced3af5eb483b6231183f83b4da7b1c8de7dcee1503d83e54bf2cce3f8f1e9b7"
+        }
+      ]
+    },
+    {
+      "phase": "initial",
+      "url": "http://localhost:3207/_next/static/chunks/app/page.js",
+      "status": 200,
+      "contentType": "application/javascript; charset=UTF-8",
+      "declaredContentLength": null,
+      "bodyBytes": 2656497,
+      "sha256": "25be1033b11456ee684bafade3d418076fa6e990b4a35e574686d178d9ee08b1",
+      "disk": [
+        {
+          "path": ".next-hobnob-dev/dev/static/chunks/app/page.js",
+          "bytes": 2656497,
+          "sha256": "25be1033b11456ee684bafade3d418076fa6e990b4a35e574686d178d9ee08b1"
+        }
+      ]
+    },
+    {
+      "phase": "initial",
+      "url": "http://localhost:3207/_next/static/chunks/main-app.js?v=1793257545273",
+      "status": 200,
+      "contentType": "application/javascript; charset=UTF-8",
+      "declaredContentLength": null,
+      "bodyBytes": 13291342,
+      "sha256": "c5c06497ca88cea4fe06ff2d15f88befc94e92ed0c91aa5f4555948349c6903c",
+      "disk": [
+        {
+          "path": ".next-hobnob-dev/dev/static/chunks/main-app.js",
+          "bytes": 13291342,
+          "sha256": "c5c06497ca88cea4fe06ff2d15f88befc94e92ed0c91aa5f4555948349c6903c"
+        }
+      ]
+    },
+    {
+      "phase": "hard-reload-1",
+      "url": "http://localhost:3207/_next/static/chunks/app-pages-internals.js",
+      "status": 200,
+      "contentType": "application/javascript; charset=UTF-8",
+      "declaredContentLength": null,
+      "bodyBytes": 274651,
+      "sha256": "77dcc24eb50d0425a85e7cc5f8922f6109143bffb9e244b2d6ef7ffd97e851e7",
+      "disk": [
+        {
+          "path": ".next-hobnob-dev/dev/static/chunks/app-pages-internals.js",
+          "bytes": 274651,
+          "sha256": "77dcc24eb50d0425a85e7cc5f8922f6109143bffb9e244b2d6ef7ffd97e851e7"
+        }
+      ]
+    },
+    {
+      "phase": "hard-reload-1",
+      "url": "http://localhost:3207/_next/static/chunks/app/layout.js",
+      "status": 200,
+      "contentType": "application/javascript; charset=UTF-8",
+      "declaredContentLength": null,
+      "bodyBytes": 691360,
+      "sha256": "ced3af5eb483b6231183f83b4da7b1c8de7dcee1503d83e54bf2cce3f8f1e9b7",
+      "disk": [
+        {
+          "path": ".next-hobnob-dev/dev/static/chunks/app/layout.js",
+          "bytes": 691360,
+          "sha256": "ced3af5eb483b6231183f83b4da7b1c8de7dcee1503d83e54bf2cce3f8f1e9b7"
+        }
+      ]
+    },
+    {
+      "phase": "hard-reload-1",
+      "url": "http://localhost:3207/_next/static/chunks/app/page.js",
+      "status": 200,
+      "contentType": "application/javascript; charset=UTF-8",
+      "declaredContentLength": null,
+      "bodyBytes": 2656497,
+      "sha256": "25be1033b11456ee684bafade3d418076fa6e990b4a35e574686d178d9ee08b1",
+      "disk": [
+        {
+          "path": ".next-hobnob-dev/dev/static/chunks/app/page.js",
+          "bytes": 2656497,
+          "sha256": "25be1033b11456ee684bafade3d418076fa6e990b4a35e574686d178d9ee08b1"
+        }
+      ]
+    },
+    {
+      "phase": "hard-reload-1",
+      "url": "http://localhost:3207/_next/static/chunks/webpack.js?v=1793257561500",
+      "status": 200,
+      "contentType": "application/javascript; charset=UTF-8",
+      "declaredContentLength": null,
+      "bodyBytes": 142828,
+      "sha256": "1bc20a3ae4fe9fabf7bcb3b63382c363fa2af9c346633ff82e9095c4aeeec5e9",
+      "disk": [
+        {
+          "path": ".next-hobnob-dev/dev/static/chunks/webpack.js",
+          "bytes": 142828,
+          "sha256": "1bc20a3ae4fe9fabf7bcb3b63382c363fa2af9c346633ff82e9095c4aeeec5e9"
+        }
+      ]
+    },
+    {
+      "phase": "hard-reload-1",
+      "url": "http://localhost:3207/_next/static/chunks/main-app.js?v=1793257561500",
+      "status": 200,
+      "contentType": "application/javascript; charset=UTF-8",
+      "declaredContentLength": null,
+      "bodyBytes": 13291342,
+      "sha256": "c5c06497ca88cea4fe06ff2d15f88befc94e92ed0c91aa5f4555948349c6903c",
+      "disk": [
+        {
+          "path": ".next-hobnob-dev/dev/static/chunks/main-app.js",
+          "bytes": 13291342,
+          "sha256": "c5c06497ca88cea4fe06ff2d15f88befc94e92ed0c91aa5f4555948349c6903c"
+        }
+      ]
+    },
+    {
+      "phase": "hard-reload-2",
+      "url": "http://localhost:3207/_next/static/chunks/app-pages-internals.js",
+      "status": 200,
+      "contentType": "application/javascript; charset=UTF-8",
+      "declaredContentLength": null,
+      "bodyBytes": 274651,
+      "sha256": "77dcc24eb50d0425a85e7cc5f8922f6109143bffb9e244b2d6ef7ffd97e851e7",
+      "disk": [
+        {
+          "path": ".next-hobnob-dev/dev/static/chunks/app-pages-internals.js",
+          "bytes": 274651,
+          "sha256": "77dcc24eb50d0425a85e7cc5f8922f6109143bffb9e244b2d6ef7ffd97e851e7"
+        }
+      ]
+    },
+    {
+      "phase": "hard-reload-2",
+      "url": "http://localhost:3207/_next/static/chunks/webpack.js?v=1793257572865",
+      "status": 200,
+      "contentType": "application/javascript; charset=UTF-8",
+      "declaredContentLength": null,
+      "bodyBytes": 142828,
+      "sha256": "d62d3a44a78a5816d6aed59c4f7a540de2454d2b1fd82b47ea037c1ca7f9a7c9",
+      "disk": [
+        {
+          "path": ".next-hobnob-dev/dev/static/chunks/webpack.js",
+          "bytes": 142828,
+          "sha256": "d62d3a44a78a5816d6aed59c4f7a540de2454d2b1fd82b47ea037c1ca7f9a7c9"
+        }
+      ]
+    },
+    {
+      "phase": "hard-reload-2",
+      "url": "http://localhost:3207/_next/static/chunks/app/page.js",
+      "status": 200,
+      "contentType": "application/javascript; charset=UTF-8",
+      "declaredContentLength": null,
+      "bodyBytes": 2656497,
+      "sha256": "25be1033b11456ee684bafade3d418076fa6e990b4a35e574686d178d9ee08b1",
+      "disk": [
+        {
+          "path": ".next-hobnob-dev/dev/static/chunks/app/page.js",
+          "bytes": 2656497,
+          "sha256": "25be1033b11456ee684bafade3d418076fa6e990b4a35e574686d178d9ee08b1"
+        }
+      ]
+    },
+    {
+      "phase": "hard-reload-2",
+      "url": "http://localhost:3207/_next/static/chunks/app/layout.js",
+      "status": 200,
+      "contentType": "application/javascript; charset=UTF-8",
+      "declaredContentLength": null,
+      "bodyBytes": 691360,
+      "sha256": "f2695cdbb19d189e4a0e6647bc5a212137e04754bc91ac13a85684981c89ebfc",
+      "disk": [
+        {
+          "path": ".next-hobnob-dev/dev/static/chunks/app/layout.js",
+          "bytes": 691360,
+          "sha256": "f2695cdbb19d189e4a0e6647bc5a212137e04754bc91ac13a85684981c89ebfc"
+        }
+      ]
+    },
+    {
+      "phase": "hard-reload-2",
+      "url": "http://localhost:3207/_next/static/chunks/main-app.js?v=1793257572865",
+      "status": 200,
+      "contentType": "application/javascript; charset=UTF-8",
+      "declaredContentLength": null,
+      "bodyBytes": 13291342,
+      "sha256": "c5c06497ca88cea4fe06ff2d15f88befc94e92ed0c91aa5f4555948349c6903c",
+      "disk": [
+        {
+          "path": ".next-hobnob-dev/dev/static/chunks/main-app.js",
+          "bytes": 13291342,
+          "sha256": "c5c06497ca88cea4fe06ff2d15f88befc94e92ed0c91aa5f4555948349c6903c"
+        }
+      ]
+    },
+    {
+      "phase": "hard-reload-3",
+      "url": "http://localhost:3207/_next/static/chunks/app-pages-internals.js",
+      "status": 200,
+      "contentType": "application/javascript; charset=UTF-8",
+      "declaredContentLength": null,
+      "bodyBytes": 274651,
+      "sha256": "77dcc24eb50d0425a85e7cc5f8922f6109143bffb9e244b2d6ef7ffd97e851e7",
+      "disk": [
+        {
+          "path": ".next-hobnob-dev/dev/static/chunks/app-pages-internals.js",
+          "bytes": 274651,
+          "sha256": "77dcc24eb50d0425a85e7cc5f8922f6109143bffb9e244b2d6ef7ffd97e851e7"
+        }
+      ]
+    },
+    {
+      "phase": "hard-reload-3",
+      "url": "http://localhost:3207/_next/static/chunks/app/page.js",
+      "status": 200,
+      "contentType": "application/javascript; charset=UTF-8",
+      "declaredContentLength": null,
+      "bodyBytes": 2656497,
+      "sha256": "25be1033b11456ee684bafade3d418076fa6e990b4a35e574686d178d9ee08b1",
+      "disk": [
+        {
+          "path": ".next-hobnob-dev/dev/static/chunks/app/page.js",
+          "bytes": 2656497,
+          "sha256": "25be1033b11456ee684bafade3d418076fa6e990b4a35e574686d178d9ee08b1"
+        }
+      ]
+    },
+    {
+      "phase": "hard-reload-3",
+      "url": "http://localhost:3207/_next/static/chunks/webpack.js?v=1793257584494",
+      "status": 200,
+      "contentType": "application/javascript; charset=UTF-8",
+      "declaredContentLength": null,
+      "bodyBytes": 142828,
+      "sha256": "17cf46f3a2f10c429d00b6a7bd852669074bd7454d774cf72a46d7722e930b4e",
+      "disk": [
+        {
+          "path": ".next-hobnob-dev/dev/static/chunks/webpack.js",
+          "bytes": 142828,
+          "sha256": "17cf46f3a2f10c429d00b6a7bd852669074bd7454d774cf72a46d7722e930b4e"
+        }
+      ]
+    },
+    {
+      "phase": "hard-reload-3",
+      "url": "http://localhost:3207/_next/static/chunks/app/layout.js",
+      "status": 200,
+      "contentType": "application/javascript; charset=UTF-8",
+      "declaredContentLength": null,
+      "bodyBytes": 691360,
+      "sha256": "abebc30ba75067d22614e64d7c045b9133e47ee80ba378b1a9ffe6ac536408ac",
+      "disk": [
+        {
+          "path": ".next-hobnob-dev/dev/static/chunks/app/layout.js",
+          "bytes": 691360,
+          "sha256": "abebc30ba75067d22614e64d7c045b9133e47ee80ba378b1a9ffe6ac536408ac"
+        }
+      ]
+    },
+    {
+      "phase": "hard-reload-3",
+      "url": "http://localhost:3207/_next/static/chunks/main-app.js?v=1793257584494",
+      "status": 200,
+      "contentType": "application/javascript; charset=UTF-8",
+      "declaredContentLength": null,
+      "bodyBytes": 13291342,
+      "sha256": "c5c06497ca88cea4fe06ff2d15f88befc94e92ed0c91aa5f4555948349c6903c",
+      "disk": [
+        {
+          "path": ".next-hobnob-dev/dev/static/chunks/main-app.js",
+          "bytes": 13291342,
+          "sha256": "c5c06497ca88cea4fe06ff2d15f88befc94e92ed0c91aa5f4555948349c6903c"
+        }
+      ]
+    }
+  ],
+  "scriptNetwork": [
+    {
+      "phase": "initial",
+      "url": "http://localhost:3207/_next/static/chunks/webpack.js?v=1793257545273",
+      "status": 200,
+      "fromDiskCache": false,
+      "fromServiceWorker": false,
+      "mimeType": "application/javascript",
+      "encodedDataLength": 370
+    },
+    {
+      "phase": "initial",
+      "url": "http://localhost:3207/_next/static/chunks/app-pages-internals.js",
+      "status": 200,
+      "fromDiskCache": false,
+      "fromServiceWorker": false,
+      "mimeType": "application/javascript",
+      "encodedDataLength": 370
+    },
+    {
+      "phase": "initial",
+      "url": "http://localhost:3207/_next/static/chunks/app/layout.js",
+      "status": 200,
+      "fromDiskCache": false,
+      "fromServiceWorker": false,
+      "mimeType": "application/javascript",
+      "encodedDataLength": 370
+    },
+    {
+      "phase": "initial",
+      "url": "http://localhost:3207/_next/static/chunks/app/page.js",
+      "status": 200,
+      "fromDiskCache": false,
+      "fromServiceWorker": false,
+      "mimeType": "application/javascript",
+      "encodedDataLength": 371
+    },
+    {
+      "phase": "initial",
+      "url": "http://localhost:3207/_next/static/chunks/main-app.js?v=1793257545273",
+      "status": 200,
+      "fromDiskCache": false,
+      "fromServiceWorker": false,
+      "mimeType": "application/javascript",
+      "encodedDataLength": 371
+    },
+    {
+      "phase": "hard-reload-1",
+      "url": "http://localhost:3207/_next/static/chunks/app-pages-internals.js",
+      "status": 200,
+      "fromDiskCache": false,
+      "fromServiceWorker": false,
+      "mimeType": "application/javascript",
+      "encodedDataLength": 252
+    },
+    {
+      "phase": "hard-reload-1",
+      "url": "http://localhost:3207/_next/static/chunks/app/layout.js",
+      "status": 200,
+      "fromDiskCache": false,
+      "fromServiceWorker": false,
+      "mimeType": "application/javascript",
+      "encodedDataLength": 252
+    },
+    {
+      "phase": "hard-reload-1",
+      "url": "http://localhost:3207/_next/static/chunks/app/page.js",
+      "status": 200,
+      "fromDiskCache": false,
+      "fromServiceWorker": false,
+      "mimeType": "application/javascript",
+      "encodedDataLength": 253
+    },
+    {
+      "phase": "hard-reload-1",
+      "url": "http://localhost:3207/_next/static/chunks/webpack.js?v=1793257561500",
+      "status": 200,
+      "fromDiskCache": false,
+      "fromServiceWorker": false,
+      "mimeType": "application/javascript",
+      "encodedDataLength": 370
+    },
+    {
+      "phase": "hard-reload-1",
+      "url": "http://localhost:3207/_next/static/chunks/main-app.js?v=1793257561500",
+      "status": 200,
+      "fromDiskCache": false,
+      "fromServiceWorker": false,
+      "mimeType": "application/javascript",
+      "encodedDataLength": 371
+    },
+    {
+      "phase": "hard-reload-2",
+      "url": "http://localhost:3207/_next/static/chunks/app-pages-internals.js",
+      "status": 200,
+      "fromDiskCache": false,
+      "fromServiceWorker": false,
+      "mimeType": "application/javascript",
+      "encodedDataLength": 252
+    },
+    {
+      "phase": "hard-reload-2",
+      "url": "http://localhost:3207/_next/static/chunks/webpack.js?v=1793257572865",
+      "status": 200,
+      "fromDiskCache": false,
+      "fromServiceWorker": false,
+      "mimeType": "application/javascript",
+      "encodedDataLength": 370
+    },
+    {
+      "phase": "hard-reload-2",
+      "url": "http://localhost:3207/_next/static/chunks/app/page.js",
+      "status": 200,
+      "fromDiskCache": false,
+      "fromServiceWorker": false,
+      "mimeType": "application/javascript",
+      "encodedDataLength": 253
+    },
+    {
+      "phase": "hard-reload-2",
+      "url": "http://localhost:3207/_next/static/chunks/app/layout.js",
+      "status": 200,
+      "fromDiskCache": false,
+      "fromServiceWorker": false,
+      "mimeType": "application/javascript",
+      "encodedDataLength": 370
+    },
+    {
+      "phase": "hard-reload-2",
+      "url": "http://localhost:3207/_next/static/chunks/main-app.js?v=1793257572865",
+      "status": 200,
+      "fromDiskCache": false,
+      "fromServiceWorker": false,
+      "mimeType": "application/javascript",
+      "encodedDataLength": 371
+    },
+    {
+      "phase": "hard-reload-3",
+      "url": "http://localhost:3207/_next/static/chunks/app-pages-internals.js",
+      "status": 200,
+      "fromDiskCache": false,
+      "fromServiceWorker": false,
+      "mimeType": "application/javascript",
+      "encodedDataLength": 252
+    },
+    {
+      "phase": "hard-reload-3",
+      "url": "http://localhost:3207/_next/static/chunks/app/page.js",
+      "status": 200,
+      "fromDiskCache": false,
+      "fromServiceWorker": false,
+      "mimeType": "application/javascript",
+      "encodedDataLength": 253
+    },
+    {
+      "phase": "hard-reload-3",
+      "url": "http://localhost:3207/_next/static/chunks/webpack.js?v=1793257584494",
+      "status": 200,
+      "fromDiskCache": false,
+      "fromServiceWorker": false,
+      "mimeType": "application/javascript",
+      "encodedDataLength": 370
+    },
+    {
+      "phase": "hard-reload-3",
+      "url": "http://localhost:3207/_next/static/chunks/app/layout.js",
+      "status": 200,
+      "fromDiskCache": false,
+      "fromServiceWorker": false,
+      "mimeType": "application/javascript",
+      "encodedDataLength": 370
+    },
+    {
+      "phase": "hard-reload-3",
+      "url": "http://localhost:3207/_next/static/chunks/main-app.js?v=1793257584494",
+      "status": 200,
+      "fromDiskCache": false,
+      "fromServiceWorker": false,
+      "mimeType": "application/javascript",
+      "encodedDataLength": 371
+    }
+  ],
+  "consoleErrors": [],
+  "screenshots": [
+    "review-desktop-1280.png",
+    "reload-diagnostic-1.png",
+    "reload-diagnostic-2.png",
+    "reload-diagnostic-3.png"
+  ],
+  "relationshipsAndCardUnchanged": true,
+  "finishedAt": "2026-10-29T07:06:49.814Z"
+}

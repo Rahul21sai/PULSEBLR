@@ -1,0 +1,53 @@
+{
+  "date": "2026-10-28",
+  "scope": "Headless local Chrome; every API request intercepted; real QR PNG decoder and IndexedDB; no database calls/writes or native/reference browser control",
+  "mockedSourceProfileId": "cp_AbCdEfGhIjKlMnOpQrSt_9",
+  "results": [
+    {
+      "name": "QR review and edited-name capture at 390px",
+      "passed": true,
+      "sourceProfileIdRetained": true,
+      "originalRawPayloadRetained": true,
+      "websiteRemainsPublished": true,
+      "clientIdentityFieldsAbsent": true,
+      "lookupCount": 1,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "QR review and edited-name capture at 1280px",
+      "passed": true,
+      "sourceProfileIdRetained": true,
+      "originalRawPayloadRetained": true,
+      "websiteRemainsPublished": true,
+      "clientIdentityFieldsAbsent": true,
+      "lookupCount": 1,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "Real IndexedDB queue and online-event replay",
+      "passed": true,
+      "actualIndexedDBRecordObserved": true,
+      "clientIdPreserved": true,
+      "sourceProfileIdPreserved": true,
+      "editedNameAndRawPayloadPreserved": true,
+      "queueRemovedAfterMockConfirmation": true,
+      "publisherModeledUnavailableAfterResolution": true,
+      "publisherLookupCount": 1,
+      "syncRequestCount": 1
+    },
+    {
+      "name": "Exact event-scoped QR across changed published name and channels",
+      "passed": true,
+      "sameSourceProfileId": true,
+      "distinctCaptureClientIds": true,
+      "eventCapabilityPreservedOnlyInTransport": true,
+      "eventSnapshotPreserved": true,
+      "fixedLocalLookupPathsOnly": true
+    }
+  ],
+  "limitations": [
+    "Server-side authentication, persistence and Person resolution were not exercised",
+    "Publisher unavailability is a subsequent-lookup fixture response; no relookup occurred during queued replay",
+    "Physical camera was not used"
+  ]
+}

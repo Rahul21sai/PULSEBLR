@@ -1,0 +1,507 @@
+{
+  "startedAt": "2026-10-29T07:54:33.294Z",
+  "baseURL": "http://localhost:3207",
+  "database": "pulseblr_hobnob_20261027",
+  "account": "local-review@pulseblr.test",
+  "mode": "read-only-approval-screenshots",
+  "guard": "Existing isolated database/server canary passed",
+  "mutations": "Auth.js dev-login only; no contact/folder/person/tracker/card writes or cleanup",
+  "loads": [
+    {
+      "phase": "initial",
+      "status": 200,
+      "personRows": 1,
+      "hydrated": true
+    },
+    {
+      "phase": "mobile-approval",
+      "hydrated": true,
+      "personRows": 1,
+      "viewport": 390,
+      "scrollWidth": 390,
+      "eventsMounted": true,
+      "peopleMounted": true
+    }
+  ],
+  "exceptions": [],
+  "failedToParse": [],
+  "scriptResponses": [
+    {
+      "phase": "initial",
+      "url": "http://localhost:3207/_next/static/chunks/webpack.js?v=1793260493631",
+      "status": 200,
+      "contentType": "application/javascript; charset=UTF-8",
+      "declaredContentLength": null,
+      "bodyBytes": 142828,
+      "sha256": "1511b42f11ad1e5895bb85414074ea89a34770b4c74315f40be01ba239f3dcae",
+      "disk": [
+        {
+          "path": ".next-combined-dev/dev/static/chunks/webpack.js",
+          "bytes": 142828,
+          "sha256": "1511b42f11ad1e5895bb85414074ea89a34770b4c74315f40be01ba239f3dcae"
+        },
+        {
+          "path": ".next-hobnob-dev/dev/static/chunks/webpack.js",
+          "bytes": 142828,
+          "sha256": "ff31e7d32c42e4a25da63f4f0e7973702d629b840f8f3ce9f71aa8620a451c2a"
+        }
+      ]
+    },
+    {
+      "phase": "initial",
+      "url": "http://localhost:3207/_next/static/chunks/app-pages-internals.js",
+      "status": 200,
+      "contentType": "application/javascript; charset=UTF-8",
+      "declaredContentLength": null,
+      "bodyBytes": 274647,
+      "sha256": "87f8cf5175827f09d767d9745492c9229035930060e5082775ac4c056b26a309",
+      "disk": [
+        {
+          "path": ".next-combined-dev/dev/static/chunks/app-pages-internals.js",
+          "bytes": 274647,
+          "sha256": "87f8cf5175827f09d767d9745492c9229035930060e5082775ac4c056b26a309"
+        },
+        {
+          "path": ".next-hobnob-dev/dev/static/chunks/app-pages-internals.js",
+          "bytes": 274651,
+          "sha256": "77dcc24eb50d0425a85e7cc5f8922f6109143bffb9e244b2d6ef7ffd97e851e7"
+        }
+      ]
+    },
+    {
+      "phase": "initial",
+      "url": "http://localhost:3207/_next/static/chunks/app/layout.js",
+      "status": 200,
+      "contentType": "application/javascript; charset=UTF-8",
+      "declaredContentLength": null,
+      "bodyBytes": 691360,
+      "sha256": "d1dfc5c32c1c3006af487c96fa700e7f3d9b802b3504d5a07c3a429a5bb7f72d",
+      "disk": [
+        {
+          "path": ".next-combined-dev/dev/static/chunks/app/layout.js",
+          "bytes": 691360,
+          "sha256": "d1dfc5c32c1c3006af487c96fa700e7f3d9b802b3504d5a07c3a429a5bb7f72d"
+        },
+        {
+          "path": ".next-hobnob-dev/dev/static/chunks/app/layout.js",
+          "bytes": 691360,
+          "sha256": "798b1cf8b17f7e7e2cc791f1f6a64dfe4a481da5755cc9e5eb288b69dc056d2e"
+        }
+      ]
+    },
+    {
+      "phase": "initial",
+      "url": "http://localhost:3207/_next/static/chunks/app/page.js",
+      "status": 200,
+      "contentType": "application/javascript; charset=UTF-8",
+      "declaredContentLength": null,
+      "bodyBytes": 2656497,
+      "sha256": "745d57aec12fc33939c7da11e7a7ecec16a4c35c11d5490a7aa1b88e4e0205c4",
+      "disk": [
+        {
+          "path": ".next-combined-dev/dev/static/chunks/app/page.js",
+          "bytes": 2656497,
+          "sha256": "745d57aec12fc33939c7da11e7a7ecec16a4c35c11d5490a7aa1b88e4e0205c4"
+        },
+        {
+          "path": ".next-hobnob-dev/dev/static/chunks/app/page.js",
+          "bytes": 2656497,
+          "sha256": "25be1033b11456ee684bafade3d418076fa6e990b4a35e574686d178d9ee08b1"
+        }
+      ]
+    },
+    {
+      "phase": "initial",
+      "url": "http://localhost:3207/_next/static/chunks/main-app.js?v=1793260493631",
+      "status": 200,
+      "contentType": "application/javascript; charset=UTF-8",
+      "declaredContentLength": null,
+      "bodyBytes": 13291336,
+      "sha256": "d1b6218c7ebaa4ba749f27a7fc8191bc2f1d04a94a4b2ddcc3a7fd580d484e37",
+      "disk": [
+        {
+          "path": ".next-combined-dev/dev/static/chunks/main-app.js",
+          "bytes": 13291336,
+          "sha256": "d1b6218c7ebaa4ba749f27a7fc8191bc2f1d04a94a4b2ddcc3a7fd580d484e37"
+        },
+        {
+          "path": ".next-hobnob-dev/dev/static/chunks/main-app.js",
+          "bytes": 13291342,
+          "sha256": "c5c06497ca88cea4fe06ff2d15f88befc94e92ed0c91aa5f4555948349c6903c"
+        }
+      ]
+    },
+    {
+      "phase": "mobile-approval",
+      "url": "http://localhost:3207/_next/static/webpack/app/layout.f1ed7732b3cc1a70.hot-update.js",
+      "status": 200,
+      "contentType": "application/javascript; charset=UTF-8",
+      "declaredContentLength": null,
+      "bodyBytes": 1851,
+      "sha256": "d7d86dbac7473599eb4f58c273b43814fad32704f77492e68a83abf9d889de44",
+      "disk": [
+        {
+          "path": ".next-combined-dev/dev/static/webpack/app/layout.f1ed7732b3cc1a70.hot-update.js",
+          "bytes": 1851,
+          "sha256": "d7d86dbac7473599eb4f58c273b43814fad32704f77492e68a83abf9d889de44"
+        }
+      ]
+    },
+    {
+      "phase": "mobile-approval",
+      "url": "http://localhost:3207/_next/static/webpack/webpack.f1ed7732b3cc1a70.hot-update.js",
+      "status": 200,
+      "contentType": "application/javascript; charset=UTF-8",
+      "declaredContentLength": null,
+      "bodyBytes": 1157,
+      "sha256": "bda87ee47d224da296a73a8415afba483bb0694a6624e90bedcb3390120de9c9",
+      "disk": [
+        {
+          "path": ".next-combined-dev/dev/static/webpack/webpack.f1ed7732b3cc1a70.hot-update.js",
+          "bytes": 1157,
+          "sha256": "bda87ee47d224da296a73a8415afba483bb0694a6624e90bedcb3390120de9c9"
+        }
+      ]
+    },
+    {
+      "phase": "mobile-approval",
+      "url": "http://localhost:3207/_next/static/chunks/app-pages-internals.js",
+      "status": 200,
+      "contentType": "application/javascript; charset=UTF-8",
+      "declaredContentLength": null,
+      "bodyBytes": 274647,
+      "sha256": "87f8cf5175827f09d767d9745492c9229035930060e5082775ac4c056b26a309",
+      "disk": [
+        {
+          "path": ".next-combined-dev/dev/static/chunks/app-pages-internals.js",
+          "bytes": 274647,
+          "sha256": "87f8cf5175827f09d767d9745492c9229035930060e5082775ac4c056b26a309"
+        },
+        {
+          "path": ".next-hobnob-dev/dev/static/chunks/app-pages-internals.js",
+          "bytes": 274651,
+          "sha256": "77dcc24eb50d0425a85e7cc5f8922f6109143bffb9e244b2d6ef7ffd97e851e7"
+        }
+      ]
+    },
+    {
+      "phase": "mobile-approval",
+      "url": "http://localhost:3207/_next/static/chunks/webpack.js?v=1793260502314",
+      "status": 200,
+      "contentType": "application/javascript; charset=UTF-8",
+      "declaredContentLength": null,
+      "bodyBytes": 142828,
+      "sha256": "6d24def74e646612d379a022369a8766372f3d94ffedede8e67e5874cae07007",
+      "disk": [
+        {
+          "path": ".next-combined-dev/dev/static/chunks/webpack.js",
+          "bytes": 142828,
+          "sha256": "6d24def74e646612d379a022369a8766372f3d94ffedede8e67e5874cae07007"
+        },
+        {
+          "path": ".next-hobnob-dev/dev/static/chunks/webpack.js",
+          "bytes": 142828,
+          "sha256": "ff31e7d32c42e4a25da63f4f0e7973702d629b840f8f3ce9f71aa8620a451c2a"
+        }
+      ]
+    },
+    {
+      "phase": "mobile-approval",
+      "url": "http://localhost:3207/_next/static/chunks/app/layout.js",
+      "status": 200,
+      "contentType": "application/javascript; charset=UTF-8",
+      "declaredContentLength": null,
+      "bodyBytes": 691360,
+      "sha256": "8dd6087a2cfd56af459c74d66eb041c5f4fd6bda5040a633807dd83570e7513a",
+      "disk": [
+        {
+          "path": ".next-combined-dev/dev/static/chunks/app/layout.js",
+          "bytes": 691360,
+          "sha256": "8dd6087a2cfd56af459c74d66eb041c5f4fd6bda5040a633807dd83570e7513a"
+        },
+        {
+          "path": ".next-hobnob-dev/dev/static/chunks/app/layout.js",
+          "bytes": 691360,
+          "sha256": "798b1cf8b17f7e7e2cc791f1f6a64dfe4a481da5755cc9e5eb288b69dc056d2e"
+        }
+      ]
+    },
+    {
+      "phase": "mobile-approval",
+      "url": "http://localhost:3207/_next/static/chunks/app/page.js",
+      "status": 200,
+      "contentType": "application/javascript; charset=UTF-8",
+      "declaredContentLength": null,
+      "bodyBytes": 2656497,
+      "sha256": "745d57aec12fc33939c7da11e7a7ecec16a4c35c11d5490a7aa1b88e4e0205c4",
+      "disk": [
+        {
+          "path": ".next-combined-dev/dev/static/chunks/app/page.js",
+          "bytes": 2656497,
+          "sha256": "745d57aec12fc33939c7da11e7a7ecec16a4c35c11d5490a7aa1b88e4e0205c4"
+        },
+        {
+          "path": ".next-hobnob-dev/dev/static/chunks/app/page.js",
+          "bytes": 2656497,
+          "sha256": "25be1033b11456ee684bafade3d418076fa6e990b4a35e574686d178d9ee08b1"
+        }
+      ]
+    },
+    {
+      "phase": "mobile-approval",
+      "url": "http://localhost:3207/_next/static/chunks/main-app.js?v=1793260502314",
+      "status": 200,
+      "contentType": "application/javascript; charset=UTF-8",
+      "declaredContentLength": null,
+      "bodyBytes": 13291336,
+      "sha256": "d1b6218c7ebaa4ba749f27a7fc8191bc2f1d04a94a4b2ddcc3a7fd580d484e37",
+      "disk": [
+        {
+          "path": ".next-combined-dev/dev/static/chunks/main-app.js",
+          "bytes": 13291336,
+          "sha256": "d1b6218c7ebaa4ba749f27a7fc8191bc2f1d04a94a4b2ddcc3a7fd580d484e37"
+        },
+        {
+          "path": ".next-hobnob-dev/dev/static/chunks/main-app.js",
+          "bytes": 13291342,
+          "sha256": "c5c06497ca88cea4fe06ff2d15f88befc94e92ed0c91aa5f4555948349c6903c"
+        }
+      ]
+    }
+  ],
+  "scriptNetwork": [
+    {
+      "phase": "initial",
+      "url": "http://localhost:3207/_next/static/chunks/webpack.js?v=1793260493631",
+      "status": 200,
+      "fromDiskCache": false,
+      "fromServiceWorker": false,
+      "mimeType": "application/javascript",
+      "encodedDataLength": 370
+    },
+    {
+      "phase": "initial",
+      "url": "http://localhost:3207/_next/static/chunks/app-pages-internals.js",
+      "status": 200,
+      "fromDiskCache": false,
+      "fromServiceWorker": false,
+      "mimeType": "application/javascript",
+      "encodedDataLength": 370
+    },
+    {
+      "phase": "initial",
+      "url": "http://localhost:3207/_next/static/chunks/app/layout.js",
+      "status": 200,
+      "fromDiskCache": false,
+      "fromServiceWorker": false,
+      "mimeType": "application/javascript",
+      "encodedDataLength": 370
+    },
+    {
+      "phase": "initial",
+      "url": "http://localhost:3207/_next/static/chunks/app/page.js",
+      "status": 200,
+      "fromDiskCache": false,
+      "fromServiceWorker": false,
+      "mimeType": "application/javascript",
+      "encodedDataLength": 371
+    },
+    {
+      "phase": "initial",
+      "url": "http://localhost:3207/_next/static/chunks/main-app.js?v=1793260493631",
+      "status": 200,
+      "fromDiskCache": false,
+      "fromServiceWorker": false,
+      "mimeType": "application/javascript",
+      "encodedDataLength": 371
+    },
+    {
+      "phase": "mobile-approval",
+      "url": "http://localhost:3207/_next/static/webpack/app/layout.f1ed7732b3cc1a70.hot-update.js",
+      "status": 200,
+      "fromDiskCache": false,
+      "fromServiceWorker": false,
+      "mimeType": "application/javascript",
+      "encodedDataLength": 368
+    },
+    {
+      "phase": "mobile-approval",
+      "url": "http://localhost:3207/_next/static/webpack/webpack.f1ed7732b3cc1a70.hot-update.js",
+      "status": 200,
+      "fromDiskCache": false,
+      "fromServiceWorker": false,
+      "mimeType": "application/javascript",
+      "encodedDataLength": 368
+    },
+    {
+      "phase": "mobile-approval",
+      "url": "http://localhost:3207/_next/static/chunks/app-pages-internals.js",
+      "status": 200,
+      "fromDiskCache": false,
+      "fromServiceWorker": false,
+      "mimeType": "application/javascript",
+      "encodedDataLength": 252
+    },
+    {
+      "phase": "mobile-approval",
+      "url": "http://localhost:3207/_next/static/chunks/webpack.js?v=1793260502314",
+      "status": 200,
+      "fromDiskCache": false,
+      "fromServiceWorker": false,
+      "mimeType": "application/javascript",
+      "encodedDataLength": 370
+    },
+    {
+      "phase": "mobile-approval",
+      "url": "http://localhost:3207/_next/static/chunks/app/layout.js",
+      "status": 200,
+      "fromDiskCache": false,
+      "fromServiceWorker": false,
+      "mimeType": "application/javascript",
+      "encodedDataLength": 370
+    },
+    {
+      "phase": "mobile-approval",
+      "url": "http://localhost:3207/_next/static/chunks/app/page.js",
+      "status": 200,
+      "fromDiskCache": false,
+      "fromServiceWorker": false,
+      "mimeType": "application/javascript",
+      "encodedDataLength": 253
+    },
+    {
+      "phase": "mobile-approval",
+      "url": "http://localhost:3207/_next/static/chunks/main-app.js?v=1793260502314",
+      "status": 200,
+      "fromDiskCache": false,
+      "fromServiceWorker": false,
+      "mimeType": "application/javascript",
+      "encodedDataLength": 371
+    }
+  ],
+  "consoleErrors": [],
+  "screenshots": [
+    "review-desktop-1280.png",
+    "review-mobile-events-390.png",
+    "review-mobile-people-390.png"
+  ],
+  "warmup": [
+    {
+      "path": "/api/auth/session",
+      "actor": "anonymous",
+      "status": 200,
+      "durationMs": 1250
+    },
+    {
+      "path": "/api/auth/csrf",
+      "actor": "anonymous",
+      "status": 200,
+      "durationMs": 24
+    },
+    {
+      "path": "/login",
+      "actor": "anonymous",
+      "status": 200,
+      "durationMs": 1230
+    },
+    {
+      "path": "/card",
+      "actor": "anonymous",
+      "status": 200,
+      "durationMs": 905
+    },
+    {
+      "path": "/scan?mode=type",
+      "actor": "anonymous",
+      "status": 200,
+      "durationMs": 140
+    },
+    {
+      "path": "/people",
+      "actor": "anonymous",
+      "status": 200,
+      "durationMs": 1349
+    },
+    {
+      "path": "/tracker",
+      "actor": "anonymous",
+      "status": 200,
+      "durationMs": 689
+    },
+    {
+      "path": "/settings",
+      "actor": "anonymous",
+      "status": 200,
+      "durationMs": 814
+    },
+    {
+      "path": "/calendar",
+      "actor": "anonymous",
+      "status": 200,
+      "durationMs": 897
+    },
+    {
+      "path": "/folders",
+      "actor": "anonymous",
+      "status": 200,
+      "durationMs": 898
+    },
+    {
+      "path": "/add-event",
+      "actor": "anonymous",
+      "status": 200,
+      "durationMs": 846
+    },
+    {
+      "path": "/events/6addb45ce5b176187cb4b860",
+      "actor": "anonymous",
+      "status": 200,
+      "durationMs": 2198
+    },
+    {
+      "path": "/?q=React",
+      "actor": "anonymous",
+      "status": 200,
+      "durationMs": 112
+    },
+    {
+      "path": "/api/events?techOnly=true&q=React",
+      "actor": "anonymous",
+      "status": 200,
+      "durationMs": 1498
+    },
+    {
+      "path": "/api/events/facets?techOnly=true&q=React",
+      "actor": "anonymous",
+      "status": 200,
+      "durationMs": 905
+    },
+    {
+      "path": "/api/people?sort=recent",
+      "actor": "retained-local-review",
+      "status": 200,
+      "durationMs": 1486
+    },
+    {
+      "path": "/api/people/facets?sort=recent",
+      "actor": "retained-local-review",
+      "status": 200,
+      "durationMs": 1485
+    },
+    {
+      "path": "/api/folders",
+      "actor": "retained-local-review",
+      "status": 200,
+      "durationMs": 1009
+    },
+    {
+      "path": "/api/me/preferences",
+      "actor": "retained-local-review",
+      "status": 200,
+      "durationMs": 1420
+    }
+  ],
+  "relationshipsAndCardUnchanged": true,
+  "finishedAt": "2026-10-29T07:55:05.606Z",
+  "passed": true
+}

@@ -1,0 +1,16 @@
+{
+  "observedAt": "2026-10-31T08:48:18.669Z",
+  "passed": true,
+  "rows": [
+    {
+      "origin": "http://localhost:3207",
+      "status": 200,
+      "devLoginAvailable": true
+    },
+    {
+      "origin": "http://localhost:3208",
+      "status": 200,
+      "devLoginAvailable": false
+    }
+  ]
+}

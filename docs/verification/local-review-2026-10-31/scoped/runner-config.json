@@ -1,0 +1,8 @@
+{
+  "sourceCommit": "26b6f59",
+  "sourceFile": "scripts/diag-combined-browser.js",
+  "sourceSha256": "7d1acbce23b5cdec0b83fdc9ad9f9a1e44ed2078fe495ed805c8a0836eef1142",
+  "configurationOverride": "OUTPUT directory only; QA behavior and assertions unchanged",
+  "mode": "read-only-approval-screenshots",
+  "runAt": "2026-10-31T05:11:58.925Z"
+}

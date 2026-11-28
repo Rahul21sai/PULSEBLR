@@ -1,5 +1,9 @@
 import mongoose, { Schema, Document, Model } from 'mongoose';
 import crypto from 'crypto';
+import type { CardLink } from '../contacts/types';
+import { MAX_CARD_LINK_LABEL, MAX_CARD_LINKS } from '../cards/input';
+import { isCardProfileId } from '../cards/profile-id';
+export { newCardProfileId } from '../cards/profile-id-server';
 import {
   DIGEST_FREQUENCIES,
   FORMAT_PREFERENCES,
@@ -22,17 +26,22 @@ import {
  * point of having one — but it means the UI has to say so before rotating.
  */
 export interface IUserCard {
+  profileId?: string;
   /** Overrides the Google account name on the card only. */
   displayName?: string;
   headline?: string;
   company?: string;
   role?: string;
   linkedin?: string;
+  instagram?: string;
+  links?: CardLink[];
   x?: string;
   github?: string;
   website?: string;
   email?: string;
   phone?: string;
+  photoUrl?: string;
+  activeFolderId?: mongoose.Types.ObjectId | string | null;
   /** Phone is opt-in: it is the one field people regret publishing. */
   revealPhone: boolean;
   /** Off means `/c/<token>` returns 404 even with a valid token. */
@@ -115,18 +124,28 @@ export interface IUserPreferences {
   onboardedAt?: Date | null;
 }
 
+const CardLinkSchema = new Schema<CardLink>({
+  label: { type: String, trim: true, required: true, maxlength: MAX_CARD_LINK_LABEL },
+  url: { type: String, trim: true, required: true, maxlength: 2048 },
+}, { _id: false });
+
 const UserCardSchema = new Schema<IUserCard>(
   {
+    profileId: { type: String, validate: (value?: string) => value === undefined || isCardProfileId(value) },
     displayName: { type: String, trim: true, maxlength: 120 },
     headline: { type: String, trim: true, maxlength: 200 },
     company: { type: String, trim: true, maxlength: 120 },
     role: { type: String, trim: true, maxlength: 120 },
     linkedin: { type: String, trim: true },
+    instagram: { type: String, trim: true, maxlength: 30 },
+    links: { type: [CardLinkSchema], default: [], validate: (links: CardLink[]) => links.length <= MAX_CARD_LINKS },
     x: { type: String, trim: true },
     github: { type: String, trim: true },
     website: { type: String, trim: true },
     email: { type: String, trim: true, lowercase: true },
     phone: { type: String, trim: true },
+    photoUrl: { type: String, trim: true, maxlength: 2048 },
+    activeFolderId: { type: Schema.Types.ObjectId, ref: 'Folder', default: null },
     revealPhone: { type: Boolean, default: false },
     enabled: { type: Boolean, default: false },
     token: { type: String, required: true },
@@ -210,6 +229,7 @@ const UserSchema = new Schema<IUser>(
 // Resolving `/c/<token>` is a lookup on every public card view. Sparse because most users
 // never enable a card.
 UserSchema.index({ 'card.token': 1 }, { unique: true, sparse: true });
+UserSchema.index({ 'card.profileId': 1 }, { unique: true, sparse: true });
 
 /**
  * Seed list for a new user's `targetCompanies`.

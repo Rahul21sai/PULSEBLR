@@ -1,9 +1,29 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useSession } from 'next-auth/react';
+import { Suspense, type MouseEvent } from 'react';
 import { isAdminOnlyPath, isProtectedPath } from '@/lib/protected-routes';
+import { signInPathFor } from '@/lib/auth-callback-url';
+
+function SignInLink({ href, onClick }: { href: string; onClick?: (event: MouseEvent<HTMLAnchorElement>) => void }) {
+  return <Link href={href} onClick={onClick}
+    className="pressable mt-6 inline-flex h-11 items-center justify-center rounded-full bg-[var(--accent)] px-6 text-[13.5px] font-semibold text-[var(--accent-ink)] hover:bg-blue-600">
+    Sign in with Google
+  </Link>;
+}
+
+function CurrentSignInLink({ pathname }: { pathname: string }) {
+  const search = useSearchParams();
+  const router = useRouter();
+  const target = pathname + (search.size ? `?${search}` : '');
+  return <SignInLink href={signInPathFor(target)} onClick={event => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    router.push(signInPathFor(window.location.pathname + window.location.search + window.location.hash));
+  }} />;
+}
 
 /**
  * Shown to a signed-in user who is not an admin. Deliberately explains WHY rather than just
@@ -94,10 +114,6 @@ export default function ProtectedRouteGate({ children }: { children: React.React
 
   if (status !== 'unauthenticated') return <>{children}</>;
 
-  // Carry the current path so signing in returns here rather than the home page — the whole
-  // point of `lib/auth-callback-url.ts`, which validates it on the way back out.
-  const callbackUrl = `/login?callbackUrl=${encodeURIComponent(pathname || '/')}`;
-
   return (
     <div className="min-h-screen bg-[var(--paper)]">
       <div className="mx-auto max-w-[520px] px-5 pt-24 text-center">
@@ -113,12 +129,9 @@ export default function ProtectedRouteGate({ children }: { children: React.React
           when to follow up.
         </p>
 
-        <Link
-          href={callbackUrl}
-          className="pressable mt-6 inline-flex h-11 items-center justify-center rounded-full bg-[var(--accent)] px-6 text-[13.5px] font-semibold text-[var(--accent-ink)] hover:bg-blue-600"
-        >
-          Sign in with Google
-        </Link>
+        <Suspense fallback={<SignInLink href={signInPathFor(pathname || '/')} />}>
+          <CurrentSignInLink pathname={pathname || '/'} />
+        </Suspense>
 
         {/* The feed, search, filters and company directory are all public, so this is a real
             alternative rather than a dead end. */}

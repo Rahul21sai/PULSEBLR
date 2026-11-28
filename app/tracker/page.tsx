@@ -10,6 +10,15 @@ import { dayLabelIST, timeIST, relativeTime, categoryAccent, locationLabel } fro
 // From the PURE validator module, not lib/contacts/service.ts — this is a client component and
 // service.ts imports mongoose.
 import { FOLDER_ON_TRACKER_STATUS } from '@/lib/tracker/validate';
+import type { TrackerRelationships, TrackerEventRelationships } from '@/lib/tracker/relationship-summary';
+import type { PendingFollowUp } from '@/lib/helpers/phase6';
+import { peopleForEventPath, PEOPLE_FOLLOW_UPS_PATH } from '@/lib/people/workspace-context';
+
+type FollowUp = Omit<PendingFollowUp, 'connection'> & {
+  connection: Omit<PendingFollowUp['connection'], 'followUpAt'> & { followUpAt: string };
+};
+const followUpKey = (followUp: FollowUp) => followUp.source === 'contact'
+  ? `contact:${followUp.contactId}` : `tracker:${followUp.trackerEntryId}:${followUp.connection.name}`;
 
 interface Connection {
   name: string;
@@ -85,6 +94,10 @@ export default function TrackerPage() {
   const [loading, setLoading] = useState(true);
   const [unauthorized, setUnauthorized] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [relationships, setRelationships] = useState<TrackerRelationships | null>(null);
+  const [relationshipError, setRelationshipError] = useState<string | null>(null);
+  const [followUps, setFollowUps] = useState<FollowUp[] | null>(null);
+  const [followUpError, setFollowUpError] = useState<string | null>(null);
   /**
    * Set when moving an entry to Confirmed/Attended produced a folder, so the move is
    * ACKNOWLEDGED rather than silent. Something appearing under People without explanation is
@@ -126,7 +139,7 @@ export default function TrackerPage() {
   }, []);
   const [selected, setSelected] = useState<TrackerEntry | null>(null);
   const [editing, setEditing] = useState<TrackerEntry | null>(null);
-  /** `${entryId}:${connectionName}` while a follow-up completion is in flight. */
+  /** Source-specific reminder key while completion is in flight. */
   const [completing, setCompleting] = useState<string | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
   const [overColumn, setOverColumn] = useState<string | null>(null);
@@ -135,7 +148,7 @@ export default function TrackerPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch('/api/tracker');
+      const res = await fetch('/api/tracker', { cache: 'no-store' });
       if (res.status === 401) {
         setUnauthorized(true);
         return;
@@ -145,10 +158,26 @@ export default function TrackerPage() {
       // A tracked event can be deleted upstream by the pruner, leaving a dangling
       // reference. Drop those rather than crashing on entry.eventId.title.
       setEntries((data.entries || []).filter((e: TrackerEntry) => e.eventId));
+      setUnauthorized(false);
+      setRelationships(data.relationships ?? null);
+      setRelationshipError(data.relationships ? null : 'People counts could not load. Retry to refresh them.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong');
     } finally {
       setLoading(false);
+    }
+  }, []);
+
+  const fetchFollowUps = useCallback(async () => {
+    setFollowUpError(null);
+    try {
+      const res = await fetch('/api/phase6/follow-ups', { cache: 'no-store' });
+      if (res.status === 401) return;
+      if (!res.ok) throw new Error('Could not load follow-ups');
+      const data = await res.json();
+      setFollowUps(data.followUps ?? []);
+    } catch {
+      setFollowUpError('Follow-ups could not load. Retry to check what is due.');
     }
   }, []);
 
@@ -162,33 +191,34 @@ export default function TrackerPage() {
    * the mobile nav. On a phone the due count could therefore only ever go up.
    */
   const completeFollowUp = useCallback(
-    async (entryId: string, connectionName: string) => {
-      setCompleting(`${entryId}:${connectionName}`);
+    async (followUp: FollowUp) => {
+      setCompleting(followUpKey(followUp));
       try {
         const res = await fetch('/api/phase6/follow-ups', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ trackerEntryId: entryId, connectionName }),
+          body: JSON.stringify(followUp.source === 'contact'
+            ? { contactId: followUp.contactId }
+            : { trackerEntryId: followUp.trackerEntryId, connectionName: followUp.connection.name }),
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        // Refetch rather than patching local state: the strip is derived from entries and
-        // only the server knows what is still due.
-        await fetchEntries();
+        // Refetch both private reads so the server remains the source of what is still due.
+        await Promise.all([fetchEntries(), fetchFollowUps()]);
       } catch {
         setError('Could not mark that follow-up done. Try again.');
       } finally {
         setCompleting(null);
       }
     },
-    [fetchEntries]
+    [fetchEntries, fetchFollowUps]
   );
 
   // Deferred so the effect doesn't setState synchronously (see the same pattern
   // in the feed page).
   useEffect(() => {
-    const timer = setTimeout(fetchEntries, 0);
+    const timer = setTimeout(() => { void fetchEntries(); void fetchFollowUps(); }, 0);
     return () => clearTimeout(timer);
-  }, [fetchEntries]);
+  }, [fetchEntries, fetchFollowUps]);
 
   /**
    * "Now" captured once per page load rather than read during render.
@@ -219,6 +249,15 @@ export default function TrackerPage() {
         // The route returns `folder` only when it ensured one — Confirmed or Attended, and
         // `outcome: 'linked'` means it already existed, which is not news worth a banner.
         const data = await res.json().catch(() => null);
+        const eventId = previous.find(entry => entry._id === entryId)?.eventId?._id;
+        if (data?.folder && eventId) {
+          setRelationships(current => current ? {
+            ...current, events: {
+              ...current.events,
+              [eventId]: { peopleCount: current.events[eventId]?.peopleCount ?? 0, folderId: String(data.folder._id) },
+            },
+          } : current);
+        }
         if (data?.folder && data.folder.outcome !== 'linked') {
           setFolderNote({
             id: String(data.folder._id),
@@ -242,12 +281,13 @@ export default function TrackerPage() {
     try {
       const res = await fetch(`/api/tracker/${entryId}`, { method: 'DELETE' });
       if (!res.ok) throw new Error('rejected');
+      await Promise.all([fetchEntries(), fetchFollowUps()]);
     } catch {
       setEntries(previous);
       setError('Couldn’t remove that event.');
       setTimeout(() => setError(null), 4000);
     }
-  }, [entries]);
+  }, [entries, fetchEntries, fetchFollowUps]);
 
   const byColumn = useMemo(() => {
     const groups: Record<string, TrackerEntry[]> = {};
@@ -267,24 +307,9 @@ export default function TrackerPage() {
   }, [entries]);
 
   /** Follow-ups whose date has arrived and that aren't marked done. */
-  const dueFollowUps = useMemo(() => {
-    const due: Array<{ entry: TrackerEntry; connection: Connection }> = [];
-    for (const entry of entries) {
-      for (const connection of entry.connections || []) {
-        if (
-          connection.followUpAt &&
-          !connection.followedUp &&
-          new Date(connection.followUpAt).getTime() <= now
-        ) {
-          due.push({ entry, connection });
-        }
-      }
-    }
-    return due;
-  }, [entries, now]);
+  const dueFollowUps = followUps ?? [];
 
   const totals = useMemo(() => {
-    const connections = entries.reduce((sum, e) => sum + (e.connections?.length || 0), 0);
     const upcoming = entries.filter(
       e => new Date(e.eventId!.startDateTime).getTime() > now
     ).length;
@@ -292,7 +317,6 @@ export default function TrackerPage() {
       tracked: entries.length,
       upcoming,
       attended: byColumn.Attended?.length || 0,
-      connections,
     };
   }, [entries, byColumn, now]);
 
@@ -364,12 +388,24 @@ export default function TrackerPage() {
           <Stat label="Tracked" value={totals.tracked} />
           <Stat label="Still upcoming" value={totals.upcoming} />
           <Stat label="Attended" value={totals.attended} />
-          <Stat label="People met" value={totals.connections} />
+          <Stat label="People across tracked events" value={loading ? '…' : relationships?.peopleCount ?? '—'} />
         </div>
 
         {error && (
           <div className="mb-4 bg-[var(--paper)] border border-[var(--live)] rounded-xl px-4 py-3 text-[13px] text-[var(--live)]">
             {error}
+          </div>
+        )}
+        {relationshipError && !loading && (
+          <div role="status" className="mb-4 flex flex-wrap items-center gap-3 text-[13px] text-[var(--ink-2)]">
+            <p>{relationshipError}</p>
+            <button type="button" onClick={() => void fetchEntries()} className="min-h-11 font-semibold text-[var(--accent)]">Retry people counts</button>
+          </div>
+        )}
+        {followUpError && (
+          <div role="status" className="mb-4 flex flex-wrap items-center gap-3 text-[13px] text-[var(--ink-2)]">
+            <p>{followUpError}</p>
+            <button type="button" onClick={() => void fetchFollowUps()} className="min-h-11 font-semibold text-[var(--accent)]">Retry follow-ups</button>
           </div>
         )}
 
@@ -414,10 +450,13 @@ export default function TrackerPage() {
                 {dueFollowUps.length} follow-up{dueFollowUps.length === 1 ? '' : 's'} due
               </h2>
               <div className="flex flex-col gap-2">
-                {dueFollowUps.slice(0, 5).map(({ entry, connection }, index) => (
+                {dueFollowUps.slice(0, 5).map((followUp, index) => {
+                  const { connection } = followUp;
+                  const entry = entries.find(row => row._id === followUp.trackerEntryId);
+                  return (
                   <div
-                    key={`${entry._id}-${connection.name}-${index}`}
-                    className="flex items-center gap-3 bg-[var(--paper)] rounded-xl px-3 py-2.5"
+                    key={`${followUpKey(followUp)}:${index}`}
+                    className="flex flex-wrap items-center gap-3 bg-[var(--paper)] rounded-[var(--r-flat)] px-3 py-2.5"
                   >
                     <div className="min-w-0 flex-1">
                       <p className="text-[13.5px] font-semibold text-[var(--ink)] truncate">
@@ -427,8 +466,8 @@ export default function TrackerPage() {
                         )}
                       </p>
                       <p className="text-[12px] text-[var(--ink-2)] truncate">
-                        Met at {entry.eventId!.title} · due{' '}
-                        {relativeTime(connection.followUpAt!)}
+                        {followUp.eventTitle} · due{' '}
+                        {relativeTime(connection.followUpAt)}
                       </p>
                     </div>
                     {connection.linkedin && (
@@ -436,7 +475,7 @@ export default function TrackerPage() {
                         href={connection.linkedin}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="shrink-0 text-[12px] font-semibold text-[var(--accent)] hover:underline"
+                        className="inline-flex min-h-11 items-center shrink-0 text-[12px] font-semibold text-[var(--accent)] hover:underline"
                       >
                         LinkedIn
                       </a>
@@ -450,21 +489,25 @@ export default function TrackerPage() {
                         only ever went up. */}
                     <button
                       type="button"
-                      onClick={() => completeFollowUp(entry._id, connection.name)}
-                      disabled={completing === `${entry._id}:${connection.name}`}
-                      className="pressable shrink-0 h-8 px-3 rounded-full bg-[var(--ink)] text-[12px] font-semibold text-[var(--accent-ink)] hover:bg-[var(--ink)] disabled:opacity-50"
+                      onClick={() => completeFollowUp(followUp)}
+                      disabled={completing === followUpKey(followUp)}
+                      className="pressable shrink-0 min-h-11 px-3 rounded-[var(--r-touch)] bg-[var(--ink)] text-[12px] font-semibold text-[var(--accent-ink)] hover:bg-[var(--ink)] disabled:opacity-50"
                     >
-                      {completing === `${entry._id}:${connection.name}` ? 'Saving…' : 'Done'}
+                      {completing === followUpKey(followUp) ? 'Saving…' : 'Done'}
                     </button>
+                    {entry ? (
                     <button
                       type="button"
                       onClick={() => setEditing(entry)}
-                      className="pressable shrink-0 h-8 px-3 rounded-full bg-[var(--surface)] text-[12px] font-semibold text-[var(--ink)] shadow-[inset_0_0_0_1px_var(--hairline-strong)] hover:bg-[var(--paper)]"
+                      className="pressable shrink-0 min-h-11 px-3 rounded-[var(--r-touch)] bg-[var(--surface)] text-[12px] font-semibold text-[var(--ink)] shadow-[inset_0_0_0_1px_var(--hairline-strong)] hover:bg-[var(--paper)]"
                     >
                       Edit
                     </button>
+                    ) : (
+                      <Link href={PEOPLE_FOLLOW_UPS_PATH} className="inline-flex min-h-11 items-center text-[12px] font-semibold text-[var(--accent)]">View people</Link>
+                    )}
                   </div>
-                ))}
+                );})}
               </div>
             </div>
           </section>
@@ -490,7 +533,7 @@ export default function TrackerPage() {
             </Link>
           </div>
         ) : view === 'list' ? (
-          <ListView entries={entries} onOpen={setSelected} onMove={moveTo} />
+          <ListView entries={entries} relationships={relationships} onOpen={setSelected} onMove={moveTo} />
         ) : (
           <div className="overflow-x-auto no-scrollbar pb-6">
             <div className="flex gap-4" style={{ minWidth: 'max-content' }}>
@@ -542,6 +585,7 @@ export default function TrackerPage() {
                       <TrackerCard
                         key={entry._id}
                         entry={entry}
+                        relationships={relationships?.events[entry.eventId!._id]}
                         now={now}
                         dragging={dragId === entry._id}
                         onDragStart={e => {
@@ -649,7 +693,7 @@ export default function TrackerPage() {
               {selected.connections.length > 0 && (
                 <div className="mb-5">
                   <p className="text-label-sm uppercase tracking-widest text-[var(--ink-2)] mb-2">
-                    People met ({selected.connections.length})
+                    People recorded in tracker ({selected.connections.length})
                   </p>
                   <div className="flex flex-col gap-2">
                     {selected.connections.map((connection, index) => (
@@ -685,6 +729,12 @@ export default function TrackerPage() {
                   </div>
                 </div>
               )}
+
+              <TrackerPeopleActions
+                entry={selected}
+                relationships={relationships?.events[selected.eventId._id]}
+                onPrepare={() => void moveTo(selected._id, selected.status)}
+              />
 
               <div className="flex flex-wrap gap-2">
                 <Link
@@ -725,7 +775,8 @@ export default function TrackerPage() {
           onClose={() => setEditing(null)}
           onSave={() => {
             setEditing(null);
-            fetchEntries();
+            void fetchEntries();
+            void fetchFollowUps();
           }}
         />
       )}
@@ -733,8 +784,29 @@ export default function TrackerPage() {
   );
 }
 
+function TrackerPeopleActions({ entry, relationships, onPrepare }: {
+  entry: TrackerEntry;
+  relationships?: TrackerEventRelationships;
+  onPrepare: () => void;
+}) {
+  if (!entry.eventId || !FOLDER_COLUMNS.has(entry.status)) return null;
+  return (
+    <div onClick={event => event.stopPropagation()} className="flex flex-wrap items-center gap-x-4 gap-y-1">
+      <Link href={peopleForEventPath(entry.eventId._id)} className="inline-flex min-h-11 items-center text-[12px] font-semibold text-[var(--accent)]">
+        View people{relationships ? ` (${relationships.peopleCount})` : ''}
+      </Link>
+      {relationships?.folderId ? (
+        <Link href={`/scan?folderId=${relationships.folderId}`} className="inline-flex min-h-11 items-center text-[12px] font-semibold text-[var(--accent)]">Scan</Link>
+      ) : (
+        <button type="button" onClick={onPrepare} className="min-h-11 text-[12px] font-semibold text-[var(--accent)]">Prepare scanning</button>
+      )}
+    </div>
+  );
+}
+
 function TrackerCard({
   entry,
+  relationships,
   now,
   dragging,
   onDragStart,
@@ -743,6 +815,7 @@ function TrackerCard({
   onMove,
 }: {
   entry: TrackerEntry;
+  relationships?: TrackerEventRelationships;
   /** Passed in rather than read here, so rendering stays a pure function of props. */
   now: number;
   dragging: boolean;
@@ -765,6 +838,7 @@ function TrackerCard({
       onDragEnd={onDragEnd}
       onClick={onOpen}
       onKeyDown={e => {
+        if (e.target !== e.currentTarget) return;
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
           onOpen();
@@ -808,12 +882,12 @@ function TrackerCard({
         </div>
       </div>
 
-      {(entry.connections.length > 0 || entry.notes) && (
+      {((relationships?.peopleCount ?? 0) > 0 || entry.notes) && (
         <div className="flex items-center gap-3 mt-2 text-[11px] text-[var(--ink-2)]">
-          {entry.connections.length > 0 && (
+          {(relationships?.peopleCount ?? 0) > 0 && (
             <span className="inline-flex items-center gap-1 text-[var(--accent)] font-semibold">
               <span aria-hidden="true" className="material-symbols-outlined text-[13px]">group</span>
-              {entry.connections.length}
+              {relationships?.peopleCount}
             </span>
           )}
           {entry.notes && (
@@ -824,6 +898,8 @@ function TrackerCard({
           )}
         </div>
       )}
+
+      <TrackerPeopleActions entry={entry} relationships={relationships} onPrepare={() => onMove(entry.status)} />
 
       {next && (
         <button
@@ -850,10 +926,12 @@ function TrackerCard({
 
 function ListView({
   entries,
+  relationships,
   onOpen,
   onMove,
 }: {
   entries: TrackerEntry[];
+  relationships: TrackerRelationships | null;
   onOpen: (entry: TrackerEntry) => void;
   onMove: (id: string, status: string) => void;
 }) {
@@ -870,7 +948,7 @@ function ListView({
         return (
           <div
             key={entry._id}
-            className={`flex items-center gap-3 px-4 py-3 hover:bg-[var(--paper)] transition-colors ${
+            className={`flex flex-wrap items-center gap-3 px-4 py-3 hover:bg-[var(--paper)] transition-colors ${
               index > 0 ? 'border-t border-[var(--rule)]' : ''
             }`}
           >
@@ -897,10 +975,10 @@ function ListView({
                 {locationLabel(event)}
               </p>
             </button>
-            {entry.connections.length > 0 && (
+            {(relationships?.events[event._id]?.peopleCount ?? 0) > 0 && (
               <span className="hidden sm:inline-flex items-center gap-1 text-[11.5px] font-semibold text-[var(--accent)] shrink-0">
                 <span aria-hidden="true" className="material-symbols-outlined text-[14px]">group</span>
-                {entry.connections.length}
+                {relationships?.events[event._id]?.peopleCount}
               </span>
             )}
             <label className="shrink-0">
@@ -923,6 +1001,9 @@ function ListView({
                 ))}
               </select>
             </label>
+            {FOLDER_COLUMNS.has(entry.status) && <div className="basis-full pl-[52px]">
+              <TrackerPeopleActions entry={entry} relationships={relationships?.events[event._id]} onPrepare={() => onMove(entry._id, entry.status)} />
+            </div>}
           </div>
         );
       })}
@@ -945,7 +1026,7 @@ function ListView({
  * Ruled rather than a white plane: with `card-shadow` composited to nothing, `bg-[var(--surface)]`
  * on `--paper` had no edge at all.
  */
-function Stat({ label, value }: { label: string; value: number }) {
+function Stat({ label, value }: { label: string; value: number | string }) {
   return (
     <div className="rounded-[var(--r-flat)] border border-[var(--rule)] px-[var(--s-4)] py-[var(--s-3)]">
       <p className="tnum text-[24px] font-semibold leading-none tracking-[-0.02em] text-[var(--ink)]">{value}</p>
