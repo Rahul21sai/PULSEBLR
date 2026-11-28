@@ -35,10 +35,8 @@
  * the schedule, and an operator running this by hand against the same Atlas database all converge on
  * at most one digest per person per period. The guard is a unique index, not a check in this file.
  *
- * IT EXITS 0 WHEN IT IS NOT CONFIGURED, as it always has, for the reason recorded here originally: a
- * hard failure turns the scheduled Action red and emails a failure every single morning, and a cron
- * that cries wolf daily gets muted — after which real breakage goes unnoticed. A genuine send failure
- * DOES exit 1, because that is a fault worth waking up to.
+ * Missing delivery configuration fails the scheduled Action. A local unconfigured run skips.
+ * A provider failure exits 1 even when other recipients were accepted.
  */
 
 import './load-env'; // MUST be first — populates process.env from .env.local
@@ -60,8 +58,8 @@ function numeric(name: string): number | undefined {
   const parsed = Number(raw);
   // A typo must not silently become a different policy: `--max-events=five` would otherwise parse to
   // NaN and every digest would come out empty, reported as "nothing to say".
-  if (!Number.isFinite(parsed) || parsed <= 0) {
-    console.error(`❌ --${name} must be a positive number (got "${raw}")`);
+  if (!Number.isSafeInteger(parsed) || parsed <= 0) {
+    console.error(`❌ --${name} must be a positive integer (got "${raw}")`);
     process.exit(2);
   }
   return parsed;
@@ -78,41 +76,12 @@ function summarise(report: SendDigestReport, now: Date): void {
   console.log(`emails failed      ${report.emailsFailed}`);
   console.log(`events mailed      ${report.eventsMailed}`);
 
-  if (report.perUser.length > 0) {
-    console.log('');
-    console.log('per user — outcome, address, and WHY:');
-    for (const row of report.perUser) {
-      const bits = [
-        `cadence ${row.frequency ?? '—'}`,
-        row.periodKey ? `period ${row.periodKey}` : null,
-        row.events ? `events ${row.events}` : null,
-        row.sentToday ? `already today ${row.sentToday}` : null,
-        row.raced ? 'raced' : null,
-      ]
-        .filter(Boolean)
-        .join(' · ');
-      // The address is printed because this is an operator tool run against their own data, and
-      // "which account did nothing happen for" is the first question every time.
-      console.log(`  ${row.outcome.padEnd(14)} ${row.email.padEnd(38)} ${bits}`);
-      if (row.error) console.log(`                 ↳ ${row.error}`);
-    }
+  // GitHub Actions logs are public. Keep addresses, identifiers and provider responses in the DB.
+  const outcomes = new Map<string, number>();
+  for (const row of report.perUser) {
+    outcomes.set(row.outcome, (outcomes.get(row.outcome) ?? 0) + 1);
   }
-
-  /*
-   * THE TWO STATES THAT LOOK LIKE A BUG AND ARE NOT. Both are printed unconditionally when they
-   * apply, because the first person to run this and see "emails sent 0" will otherwise conclude the
-   * sender is broken and go looking in the wrong file.
-   */
-  if (report.usersDue === 0 && report.neverAsked > 0) {
-    console.log('');
-    console.log(
-      `ℹ️  ${report.neverAsked} user(s) have never been asked, so nobody is due and nothing was ` +
-        'sent. That is deliberate: `preferences.digestFrequency` DEFAULTS TO "weekly" in the schema, ' +
-        'so the cadence alone is not consent — `preferences.onboardedAt` must also be set, which ' +
-        '`PUT /api/me/preferences` stamps on any save including a skip. See digestDecision() in ' +
-        'lib/notifications/digest-schedule.ts.'
-    );
-  }
+  for (const [outcome, count] of outcomes) console.log(`  ${outcome}: ${count}`);
 
   if (report.notDue > 0 && istWeekday(now) !== WEEKLY_DIGEST_IST_WEEKDAY) {
     console.log('');
@@ -144,17 +113,11 @@ async function main() {
     });
 
     if (report.notConfigured.length > 0) {
-      // Skip, not fail. See the header.
-      console.log('');
-      console.log(
-        `ℹ️  Digest not configured (${report.notConfigured.join(', ')} unset) — skipping, no email ` +
-          'sent.'
-      );
-      console.log(
-        '   NEXTAUTH_SECRET is required because it signs the unsubscribe link. An email with no ' +
-          'working way off the list is worse than no email, so nothing is sent without it.'
-      );
-      process.exit(0);
+      console.error(`Digest skipped. Check configuration for ${report.notConfigured.join(', ')}.`);
+      if (report.notConfigured.includes('EMAIL_FROM')) {
+        console.error('Set EMAIL_FROM to an address on your Resend-verified domain for subscriber delivery.');
+      }
+      process.exit(process.env.GITHUB_ACTIONS === 'true' ? 1 : 0);
     }
 
     summarise(report, now);
@@ -176,7 +139,8 @@ async function main() {
   } catch (error) {
     console.error('');
     console.error('❌ Fatal error sending the digest:');
-    console.error(error);
+    // Driver/provider errors can contain account details. Keep public runner output anonymous.
+    if (process.env.GITHUB_ACTIONS !== 'true') console.error(error);
     process.exit(1);
   }
 }

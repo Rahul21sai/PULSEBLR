@@ -2,10 +2,13 @@ import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import Folder, { folderSlug } from '@/lib/models/Folder';
 import { requireUser } from '@/lib/api-auth';
-import { contactToDTO, findOwnedFolder, upsertContact } from '@/lib/contacts/service';
-import { isSchemaRejection } from '@/lib/tracker/validate';
+import { contactToDTO, findOwnedFolder, resolveOwnedCaptureFolder, upsertContact } from '@/lib/contacts/service';
+import { errorLogLine, isSchemaRejection, routeFailure } from '@/lib/http/errors';
+import { toLogLine } from '@/lib/security/control-chars';
 import { ITEM_REFUSALS, type ItemRefusal } from '@/lib/scan/failure';
 import type { ContactInput } from '@/lib/contacts/types';
+import { validateCaptureContext } from '@/lib/contacts/capture-context';
+import { validateSourceProfileInput } from '@/lib/contacts/source-profile';
 
 /**
  * Drain the offline outbox in one request.
@@ -81,7 +84,9 @@ function refuse(clientId: string, refusal: ItemRefusal): ItemResult {
  * The real wording goes to the server log, where it is useful and not published.
  */
 function fromThrown(clientId: string, error: unknown, context: string): ItemResult {
-  console.error(`[contacts/sync] ${context} ${clientId} failed:`, error);
+  // `clientId` is whatever the queued record carried, so it goes through `toLogLine` like the error:
+  // interpolated raw, a newline in it would start a forged line of this log.
+  console.error(`[contacts/sync] ${context} failed:`, toLogLine(clientId, 80), errorLogLine(error));
   // A shape rejection gets a real refusal CODE, so the client can render specific copy and offer
   // more than Discard. It was previously the one permanent path with prose and no code, which is
   // exactly the drift `ITEM_REFUSALS` exists to prevent.
@@ -99,8 +104,11 @@ export async function POST(request: NextRequest) {
   if ('response' in gate) return gate.response;
 
   try {
-    await connectDB();
-    const body = await request.json().catch(() => ({}));
+    const parsed: unknown = await request.json().catch(() => null);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return NextResponse.json({ error: 'Provide a sync object.' }, { status: 400 });
+    }
+    const body = parsed as Record<string, unknown>;
 
     const queuedFolders: QueuedFolder[] = Array.isArray(body.folders) ? body.folders : [];
     const queuedContacts: ContactInput[] = Array.isArray(body.contacts) ? body.contacts : [];
@@ -111,6 +119,9 @@ export async function POST(request: NextRequest) {
         { status: 413 }
       );
     }
+    const contexts = queuedContacts.map(validateCaptureContext);
+    const sources = queuedContacts.map(contact => validateSourceProfileInput(contact?.sourceProfileId));
+    await connectDB();
 
     /* ── Folders first ──────────────────────────────────────────────────── */
     const folderMap: Record<string, string> = {};
@@ -184,7 +195,7 @@ export async function POST(request: NextRequest) {
     // typically one folder repeated 50 times.
     const folderCache = new Map<string, string | null>();
 
-    for (const queued of queuedContacts) {
+    for (const [index, queued] of queuedContacts.entries()) {
       const clientId = typeof queued?.clientId === 'string' ? queued.clientId.trim() : '';
       if (!clientId) {
         contactResults.push(refuse('(missing)', 'missing-client-id'));
@@ -195,9 +206,32 @@ export async function POST(request: NextRequest) {
         continue;
       }
 
+      const context = contexts[index];
+      if (!context.ok || !sources[index].ok) {
+        contactResults.push(refuse(clientId, 'shape-rejected'));
+        continue;
+      }
+      if (context.value.kind === 'without-event') {
+        try {
+          const folder = await resolveOwnedCaptureFolder(gate.userId, context.value);
+          if (!folder) {
+            contactResults.push(refuse(clientId, 'no-folder'));
+            continue;
+          }
+          const { contact, created } = await upsertContact(gate.userId, folder._id, { ...queued, clientId });
+          saved.push(contactToDTO(contact.toObject()));
+          contactResults.push({ clientId, ok: true, id: String(contact._id), duplicate: !created });
+        } catch (error) {
+          contactResults.push(fromThrown(clientId, error, 'contact'));
+        }
+        continue;
+      }
+
       // Either a real folder id, or the clientId of a folder created in this same batch.
       const targetId =
-        (queued.folderClientId && folderMap[queued.folderClientId]) || queued.folderId || '';
+        context.value.kind === 'queued-folder'
+          ? folderMap[context.value.folderClientId] || ''
+          : context.value.folderId;
       if (!targetId) {
         // Its folder was in this batch and failed. Inherit that verdict rather than issuing
         // one of our own: if the folder can be retried, so can the person in it.
@@ -258,9 +292,11 @@ export async function POST(request: NextRequest) {
       blocked: all.filter(r => !r.ok && r.permanent === true).length,
     });
   } catch (error) {
-    console.error('Error syncing contacts:', error);
+    console.error('Error syncing contacts:', errorLogLine(error));
     // No `details`. The only thing it ever carried was the Mongoose wording this endpoint now
-    // deliberately keeps server-side; the real message is in the log line above.
-    return NextResponse.json({ error: 'Failed to sync' }, { status: 500 });
+    // deliberately keeps server-side; the real message is in the log line above. Per-record schema
+    // refusals never reach here (`fromThrown` answers each one), so this is the batch-level fault.
+    const failure = routeFailure(error, 'Failed to sync');
+    return NextResponse.json(failure.body, { status: failure.status });
   }
 }

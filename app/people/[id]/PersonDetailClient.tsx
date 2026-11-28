@@ -4,12 +4,15 @@ import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import AppShell from '../../components/AppShell';
 import Sheet from '../../components/Sheet';
+import PersonPortrait from '../../components/people/PersonPortrait';
+import CardLinks from '../../components/cards/CardLinks';
 import MergeSheet, { sharedKeyEvidence } from '../MergeSheet';
 import { TAP_44, useTagVocabulary } from '../../components/scan/ContactFields';
 import { Banner, Button, ButtonLink, Skeleton } from '../../components/ui';
 import { dayHeading, fullDateIST, relativeTime, shortDateIST } from '@/lib/format';
 import {
   INTERACTION_ICON,
+  groupInteractionsByContext,
   INTERACTION_LABEL,
   personIdentityLine,
   type InteractionDTO,
@@ -281,6 +284,8 @@ export default function PersonDetailClient({ id }: { id: string }) {
       website: pick(c => c.website),
     };
   }, [contacts, person?.linkedin]);
+  const sharedLinks = useMemo(() => contacts.find(contact =>
+    contact.cardSnapshot?.instagram || contact.cardSnapshot?.links?.length)?.cardSnapshot, [contacts]);
 
   /** The timeline, grouped by the event it happened at. Most recent group first. */
   const groups = useMemo(() => groupByEvent(interactions), [interactions]);
@@ -382,6 +387,7 @@ export default function PersonDetailClient({ id }: { id: string }) {
           {/* No `shrink-0` on the actions: LinkedIn + Message + Correct measured 373px against a
               358px content box at 390, which put the page 15px into a horizontal scroll. */}
           <div className="min-w-0 basis-full md:max-w-[62ch] md:basis-auto">
+            {person.photoUrl && <PersonPortrait name={person.displayName} photoUrl={person.photoUrl} className="mb-3 h-16 w-16" />}
             <h1 className="ty-h1 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[var(--ink)]">
               {person.displayName}
               {/* Bounded with a `--good` marker, matching the card and the rail. The filled version was
@@ -607,24 +613,13 @@ export default function PersonDetailClient({ id }: { id: string }) {
                       */}
                       <h3
                         className={
-                          group.eventId && group.title
+                          (group.eventId || group.contextFolderId) && !group.withoutEvent && group.title
                             ? 'ty-row-title text-[var(--ink)]'
                             : 'ty-meta font-semibold text-[var(--ink-2)]'
                         }
                       >
-                        {group.eventId ? (
-                          // A dangling `eventId` is NORMAL: `pruneStale()` deletes events 7 days
-                          // past without touching their references. Say so rather than render blank.
-                          group.title ? (
-                            <Link href={`/events/${group.eventId}`} className="hover:underline">
-                              {group.title}
-                            </Link>
-                          ) : (
-                            'An event we no longer have'
-                          )
-                        ) : (
-                          'Not at an event'
-                        )}
+                        {group.linkHref ? <Link href={group.linkHref} className="hover:underline">{group.title}</Link>
+                          : group.eventId ? 'An event we no longer have' : 'Not at an event'}
                       </h3>
                       {group.startAt && (
                         <span className="ty-meta">{shortDateIST(group.startAt)}</span>
@@ -676,6 +671,7 @@ export default function PersonDetailClient({ id }: { id: string }) {
               <DetailRow label="X" value={details.x} href={details.x} external />
               <DetailRow label="Website" value={details.website} href={details.website} external />
             </dl>
+            {sharedLinks && <CardLinks card={{ displayName: person.displayName, instagram: sharedLinks.instagram, links: sharedLinks.links }} />}
           </Section>
 
           <Section
@@ -699,7 +695,7 @@ export default function PersonDetailClient({ id }: { id: string }) {
                         </span>
                       )}
                     </p>
-                    <p className="text-[color:var(--ink-3)]">
+                    <p className="text-[color:var(--ink-2)]">
                       {shortDateIST(contact.scannedAt)}
                       {contact.company ? ` · ${contact.company}` : ''}
                     </p>
@@ -711,6 +707,17 @@ export default function PersonDetailClient({ id }: { id: string }) {
                     */}
                     {contact.note && (
                       <p className="mt-0.5 whitespace-pre-wrap text-[color:var(--ink-2)]">{contact.note}</p>
+                    )}
+                    {contact.cardSnapshot && (
+                      <div className="mt-2 flex gap-3 border-l-2 border-[var(--rule)] pl-3">
+                        {contact.cardSnapshot.photoUrl && <PersonPortrait name={contact.name} photoUrl={contact.cardSnapshot.photoUrl} className="h-14 w-14" />}
+                        <div className="min-w-0">
+                          <p className="ty-meta">Card details saved then</p>
+                          {contact.cardSnapshot.bio && <p className="mt-1 whitespace-pre-wrap text-[var(--ink-2)]">{contact.cardSnapshot.bio}</p>}
+                          {contact.cardSnapshot.eventLabel && <p className="mt-1 text-[var(--ink-2)]">Shared event label: {contact.cardSnapshot.eventLabel}</p>}
+                          <CardLinks card={{ displayName: contact.name, instagram: contact.cardSnapshot.instagram, links: contact.cardSnapshot.links }} />
+                        </div>
+                      </div>
                     )}
                   </li>
                 ))}
@@ -1293,7 +1300,7 @@ function EditPersonSheet({
             autoComplete="off"
             className={FIELD}
           />
-          <span className="mt-1.5 block text-[12px] text-[color:var(--ink-3)]">
+          <span className="mt-1.5 block text-[12px] text-[color:var(--ink-2)]">
             Leave blank to use what your captures say ({person.displayName}).
           </span>
         </label>
@@ -1324,7 +1331,7 @@ function EditPersonSheet({
 
         <div>
           <span className={SHEET_LABEL}>Your tags</span>
-          <p className="mt-1 text-[12px] leading-relaxed text-[color:var(--ink-3)]">
+          <p className="mt-1 text-[12px] leading-relaxed text-[color:var(--ink-2)]">
             For employers the registry doesn&apos;t know, and anything else worth filtering by. These
             stay yours — they are never fed back into the company registry, because a tag counted as
             company evidence once filed a hardware engineer tagged “arm” under the company Arm.
@@ -1392,6 +1399,9 @@ interface TimelineGroup {
   title: string | null;
   startAt: string | null;
   items: InteractionDTO[];
+  contextFolderId?: string;
+  linkHref?: string | null;
+  withoutEvent?: boolean;
 }
 
 /**
@@ -1404,28 +1414,5 @@ interface TimelineGroup {
  * Exported implicitly through the component only; the shape is local because nothing else needs it.
  */
 function groupByEvent(interactions: InteractionDTO[]): TimelineGroup[] {
-  const groups = new Map<string, TimelineGroup>();
-
-  for (const item of interactions) {
-    const key = item.eventId ?? '__none__';
-    let group = groups.get(key);
-    if (!group) {
-      group = {
-        key,
-        eventId: item.eventId ?? null,
-        title: item.eventTitle ?? null,
-        startAt: item.eventStartAt ?? null,
-        items: [],
-      };
-      groups.set(key, group);
-    }
-    // A title on any entry in the group is the title for the group: only `met` rows carry an event,
-    // and a later note against the same event arrives with the same join.
-    if (!group.title && item.eventTitle) group.title = item.eventTitle;
-    if (!group.startAt && item.eventStartAt) group.startAt = item.eventStartAt;
-    group.items.push(item);
-  }
-
-  // The input is already newest-first, so insertion order IS most-recent-first per group.
-  return [...groups.values()];
+  return groupInteractionsByContext(interactions);
 }

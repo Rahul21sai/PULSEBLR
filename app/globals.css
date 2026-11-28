@@ -37,11 +37,11 @@
   */
   --paper:      #FAF9F5;   /* the page ground */
   --surface:    #FFFFFF;   /* raised ONLY: sticky bars, sheets, menus */
-  --ink:        #121417;   /* primary text — 16.4:1 on paper */
-  --ink-2:      #55595F;   /* secondary text, metadata — 6.5:1 */
-  --ink-3:      #8A8F96;   /* 3.15:1 — NEVER body text. Icons, disabled, decorative only. */
+  --ink:        #121417;   /* primary text — 17.5:1 on paper, 18.5:1 on surface */
+  --ink-2:      #55595F;   /* secondary text, metadata — 6.7:1 on paper, 7.1:1 on surface */
+  --ink-3:      #8A8F96;   /* 3.09:1 paper / 3.26:1 surface — NEVER text. Icons, disabled, decorative. */
   --rule:       #E4E2DC;   /* every 1px hairline */
-  --accent:     #12513C;   /* deep canopy green — links, primary action, active — 8.9:1 */
+  --accent:     #12513C;   /* deep canopy green — links, primary action, active — 8.8:1 paper */
   --accent-ink: #FFFFFF;   /* on accent — 9.3:1 */
   --live:       #B4381A;   /* 5.7:1 — URGENT OR DESTRUCTIVE. Both, deliberately: see below. */
 
@@ -119,7 +119,8 @@
      replace this with a literal: the inset is 0 in a headless browser and ~34px on a notched phone,
      so a measured constant is correct exactly where nobody is looking and wrong on the device. */
   --bottomnav-h: calc(50px + 6px + max(6px, env(safe-area-inset-bottom)));
-  --commandbar-h: 98px;
+  /* The mobile filter control paints a full 44px target. */
+  --commandbar-h: 102px;
   --feed-offset: calc(var(--topbar-h) + var(--commandbar-h));
 }
 
@@ -145,6 +146,7 @@
 
 /* ─── Base ────────────────────────────────────────────────────────────────── */
 html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+
 body {
   background: var(--paper);
   color: var(--ink);
@@ -366,6 +368,10 @@ body {
 /* ─── iOS toggle switch ──────────────────────────────────────────────────── */
 .toggle-wrap { position: relative; display: inline-block; width: 51px; height: 31px; }
 .toggle-wrap input { opacity: 0; width: 0; height: 0; position: absolute; }
+/* The switch paints 31px tall. When the switch IS the label (it has no text row around it), grow its
+   hit area to the 44px floor vertically; a tap on a label's pseudo-element activates its input. The
+   `span.toggle-wrap` form sits inside a full-row label, which is already the target. */
+label.toggle-wrap::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 44px; transform: translateY(-50%); }
 .toggle-track {
   position: absolute; inset: 0;
   background: var(--rule);
@@ -513,7 +519,7 @@ body {
 .pill-free   { background: var(--good-wash); color: var(--good); }
 .pill-live   { background: transparent; color: var(--live); box-shadow: inset 0 0 0 1px var(--live); font-weight: 650; }
 .pill-online { background: transparent; color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--hairline); }
-.pill-sold   { background: transparent; color: var(--ink-3); box-shadow: inset 0 0 0 1px var(--hairline); text-decoration: line-through; }
+.pill-sold   { background: transparent; color: var(--ink-2); /* text, so never --ink-3 */ box-shadow: inset 0 0 0 1px var(--hairline); text-decoration: line-through; }
 
 /* ─── Connection meter ─────────────────────────────────────────────────────
    The SIGNATURE element, and the reason this app exists rather than a Luma filter:
@@ -647,6 +653,46 @@ body {
      cost that. Reasoned from the cascade rather than observed: programmatic .focus()
      does not match :focus-visible on a button in Chrome, so it cannot be reproduced
      from a script — only by a real Tab press. */
+}
+
+/* ─── Placeholder text: --ink-2, not Tailwind's half-strength currentColor ──────────────────
+   Preflight paints `::placeholder` as `currentColor` at 50%, which is --ink at half alpha: 3.46:1 on
+   --paper and 3.64:1 on --surface, under the 4.5:1 floor, and it was what most of the ~47 placeholders in app/
+   rendered in (only five said `placeholder:text-[var(--ink-2)]`). Placeholders here carry real
+   instructions — "Limit of 12 tags reached", example formats — so they are text, not decoration.
+   --ink-2 is 6.7:1 on paper and still reads as secondary beside --ink input text.
+   In `@layer base`, AFTER preflight, so it beats preflight by order and a `placeholder:` utility can
+   still override it. */
+@layer base {
+  ::placeholder { color: var(--ink-2); opacity: 1; }
+}
+
+/* ─── Focus not obscured (WCAG 2.4.11): keep a focused control clear of the fixed bars ──────
+   A visible ring is worth nothing if it is under the nav. Every page has a fixed 56px top bar, the
+   phone has a fixed bottom nav, the feed adds the fixed command bar and a sticky day heading, and
+   the event page adds the sticky Register bar above the bottom nav. When Tab moves focus the
+   browser scrolls the target into view against the VIEWPORT, which knows nothing of any of them,
+   so a row focused at the bottom of the screen could land behind the bottom nav and one reached
+   with Shift+Tab behind the top bar.
+
+   `scroll-padding` is the documented fix (WCAG technique C43): it insets the snapport that focus
+   scrolling and in-page anchors both aim at. Derived from the SAME variables the bars are sized
+   from, so it cannot drift from them. `:has()` rather than a class per page, because the chrome a
+   page carries is exactly what its markup already says. The sticky day heading has no variable of
+   its own; 48px covers it with the ring's offset to spare. */
+html { scroll-padding-top: calc(var(--topbar-h) + var(--s-2)); }
+html:has(.feed-main) { scroll-padding-top: calc(var(--feed-offset) + var(--s-12)); }
+@media (max-width: 767.98px) {
+  html { scroll-padding-bottom: calc(var(--bottomnav-h) + var(--s-2)); }
+}
+/* The Register bar (`.sticky-bar`, lg:hidden): 12px + a 48px button + max(12px, inset) below. */
+@media (max-width: 1023.98px) {
+  html:has(.sticky-bar) { scroll-padding-bottom: calc(72px + env(safe-area-inset-bottom) + var(--s-2)); }
+}
+@media (max-width: 767.98px) {
+  html:has(.sticky-bar) {
+    scroll-padding-bottom: calc(var(--bottomnav-h) + 72px + env(safe-area-inset-bottom) + var(--s-2));
+  }
 }
 
 /* ─── Reduced motion ─────────────────────────────────────────────────────── */
@@ -783,3 +829,93 @@ body {
    composed rather than merely correctly spaced. */
 .rhythm > * + * { margin-top: var(--s-16); }
 @media (min-width: 768px) { .rhythm > * + * { margin-top: var(--s-24); } }
+
+/*
+ * iOS zooms the page when an input under 16px takes focus, and nothing now suppresses it: the
+ * viewport zoom cap was removed for accessibility (see app/layout.tsx). So every text control is
+ * 16px below `md`. UNLAYERED on purpose - Tailwind v4 puts utilities in `@layer utilities`, and
+ * unlayered CSS beats any layer regardless of specificity, so this wins over `text-[14px]` on the
+ * feed search without editing each input. Desktop keeps its designed sizes.
+ */
+@media (max-width: 767.98px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+/* Give the highest-ranked events room beside the introduction on wide screens.
+   A single rail becomes two columns, so switching breakpoints preserves card state. */
+.feed-opening {
+  max-width: 1240px;
+  margin-inline: auto;
+  padding: clamp(1rem, 3vw, 2.5rem) 1rem 1.5rem;
+  display: grid;
+  gap: 1.25rem;
+}
+.feed-intro { min-width: 0; }
+.feed-intro h1 { text-wrap: balance; }
+.feed-intro .ty-lede { max-width: 38ch; line-height: 1.4; }
+.feed-picks {
+  min-width: 0;
+  padding-top: .75rem;
+  border-top: 1px solid var(--rule);
+}
+.feed-picks-grid {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: min(82%, 21rem);
+  gap: 1rem;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  padding: .25rem .2rem .4rem;
+}
+.feed-picks-grid > article { min-width: 0; scroll-snap-align: start; }
+.feed-picks-grid > article:only-child { grid-column: 1 / -1; }
+@media (min-width: 40rem) {
+  .feed-picks-grid {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow: visible;
+  }
+  .feed-picks-grid > article:only-child { grid-column: auto; }
+}
+@media (min-width: 48rem) {
+  .feed-opening { padding-inline: 2rem; }
+}
+@media (min-width: 64rem) {
+  .feed-opening:has(.feed-picks) {
+    grid-template-columns: minmax(0, .95fr) minmax(0, 1.6fr);
+    gap: clamp(2rem, 4vw, 4rem);
+  }
+  .feed-opening:has(.feed-picks) .feed-intro h1 {
+    max-width: 10ch;
+    font-size: clamp(3.5rem, 4.8vw, 4.5rem);
+    line-height: 1;
+    letter-spacing: -.035em;
+  }
+  .feed-picks { border-top: 0; padding-top: 0; }
+}
+
+.cover-date { position: relative; }
+.cover-date-topic { display: none; }
+@container (min-width: 12rem) {
+  .cover-date-topic {
+    display: block;
+    position: absolute;
+    inset: auto .875rem .625rem;
+    padding-top: .3rem;
+    border-top: 1px solid currentColor;
+    font: 600 .75rem/1.2 var(--font-sans);
+    text-align: left;
+  }
+}
+
+@media (max-width: 39.999rem) {
+  .feed-opening { gap: .75rem; padding-block: .875rem 1rem; }
+  .feed-intro h1 { font-size: clamp(1.75rem, 7.75vw, 2.25rem); line-height: 1.08; }
+  .feed-picks-grid { grid-auto-columns: min(90%, 23rem); padding-inline: 0; }
+  .feed-picks-grid > article:only-child { grid-column: auto; }
+}

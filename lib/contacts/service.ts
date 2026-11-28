@@ -29,6 +29,12 @@ import { coerceLinkedInInput } from '../scan/linkedin';
 import { ensureUser } from '../user-record';
 import type { CapturedVia } from '../scan/types';
 import type { ContactDTO, ContactInput, FolderDTO } from './types';
+import { readCardSnapshot, type CardSnapshot } from '../cards/snapshot';
+import { GENERAL_FOLDER_NAME, GENERAL_FOLDER_SLUG, type CaptureContext } from './capture-context';
+import { isCardProfileId } from '../cards/profile-id';
+import { eventFolderAction, eventFolderName } from './event-folder';
+import { editableCapturePatch } from './source-profile';
+import { indexContactEventCounts, LEGACY_EVENT_KEY_PREFIX, PERSON_EVENT_ID_PREFIX } from './event-counts';
 
 export { connectDB };
 export { ensureUser };
@@ -206,6 +212,7 @@ export function folderToDTO(
     _id: String(folder._id),
     name: folder.name ?? '',
     slug: folder.slug ?? '',
+    implicit: Boolean(folder.implicit),
     eventId: folder.eventId ? String(folder.eventId) : null,
     eventDate: iso(folder.eventDate),
     venue: folder.venue ?? null,
@@ -229,6 +236,7 @@ export function contactToDTO(contact: Lean<Partial<IContact>>): ContactDTO {
     folderId: String(contact.folderId),
     clientId: contact.clientId ?? '',
     name: contact.name ?? '',
+    sourceProfileId: isCardProfileId(contact.sourceProfileId) ? contact.sourceProfileId : null,
     headline: contact.headline ?? null,
     role: contact.role ?? null,
     company: contact.company ?? null,
@@ -240,6 +248,7 @@ export function contactToDTO(contact: Lean<Partial<IContact>>): ContactDTO {
     email: contact.email ?? null,
     phone: contact.phone ?? null,
     note: contact.note ?? null,
+    cardSnapshot: readCardSnapshot(contact.cardSnapshot) ?? null,
     // The literal decoded QR string, sent back so the promise that a payload is never silently
     // dropped is observable rather than merely intended — and so an unrecognised format can be
     // re-parsed later from data the client already has.
@@ -267,6 +276,27 @@ export function isValidId(id: string): boolean {
 export async function findOwnedFolder(userId: string, id: string) {
   if (!isValidId(id)) return null;
   return Folder.findOne({ _id: id, userId });
+}
+
+export async function ensureGeneralFolder(userId: string) {
+  const filter = { userId, implicit: true, slug: GENERAL_FOLDER_SLUG, eventId: null };
+  const existing = await Folder.findOne(filter);
+  if (existing) return existing;
+  try {
+    return await Folder.create({ userId, implicit: true, name: GENERAL_FOLDER_NAME });
+  } catch (error) {
+    if ((error as { code?: number }).code === 11000) {
+      const winner = await Folder.findOne(filter);
+      if (winner) return winner;
+    }
+    throw error;
+  }
+}
+
+export async function resolveOwnedCaptureFolder(userId: string, context: CaptureContext) {
+  if (context.kind === 'without-event') return ensureGeneralFolder(userId);
+  if (context.kind === 'queued-folder') return Folder.findOne({ userId, clientId: context.folderClientId });
+  return findOwnedFolder(userId, context.folderId);
 }
 
 /** Tracker statuses that mean "I am going to this", and so should have a folder ready. */
@@ -304,11 +334,12 @@ export async function ensureFolderForEvent(
     startDateTime?: Date | string;
     venue?: string | null;
     area?: string | null;
-  }
+  },
+  options: { adoptUnlinked?: boolean } = {}
 ): Promise<{ folder: IFolder; outcome: 'linked' | 'created' | 'adopted' }> {
   await connectDB();
 
-  const existing = await Folder.findOne({ userId, eventId: event._id });
+  const existing = await Folder.findOne({ userId, eventId: event._id, implicit: { $ne: true } });
   if (existing) return { folder: existing, outcome: 'linked' };
 
   // Denormalised on purpose, matching the manual create path: `pruneStale()` deletes events a
@@ -323,27 +354,39 @@ export async function ensureFolderForEvent(
     venue: event.venue || event.area || undefined,
   };
 
-  try {
-    return { folder: await Folder.create(doc), outcome: 'created' };
-  } catch (error) {
+  for (let attempt = 1; attempt <= 20; attempt++) {
+   const candidateName = eventFolderName(name, attempt);
+   try {
+    return { folder: await Folder.create({ ...doc, name: candidateName }), outcome: 'created' };
+   } catch (error) {
     const err = error as { code?: number; keyPattern?: Record<string, unknown> };
     // Only the name clash is recoverable, and only by adopting. Anything else is a real failure
     // and belongs to the caller — see the { userId, clientId } story in CLAUDE.md §9 for why a
     // duplicate-key handler must check WHICH index it was.
     if (err.code === 11000 && err.keyPattern && 'slug' in err.keyPattern) {
-      const byName = await Folder.findOne({ userId, slug: folderSlug(name) });
+      const byName = await Folder.findOne({ userId, slug: folderSlug(candidateName) });
       if (byName) {
-        if (!byName.eventId) {
-          byName.eventId = event._id as mongoose.Types.ObjectId;
-          if (!byName.eventDate && doc.eventDate) byName.eventDate = doc.eventDate;
-          if (!byName.venue && doc.venue) byName.venue = doc.venue;
-          await byName.save();
+        const action = eventFolderAction(byName, String(event._id), options.adoptUnlinked !== false);
+        if (action === 'reuse') return { folder: byName, outcome: 'linked' };
+        if (action === 'adopt') {
+          const adopted = await Folder.findOneAndUpdate(
+            { _id: byName._id, userId, eventId: null, implicit: { $ne: true }, archivedAt: null },
+            { $set: { eventId: event._id,
+              ...(!byName.eventDate && doc.eventDate ? { eventDate: doc.eventDate } : {}),
+              ...(!byName.venue && doc.venue ? { venue: doc.venue } : {}) } },
+            { returnDocument: 'after', runValidators: true }
+          );
+          if (adopted) return { folder: adopted, outcome: 'adopted' };
         }
-        return { folder: byName, outcome: 'adopted' };
+        const raced = await Folder.findOne({ userId, eventId: event._id, implicit: { $ne: true } });
+        if (raced) return { folder: raced, outcome: 'linked' };
+        continue;
       }
     }
     throw error;
+   }
   }
+  throw new Error('Could not prepare a distinct event folder');
 }
 
 /**
@@ -414,7 +457,7 @@ export async function listFolders(userId: string, includeArchived = false): Prom
  * ─────────────────────────────────────────────────────────────────────────────────────────────
  */
 export async function contactKeyEventCounts(userId: string): Promise<Map<string, number>> {
-  const rows = await Contact.aggregate<{ _id: string; count: number }>([
+  const rows = await Contact.aggregate<{ identityKey: string; primaryKeys: string[]; count: number }>([
     { $match: { userId } },
     {
       $lookup: {
@@ -429,14 +472,19 @@ export async function contactKeyEventCounts(userId: string): Promise<Map<string,
         // `$ifNull` handles both a hand-made folder (eventId absent) and a DANGLING folderId —
         // `pruneStale()` deletes events on every scrape without touching what references them, and
         // a folder whose lookup returns nothing must still count as one event, not zero.
-        eventKey: { $ifNull: [{ $arrayElemAt: ['$folder.eventId', 0] }, '$folderId'] },
+        eventKey: { $cond: [{ $eq: [{ $arrayElemAt: ['$folder.implicit', 0] }, true] }, null,
+          { $ifNull: [{ $arrayElemAt: ['$folder.eventId', 0] }, '$folderId'] }] },
+        identityKey: { $cond: [{ $ne: [{ $ifNull: ['$personId', null] }, null] },
+          { $concat: [PERSON_EVENT_ID_PREFIX, { $toString: '$personId' }] },
+          { $concat: [LEGACY_EVENT_KEY_PREFIX, { $ifNull: ['$contactKey', ''] }] }] },
       },
     },
-    { $group: { _id: '$contactKey', events: { $addToSet: '$eventKey' } } },
-    { $project: { count: { $size: '$events' } } },
+    { $group: { _id: '$identityKey', primaryKeys: { $addToSet: '$contactKey' }, events: { $addToSet: '$eventKey' } } },
+    { $project: { _id: 0, identityKey: '$_id', primaryKeys: 1,
+      count: { $size: { $filter: { input: '$events', as: 'event', cond: { $ne: ['$$event', null] } } } } } },
   ]);
 
-  return new Map(rows.filter(r => r._id).map(r => [r._id, r.count]));
+  return indexContactEventCounts(rows);
 }
 
 /**
@@ -585,6 +633,8 @@ export async function removeContactTag(userId: string, tag: string): Promise<voi
  * `undefined` means "clear this field" — see `pickWritable`.
  */
 export interface ContactWritable {
+  sourceProfileId?: string;
+  cardSnapshot?: CardSnapshot;
   name?: string;
   headline?: string;
   role?: string;
@@ -640,6 +690,8 @@ const TEXT_FIELDS: Array<[keyof ContactWritable, number]> = [
  */
 export function pickWritable(body: Record<string, unknown>): ContactWritable {
   const out: ContactWritable = {};
+  if (isCardProfileId(body.sourceProfileId)) out.sourceProfileId = body.sourceProfileId;
+  if ('cardSnapshot' in body) out.cardSnapshot = readCardSnapshot(body.cardSnapshot);
 
   for (const [field, max] of TEXT_FIELDS) {
     if (!(field in body)) continue;
@@ -724,7 +776,7 @@ export interface UpsertResult {
  */
 async function attachToPerson(userId: string, contact: IContact, folder?: IFolder | null) {
   try {
-    const { resolvePerson, recordInteraction } = await import('../people/service');
+    const { resolvePerson, recordInteraction, settleContactPerson } = await import('../people/service');
 
     const { person } = await resolvePerson(userId, contact);
 
@@ -755,7 +807,8 @@ async function attachToPerson(userId: string, contact: IContact, folder?: IFolde
       at: contact.scannedAt ?? new Date(),
       eventId: folder?.eventId ?? null,
       contactId: contact._id as mongoose.Types.ObjectId,
-    });
+    }, { recompute: false });
+    await settleContactPerson(userId, contact);
   } catch (err) {
     console.error('[contacts] person spine failed for contact', String(contact._id), err);
   }
@@ -788,7 +841,9 @@ export async function upsertContact(
      * non-fatal, so a capture whose first attach failed (or one written before the spine existed and
      * then re-posted) gets its retry here rather than waiting for the backfill.
      */
-    if (!existing.personId) await attachToPerson(userId, existing, await folderFor(userId, folderId));
+    if (!existing.personId || isCardProfileId(existing.sourceProfileId)) {
+      await attachToPerson(userId, existing, await folderFor(userId, existing.folderId));
+    }
     return { contact: existing, created: false };
   }
 
@@ -891,7 +946,7 @@ export async function updateOwnedContact(
    */
   const keyBefore = contact.contactKey;
 
-  const fields = pickWritable(body);
+  const fields = pickWritable(editableCapturePatch(body));
   for (const [key, value] of Object.entries(fields)) {
     // `followUpAt: null` and `followedUp: false` must be able to clear a value, so null is
     // assigned through rather than skipped — `pickWritable` has already dropped blanks.
@@ -910,6 +965,9 @@ export async function updateOwnedContact(
     contact.isTargetCompany = meta.isTargetCompany;
   }
 
+  const sourceChannelsChanged = isCardProfileId(contact.sourceProfileId) &&
+    ['linkedinSlug', 'email', 'phone'].some(field => contact.isModified(field));
+
   await contact.save();
 
   /*
@@ -925,7 +983,7 @@ export async function updateOwnedContact(
    * be a cycle. The architecture spec settles the direction — a static edge one way, a lazy import
    * the other.
    */
-  if (contact.contactKey && keyBefore !== contact.contactKey) {
+  if (contact.contactKey && (keyBefore !== contact.contactKey || sourceChannelsChanged)) {
     try {
       const { resolvePerson } = await import('../people/service');
       await resolvePerson(userId, contact);

@@ -31,6 +31,8 @@
  * ─────────────────────────────────────────────────────────────────────────────────────────────────
  */
 
+import { isObjectIdLike } from '../person-types';
+
 /** Everything the People page can narrow by. All optional; absent means "no constraint". */
 export interface PersonQueryParams {
   /** Free text over the person's own fields. See `PERSON_SEARCH_FIELDS`. */
@@ -39,6 +41,8 @@ export interface PersonQueryParams {
   company?: string;
   /** A user tag, from `Person.tags[]`. Already lowercase — see `canonicaliseTags`. */
   tag?: string;
+  eventId?: string;
+  folderId?: string;
   /** Only people at a company on the user's target list. */
   targetOnly?: boolean;
   /** Only people with a follow-up still outstanding. */
@@ -56,6 +60,27 @@ export interface PersonQueryParams {
 
 export type PersonSort = 'recent' | 'oldest' | 'name' | 'company' | 'followUp' | 'met';
 
+export class PersonQueryError extends Error {
+  constructor(public readonly field: 'eventId' | 'folderId') {
+    super(`Invalid ${field === 'eventId' ? 'event' : 'folder'} id`);
+    this.name = 'PersonQueryError';
+  }
+}
+
+export function validatePersonRecallParams(params: PersonQueryParams): void {
+  for (const field of ['eventId', 'folderId'] as const) {
+    if (params[field] !== undefined && !isObjectIdLike(params[field])) {
+      throw new PersonQueryError(field);
+    }
+  }
+}
+
+export interface PersonRecallCandidates {
+  eventPersonIds?: readonly unknown[];
+  folderPersonIds?: readonly unknown[];
+  notePersonIds?: readonly unknown[];
+}
+
 /**
  * How many DISTINCT EVENTS make somebody a repeat.
  *
@@ -69,11 +94,8 @@ export const REPEAT_MIN_EVENTS = 2;
  * The fields free text searches, in the order that reads as the ranking rationale even though Mongo
  * does not rank a regex: a person is looked up by who they are and where they work.
  *
- * `note` IS ABSENT, and that is a real recall cost worth stating rather than hiding. On `Contact`
- * the note is searched, because "the one from the Kafka talk" is often the only thing you remember.
- * A `Person` has no note field — notes live on the encounters and on the `Interaction` timeline, so
- * searching them from here would mean a `$lookup` and this module would stop being pure. The
- * federated-search route is the right place to add that; a second index on this collection is not.
+ * Notes live on Contact and Interaction, so the recall service resolves their matching person ids
+ * before this pure layer composes them with the person's own fields.
  */
 export const PERSON_SEARCH_FIELDS = ['displayName', 'company', 'role', 'headline'] as const;
 
@@ -86,6 +108,11 @@ export const PERSON_SEARCH_FIELDS = ['displayName', 'company', 'role', 'headline
  */
 function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+export function personSearchRegex(query: string | undefined): RegExp | undefined {
+  const q = query?.trim().slice(0, 200);
+  return q ? new RegExp(escapeRegex(q), 'i') : undefined;
 }
 
 /**
@@ -155,12 +182,28 @@ export function buildPersonFilter(
    * that filters as you type; and the federated-search route fans out to this builder, so it must
    * behave identically whether it is called from the page or from search.
    */
-  const q = params.q?.trim();
-  if (q) {
-    const rx = new RegExp(escapeRegex(q), 'i');
+  const rx = personSearchRegex(params.q);
+  if (rx) {
     filter.$or = PERSON_SEARCH_FIELDS.map(field => ({ [field]: rx }));
   }
 
+  return filter;
+}
+
+export function buildPersonRecallFilter(
+  userId: string,
+  params: PersonQueryParams,
+  candidates: PersonRecallCandidates
+): Record<string, unknown> {
+  validatePersonRecallParams(params);
+  const filter = buildPersonFilter(userId, { ...params, includeMerged: false });
+  const contexts: Record<string, unknown>[] = [];
+  if (params.eventId) contexts.push({ _id: { $in: [...(candidates.eventPersonIds ?? [])] } });
+  if (params.folderId) contexts.push({ _id: { $in: [...(candidates.folderPersonIds ?? [])] } });
+  if (contexts.length) filter.$and = contexts;
+  if (filter.$or && candidates.notePersonIds?.length) {
+    (filter.$or as Record<string, unknown>[]).push({ _id: { $in: [...candidates.notePersonIds] } });
+  }
   return filter;
 }
 
@@ -228,7 +271,7 @@ export function parsePersonQuery(search: URLSearchParams): PersonQueryParams {
    * `?techOnly=false` from the feed rather than merely ignoring it. Server callers that genuinely
    * need both sides pass the flag in code.
    */
-  return {
+  const params: PersonQueryParams = {
     q: str('q'),
     company: str('company'),
     // Lowercased to match how tags are stored. Without this, a tag chip built from a URL somebody
@@ -238,4 +281,10 @@ export function parsePersonQuery(search: URLSearchParams): PersonQueryParams {
     followUpDue: search.get('followUpDue') === 'true',
     repeatOnly: search.get('repeatOnly') === 'true',
   };
+  for (const field of ['eventId', 'folderId'] as const) {
+    const id = search.get(field)?.trim();
+    if (id) params[field] = id.toLowerCase();
+  }
+  validatePersonRecallParams(params);
+  return params;
 }

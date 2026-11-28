@@ -1,22 +1,8 @@
 name: Daily Digest Email
 
-# Sends the digest to the people whose STORED CADENCE says today.
-#
-# THE CRON RUNS EVERY MORNING AND THAT IS CORRECT EVEN THOUGH THE DEFAULT CADENCE IS WEEKLY.
-# `digestDecision()` in lib/notifications/digest-schedule.ts decides who is due: a weekly subscriber
-# is due only on Monday in IST, a daily one every day, and `off` never. Putting the cadence in the
-# schedule instead would need two workflows and would turn "who is due" into a scheduling question
-# rather than a preference one — and a user switching from weekly to daily would then have to wait for
-# a deploy.
-#
-# It runs like the other three crons — directly on the runner via `tsx`, NOT by calling an API route.
-# Same reasoning as daily-scrape.yml and daily-reminders.yml: no shared secret to leak, and no
-# serverless timeout to fight.
-#
-# SAFE TO RE-RUN AND SAFE TO OVERLAP. `scripts/send-digest.ts` is idempotent — every digest already
-# mailed carries a DigestLog row keyed { userId, kind, periodKey }, and the unique index means even two
-# simultaneous runs cannot both send. So a manual `workflow_dispatch` next to the schedule is harmless,
-# which is what makes it usable for a real test.
+# Daily readers are eligible each morning. Weekly readers are eligible on Monday in Bengaluru.
+permissions:
+  contents: read
 
 on:
   # 8 AM IST (02:30 UTC). An hour AFTER daily-reminders.yml, deliberately: a reminder is about
@@ -31,10 +17,10 @@ on:
         description: 'Decide and report only — write nothing, send nothing'
         type: boolean
         default: true
-      only_email:
-        description: 'Restrict the run to one address (optional)'
-        type: string
-        required: false
+      test_recipient_only:
+        description: 'Limit to the address in the DIGEST_TEST_EMAIL repository secret'
+        type: boolean
+        default: false
 
 # One digest run at a time. Two concurrent runs cannot double-send (the unique index prevents it), but
 # they would race for the per-IST-day cap and make the logs hard to read.
@@ -48,10 +34,10 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '20'
           cache: 'npm'
@@ -63,17 +49,34 @@ jobs:
         env:
           MONGODB_URI: ${{ secrets.MONGODB_URI }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-          # Signs the unsubscribe link. Without it the script refuses to send anything at all — an
-          # email nobody can get off is worse than no email.
           NEXTAUTH_SECRET: ${{ secrets.NEXTAUTH_SECRET }}
-          # Every link in the email, including the unsubscribe one, is built from this. A missing
-          # value means localhost URLs in somebody's inbox.
           NEXTAUTH_URL: ${{ secrets.NEXTAUTH_URL }}
           EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
-          # USER_EMAIL IS DELIBERATELY ABSENT. The old sender mailed that one hardcoded address every
-          # morning regardless of anybody's preference; recipients now come from the User collection
-          # and their own stored cadence. Use the `only_email` input above to restrict a run.
-        run: >-
-          npx tsx scripts/send-digest.ts
-          ${{ (github.event_name == 'workflow_dispatch' && inputs.dry_run) && '--dry' || '' }}
-          ${{ inputs.only_email && format('--only={0}', inputs.only_email) || '' }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+          TEST_RECIPIENT_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.test_recipient_only }}
+          TEST_EMAIL: ${{ secrets.DIGEST_TEST_EMAIL }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$MONGODB_URI" ]]; then
+            echo "::error::Configure MONGODB_URI to read subscriptions and events."
+            exit 1
+          fi
+          args=()
+          if [[ "$DRY_RUN" == "true" ]]; then
+            args+=(--dry)
+          else
+            case "$NEXTAUTH_SECRET" in
+              http://*|https://*)
+                echo "::error::NEXTAUTH_SECRET must contain the app signing secret. Set the deployment URL in NEXTAUTH_URL."
+                exit 1
+                ;;
+            esac
+          fi
+          if [[ "$TEST_RECIPIENT_ONLY" == "true" ]]; then
+            if [[ -z "$TEST_EMAIL" ]]; then
+              echo "::error::Configure DIGEST_TEST_EMAIL to run for the test subscriber."
+              exit 1
+            fi
+            args+=("--only=$TEST_EMAIL")
+          fi
+          npm run --silent send-digest -- "${args[@]}"

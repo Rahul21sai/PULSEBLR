@@ -1,0 +1,692 @@
+{
+  "at": "2026-10-31T08:40:04.594Z",
+  "cases": [
+    {
+      "name": "Anonymous Explore renders real events without the inline People panel or People requests",
+      "passed": true,
+      "beforeURL": "about:blank",
+      "afterURL": "http://localhost:3207/",
+      "durationMs": 5911
+    },
+    {
+      "name": "Anonymous Add people sign-in preserves typed mode and the filtered feed return path",
+      "passed": true,
+      "beforeURL": "http://localhost:3207/",
+      "afterURL": "http://localhost:3207/login?callbackUrl=%252Fscan%253FreturnTo%253D%2525252F%2525253Fq%2525253DAgentic%2526mode%253Dtype",
+      "durationMs": 2586
+    },
+    {
+      "name": "Anonymous event-scoped People sign-in preserves event and people search filters",
+      "passed": true,
+      "beforeURL": "http://localhost:3207/login?callbackUrl=%252Fscan%253FreturnTo%253D%2525252F%2525253Fq%2525253DAgentic%2526mode%253Dtype",
+      "afterURL": "http://localhost:3207/login?callbackUrl=%252Fpeople%253Fq%253DPreview%252BAlex%2526eventId%253D6ad5cf28dbec857d6821d2b3%2526sort%253Dname",
+      "durationMs": 4117
+    },
+    {
+      "name": "Signed-in Explore uses the full feed width and the header actions are ordered and reachable",
+      "passed": true,
+      "beforeURL": "about:blank",
+      "afterURL": "http://localhost:3207/",
+      "durationMs": 5275
+    },
+    {
+      "name": "Header Add people opens typed capture, preserves feed return filters, and closes without saving",
+      "passed": true,
+      "beforeURL": "http://localhost:3207/",
+      "afterURL": "http://localhost:3207/?q=Agentic",
+      "durationMs": 4919
+    },
+    {
+      "name": "People navigation opens all retained people on the separate People page",
+      "passed": true,
+      "beforeURL": "http://localhost:3207/?q=Agentic",
+      "afterURL": "http://localhost:3207/?q=Agentic",
+      "durationMs": 4555
+    },
+    {
+      "name": "Event People link preserves its real event scope and displays Preview Alex",
+      "passed": true,
+      "beforeURL": "http://localhost:3207/?q=Agentic",
+      "afterURL": "http://localhost:3207/?q=Agentic",
+      "durationMs": 3275
+    },
+    {
+      "name": "Event Scan action reuses an existing owned folder and returns to the feed",
+      "passed": true,
+      "beforeURL": "http://localhost:3207/?q=Agentic",
+      "afterURL": "http://localhost:3207/?q=Agentic",
+      "durationMs": 1684
+    },
+    {
+      "name": "Tablet and phone headers fit without overlap; People remains a separate route",
+      "passed": true,
+      "beforeURL": "http://localhost:3207/?q=Agentic",
+      "afterURL": "http://localhost:3207/people",
+      "durationMs": 14796
+    }
+  ],
+  "navigations": [
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous Explore renders real events without the inline People panel or People requests",
+      "at": "2026-10-31T08:39:17.591Z",
+      "url": "http://localhost:3207/#workspace-people"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous Explore renders real events without the inline People panel or People requests",
+      "at": "2026-10-31T08:39:21.544Z",
+      "url": "http://localhost:3207/#workspace-people"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous Explore renders real events without the inline People panel or People requests",
+      "at": "2026-10-31T08:39:21.550Z",
+      "url": "http://localhost:3207/"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous Add people sign-in preserves typed mode and the filtered feed return path",
+      "at": "2026-10-31T08:39:23.776Z",
+      "url": "http://localhost:3207/?q=Agentic"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous Add people sign-in preserves typed mode and the filtered feed return path",
+      "at": "2026-10-31T08:39:23.809Z",
+      "url": "http://localhost:3207/?q=Agentic"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous Add people sign-in preserves typed mode and the filtered feed return path",
+      "at": "2026-10-31T08:39:24.781Z",
+      "url": "http://localhost:3207/?q=Agentic"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous Add people sign-in preserves typed mode and the filtered feed return path",
+      "at": "2026-10-31T08:39:25.377Z",
+      "url": "http://localhost:3207/scan?returnTo=%252F%253Fq%253DAgentic&mode=type"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous Add people sign-in preserves typed mode and the filtered feed return path",
+      "at": "2026-10-31T08:39:25.622Z",
+      "url": "http://localhost:3207/login?callbackUrl=%252Fscan%253FreturnTo%253D%2525252F%2525253Fq%2525253DAgentic%2526mode%253Dtype"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous event-scoped People sign-in preserves event and people search filters",
+      "at": "2026-10-31T08:39:26.704Z",
+      "url": "http://localhost:3207/people?eventId=6ad5cf28dbec857d6821d2b3&q=Preview+Alex&sort=name"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous event-scoped People sign-in preserves event and people search filters",
+      "at": "2026-10-31T08:39:27.063Z",
+      "url": "http://localhost:3207/login?callbackUrl=%252Fscan%253FreturnTo%253D%2525252F%2525253Fq%2525253DAgentic%2526mode%253Dtype"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous event-scoped People sign-in preserves event and people search filters",
+      "at": "2026-10-31T08:39:28.973Z",
+      "url": "http://localhost:3207/login?callbackUrl=%252Fscan%253FreturnTo%253D%2525252F%2525253Fq%2525253DAgentic%2526mode%253Dtype"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous event-scoped People sign-in preserves event and people search filters",
+      "at": "2026-10-31T08:39:29.206Z",
+      "url": "http://localhost:3207/people?eventId=6ad5cf28dbec857d6821d2b3&q=Preview+Alex&sort=name"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous event-scoped People sign-in preserves event and people search filters",
+      "at": "2026-10-31T08:39:29.261Z",
+      "url": "http://localhost:3207/people?q=Preview+Alex&eventId=6ad5cf28dbec857d6821d2b3&sort=name"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous event-scoped People sign-in preserves event and people search filters",
+      "at": "2026-10-31T08:39:29.309Z",
+      "url": "http://localhost:3207/people?q=Preview+Alex&eventId=6ad5cf28dbec857d6821d2b3&sort=name"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous event-scoped People sign-in preserves event and people search filters",
+      "at": "2026-10-31T08:39:29.780Z",
+      "url": "http://localhost:3207/login?callbackUrl=%252Fpeople%253Fq%253DPreview%252BAlex%2526eventId%253D6ad5cf28dbec857d6821d2b3%2526sort%253Dname"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Signed-in Explore uses the full feed width and the header actions are ordered and reachable",
+      "at": "2026-10-31T08:39:30.751Z",
+      "url": "http://localhost:3207/"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Signed-in Explore uses the full feed width and the header actions are ordered and reachable",
+      "at": "2026-10-31T08:39:32.601Z",
+      "url": "http://localhost:3207/"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Header Add people opens typed capture, preserves feed return filters, and closes without saving",
+      "at": "2026-10-31T08:39:36.122Z",
+      "url": "http://localhost:3207/?q=Agentic"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Header Add people opens typed capture, preserves feed return filters, and closes without saving",
+      "at": "2026-10-31T08:39:36.153Z",
+      "url": "http://localhost:3207/?q=Agentic"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Header Add people opens typed capture, preserves feed return filters, and closes without saving",
+      "at": "2026-10-31T08:39:37.358Z",
+      "url": "http://localhost:3207/?q=Agentic"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Header Add people opens typed capture, preserves feed return filters, and closes without saving",
+      "at": "2026-10-31T08:39:37.781Z",
+      "url": "http://localhost:3207/scan?returnTo=%252F%253Fq%253DAgentic&mode=type"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Header Add people opens typed capture, preserves feed return filters, and closes without saving",
+      "at": "2026-10-31T08:39:39.361Z",
+      "url": "http://localhost:3207/?q=Agentic"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "People navigation opens all retained people on the separate People page",
+      "at": "2026-10-31T08:39:41.639Z",
+      "url": "http://localhost:3207/people"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "People navigation opens all retained people on the separate People page",
+      "at": "2026-10-31T08:39:43.240Z",
+      "url": "http://localhost:3207/"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "People navigation opens all retained people on the separate People page",
+      "at": "2026-10-31T08:39:44.491Z",
+      "url": "http://localhost:3207/?q=Agentic"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "People navigation opens all retained people on the separate People page",
+      "at": "2026-10-31T08:39:44.497Z",
+      "url": "http://localhost:3207/?q=Agentic"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Event People link preserves its real event scope and displays Preview Alex",
+      "at": "2026-10-31T08:39:45.400Z",
+      "url": "http://localhost:3207/people?eventId=6ad5cf28dbec857d6821d2b3"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Event People link preserves its real event scope and displays Preview Alex",
+      "at": "2026-10-31T08:39:46.752Z",
+      "url": "http://localhost:3207/"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Event People link preserves its real event scope and displays Preview Alex",
+      "at": "2026-10-31T08:39:47.783Z",
+      "url": "http://localhost:3207/?q=Agentic"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Event People link preserves its real event scope and displays Preview Alex",
+      "at": "2026-10-31T08:39:47.789Z",
+      "url": "http://localhost:3207/?q=Agentic"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Event Scan action reuses an existing owned folder and returns to the feed",
+      "at": "2026-10-31T08:39:48.888Z",
+      "url": "http://localhost:3207/scan?returnTo=%252F%253Fq%253DAgentic&folderId=6ae2ebbfd36f0ba46548169b"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Event Scan action reuses an existing owned folder and returns to the feed",
+      "at": "2026-10-31T08:39:49.057Z",
+      "url": "http://localhost:3207/?q=Agentic"
+    },
+    {
+      "actor": "retained-local-review-phone",
+      "phase": "Tablet and phone headers fit without overlap; People remains a separate route",
+      "at": "2026-10-31T08:39:50.251Z",
+      "url": "http://localhost:3207/?q=Agentic"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Tablet and phone headers fit without overlap; People remains a separate route",
+      "at": "2026-10-31T08:39:57.723Z",
+      "url": "http://localhost:3207/?q=Agentic"
+    },
+    {
+      "actor": "retained-local-review-phone",
+      "phase": "Tablet and phone headers fit without overlap; People remains a separate route",
+      "at": "2026-10-31T08:39:59.171Z",
+      "url": "http://localhost:3207/?q=Agentic"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Tablet and phone headers fit without overlap; People remains a separate route",
+      "at": "2026-10-31T08:39:59.706Z",
+      "url": "http://localhost:3207/?q=Agentic"
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Tablet and phone headers fit without overlap; People remains a separate route",
+      "at": "2026-10-31T08:40:03.517Z",
+      "url": "http://localhost:3207/?q=Agentic"
+    },
+    {
+      "actor": "retained-local-review-phone",
+      "phase": "Tablet and phone headers fit without overlap; People remains a separate route",
+      "at": "2026-10-31T08:40:03.690Z",
+      "url": "http://localhost:3207/people"
+    }
+  ],
+  "consoleErrors": [
+    {
+      "actor": "retained-local-review",
+      "phase": "Tablet and phone headers fit without overlap; People remains a separate route",
+      "at": "2026-10-31T08:39:57.284Z",
+      "pageURL": "http://localhost:3207/?q=Agentic",
+      "text": "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+      "location": {
+        "url": "http://localhost:3207/api/me/preferences",
+        "line": 0,
+        "column": 0,
+        "lineNumber": 0,
+        "columnNumber": 0
+      }
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Tablet and phone headers fit without overlap; People remains a separate route",
+      "at": "2026-10-31T08:39:57.289Z",
+      "pageURL": "http://localhost:3207/?q=Agentic",
+      "text": "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+      "location": {
+        "url": "http://localhost:3207/?q=Agentic&_rsc=TxK1o7k0kBvv2KVf",
+        "line": 0,
+        "column": 0,
+        "lineNumber": 0,
+        "columnNumber": 0
+      }
+    }
+  ],
+  "pageErrors": [],
+  "failedToParse": [],
+  "scriptTransfers": [
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous Explore renders real events without the inline People panel or People requests",
+      "at": "2026-10-31T08:39:17.682Z",
+      "pageURL": "http://localhost:3207/#workspace-people",
+      "path": "/_next/static/chunks/app/layout.js",
+      "status": 200,
+      "contentLength": null,
+      "finishedAt": "2026-10-31T08:39:17.683Z",
+      "finishError": null,
+      "bytes": 714039,
+      "sha256": "e61ee20114635d1bb0a370d80bab52c7da1ffb254ac6609dd565408f56be5ce9",
+      "disk": [
+        {
+          "path": ".next-clean-explore/dev/static/chunks/app/layout.js",
+          "bytes": 714039,
+          "sha256": "e61ee20114635d1bb0a370d80bab52c7da1ffb254ac6609dd565408f56be5ce9",
+          "deliveredBytesAreFullFilePrefix": false
+        },
+        {
+          "path": ".next-combined-dev/dev/static/chunks/app/layout.js",
+          "bytes": 714039,
+          "sha256": "948dae15ee0872c71495d81d27b2b16c77de25a4c4a9d993492bab9a1585b580",
+          "deliveredBytesAreFullFilePrefix": false
+        },
+        {
+          "path": ".next-hobnob-dev/dev/static/chunks/app/layout.js",
+          "bytes": 691360,
+          "sha256": "798b1cf8b17f7e7e2cc791f1f6a64dfe4a481da5755cc9e5eb288b69dc056d2e",
+          "deliveredBytesAreFullFilePrefix": false
+        }
+      ]
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous event-scoped People sign-in preserves event and people search filters",
+      "at": "2026-10-31T08:39:27.084Z",
+      "pageURL": "http://localhost:3207/people?eventId=6ad5cf28dbec857d6821d2b3&q=Preview+Alex&sort=name",
+      "path": "/_next/static/chunks/app/layout.js",
+      "status": 200,
+      "contentLength": null,
+      "finishedAt": "2026-10-31T08:39:27.085Z",
+      "finishError": null,
+      "bytes": 714039,
+      "sha256": "7824af1c79127886dfdf4bca7946e64b7c1106a47cf5558cbc97b59510d50205",
+      "disk": [
+        {
+          "path": ".next-clean-explore/dev/static/chunks/app/layout.js",
+          "bytes": 714039,
+          "sha256": "7824af1c79127886dfdf4bca7946e64b7c1106a47cf5558cbc97b59510d50205",
+          "deliveredBytesAreFullFilePrefix": false
+        },
+        {
+          "path": ".next-combined-dev/dev/static/chunks/app/layout.js",
+          "bytes": 714039,
+          "sha256": "948dae15ee0872c71495d81d27b2b16c77de25a4c4a9d993492bab9a1585b580",
+          "deliveredBytesAreFullFilePrefix": false
+        },
+        {
+          "path": ".next-hobnob-dev/dev/static/chunks/app/layout.js",
+          "bytes": 691360,
+          "sha256": "798b1cf8b17f7e7e2cc791f1f6a64dfe4a481da5755cc9e5eb288b69dc056d2e",
+          "deliveredBytesAreFullFilePrefix": false
+        }
+      ]
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous event-scoped People sign-in preserves event and people search filters",
+      "at": "2026-10-31T08:39:29.082Z",
+      "pageURL": "http://localhost:3207/login?callbackUrl=%252Fscan%253FreturnTo%253D%2525252F%2525253Fq%2525253DAgentic%2526mode%253Dtype",
+      "path": "/_next/static/chunks/app/layout.js",
+      "status": 200,
+      "contentLength": null,
+      "finishedAt": "2026-10-31T08:39:29.083Z",
+      "finishError": null,
+      "bytes": 714039,
+      "sha256": "7824af1c79127886dfdf4bca7946e64b7c1106a47cf5558cbc97b59510d50205",
+      "disk": [
+        {
+          "path": ".next-clean-explore/dev/static/chunks/app/layout.js",
+          "bytes": 714039,
+          "sha256": "7824af1c79127886dfdf4bca7946e64b7c1106a47cf5558cbc97b59510d50205",
+          "deliveredBytesAreFullFilePrefix": false
+        },
+        {
+          "path": ".next-combined-dev/dev/static/chunks/app/layout.js",
+          "bytes": 714039,
+          "sha256": "948dae15ee0872c71495d81d27b2b16c77de25a4c4a9d993492bab9a1585b580",
+          "deliveredBytesAreFullFilePrefix": false
+        },
+        {
+          "path": ".next-hobnob-dev/dev/static/chunks/app/layout.js",
+          "bytes": 691360,
+          "sha256": "798b1cf8b17f7e7e2cc791f1f6a64dfe4a481da5755cc9e5eb288b69dc056d2e",
+          "deliveredBytesAreFullFilePrefix": false
+        }
+      ]
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Signed-in Explore uses the full feed width and the header actions are ordered and reachable",
+      "at": "2026-10-31T08:39:30.902Z",
+      "pageURL": "http://localhost:3207/",
+      "path": "/_next/static/chunks/app/layout.js",
+      "status": 200,
+      "contentLength": null,
+      "finishedAt": "2026-10-31T08:39:30.903Z",
+      "finishError": null,
+      "bytes": 714039,
+      "sha256": "7f6350e7dca8893c8be8c7e40f958882207d0746333c0a033244b6025b220f22",
+      "disk": [
+        {
+          "path": ".next-clean-explore/dev/static/chunks/app/layout.js",
+          "bytes": 714039,
+          "sha256": "7f6350e7dca8893c8be8c7e40f958882207d0746333c0a033244b6025b220f22",
+          "deliveredBytesAreFullFilePrefix": false
+        },
+        {
+          "path": ".next-combined-dev/dev/static/chunks/app/layout.js",
+          "bytes": 714039,
+          "sha256": "948dae15ee0872c71495d81d27b2b16c77de25a4c4a9d993492bab9a1585b580",
+          "deliveredBytesAreFullFilePrefix": false
+        },
+        {
+          "path": ".next-hobnob-dev/dev/static/chunks/app/layout.js",
+          "bytes": 691360,
+          "sha256": "798b1cf8b17f7e7e2cc791f1f6a64dfe4a481da5755cc9e5eb288b69dc056d2e",
+          "deliveredBytesAreFullFilePrefix": false
+        }
+      ]
+    },
+    {
+      "actor": "retained-local-review-phone",
+      "phase": "Tablet and phone headers fit without overlap; People remains a separate route",
+      "at": "2026-10-31T08:39:50.691Z",
+      "pageURL": "http://localhost:3207/?q=Agentic",
+      "path": "/_next/static/chunks/app/layout.js",
+      "status": 200,
+      "contentLength": null,
+      "finishedAt": "2026-10-31T08:39:50.692Z",
+      "finishError": null,
+      "bytes": 714039,
+      "sha256": "81bc3ff41b50959dfd223c426f41b45f3992c47a628de11bdf611ee7c6f515c0",
+      "disk": [
+        {
+          "path": ".next-clean-explore/dev/static/chunks/app/layout.js",
+          "bytes": 714039,
+          "sha256": "81bc3ff41b50959dfd223c426f41b45f3992c47a628de11bdf611ee7c6f515c0",
+          "deliveredBytesAreFullFilePrefix": false
+        },
+        {
+          "path": ".next-combined-dev/dev/static/chunks/app/layout.js",
+          "bytes": 714039,
+          "sha256": "948dae15ee0872c71495d81d27b2b16c77de25a4c4a9d993492bab9a1585b580",
+          "deliveredBytesAreFullFilePrefix": false
+        },
+        {
+          "path": ".next-hobnob-dev/dev/static/chunks/app/layout.js",
+          "bytes": 691360,
+          "sha256": "798b1cf8b17f7e7e2cc791f1f6a64dfe4a481da5755cc9e5eb288b69dc056d2e",
+          "deliveredBytesAreFullFilePrefix": false
+        }
+      ]
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Tablet and phone headers fit without overlap; People remains a separate route",
+      "at": "2026-10-31T08:39:57.818Z",
+      "pageURL": "http://localhost:3207/?q=Agentic",
+      "path": "/_next/static/chunks/app/layout.js",
+      "status": 200,
+      "contentLength": null,
+      "finishedAt": "2026-10-31T08:39:57.819Z",
+      "finishError": null,
+      "bytes": 714039,
+      "sha256": "a029e447ef7735ff16faec81e5a1664ea490e44250f4aaa4a8d8ca535eb80464",
+      "disk": [
+        {
+          "path": ".next-clean-explore/dev/static/chunks/app/layout.js",
+          "bytes": 714039,
+          "sha256": "a029e447ef7735ff16faec81e5a1664ea490e44250f4aaa4a8d8ca535eb80464",
+          "deliveredBytesAreFullFilePrefix": false
+        },
+        {
+          "path": ".next-combined-dev/dev/static/chunks/app/layout.js",
+          "bytes": 714039,
+          "sha256": "948dae15ee0872c71495d81d27b2b16c77de25a4c4a9d993492bab9a1585b580",
+          "deliveredBytesAreFullFilePrefix": false
+        },
+        {
+          "path": ".next-hobnob-dev/dev/static/chunks/app/layout.js",
+          "bytes": 691360,
+          "sha256": "798b1cf8b17f7e7e2cc791f1f6a64dfe4a481da5755cc9e5eb288b69dc056d2e",
+          "deliveredBytesAreFullFilePrefix": false
+        }
+      ]
+    }
+  ],
+  "authResponses": [
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous Explore renders real events without the inline People panel or People requests",
+      "at": "2026-10-31T08:39:21.632Z",
+      "pageURL": "http://localhost:3207/",
+      "status": 200,
+      "hasUserId": false
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous Explore renders real events without the inline People panel or People requests",
+      "at": "2026-10-31T08:39:21.982Z",
+      "pageURL": "http://localhost:3207/",
+      "status": 200,
+      "hasUserId": false
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous Explore renders real events without the inline People panel or People requests",
+      "at": "2026-10-31T08:39:22.087Z",
+      "pageURL": "http://localhost:3207/",
+      "status": 200,
+      "hasUserId": false
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous Explore renders real events without the inline People panel or People requests",
+      "at": "2026-10-31T08:39:22.220Z",
+      "pageURL": "http://localhost:3207/",
+      "status": 200,
+      "hasUserId": false
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous event-scoped People sign-in preserves event and people search filters",
+      "at": "2026-10-31T08:39:29.277Z",
+      "pageURL": "http://localhost:3207/people?q=Preview+Alex&eventId=6ad5cf28dbec857d6821d2b3&sort=name",
+      "status": 200,
+      "hasUserId": false
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous event-scoped People sign-in preserves event and people search filters",
+      "at": "2026-10-31T08:39:29.311Z",
+      "pageURL": "http://localhost:3207/people?q=Preview+Alex&eventId=6ad5cf28dbec857d6821d2b3&sort=name",
+      "status": 200,
+      "hasUserId": false
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous event-scoped People sign-in preserves event and people search filters",
+      "at": "2026-10-31T08:39:29.349Z",
+      "pageURL": "http://localhost:3207/people?q=Preview+Alex&eventId=6ad5cf28dbec857d6821d2b3&sort=name",
+      "status": 200,
+      "hasUserId": false
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous event-scoped People sign-in preserves event and people search filters",
+      "at": "2026-10-31T08:39:29.368Z",
+      "pageURL": "http://localhost:3207/people?q=Preview+Alex&eventId=6ad5cf28dbec857d6821d2b3&sort=name",
+      "status": 200,
+      "hasUserId": false
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Signed-in Explore uses the full feed width and the header actions are ordered and reachable",
+      "at": "2026-10-31T08:39:32.774Z",
+      "pageURL": "http://localhost:3207/",
+      "status": 200,
+      "hasUserId": true
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Signed-in Explore uses the full feed width and the header actions are ordered and reachable",
+      "at": "2026-10-31T08:39:33.024Z",
+      "pageURL": "http://localhost:3207/",
+      "status": 200,
+      "hasUserId": true
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Signed-in Explore uses the full feed width and the header actions are ordered and reachable",
+      "at": "2026-10-31T08:39:33.528Z",
+      "pageURL": "http://localhost:3207/",
+      "status": 200,
+      "hasUserId": true
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Signed-in Explore uses the full feed width and the header actions are ordered and reachable",
+      "at": "2026-10-31T08:39:33.640Z",
+      "pageURL": "http://localhost:3207/",
+      "status": 200,
+      "hasUserId": true
+    },
+    {
+      "actor": "retained-local-review-phone",
+      "phase": "Tablet and phone headers fit without overlap; People remains a separate route",
+      "at": "2026-10-31T08:39:59.615Z",
+      "pageURL": "http://localhost:3207/?q=Agentic",
+      "status": 200,
+      "hasUserId": true
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Tablet and phone headers fit without overlap; People remains a separate route",
+      "at": "2026-10-31T08:40:00.064Z",
+      "pageURL": "http://localhost:3207/?q=Agentic",
+      "status": 200,
+      "hasUserId": true
+    },
+    {
+      "actor": "retained-local-review-phone",
+      "phase": "Tablet and phone headers fit without overlap; People remains a separate route",
+      "at": "2026-10-31T08:40:00.412Z",
+      "pageURL": "http://localhost:3207/?q=Agentic",
+      "status": 200,
+      "hasUserId": true
+    },
+    {
+      "actor": "retained-local-review-phone",
+      "phase": "Tablet and phone headers fit without overlap; People remains a separate route",
+      "at": "2026-10-31T08:40:00.511Z",
+      "pageURL": "http://localhost:3207/?q=Agentic",
+      "status": 200,
+      "hasUserId": true
+    },
+    {
+      "actor": "retained-local-review-phone",
+      "phase": "Tablet and phone headers fit without overlap; People remains a separate route",
+      "at": "2026-10-31T08:40:00.549Z",
+      "pageURL": "http://localhost:3207/?q=Agentic",
+      "status": 200,
+      "hasUserId": true
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Tablet and phone headers fit without overlap; People remains a separate route",
+      "at": "2026-10-31T08:40:00.742Z",
+      "pageURL": "http://localhost:3207/?q=Agentic",
+      "status": 200,
+      "hasUserId": true
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Tablet and phone headers fit without overlap; People remains a separate route",
+      "at": "2026-10-31T08:40:00.907Z",
+      "pageURL": "http://localhost:3207/?q=Agentic",
+      "status": 200,
+      "hasUserId": true
+    },
+    {
+      "actor": "retained-local-review",
+      "phase": "Tablet and phone headers fit without overlap; People remains a separate route",
+      "at": "2026-10-31T08:40:00.951Z",
+      "pageURL": "http://localhost:3207/?q=Agentic",
+      "status": 200,
+      "hasUserId": true
+    }
+  ]
+}

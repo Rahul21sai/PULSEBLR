@@ -1,0 +1,408 @@
+name: Android protected release build
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_code:
+        description: Monotonically increasing positive Android version code
+        required: true
+        type: string
+      expected_release_commit_sha:
+        description: Exact 40-character commit SHA already deployed to the production origin
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  unsigned-aab:
+    # This job is deliberately unprotected and secret-free. It may run repository
+    # code, Bubblewrap, and Gradle, but it cannot access signing material.
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Validate version code input
+        shell: bash
+        env:
+          VERSION_CODE: ${{ inputs.version_code }}
+        run: |
+          set -euo pipefail
+          max_version_code=2100000000
+          if ! [[ "$VERSION_CODE" =~ ^[1-9][0-9]*$ ]] || \
+            [ "${#VERSION_CODE}" -gt "${#max_version_code}" ] || \
+            { [ "${#VERSION_CODE}" -eq "${#max_version_code}" ] && [[ "$VERSION_CODE" > "$max_version_code" ]]; }; then
+            echo "version_code must be an integer from 1 through $max_version_code" >&2
+            exit 1
+          fi
+
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '20'
+          cache: npm
+
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3.2.2
+        with:
+          cmdline-tools-version: '12266719'
+          accept-android-sdk-licenses: 'true'
+          log-accepted-android-sdk-licenses: 'false'
+          packages: ''
+
+      - name: Install verified Android SDK 36 tooling
+        run: bash scripts/android-install-sdk.sh
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check Android toolchain
+        run: npm run android:toolchain
+
+      - name: Check Android release contract
+        run: npm run android:contract
+
+      - name: Preflight deployed origin
+        env:
+          PULSEBLR_EXPECTED_RELEASE_COMMIT_SHA: ${{ inputs.expected_release_commit_sha }}
+        run: npm run android:preflight
+
+      - name: Generate Android project
+        run: npm run android:generate
+
+      - name: Verify generated Android project
+        run: npm run android:verify-generated
+
+      - name: Set generated release version code
+        shell: bash
+        env:
+          VERSION_CODE: ${{ inputs.version_code }}
+        run: |
+          set -euo pipefail
+          node <<'NODE'
+          const { readFileSync, writeFileSync } = require('node:fs');
+          const file = 'android/app/build.gradle';
+          const source = readFileSync(file, 'utf8');
+          const matches = [...source.matchAll(/\bversionCode\s+(\d+)\b/g)];
+          if (matches.length !== 1) throw new Error(`Expected exactly one versionCode in ${file}`);
+          const next = source.slice(0, matches[0].index) +
+            matches[0][0].replace(matches[0][1], process.env.VERSION_CODE) +
+            source.slice(matches[0].index + matches[0][0].length);
+          writeFileSync(file, next);
+          NODE
+
+      - name: Build unsigned release AAB
+        run: node scripts/android-gradle.mjs bundleRelease
+
+      - name: Collect unsigned release AAB
+        shell: bash
+        run: |
+          set -euo pipefail
+          aab="$GITHUB_WORKSPACE/android/app/build/outputs/bundle/release/app-release.aab"
+          original_aab="$RUNNER_TEMP/app-release-unsigned.aab"
+          identity="$RUNNER_TEMP/app-release-unsigned.aab.sha256"
+          [[ -f "$aab" ]] || { echo 'expected unsigned release AAB is missing' >&2; exit 1; }
+          /usr/bin/cp "$aab" "$original_aab"
+          original_sha256=$(/usr/bin/sha256sum "$original_aab" | /usr/bin/awk '{print $1}')
+          printf '%s  %s\n' "$original_sha256" 'app-release-unsigned.aab' > "$identity"
+
+      - name: Upload unsigned release AAB
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: android-release-unsigned-aab-${{ inputs.version_code }}
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/app-release-unsigned.aab
+            ${{ runner.temp }}/app-release-unsigned.aab.sha256
+
+  verify-unsigned-aab:
+    # This fresh runner is intentionally secret-free: untrusted AAB parsing ends here.
+    needs: unsigned-aab
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Set up JDK 17 for unsigned AAB verification
+        uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Download unsigned release AAB
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: android-release-unsigned-aab-${{ inputs.version_code }}
+          path: ${{ runner.temp }}/unsigned-aab
+
+      - name: Revalidate version code input
+        shell: bash
+        env:
+          VERSION_CODE: ${{ inputs.version_code }}
+        run: |
+          set -euo pipefail
+          max_version_code=2100000000
+          if ! [[ "$VERSION_CODE" =~ ^[1-9][0-9]*$ ]] || \
+            [ "${#VERSION_CODE}" -gt "${#max_version_code}" ] || \
+            { [ "${#VERSION_CODE}" -eq "${#max_version_code}" ] && [[ "$VERSION_CODE" > "$max_version_code" ]]; }; then
+            echo "version_code must be an integer from 1 through $max_version_code" >&2
+            exit 1
+          fi
+
+      - name: Download and hash Bundletool 1.18.3
+        shell: bash
+        run: |
+          set -euo pipefail
+          bundletool_dir="$RUNNER_TEMP/bundletool"
+          bundletool_jar="$bundletool_dir/bundletool-all-1.18.3.jar"
+          /usr/bin/mkdir -p "$bundletool_dir"
+          /usr/bin/curl --fail --location --proto '=https' --tlsv1.2 \
+            --output "$bundletool_jar" \
+            https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar
+          printf '%s  %s\n' 'a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29' "$bundletool_jar" | /usr/bin/sha256sum --check --status
+          echo "BUNDLETOOL_JAR=$bundletool_jar" >> "$GITHUB_ENV"
+
+      - name: Verify original unsigned AAB identity and metadata
+        shell: bash
+        env:
+          VERSION_CODE: ${{ inputs.version_code }}
+        run: |
+          set -euo pipefail
+          artifact_dir="$RUNNER_TEMP/unsigned-aab"
+          aab="$artifact_dir/app-release-unsigned.aab"
+          identity_file="$artifact_dir/app-release-unsigned.aab.sha256"
+          manifest="$RUNNER_TEMP/unsigned-aab-manifest.xml"
+          java_bin="${JAVA_HOME:?setup-java did not expose JAVA_HOME}/bin/java"
+          [[ -f "$aab" && -f "$identity_file" ]] || { echo 'original unsigned AAB identity artifact is incomplete' >&2; exit 1; }
+          identity=$(/usr/bin/tr -d '\r\n' < "$identity_file")
+          [[ "$identity" =~ ^[0-9a-f]{64}\ \ app-release-unsigned\.aab$ ]] || { echo 'original unsigned AAB identity is malformed' >&2; exit 1; }
+          expected_sha256="${identity%% *}"
+          printf '%s  %s\n' "$expected_sha256" "$aab" | /usr/bin/sha256sum --check --status
+          "$java_bin" -jar "$BUNDLETOOL_JAR" validate --bundle="$aab"
+          "$java_bin" -jar "$BUNDLETOOL_JAR" dump manifest --bundle="$aab" --module=base > "$manifest"
+          manifest_line=$(/usr/bin/grep -E '^<manifest[[:space:]]' "$manifest" || true)
+          sdk_line=$(/usr/bin/grep -E '^[[:space:]]*<uses-sdk[[:space:]]' "$manifest" || true)
+          [[ "$manifest_line" == *'package="app.pulseblr.twa"'* && "$manifest_line" == *"android:versionCode=\"$VERSION_CODE\""* && "$manifest_line" == *'android:versionName="1"'* ]] || { echo 'unsigned AAB manifest identity/version check failed' >&2; exit 1; }
+          [[ "$sdk_line" == *'android:minSdkVersion="21"'* && "$sdk_line" == *'android:targetSdkVersion="36"'* ]] || { echo 'unsigned AAB SDK check failed' >&2; exit 1; }
+
+  signed-aab:
+    needs: verify-unsigned-aab
+    # Required reviewers and signing secrets are configured on this environment.
+    # The parser ran only on verify-unsigned-aab's separate, secret-free runner.
+    environment: android-release
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Set up trusted JDK 17
+        id: trusted-jdk
+        uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Download original unsigned release AAB
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: android-release-unsigned-aab-${{ inputs.version_code }}
+          path: ${{ runner.temp }}/unsigned-aab
+
+      - name: Revalidate version code input
+        shell: bash
+        env:
+          VERSION_CODE: ${{ inputs.version_code }}
+        run: |
+          set -euo pipefail
+          max_version_code=2100000000
+          if ! [[ "$VERSION_CODE" =~ ^[1-9][0-9]*$ ]] || \
+            [ "${#VERSION_CODE}" -gt "${#max_version_code}" ] || \
+            { [ "${#VERSION_CODE}" -eq "${#max_version_code}" ] && [[ "$VERSION_CODE" > "$max_version_code" ]]; }; then
+            echo "version_code must be an integer from 1 through $max_version_code" >&2
+            exit 1
+          fi
+
+      - name: Verify original unsigned AAB identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          artifact_dir="$RUNNER_TEMP/unsigned-aab"
+          aab="$artifact_dir/app-release-unsigned.aab"
+          identity_file="$artifact_dir/app-release-unsigned.aab.sha256"
+          [[ -f "$aab" && -f "$identity_file" ]] || { echo 'original unsigned AAB identity artifact is incomplete' >&2; exit 1; }
+          identity=$(/usr/bin/tr -d '\r\n' < "$identity_file")
+          [[ "$identity" =~ ^[0-9a-f]{64}\ \ app-release-unsigned\.aab$ ]] || { echo 'original unsigned AAB identity is malformed' >&2; exit 1; }
+          expected_sha256="${identity%% *}"
+          printf '%s  %s\n' "$expected_sha256" "$aab" | /usr/bin/sha256sum --check --status
+
+      - name: Reconstruct and sign protected release AAB
+        shell: bash
+        env:
+          TRUSTED_JDK_PATH: ${{ steps.trusted-jdk.outputs.path }}
+          ANDROID_UPLOAD_KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+          ANDROID_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          ANDROID_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+          ANDROID_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          ANDROID_UPLOAD_SHA256: ${{ vars.ANDROID_UPLOAD_SHA256 }}
+        run: |
+          set -euo pipefail
+          printf '::add-mask::%s\n' "$ANDROID_UPLOAD_KEYSTORE_BASE64"
+          printf '::add-mask::%s\n' "$ANDROID_UPLOAD_KEYSTORE_PASSWORD"
+          printf '::add-mask::%s\n' "$ANDROID_UPLOAD_KEY_PASSWORD"
+          printf '::add-mask::%s\n' "$ANDROID_UPLOAD_KEY_ALIAS"
+          [[ -n "$ANDROID_UPLOAD_KEYSTORE_BASE64" && -n "$ANDROID_UPLOAD_KEYSTORE_PASSWORD" && -n "$ANDROID_UPLOAD_KEY_PASSWORD" && -n "$ANDROID_UPLOAD_KEY_ALIAS" ]] || { echo 'a required android-release signing secret is empty' >&2; exit 1; }
+          normalize_sha256() {
+            compact=$(printf '%s' "$1" | /usr/bin/tr -d ':' | /usr/bin/tr '[:lower:]' '[:upper:]')
+            [[ "$compact" =~ ^[0-9A-F]{64}$ ]] || return 1
+            printf '%s' "$compact" | /usr/bin/sed -E 's/(..)/\1:/g; s/:$//'
+          }
+          expected_upload_sha256=$(normalize_sha256 "$ANDROID_UPLOAD_SHA256") || { echo 'ANDROID_UPLOAD_SHA256 must be a SHA-256 certificate fingerprint' >&2; exit 1; }
+          [[ "$TRUSTED_JDK_PATH" =~ ^/opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17[^/]*/x64$ ]] || { echo 'setup-java produced an unexpected trusted JDK path' >&2; exit 1; }
+          keytool_bin="$TRUSTED_JDK_PATH/bin/keytool"
+          jarsigner_bin="$TRUSTED_JDK_PATH/bin/jarsigner"
+          [[ -x "$keytool_bin" && -x "$jarsigner_bin" ]] || { echo 'trusted JDK signing tools are unavailable' >&2; exit 1; }
+          umask 077
+          keystore_path="$RUNNER_TEMP/pulseblr-upload.keystore"
+          signed_aab="$RUNNER_TEMP/app-release-signed.aab"
+          cleanup() { /usr/bin/rm -f -- "$keystore_path"; }
+          trap cleanup EXIT
+          printf '%s' "$ANDROID_UPLOAD_KEYSTORE_BASE64" | /usr/bin/base64 --decode > "$keystore_path"
+          /usr/bin/chmod 600 "$keystore_path"
+          certificate_details=$("$keytool_bin" -list -v -keystore "$keystore_path" -storepass:env ANDROID_UPLOAD_KEYSTORE_PASSWORD -alias "$ANDROID_UPLOAD_KEY_ALIAS")
+          actual_upload_sha256_raw=$(printf '%s\n' "$certificate_details" | /usr/bin/sed -nE 's/^[[:space:]]*SHA256:[[:space:]]*([0-9A-Fa-f:]+)[[:space:]]*$/\1/p')
+          [[ $(printf '%s\n' "$actual_upload_sha256_raw" | /usr/bin/grep -c .) -eq 1 ]] || { echo 'selected upload certificate did not expose exactly one SHA-256 fingerprint' >&2; exit 1; }
+          actual_upload_sha256=$(normalize_sha256 "$actual_upload_sha256_raw") || { echo 'selected upload certificate SHA-256 fingerprint is malformed' >&2; exit 1; }
+          [[ "$actual_upload_sha256" == "$expected_upload_sha256" ]] || { echo 'selected upload certificate does not match ANDROID_UPLOAD_SHA256' >&2; exit 1; }
+          "$jarsigner_bin" \
+            -sigalg SHA256withRSA \
+            -digestalg SHA-256 \
+            -keystore "$keystore_path" \
+            -storepass:env ANDROID_UPLOAD_KEYSTORE_PASSWORD \
+            -keypass:env ANDROID_UPLOAD_KEY_PASSWORD \
+            -signedjar "$signed_aab" \
+            "$RUNNER_TEMP/unsigned-aab/app-release-unsigned.aab" \
+            "$ANDROID_UPLOAD_KEY_ALIAS"
+          cleanup
+          trap - EXIT
+
+      - name: Upload signed release AAB intermediate
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: android-release-signed-intermediate-aab-${{ inputs.version_code }}
+          if-no-files-found: error
+          path: ${{ runner.temp }}/app-release-signed.aab
+
+      - name: Remove temporary signing material
+        if: always()
+        shell: bash
+        run: /usr/bin/rm -f -- "$RUNNER_TEMP/pulseblr-upload.keystore"
+
+  verify-signed-aab:
+    # This fresh runner validates the intermediate signed output without secrets.
+    needs: signed-aab
+    environment: android-release
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Set up JDK 17 for signed AAB verification
+        id: trusted-jdk
+        uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Download signed release AAB intermediate
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: android-release-signed-intermediate-aab-${{ inputs.version_code }}
+          path: ${{ runner.temp }}/signed-aab
+
+      - name: Revalidate version code input
+        shell: bash
+        env:
+          VERSION_CODE: ${{ inputs.version_code }}
+        run: |
+          set -euo pipefail
+          max_version_code=2100000000
+          if ! [[ "$VERSION_CODE" =~ ^[1-9][0-9]*$ ]] || \
+            [ "${#VERSION_CODE}" -gt "${#max_version_code}" ] || \
+            { [ "${#VERSION_CODE}" -eq "${#max_version_code}" ] && [[ "$VERSION_CODE" > "$max_version_code" ]]; }; then
+            echo "version_code must be an integer from 1 through $max_version_code" >&2
+            exit 1
+          fi
+
+      - name: Download and hash Bundletool 1.18.3
+        shell: bash
+        run: |
+          set -euo pipefail
+          bundletool_dir="$RUNNER_TEMP/bundletool"
+          bundletool_jar="$bundletool_dir/bundletool-all-1.18.3.jar"
+          /usr/bin/mkdir -p "$bundletool_dir"
+          /usr/bin/curl --fail --location --proto '=https' --tlsv1.2 \
+            --output "$bundletool_jar" \
+            https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar
+          printf '%s  %s\n' 'a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29' "$bundletool_jar" | /usr/bin/sha256sum --check --status
+          echo "BUNDLETOOL_JAR=$bundletool_jar" >> "$GITHUB_ENV"
+
+      - name: Validate signed release AAB
+        shell: bash
+        env:
+          VERSION_CODE: ${{ inputs.version_code }}
+          TRUSTED_JDK_PATH: ${{ steps.trusted-jdk.outputs.path }}
+          ANDROID_UPLOAD_SHA256: ${{ vars.ANDROID_UPLOAD_SHA256 }}
+        run: |
+          set -euo pipefail
+          aab="$RUNNER_TEMP/signed-aab/app-release-signed.aab"
+          manifest="$RUNNER_TEMP/signed-aab-manifest.xml"
+          metadata="$RUNNER_TEMP/signed-aab-metadata.txt"
+          signature="$RUNNER_TEMP/signed-aab-signature.txt"
+          [[ "$TRUSTED_JDK_PATH" =~ ^/opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17[^/]*/x64$ ]] || { echo 'setup-java produced an unexpected trusted JDK path' >&2; exit 1; }
+          java_bin="$TRUSTED_JDK_PATH/bin/java"
+          keytool_bin="$TRUSTED_JDK_PATH/bin/keytool"
+          jarsigner_bin="$TRUSTED_JDK_PATH/bin/jarsigner"
+          [[ -x "$java_bin" && -x "$keytool_bin" && -x "$jarsigner_bin" ]] || { echo 'trusted JDK verification tools are unavailable' >&2; exit 1; }
+          normalize_sha256() {
+            compact=$(printf '%s' "$1" | /usr/bin/tr -d ':' | /usr/bin/tr '[:lower:]' '[:upper:]')
+            [[ "$compact" =~ ^[0-9A-F]{64}$ ]] || return 1
+            printf '%s' "$compact" | /usr/bin/sed -E 's/(..)/\1:/g; s/:$//'
+          }
+          expected_upload_sha256=$(normalize_sha256 "$ANDROID_UPLOAD_SHA256") || { echo 'ANDROID_UPLOAD_SHA256 must be a SHA-256 certificate fingerprint' >&2; exit 1; }
+          [[ -f "$aab" ]] || { echo 'expected signed AAB intermediate is missing' >&2; exit 1; }
+          "$java_bin" -jar "$BUNDLETOOL_JAR" validate --bundle="$aab"
+          "$java_bin" -jar "$BUNDLETOOL_JAR" dump manifest --bundle="$aab" --module=base > "$manifest"
+          manifest_line=$(/usr/bin/grep -E '^<manifest[[:space:]]' "$manifest" || true)
+          sdk_line=$(/usr/bin/grep -E '^[[:space:]]*<uses-sdk[[:space:]]' "$manifest" || true)
+          [[ "$manifest_line" == *'package="app.pulseblr.twa"'* && "$manifest_line" == *"android:versionCode=\"$VERSION_CODE\""* && "$manifest_line" == *'android:versionName="1"'* ]] || { echo 'signed AAB manifest identity/version check failed' >&2; exit 1; }
+          [[ "$sdk_line" == *'android:minSdkVersion="21"'* && "$sdk_line" == *'android:targetSdkVersion="36"'* ]] || { echo 'signed AAB SDK check failed' >&2; exit 1; }
+          set +e
+          "$jarsigner_bin" -verify -verbose -certs -strict "$aab" > "$signature" 2>&1
+          jarsigner_status=$?
+          set -e
+          /usr/bin/grep -Eiq 'jar verified(, with signer errors)?[.]' "$signature" || { echo 'signed AAB jarsigner verification did not complete' >&2; exit 1; }
+          /usr/bin/grep -Eiq '(expired|not yet valid|revoked|unsigned|not signed|signature (invalid|error))' "$signature" && { echo 'signed AAB has an invalid signature state' >&2; exit 1; }
+          if [[ "$jarsigner_status" -ne 0 ]] && ! { [[ "$jarsigner_status" -eq 16 ]] && /usr/bin/grep -Eiq 'signer certificate is self-signed' "$signature"; }; then
+            echo 'signed AAB jarsigner verification failed' >&2
+            exit 1
+          fi
+          signed_certificate_details=$("$keytool_bin" -printcert -jarfile "$aab")
+          signed_aab_sha256_raw=$(printf '%s\n' "$signed_certificate_details" | /usr/bin/sed -nE 's/^[[:space:]]*SHA256:[[:space:]]*([0-9A-Fa-f:]+)[[:space:]]*$/\1/p')
+          [[ $(printf '%s\n' "$signed_aab_sha256_raw" | /usr/bin/grep -c .) -eq 1 ]] || { echo 'signed AAB did not expose exactly one signer SHA-256 fingerprint' >&2; exit 1; }
+          signed_aab_sha256=$(normalize_sha256 "$signed_aab_sha256_raw") || { echo 'signed AAB certificate SHA-256 fingerprint is malformed' >&2; exit 1; }
+          [[ "$signed_aab_sha256" == "$expected_upload_sha256" ]] || { echo 'signed AAB certificate does not match ANDROID_UPLOAD_SHA256' >&2; exit 1; }
+          printf 'package=app.pulseblr.twa\nversionCode=%s\nversionName=1\nminSdk=21\ntargetSdk=36\n' "$VERSION_CODE" > "$metadata"
+
+      - name: Upload final release AAB and diagnostics
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: android-release-aab-${{ inputs.version_code }}
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/signed-aab/app-release-signed.aab
+            ${{ runner.temp }}/signed-aab-metadata.txt
+            ${{ runner.temp }}/signed-aab-signature.txt

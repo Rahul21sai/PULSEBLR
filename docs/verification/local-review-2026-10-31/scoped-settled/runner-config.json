@@ -1,0 +1,9 @@
+{
+  "sourceBaseCommit": "26b6f59",
+  "qaChange": "Read-only snapshots now wait for actual Events and People, recording readiness duration",
+  "sourceFile": "scripts/diag-combined-browser.js",
+  "sourceSha256": "4920ff11c77db17f9aa83b9459dc9a09e7894d34091d8d04057b44268f5948bd",
+  "configurationOverride": "OUTPUT directory only; assertions unchanged",
+  "mode": "read-only-approval-screenshots",
+  "runAt": "2026-10-31T05:20:21.565Z"
+}

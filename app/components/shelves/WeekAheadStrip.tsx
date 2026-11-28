@@ -159,7 +159,7 @@ export default function WeekAheadStrip({
       <div
         role="group"
         aria-label="Narrow the feed to one day"
-        className="-mx-4 flex snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain px-4 pb-1 no-scrollbar sm:mx-0 sm:grid sm:grid-cols-7 sm:gap-2.5 sm:overflow-visible sm:px-0"
+        className="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-2 overflow-x-auto overscroll-x-contain px-4 pb-1 no-scrollbar sm:mx-0 sm:grid sm:grid-cols-7 sm:gap-2.5 sm:overflow-visible sm:px-0"
       >
         {days.map(day => {
           const selected = day.key === selectedDay;
@@ -197,6 +197,7 @@ export default function WeekAheadStrip({
                   sizes actually used. Disabled tiles take `--ink-3` — a disabled control is exempt from the
                   body-text rule, which is the one thing that token is for. */}
               <span
+                // a11y-exempt: --ink-3 only on an `empty` tile, which is a `disabled` button (1.4.3 exempts inactive controls).
                 className={`text-[11px] font-semibold leading-[1.15] tracking-[0] ${
                   selected ? 'text-[var(--accent-ink)]/70' : empty ? 'text-[var(--ink-3)]' : 'text-[var(--ink-2)]'
                 }`}
@@ -231,6 +232,7 @@ export default function WeekAheadStrip({
                   keeps the tile's emphasis by size; this stays semibold so density is still scannable
                   across seven tiles. */}
               <span
+                // a11y-exempt: --ink-3 only on an `empty` tile, which is a `disabled` button (1.4.3 exempts inactive controls).
                 className={`tnum text-[11.5px] font-semibold ${
                   selected ? 'text-[var(--accent-ink)]/80' : empty ? 'text-[var(--ink-3)]' : 'text-[var(--ink)]'
                 }`}

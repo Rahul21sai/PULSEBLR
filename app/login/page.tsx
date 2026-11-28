@@ -2,9 +2,10 @@
 
 import Link from 'next/link';
 import { signIn, useSession } from 'next-auth/react';
-import { useSearchParams } from 'next/navigation';
-import { Suspense, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useState } from 'react';
 import { safeCallbackUrl } from '@/lib/auth-callback-url';
+import { discardSave, interruptedSaveLogin, saveReturnHref } from '@/lib/tracker/save-intent';
 
 /**
  * Sign-in.
@@ -42,14 +43,41 @@ function LoginBody() {
    *
    * `safeCallbackUrl` is not decoration: the value comes from the URL, so forwarding it
    * unchecked would be an open redirect. See `lib/auth-callback-url.ts`.
+   *
+   * It is written today by `ProtectedRouteGate` and `SaveButton` (both via `loginHref`), and it
+   * can carry a QUERY STRING — a share into the installed app arrives as
+   * `/add-event?title=…&text=…&url=…` and the shared content is nothing but that query.
+   * `searchParams.get()` has already decoded the one layer `loginHref` added, and
+   * `safeCallbackUrl` returns what is left verbatim; `signIn()` then posts it inside a
+   * `URLSearchParams` body, which round-trips exactly. Decoding it anywhere on this path a second
+   * time is what used to drop or split the share, so do not add a `decodeURIComponent` here.
    */
   const callbackUrl = safeCallbackUrl(searchParams.get('callbackUrl'));
+
+  const saveNonce = searchParams.get('saveIntent');
+  const afterSignIn = saveNonce ? saveReturnHref(saveNonce, callbackUrl) : callbackUrl;
+
+  const router = useRouter();
+  const authError = searchParams.get('error');
+  useEffect(() => {
+    if (!authError || saveNonce || searchParams.has('callbackUrl')) return;
+    try {
+      const interrupted = interruptedSaveLogin();
+      if (interrupted) router.replace(interrupted + '&error=' + encodeURIComponent(authError));
+    } catch { /* Storage can be disabled. */ }
+  }, [authError, router, saveNonce, searchParams]);
+
+  function cancelPendingSave() {
+    try {
+      if (saveNonce) discardSave(saveNonce);
+    } catch { /* Storage can be disabled. */ }
+  }
 
   async function handleGoogleSignIn() {
     setLoading(true);
     setError(null);
     try {
-      await signIn('google', { callbackUrl });
+      await signIn('google', { callbackUrl: afterSignIn });
     } catch {
       // signIn normally navigates away, so reaching here means it never got started.
       setError('Could not reach Google. Check your connection and try again.');
@@ -81,6 +109,7 @@ function LoginBody() {
         <div className="mb-10 md:mb-0">
           <Link
             href="/"
+            onClick={cancelPendingSave}
             className="inline-flex items-center gap-2 text-[15px] font-bold tracking-[-0.02em] text-[var(--ink)]"
             style={{ fontFamily: 'var(--font-display)' }}
           >
@@ -137,7 +166,7 @@ function LoginBody() {
         {/* ── The action ─────────────────────────────────────────────────── */}
         <div className="rounded-[var(--r-flat)] border border-[var(--rule)] p-7 md:p-8">
           <h2 className="t-head text-[var(--ink)]">
-            {signedIn ? 'You’re already signed in' : 'Sign in'}
+            {signedIn ? 'You’re already signed in' : saveNonce ? 'Sign in to save this event' : 'Sign in'}
           </h2>
           <p className="mt-1 text-[13.5px] leading-relaxed text-[var(--ink-2)]">
             {signedIn ? (
@@ -158,7 +187,7 @@ function LoginBody() {
               the loop is visible to the user rather than spinning invisibly. */}
           {signedIn && (
             <Link
-              href={callbackUrl}
+              href={afterSignIn}
               className="pressable mt-6 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[var(--accent)] px-6 text-[14.5px] font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent)]"
             >
               Continue
@@ -198,9 +227,23 @@ function LoginBody() {
           </button>
           )}
 
-          {error && (
+          {!signedIn && (
+            <p className="mt-3 text-center text-[12px] leading-relaxed text-[var(--ink-2)]">
+              By continuing, you agree to the{' '}
+              <Link href="/terms" className="font-semibold text-[var(--accent)] hover:underline">
+                Terms
+              </Link>{' '}
+              and{' '}
+              <Link href="/privacy" className="font-semibold text-[var(--accent)] hover:underline">
+                Privacy Policy
+              </Link>
+              .
+            </p>
+          )}
+
+          {(error || authError) && (
             <p className="mt-3 rounded-xl border-l-2 border-l-[var(--live)] bg-[var(--paper)] px-3.5 py-2.5 text-[12.5px] text-[var(--live)]" role="alert">
-              {error}
+              {error || "Sign-in did not finish. Try again or return to browsing."}
             </p>
           )}
 
@@ -212,7 +255,8 @@ function LoginBody() {
 
           {/* The honest escape hatch: the whole feed is public. */}
           <Link
-            href="/"
+            href={saveNonce ? callbackUrl : '/'}
+            onClick={cancelPendingSave}
             className="pressable mt-6 flex h-11 w-full items-center justify-center gap-1.5 rounded-full bg-[var(--surface)] text-[13.5px] font-semibold text-[var(--ink)] shadow-[inset_0_0_0_1px_var(--hairline-strong)] hover:bg-[var(--paper)]"
           >
             Browse events without an account
@@ -221,7 +265,15 @@ function LoginBody() {
 
           <p className="mt-5 text-[12px] leading-relaxed text-[var(--ink-2)]">
             We store your name, email and profile picture from Google, and the events and
-            contacts you choose to save. Nothing else.
+            contacts you choose to save. Read the{' '}
+            <Link href="/privacy" className="font-semibold text-[var(--accent)] hover:underline">
+              privacy policy
+            </Link>
+            {' '}or learn how to{' '}
+            <Link href="/delete-account" className="font-semibold text-[var(--accent)] hover:underline">
+              delete your account
+            </Link>
+            .
           </p>
         </div>
       </div>

@@ -18,6 +18,7 @@ import {
  */
 
 describe('deriveContactKey precedence', () => {
+  const profileId = 'cp_AbCdEfGhIjKlMnOpQrSt_9';
   const everything = {
     linkedinSlug: 'priya-sharma-3f21',
     email: 'priya@example.com',
@@ -27,6 +28,43 @@ describe('deriveContactKey precedence', () => {
 
   it('prefers the LinkedIn slug above everything', () => {
     expect(deriveContactKey(everything)).toBe('li:priya-sharma-3f21');
+  });
+
+  it('prefers a published source profile over every mutable contact field', () => {
+    expect(deriveContactKey({ ...everything, sourceProfileId: profileId })).toBe('card:cp_AbCdEfGhIjKlMnOpQrSt_9');
+    expect(deriveContactKey({ sourceProfileId: profileId })).toBe('card:cp_AbCdEfGhIjKlMnOpQrSt_9');
+  });
+
+  it('keeps a source profile key stable when its name and contact channels change', () => {
+    expect(deriveContactKey({ sourceProfileId: profileId, name: 'Asha Rao', linkedinSlug: 'asha-old', email: 'old@example.com', phone: '9876543210' }))
+      .toBe('card:cp_AbCdEfGhIjKlMnOpQrSt_9');
+    expect(deriveContactKey({ sourceProfileId: profileId, name: 'Asha Mehta', linkedinSlug: 'asha-new', email: 'new@example.com', phone: '9876543211' }))
+      .toBe('card:cp_AbCdEfGhIjKlMnOpQrSt_9');
+  });
+
+  it('keeps two source profiles apart even when their names and channels agree', () => {
+    expect(deriveContactKey({ ...everything, sourceProfileId: profileId })).not.toBe(
+      deriveContactKey({ ...everything, sourceProfileId: 'cp_ZyXwVuTsRqPoNmLkJiHg_9' })
+    );
+  });
+
+  it('preserves case-sensitive public profile identifiers', () => {
+    expect(deriveContactKey({ sourceProfileId: profileId, name: 'Asha Rao' })).not.toBe(
+      deriveContactKey({ sourceProfileId: 'cp_abCdEfGhIjKlMnOpQrSt_9', name: 'Asha Rao' })
+    );
+  });
+
+  it.each([
+    null, undefined, '', 'cp_bad', 'AbCdEfGhIjKlMnOpQrSt_9', '507f1f77bcf86cd799439011',
+    'CP_AbCdEfGhIjKlMnOpQrSt_9', 'cp_AbCdEfGhIjKlMnOpQrSt+9', 'cp_AbCdEfGhIjKlMnOpQrSt/9',
+    'cp_AbCdEfGhIjKlMnOpQrSt_', 'cp_AbCdEfGhIjKlMnOpQrSt_99', ' cp_AbCdEfGhIjKlMnOpQrSt_9',
+    'cp_AbCdEfGhIjKlMnOpQrSt_9 ', 'cp_AbCdEfGhIjKlMnOpQrSt_9?event=private', 'card:cp_AbCdEfGhIjKlMnOpQrSt_9',
+  ])('ignores an absent or malformed source profile while preserving legacy priority: %s', sourceProfileId => {
+    expect(deriveContactKey({ ...everything, sourceProfileId })).toBe('li:priya-sharma-3f21');
+    expect(deriveContactKey({ ...everything, linkedinSlug: null, sourceProfileId })).toBe('em:priya@example.com');
+    expect(deriveContactKey({ ...everything, linkedinSlug: null, email: null, sourceProfileId })).toBe('ph:9876543210');
+    expect(deriveContactKey({ name: 'Priya Sharma', sourceProfileId })).toBe('nm:priya sharma');
+    expect(deriveContactKey({ sourceProfileId })).toBe('');
   });
 
   it('falls back to email, then phone, then name', () => {
@@ -86,6 +124,12 @@ describe('deriveContactKey precedence', () => {
 
 describe('contactKeyTier', () => {
   it.each([
+    ['card:cp_AbCdEfGhIjKlMnOpQrSt_9', 'card'],
+    ['card:cp_bad', 'unknown'],
+    ['card:507f1f77bcf86cd799439011', 'unknown'],
+    ['card:cp_AbCdEfGhIjKlMnOpQrSt_9:alias', 'unknown'],
+    ['card:cp_AbCdEfGhIjKlMnOpQrSt_9 ', 'unknown'],
+    ['CARD:cp_AbCdEfGhIjKlMnOpQrSt_9', 'unknown'],
     ['li:priya-sharma', 'linkedin'],
     ['em:a@b.com', 'email'],
     ['ph:9876543210', 'phone'],

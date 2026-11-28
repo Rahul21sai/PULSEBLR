@@ -15,6 +15,7 @@
 // is what rejects "PEC HACKS 4.0", whose address contains "Bengaluru - Chennai
 // Highway" but which is physically in Tamil Nadu with a null city.
 
+import { registrationDeadlineDate } from '../../events/registration';
 import { ScrapeResult } from '../core/types';
 import { fetchJson } from '../core/http';
 import { stripHtml, truncate } from '../core/text';
@@ -120,7 +121,7 @@ export async function scrapeDevfolio(): Promise<ScrapeResult> {
           imageUrl: h.cover_img,
           isFree: true,
           applyLink: sourceUrl,
-          registrationDeadline: regEndsAt ? new Date(regEndsAt) : undefined,
+          registrationDeadline: registrationDeadlineDate(regEndsAt),
           rawCategory: ['Hackathon', ...themes],
           rawFormat: h.is_online ? 'online' : 'offline',
           tags: themes,

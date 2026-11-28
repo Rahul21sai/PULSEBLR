@@ -9,6 +9,7 @@
 // stop. Eventbrite is the main source of PAID and professional Bengaluru events,
 // which Luma and Meetup under-represent.
 
+import { rawOccurrenceKey } from '../core/event-match';
 import { RawEvent, ScrapeResult } from '../core/types';
 import { fetchText } from '../core/http';
 import { rawEventsFromHtml } from '../core/jsonld';
@@ -86,8 +87,9 @@ export async function scrapeEventbrite(maxPagesPerCategory = 6): Promise<ScrapeR
         if (verdict === false) continue;
         if (verdict === null && !isOnline) continue;
 
-        if (!byUrl.has(event.sourceUrl)) {
-          byUrl.set(event.sourceUrl, event);
+        const key = rawOccurrenceKey(event);
+        if (!byUrl.has(key)) {
+          byUrl.set(key, event);
           added++;
         }
       }

@@ -1,0 +1,97 @@
+{
+  "passed": true,
+  "database": "pulseblr_hobnob_20261027",
+  "scope": "Two exact synthetic actors, two pre-existing public event contexts, one marked private Event; no imported event edits or deletes. Pruned/hidden events are excluded from the visible Tracker summary; capture history remains in People.",
+  "contexts": [
+    {
+      "eventId": "6ae05ea7b4bab1558eff1fe6",
+      "title": "Humanoid Challenge: Teach a Humanoid With Your Own Hands [Online]"
+    },
+    {
+      "eventId": "6a79c990111404ec10acaaa7",
+      "title": "Black hat India 2026"
+    }
+  ],
+  "results": [
+    {
+      "label": "anonymous Tracker read is refused before relationship loading",
+      "passed": true
+    },
+    {
+      "label": "reviewed card capture replay returns the same saved Contact",
+      "passed": true
+    },
+    {
+      "label": "card and QR encounters count one canonical person across two real tracked events",
+      "passed": true
+    },
+    {
+      "label": "legacy alias joins its Person and deterministic migration overlap is suppressed",
+      "passed": true
+    },
+    {
+      "label": "no-event captures and another recipient do not change tracked-event totals",
+      "passed": true
+    },
+    {
+      "label": "reloaded Confirmed entries resolve durable owned folder IDs",
+      "passed": true
+    },
+    {
+      "label": "private Tracker response is no-store",
+      "passed": true
+    },
+    {
+      "label": "browsing and reloading Tracker writes no folders, contacts, people or tracker state",
+      "passed": true
+    },
+    {
+      "label": "overdue strip source contains Contact plus legacy reminder without migrated duplicate",
+      "passed": true
+    },
+    {
+      "label": "Contact completion fixture has exactly one due encounter and appears in People follow-ups",
+      "passed": true
+    },
+    {
+      "label": "Contact Done clears Person.nextActionAt and removes the person from the People follow-up filter",
+      "passed": true
+    },
+    {
+      "label": "repeated Contact Done stays complete without adding a met interaction",
+      "passed": true
+    },
+    {
+      "label": "Contact and legacy Done payloads persist completion to their correct stores",
+      "passed": true
+    },
+    {
+      "label": "completed reminders leave the overdue source",
+      "passed": true
+    },
+    {
+      "label": "read-only summary follows a merged tombstone for both Contact and met interaction",
+      "passed": true
+    },
+    {
+      "label": "canonical Tracker reads do not repair or mutate saved captures",
+      "passed": true
+    },
+    {
+      "label": "pruned and hidden events remain null and do not inflate the visible Tracker summary",
+      "passed": true
+    },
+    {
+      "label": "pruned event capture history stays available through owned People recall",
+      "passed": true
+    },
+    {
+      "label": "relationship join uses five batched read queries with no per-person tombstone query or writes",
+      "passed": true
+    },
+    {
+      "label": "dedicated actors are cleaned and imported public Events are retained",
+      "passed": true
+    }
+  ]
+}

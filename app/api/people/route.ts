@@ -3,12 +3,15 @@ import mongoose from 'mongoose';
 import connectDB from '@/lib/mongodb';
 import Person from '@/lib/models/Person';
 import Interaction from '@/lib/models/Interaction';
+import { loadInteractionContexts } from '@/lib/people/interaction-context';
+import { publicEventScope } from '@/lib/events/query';
 // Imported for its SIDE EFFECT as much as for the query: `Interaction.eventId` is `ref: 'Event'`,
 // and a model that has never been imported in this process is not registered — which is how
 // `migrate-connections-to-contacts.ts` hid a `MissingSchemaError` behind a dry run over 0 rows.
 import Event from '@/lib/models/Event';
 import { requireUser } from '@/lib/api-auth';
-import { buildPersonFilter, buildPersonSort, type PersonSort, parsePersonQuery } from '@/lib/people/query';
+import { buildPersonSort, type PersonSort, parsePersonQuery, PersonQueryError } from '@/lib/people/query';
+import { resolvePersonRecallFilter } from '@/lib/people/recall';
 import {
   personToDTO,
   RECENT_INTERACTIONS,
@@ -16,6 +19,7 @@ import {
   type LeanPerson,
   type PersonDTO,
 } from '@/lib/person-types';
+import { errorLogLine, routeFailure } from '@/lib/http/errors';
 
 /**
  * GET /api/people — one row per HUMAN, with their recent encounters attached.
@@ -123,7 +127,7 @@ async function recentByPerson(
   }
 
   const events = eventIds.size
-    ? await Event.find({ _id: { $in: [...eventIds] } })
+    ? await Event.find({ ...publicEventScope(userId), _id: { $in: [...eventIds] } })
         .select('title startDateTime')
         .lean()
     : [];
@@ -134,6 +138,7 @@ async function recentByPerson(
     ])
   );
 
+  const contexts = await loadInteractionContexts(userId, rows.flatMap(row => row.items.slice(0, RECENT_INTERACTIONS).flatMap(item => item.contactId ? [String(item.contactId)] : [])));
   for (const row of rows) {
     out.set(
       String(row._id),
@@ -148,6 +153,7 @@ async function recentByPerson(
           eventStartAt: event?.startAt ? new Date(event.startAt).toISOString() : null,
           contactId: item.contactId ? String(item.contactId) : null,
           note: item.note ?? null,
+          context: item.contactId ? contexts.get(String(item.contactId)) : undefined,
         };
       })
     );
@@ -163,14 +169,14 @@ export async function GET(request: NextRequest) {
   if ('response' in gate) return gate.response;
 
   try {
-    await connectDB();
     const search = request.nextUrl.searchParams;
 
     // `parsePersonQuery` rather than reading params here, so this route, the facet route and the
     // export route cannot parse the same URL differently. `includeMerged` is deliberately not
     // parseable — a tombstone in a list renders one human twice, which is what merging fixed.
     const params = parsePersonQuery(search);
-    const filter = buildPersonFilter(gate.userId, params);
+    await connectDB();
+    const filter = await resolvePersonRecallFilter(gate.userId, params);
     const sort = buildPersonSort((search.get('sort') as PersonSort) ?? 'recent');
 
     const limit = Math.min(MAX_PAGE_SIZE, Math.max(1, Number(search.get('limit')) || PAGE_SIZE));
@@ -196,11 +202,15 @@ export async function GET(request: NextRequest) {
       total,
       hasMore: skip + rows.length < total,
       nextSkip: skip + rows.length,
-    });
+    }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
-    console.error('Error listing people:', error);
+    if (error instanceof PersonQueryError) {
+      return NextResponse.json({ error: error.field === 'eventId' ? 'Invalid event id' : 'Invalid folder id', field: error.field }, { status: 400 });
+    }
+    console.error('Error listing people:', errorLogLine(error));
     // No `details`. On a Mongoose error that string names the model and the schema path, which is
     // the leak the tracker write paths had to stop; the real wording is in the log line above.
-    return NextResponse.json({ error: 'Failed to list people' }, { status: 500 });
+    const failure = routeFailure(error, 'Failed to list people');
+    return NextResponse.json(failure.body, { status: failure.status });
   }
 }

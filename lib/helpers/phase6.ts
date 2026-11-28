@@ -1,9 +1,15 @@
+import { Types } from 'mongoose';
 import connectDB from '../mongodb';
 import TrackerEntry from '../models/TrackerEntry';
 import Contact from '../models/Contact';
 import Event from '../models/Event';
+import Person from '../models/Person';
 import { DEFAULT_TARGET_COMPANIES } from '../models/User';
 import { contactKeyTier } from '../scan/contact-key';
+import { folderEventIdentity } from '../contacts/capture-context';
+import { contactEventIdentityKey } from '../contacts/event-counts';
+import { legacyTrackerContactKey, repeatIdentityBridge } from './repeat-identity';
+import { publicEventScope } from '../events/query';
 import type { IConnection } from '../models/TrackerEntry';
 
 /**
@@ -71,7 +77,7 @@ export interface RepeatConnection {
   eventIds: string[];
   /** The identity this grouping was based on, and how strong it is. */
   contactKey?: string;
-  matchedOn?: 'linkedin' | 'email' | 'phone' | 'name' | 'unknown';
+  matchedOn?: ReturnType<typeof contactKeyTier>;
   /** Where you met them, in order. */
   places?: string[];
 }
@@ -90,7 +96,7 @@ export interface RepeatConnection {
  * exactly computable rather than guessed at from names. One query, and the legacy row is
  * suppressed wherever its Contact counterpart exists.
  */
-async function migratedClientIds(
+export async function migratedClientIds(
   userId: string,
   entries: Array<{ _id: unknown; connections?: unknown[] }>
 ): Promise<Set<string>> {
@@ -226,14 +232,24 @@ export async function getPendingFollowUps(
  * The precise version, and the reason `Contact` is a collection: it addresses ONE row, so a
  * second person with the same name is no longer unreachable.
  */
+/**
+ * Returns `null` when the id is malformed or names no contact of this user's. It used to THROW,
+ * and the route's catch-all turned both into a 500 — a client retrying "server fault" for what is
+ * really "not yours / not there". The route maps `null` to 404, never 403, so a stranger's id and
+ * a typo are indistinguishable.
+ */
 export async function completeContactFollowUp(userId: string, contactId: string) {
+  // A malformed id would reach Mongoose as a CastError, which is the same 500 by another route.
+  if (!Types.ObjectId.isValid(contactId)) return null;
   await connectDB();
   // Ownership in the filter, never fetch-then-compare.
   const contact = await Contact.findOne({ _id: contactId, userId });
-  if (!contact) throw new Error('Contact not found');
+  if (!contact) return null;
   contact.followedUp = true;
   // `.save()` rather than an update, so `pre('validate')` runs — see lib/models/Contact.ts.
   await contact.save();
+  const { settleContactPerson } = await import('../people/service');
+  await settleContactPerson(userId, contact);
   return contact;
 }
 
@@ -267,9 +283,8 @@ export async function markFollowUpComplete(
 /**
  * People recorded at two or more events.
  *
- * Grouped by `contactKey`, so when a LinkedIn slug is present the match is exact rather than a
- * lowercased-name guess. `matchedOn` reports which tier did the matching, so the UI can be
- * more confident about `linkedin` than about `name`.
+ * Grouped by persisted Person, with contactKey fallback for legacy records. Old tracker keys
+ * join only an unambiguous owned identity. A no-event context never counts as an event.
  */
 export async function detectRepeatConnections(userId: string): Promise<RepeatConnection[]> {
   await connectDB();
@@ -284,6 +299,7 @@ export async function detectRepeatConnections(userId: string): Promise<RepeatCon
   const groups = new Map<string, Group>();
 
   function add(
+    identity: string,
     key: string,
     name: string,
     details: { role?: string; company?: string; linkedin?: string },
@@ -291,11 +307,12 @@ export async function detectRepeatConnections(userId: string): Promise<RepeatCon
     place: string | null
   ) {
     if (!key) return;
-    let group = groups.get(key);
+    let group = groups.get(identity);
     if (!group) {
       group = { key, name, details, eventIds: new Set(), places: new Set() };
-      groups.set(key, group);
+      groups.set(identity, group);
     }
+    if (contactKeyTier(key) === 'card') group.key = key;
     // Fill gaps from later sightings without overwriting what we already knew — the same
     // merge-never-blank rule event ingestion uses.
     group.details.role ||= details.role;
@@ -305,12 +322,24 @@ export async function detectRepeatConnections(userId: string): Promise<RepeatCon
     if (place) group.places.add(place);
   }
 
-  const contacts = await Contact.find({ userId }).populate('folderId').lean();
+  const [contacts, people] = await Promise.all([
+    Contact.find({ userId }).populate({ path: 'folderId', match: { userId } }).lean(),
+    Person.find({ userId, mergedInto: null }).select('contactKeys sourceProfileId').lean(),
+  ]);
+  const bridge = repeatIdentityBridge([
+    ...contacts,
+    ...people.map(person => ({
+      personId: person._id,
+      sourceProfileId: person.sourceProfileId,
+      aliases: person.contactKeys,
+    })),
+  ]);
   for (const contact of contacts) {
     const folder = contact.folderId as unknown as
-      | { _id?: unknown; name?: string; eventId?: unknown }
+      | { _id?: unknown; name?: string; eventId?: unknown; implicit?: boolean }
       | null;
     add(
+      contactEventIdentityKey(contact),
       contact.contactKey,
       contact.name,
       {
@@ -326,36 +355,38 @@ export async function detectRepeatConnections(userId: string): Promise<RepeatCon
        * folders created for the same event as two events. Falling back to the folder id keeps
        * this working for the common case where the event was never in the corpus at all.
        */
-      folder?.eventId ? String(folder.eventId) : folder?._id ? String(folder._id) : null,
-      folder?.name ?? null
+      folderEventIdentity(folder),
+      folderEventIdentity(folder) ? folder?.name ?? null : null
     );
   }
 
-  // Legacy rows keep the old name-based key, tagged as such by `contactKeyTier`.
-  const entries = await TrackerEntry.find({ userId, 'connections.0': { $exists: true } })
-    .populate('eventId')
-    .lean();
+  // Preserve legacy records while refusing ambiguous cross-profile aliases.
+  const entries = await TrackerEntry.find({ userId, 'connections.0': { $exists: true } }).lean();
+  const events = await Event.find({ ...publicEventScope(userId), _id: { $in: entries.map(entry => entry.eventId).filter(Boolean) } })
+    .select('title').lean();
+  const eventTitles = new Map(events.map(event => [String(event._id), event.title]));
   // Skip anything already migrated — otherwise one person met once is reported as a repeat.
   const migrated = await migratedClientIds(userId, entries);
 
   for (const entry of entries) {
-    const event = entry.eventId as unknown as { _id?: unknown; title?: string } | null;
     const connections = entry.connections as IConnection[];
     for (let index = 0; index < connections.length; index++) {
       const connection = connections[index];
       if (migrated.has(`migrated:${String(entry._id)}:${index}`)) continue;
       const name = connection.name?.trim();
       if (!name) continue;
+      const key = legacyTrackerContactKey(connection);
       add(
-        `nm:${name.toLowerCase()}`,
+        bridge.get(key) ?? contactEventIdentityKey({ contactKey: key }),
+        key,
         name,
         {
           role: connection.role,
           company: connection.company,
           linkedin: connection.linkedin,
         },
-        event?._id ? String(event._id) : String(entry._id),
-        event?.title ?? null
+        folderEventIdentity(entry),
+        entry.eventId ? eventTitles.get(String(entry.eventId)) ?? null : null
       );
     }
   }

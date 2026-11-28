@@ -25,7 +25,9 @@
  * time two runs overlap.
  */
 import crypto from 'crypto';
-import { dayHeading, dayKeyIST, locationLabel, timeIST } from '../format';
+import { isIP } from 'node:net';
+import { isBlockedAddress } from '../security/safe-fetch';
+import { dayLabelIST, dayKeyIST, locationLabel, timeIST } from '../format';
 // ONE definition of the cadence vocabulary. `lib/events/relevance.ts` owns it (the schema enum on
 // `User.preferences.digestFrequency` is generated from the same constant), it is pure, and importing
 // it is what stops this module accepting a fourth value the database can never hold.
@@ -35,6 +37,7 @@ import { DIGEST_FREQUENCIES, type DigestFrequency } from '../events/relevance';
 // about consent is the worst possible way for this to go wrong, and it would go wrong silently.
 import { hasBeenAsked, istDayStart, type UserPreferencesLike } from './reminder-policy';
 import { escapeHtml } from './html';
+import { TIME_TBA, startTimeKnown } from '@/lib/events/time-known';
 
 export { istDayStart };
 export type { DigestFrequency };
@@ -97,7 +100,7 @@ export const DAILY_WINDOW_HOURS = 48;
  * The stored cadence, read STRUCTURALLY off the document — never through `readPreferences()`.
  *
  * `lib/events/relevance.ts#readPreferences` coerces a missing preference block into
- * `DEFAULT_PREFERENCES`, whose `digestFrequency` is `'weekly'`. That is correct for ranking a feed
+ * `DEFAULT_PREFERENCES`, whose `digestFrequency` is now `'off'`. That is correct for ranking a feed
  * (an unconfigured user should see today's events, not an empty page) and it is precisely wrong
  * here, because it would answer "weekly" for a user who has never had an opinion — i.e. it would
  * manufacture consent out of an absent field. Ranking may assume; mailing may not.
@@ -168,14 +171,8 @@ export interface DigestDecision {
  *   1. `onboardedAt` is set — the user has BEEN ASKED.
  *   2. the stored cadence is `weekly` or `daily`.
  *
- * Condition 1 is not obvious and it is the trap this feature exists inside. `lib/models/User.ts`
- * declares `digestFrequency: { type: String, enum: …, default: DEFAULT_PREFERENCES.digestFrequency }`
- * and that default is **`'weekly'`**, with `preferences` itself carrying a factory default on the
- * document. So checking the cadence ALONE would mail every account created or re-saved since
- * preferences landed, none of whom chose anything — a silent opt-in, from a schema default, to a
- * recurring email. `onboardedAt` is the one field whose documented meaning is "has been asked": the
- * server stamps it in `PUT /api/me/preferences` on any successful save INCLUDING a skip, so it
- * separates a real answer from a default.
+ * Some older accounts carry the former weekly schema default. Only onboarding records that the
+ * cadence was presented. A first-time skip now explicitly persists 'off'.
  *
  * The order matters for the REPORT, not for the verdict: `never-asked` and `off` are reported
  * separately because they mean opposite things to an operator. "Never asked" is the onboarding flow
@@ -372,6 +369,23 @@ export function verifyDigestUnsubscribeToken(
   return crypto.timingSafeEqual(a, b);
 }
 
+/** Accept a deployed origin for emailed links. Local previews can still run without one. */
+export function digestMailOrigin(value: string | undefined): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'https:' || url.username || url.password ||
+        url.pathname !== '/' || url.search || url.hash) return null;
+    const host = url.hostname.replace(/^\[|\]$/g, '').replace(/\.$/, '');
+    if (isIP(host) ? isBlockedAddress(host) : !host.includes('.') || /\.(localhost|local)$/.test(host)) {
+      return null;
+    }
+    return url.origin;
+  } catch {
+    return null;
+  }
+}
+
 /** The absolute URL that appears in the email. */
 export function buildDigestUnsubscribeUrl(appUrl: string, userId: string, secret: string): string {
   const base = appUrl.replace(/\/+$/, '');
@@ -396,6 +410,9 @@ export interface DigestEventView {
   isFree?: boolean | null;
   /** Where to register, when the event carries one. Falls back to the event page. */
   applyLink?: string | null;
+  /** The adapter that produced it — decides whether the start TIME is real (lib/events/time-known.ts). */
+  source?: string | null;
+  dateOnlyStart?: boolean;
 }
 
 export interface DigestEmail {
@@ -417,9 +434,10 @@ export function digestWhyLine(frequency: DigestFrequency): string {
   );
 }
 
-/** "Tomorrow · 18:30", in IST, through the same helpers the feed uses. */
-function whenLabel(start: Date | string): string {
-  return `${dayHeading(start)} · ${timeIST(start)}`;
+/** Absolute dates stay accurate when the email is opened later. */
+function whenLabel(event: DigestEventView): string {
+  const start = event.startDateTime;
+  return `${dayLabelIST(start)} · ${startTimeKnown(event) ? timeIST(start) + ' IST' : TIME_TBA}`;
 }
 
 function whereLabel(event: DigestEventView): string {
@@ -473,7 +491,7 @@ export function formatDigestEmail(input: {
   const lines: string[] = [lede, ''];
   for (const event of events) {
     lines.push(`• ${event.title}`);
-    lines.push(`  ${whenLabel(event.startDateTime)} · ${whereLabel(event)}`);
+    lines.push(`  ${whenLabel(event)} · ${whereLabel(event)}`);
     if (event.organizer) lines.push(`  Hosted by ${event.organizer}`);
     lines.push(`  ${event.applyLink || eventUrl(event)}`);
     lines.push('');
@@ -494,7 +512,7 @@ export function formatDigestEmail(input: {
       <div class="title"><a href="${escapeHtml(eventUrl(event))}">${escapeHtml(
         event.title
       )}</a></div>
-      <div class="meta">${escapeHtml(whenLabel(event.startDateTime))}</div>
+      <div class="meta">${escapeHtml(whenLabel(event))}</div>
       <div class="meta">${escapeHtml(whereLabel(event))}${
         event.isFree ? ' · Free' : ''
       }</div>${
@@ -546,7 +564,7 @@ ${cards}
     )}">Stop these emails</a> — one tap, no sign-in needed. Or <a href="${escapeHtml(
       `${base}/onboarding`
     )}">change the cadence</a> instead.</p>
-    <p>${escapeHtml(dayHeading(now))} · PulseBLR, Bengaluru</p>
+    <p>${escapeHtml(dayLabelIST(now))} · PulseBLR, Bengaluru</p>
   </div>
 </body>
 </html>`;

@@ -6,10 +6,11 @@ import { auth } from '@/auth';
 import {
   mergePreferences,
   preferenceError,
-  readPreferences,
+  readOnboardingPreferences,
   hasRankingPreferences,
   type UserPreferences,
 } from '@/lib/events/relevance';
+import { errorLogLine, routeFailure } from '@/lib/http/errors';
 
 /**
  * The signed-in user's feed and notification preferences.
@@ -66,10 +67,10 @@ export async function GET() {
     const user = await ensureUser(gate.userId, session?.user?.email, session?.user?.name);
     const stored = user.preferences;
     return NextResponse.json({
-      preferences: toDTO(readPreferences(stored), stored?.onboardedAt ?? null),
+      preferences: toDTO(readOnboardingPreferences(stored), stored?.onboardedAt ?? null),
     });
   } catch (error) {
-    console.error('Error reading preferences:', error);
+    console.error('Error reading preferences:', errorLogLine(error));
     return NextResponse.json({ error: 'Failed to read your preferences' }, { status: 500 });
   }
 }
@@ -100,7 +101,7 @@ export async function PUT(request: NextRequest) {
      * time, changes nothing and skips must come out with the preferences they already had. Merging
      * onto defaults would silently reset them, which is the opposite of "skip".
      */
-    const currentPreferences = readPreferences(user.preferences);
+    const currentPreferences = readOnboardingPreferences(user.preferences);
     const { preferences, issues } = mergePreferences(currentPreferences, body);
     if (!preferences) return NextResponse.json(preferenceError(issues), { status: 400 });
 
@@ -123,7 +124,11 @@ export async function PUT(request: NextRequest) {
 
     return NextResponse.json({ preferences: toDTO(preferences, onboardedAt) });
   } catch (error) {
-    console.error('Error saving preferences:', error);
-    return NextResponse.json({ error: 'Failed to save your preferences' }, { status: 500 });
+    console.error('Error saving preferences:', errorLogLine(error));
+    // Unreachable while `mergePreferences` and the schema agree. If they drift, a 400 in the same
+    // `{ error, issues }` shape `preferenceError` answers with, naming the preference (stored under
+    // `preferences.`), and never another field of the User row.
+    const failure = routeFailure(error, 'Failed to save your preferences', { prefix: 'preferences.' });
+    return NextResponse.json(failure.body, { status: failure.status });
   }
 }

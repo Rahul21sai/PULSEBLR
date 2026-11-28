@@ -32,6 +32,7 @@
  * ─────────────────────────────────────────────────────────────────────────────────────
  */
 import type { ContactInput } from '../contacts/types';
+import { editableCapturePatch } from '../contacts/source-profile';
 import { classifyStatus, refusalMessage, type FailureKind } from './failure';
 
 const DB_NAME = 'pulseblr-outbox';
@@ -262,6 +263,12 @@ function tx<T>(
 /* ────────────────────────────── queue + read ────────────────────────────── */
 
 export async function queueContact(record: ContactInput, blockedReason?: string): Promise<void> {
+  const capturedOwner = owner;
+  if (!capturedOwner) throw new Error('Wait for your account to finish signing in before saving.');
+  return queueOwnedContact(record, capturedOwner, blockedReason);
+}
+
+async function queueOwnedContact(record: ContactInput, capturedOwner: string, blockedReason?: string): Promise<void> {
   // A blank `clientId` would be stored under an unusable key AND echoed back by the server as
   // the literal '(missing)', which matches nothing on the way home — so the record's verdict is
   // silently discarded and it sits in the queue forever, counted as waiting and appearing in no
@@ -272,7 +279,7 @@ export async function queueContact(record: ContactInput, blockedReason?: string)
       ...record,
       clientId,
       queuedAt: Date.now(),
-      ...(owner ? { queuedFor: owner } : {}),
+      queuedFor: capturedOwner,
       // Queued already-blocked when the server has ALREADY refused this exact record. Waiting
       // for a drain to rediscover that would show the user a reassuring "will upload on their
       // own" for the seconds or minutes until the next one, which is the wrong first
@@ -309,9 +316,9 @@ export interface SaveResult {
  * 'lost' is the honest outcome for that, and it is the ONLY one that means the record is gone.
  * It exists so the UI can say "write this down" instead of freezing.
  */
-async function queueOrReport(record: ContactInput, blockedReason?: string): Promise<SaveResult> {
+async function queueOrReport(record: ContactInput, capturedOwner: string, blockedReason?: string): Promise<SaveResult> {
   try {
-    await queueContact(record, blockedReason);
+    await queueOwnedContact(record, capturedOwner, blockedReason);
   } catch {
     return {
       outcome: 'lost',
@@ -348,6 +355,8 @@ async function queueOrReport(record: ContactInput, blockedReason?: string): Prom
  *              flagged, so the folders page can say what is wrong and offer a way out.
  */
 export async function saveContact(record: ContactInput): Promise<SaveResult> {
+  const capturedOwner = owner;
+  if (!capturedOwner) return { outcome: 'lost', reason: 'Wait for your account to finish signing in, then save again. Your details are still in this form.' };
   let response: Response;
   try {
     response = await fetch('/api/contacts', {
@@ -362,7 +371,7 @@ export async function saveContact(record: ContactInput): Promise<SaveResult> {
     // `fetch` rejected or timed out, so there is no response and the server formed no opinion.
     // This is the ONLY case that is genuinely "the request never left", and the only one the
     // original code was actually right about.
-    return queueOrReport(record);
+    return queueOrReport(record, capturedOwner);
   }
 
   if (response.ok) {
@@ -387,15 +396,15 @@ export async function saveContact(record: ContactInput): Promise<SaveResult> {
     if (data && typeof data === 'object' && data.contact) {
       return { outcome: 'saved', contact: data.contact };
     }
-    return queueOrReport(record);
+    return queueOrReport(record, capturedOwner);
   }
 
   const body = (await response.json().catch(() => ({}))) as { error?: string; refusal?: string };
   const kind = classifyStatus(response.status);
 
   if (kind === 'auth') {
-    noteAuthExpired();
-    const queued = await queueOrReport(record);
+    if (owner === capturedOwner) noteAuthExpired();
+    const queued = await queueOrReport(record, capturedOwner);
     if (queued.outcome === 'lost') return queued;
     return {
       outcome: 'auth',
@@ -404,10 +413,10 @@ export async function saveContact(record: ContactInput): Promise<SaveResult> {
   }
 
   if (kind === 'permanent') {
-    return queueOrReport(record, refusalMessage(body.refusal, body.error));
+    return queueOrReport(record, capturedOwner, refusalMessage(body.refusal, body.error));
   }
 
-  return queueOrReport(record);
+  return queueOrReport(record, capturedOwner);
 }
 
 /**
@@ -430,6 +439,8 @@ export interface SaveFolderResult {
 export async function saveFolder(
   record: Omit<QueuedFolderRecord, 'queuedAt'>
 ): Promise<SaveFolderResult> {
+  const capturedOwner = owner;
+  if (!capturedOwner) return { outcome: 'lost', reason: 'Wait for your account to finish signing in, then save again. Your folder details are still in this form.' };
   const body = {
     name: record.name,
     eventDate: record.eventDate,
@@ -446,7 +457,7 @@ export async function saveFolder(
       signal: AbortSignal.timeout(SAVE_TIMEOUT_MS),
     });
   } catch {
-    return queueFolderOrReport(record);
+    return queueFolderOrReport(record, capturedOwner);
   }
 
   if (response.ok) {
@@ -456,7 +467,7 @@ export async function saveFolder(
     }
     // Same evidence rule as `saveContact`: a 200 that is not the API's JSON is a portal, not a
     // created folder.
-    return queueFolderOrReport(record);
+    return queueFolderOrReport(record, capturedOwner);
   }
 
   if (response.status === 409) {
@@ -467,23 +478,24 @@ export async function saveFolder(
   const kind = classifyStatus(response.status);
 
   if (kind === 'auth') {
-    noteAuthExpired();
-    const queued = await queueFolderOrReport(record);
+    if (owner === capturedOwner) noteAuthExpired();
+    const queued = await queueFolderOrReport(record, capturedOwner);
     if (queued.outcome === 'lost') return queued;
     return { outcome: 'auth', reason: 'Your session expired. Sign in again and this will upload.' };
   }
   if (kind === 'permanent') {
-    return queueFolderOrReport(record, refusalMessage(parsed.refusal, parsed.error));
+    return queueFolderOrReport(record, capturedOwner, refusalMessage(parsed.refusal, parsed.error));
   }
-  return queueFolderOrReport(record);
+  return queueFolderOrReport(record, capturedOwner);
 }
 
 async function queueFolderOrReport(
   record: Omit<QueuedFolderRecord, 'queuedAt'>,
+  capturedOwner: string,
   blockedReason?: string
 ): Promise<SaveFolderResult> {
   try {
-    await queueFolder(record, blockedReason);
+    await queueOwnedFolder(record, capturedOwner, blockedReason);
   } catch {
     return {
       outcome: 'lost',
@@ -498,13 +510,23 @@ export async function queueFolder(
   record: Omit<QueuedFolderRecord, 'queuedAt'>,
   blockedReason?: string
 ): Promise<void> {
+  const capturedOwner = owner;
+  if (!capturedOwner) throw new Error('Wait for your account to finish signing in before saving.');
+  return queueOwnedFolder(record, capturedOwner, blockedReason);
+}
+
+async function queueOwnedFolder(
+  record: Omit<QueuedFolderRecord, 'queuedAt'>,
+  capturedOwner: string,
+  blockedReason?: string
+): Promise<void> {
   const clientId = record.clientId?.trim() || newClientId();
   await tx<IDBValidKey>(FOLDERS, 'readwrite', s =>
     s.put({
       ...record,
       clientId,
       queuedAt: Date.now(),
-      ...(owner ? { queuedFor: owner } : {}),
+      queuedFor: capturedOwner,
       // `queueContact` grew this parameter and `queueFolder` did not, which meant a folder could
       // only ever be queued as "waiting" — so a refusal from `POST /api/folders` was filed under
       // "the network ate it" and the user learned nothing until a later drain rediscovered it.
@@ -530,6 +552,42 @@ export async function pendingFolders(): Promise<QueuedFolderRecord[]> {
   } catch {
     return [];
   }
+}
+
+async function purgeStoreForOwner(storeName: string, userId: string): Promise<number> {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction(storeName, 'readwrite');
+    const store = transaction.objectStore(storeName);
+    const request = store.openCursor();
+    let deleted = 0;
+
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (!cursor) return;
+      const record = cursor.value as QueueFailureState;
+      if (record.queuedFor === userId) {
+        cursor.delete();
+        deleted += 1;
+      }
+      cursor.continue();
+    };
+    request.onerror = () => reject(request.error ?? new Error('Outbox purge failed'));
+    transaction.oncomplete = () => resolve(deleted);
+    transaction.onerror = () => reject(transaction.error ?? new Error('Outbox purge failed'));
+    transaction.onabort = () => reject(transaction.error ?? new Error('Outbox purge aborted'));
+  });
+}
+
+/** Delete only the queued records belonging to a deleted account on this device. */
+export async function purgeOutboxForOwner(
+  userId: string
+): Promise<{ contacts: number; folders: number }> {
+  if (!userId) throw new Error('A user id is required to purge the outbox');
+  const contacts = await purgeStoreForOwner(CONTACTS, userId);
+  const folders = await purgeStoreForOwner(FOLDERS, userId);
+  notify();
+  return { contacts, folders };
 }
 
 /**
@@ -636,8 +694,7 @@ export async function updateQueuedContact(
   // `clientId` is never patchable — it is the idempotency key, and changing it would let the same
   // capture upload twice. Rebuilt with the original id last rather than destructured away, so the
   // guarantee is visible in the assignment instead of relying on a discarded binding.
-  const fields = { ...patch };
-  delete fields.clientId;
+  const fields = editableCapturePatch(patch);
   const next: QueuedContactRecord = { ...record, ...fields, clientId: record.clientId };
   delete next.blocked;
   delete next.blockedReason;
@@ -662,6 +719,7 @@ export async function moveQueuedContact(clientId: string, folderId: string): Pro
   if (!record) return;
   const moved: QueuedContactRecord = { ...record, folderId };
   delete moved.folderClientId;
+  delete moved.withoutEvent;
   delete moved.blocked;
   delete moved.blockedReason;
   await tx<IDBValidKey>(CONTACTS, 'readwrite', s => s.put(moved));
@@ -978,6 +1036,8 @@ async function applyItemResults<T extends QueuedContactRecord | QueuedFolderReco
  * `discardFolder`, at the user's explicit request, can do that.
  */
 export async function drain(options: { force?: boolean } = {}): Promise<DrainResult> {
+  const drainOwner = owner;
+  if (!drainOwner) return skip('no-owner');
   const now = Date.now();
   if (drainStartedAt !== null && now - drainStartedAt < STALE_DRAIN_MS) return skip('busy');
 
@@ -998,6 +1058,7 @@ export async function drain(options: { force?: boolean } = {}): Promise<DrainRes
   drainStartedAt = now;
   try {
     const [allContacts, allFolders] = await Promise.all([pendingContacts(), pendingFolders()]);
+    if (owner !== drainOwner) return skip('no-owner');
     const contacts = allContacts.filter(ownedByCurrentUser);
     const folders = allFolders.filter(ownedByCurrentUser);
     const queued = [...contacts, ...folders];
@@ -1041,6 +1102,7 @@ export async function drain(options: { force?: boolean } = {}): Promise<DrainRes
 
     for (const chunk of chunks) {
       if (!chunk.folders.length && !chunk.contacts.length) continue;
+      if (owner !== drainOwner) return skip('no-owner');
 
       let response: Response;
       try {
@@ -1063,6 +1125,8 @@ export async function drain(options: { force?: boolean } = {}): Promise<DrainRes
           skipped: false,
         };
       }
+
+      if (owner !== drainOwner) return skip('no-owner');
 
       if (!response.ok) {
         /**
@@ -1187,50 +1251,225 @@ function notify(): void {
   }
 }
 
-/**
- * Wire the foreground drain triggers.
- *
- * These ARE the sync mechanism, not a fallback: Background Sync is Chromium-only and is not
- * wired in this app. Returns a teardown function.
- */
-export function startAutoDrain(): () => void {
-  if (typeof window === 'undefined') return () => {};
+/* ────────────────────────────── the automatic drain ────────────────────────────── */
 
-  /**
-   * A lapsed session backs the automatic path off for this long.
-   *
-   * Without it, a token that expires mid-event means one doomed POST on every
-   * `visibilitychange` — so every glance at another app and back — forever, all 401, while the
-   * banner keeps promising the upload. The banner now reads `authExpired()` and offers a sign-in
-   * link, so the retries were achieving nothing but noise. `online` still fires through, because
-   * a network change is genuinely new information.
-   */
-  const AUTH_BACKOFF_MS = 5 * 60_000;
+/**
+ * How long after a holder starts before the first drain, so it never competes with first paint.
+ */
+const AUTO_DRAIN_KICK_MS = 1200;
+
+/**
+ * A lapsed session backs the automatic path off for this long.
+ *
+ * Without it, a token that expires mid-event means one doomed POST on every `visibilitychange` —
+ * so every glance at another app and back — forever, all 401, while the banner keeps promising the
+ * upload. The banner now reads `authExpired()` and offers a sign-in link, so the retries were
+ * achieving nothing but noise. `online` still fires through, because a network change is genuinely
+ * new information.
+ */
+const AUTH_BACKOFF_MS = 5 * 60_000;
+
+/**
+ * Everything the automatic drain needs from its surroundings — injected, so the once-only rule
+ * below is a pure function of what it is handed and `tests/outbox-auto-drain.test.ts` can pin it
+ * with no DOM, no timers and no IndexedDB.
+ */
+export interface AutoDrainEnv {
+  /** Attach the foreground triggers. Returns the function that detaches them. */
+  listen(triggers: { online: () => void; visible: () => void }): () => void;
+  /** Run `run` once after `ms`. Returns the function that cancels it. */
+  defer(run: () => void, ms: number): () => void;
+  drain(): Promise<Pick<DrainResult, 'authExpired'>>;
+  /** Is an account signed in? An automatic drain never uploads on nobody's behalf. */
+  signedIn(): boolean;
+  authExpired(): boolean;
+  now(): number;
+  /** Told after the triggers are attached or detached, for anything whose claim depends on them. */
+  armedChanged?(): void;
+}
+
+export interface AutoDrain {
+  /** Hold the triggers. Returns an idempotent release. */
+  start(): () => void;
+  /** Are the triggers attached right now? */
+  armed(): boolean;
+}
+
+/**
+ * The foreground drain triggers, held by COUNT, so there is exactly one set however many screens
+ * ask for them.
+ *
+ * These ARE the sync mechanism, not a fallback: Background Sync is Chromium-only and is not wired
+ * in this app.
+ *
+ * ─────────────────────────────────────────────────────────────────────────────────────────────────
+ * WHY IT IS COUNTED. The triggers used to be wired per CALL, and only `/scan`, `/folders` and
+ * `/folders/[id]` called — so a person who scanned offline at a venue and later opened only the feed
+ * uploaded nothing, however long they stayed online. `<OutboxOwner />` now holds them on every page
+ * for a signed-in account, and those three screens still take their own hold. Wired per call, that
+ * is two listener sets on `/scan`: two `drain()` calls per event (the second only saved by the
+ * in-flight latch), two boot drains that can land back to back, and two closures each with its own
+ * `lastAuthSkip` — which quietly let a doomed 401 retry through the backoff on alternate glances.
+ *
+ * So: the FIRST holder attaches the listeners and the LAST release detaches them; every other
+ * holder only moves the count. One closure, one backoff clock, one set of listeners.
+ *
+ * EACH HOLDER STILL ASKS FOR ONE DRAIN, COALESCED. A screen opening is a real "try now" — the
+ * folder page is where you land after "Save & close", and its own comment records captures sitting
+ * there under a `local` chip while signal was available. But the request is coalesced: while a
+ * drain is already scheduled, another holder joins it rather than scheduling a second, so a hard
+ * load of `/scan` (the page's hold and the session's, a few hundred milliseconds apart) is one
+ * drain, not two back to back.
+ *
+ * AND NEVER FOR NOBODY. Every trigger checks `signedIn()` first. The session gate in
+ * `<OutboxOwner />` keeps a signed-out visitor from holding the triggers at all, but a screen can
+ * take its hold while the session is still loading, and a drain fired then would find no owner.
+ * The session's own hold, taken the moment it resolves, asks for the drain that matters.
+ * ─────────────────────────────────────────────────────────────────────────────────────────────────
+ */
+export function createAutoDrain(env: AutoDrainEnv): AutoDrain {
+  let holders = 0;
+  let detach: (() => void) | null = null;
+  let cancelKick: (() => void) | null = null;
   let lastAuthSkip = 0;
 
   // Not `force`: an automatic trigger declines to re-post a queue that is entirely blocked.
   // See the note in `drain()` — the user's own "Sync now" passes `{ force: true }` and always
   // goes, because a person pressing a button is evidence that something may have changed.
-  const run = (ignoreAuthBackoff = false) => {
-    if (!ignoreAuthBackoff && authExpired() && Date.now() - lastAuthSkip < AUTH_BACKOFF_MS) return;
-    void drain().then(result => {
-      if (result.authExpired) lastAuthSkip = Date.now();
-    });
+  const run = (ignoreAuthBackoff: boolean) => {
+    if (!env.signedIn()) return;
+    if (!ignoreAuthBackoff && env.authExpired() && env.now() - lastAuthSkip < AUTH_BACKOFF_MS) return;
+    void env.drain().then(
+      result => {
+        if (result.authExpired) lastAuthSkip = env.now();
+      },
+      // `drain()` resolves on every path it has; this only keeps a surprise from becoming an
+      // unhandled rejection on a trigger nobody is awaiting.
+      () => {}
+    );
   };
 
-  const onOnline = () => run(true);
-  const onVisible = () => {
-    if (document.visibilityState === 'visible') run();
+  const kick = () => {
+    if (cancelKick) return;
+    cancelKick = env.defer(() => {
+      cancelKick = null;
+      run(true);
+    }, AUTO_DRAIN_KICK_MS);
   };
 
-  window.addEventListener('online', onOnline);
-  document.addEventListener('visibilitychange', onVisible);
-  // Once on boot, deferred so it never competes with the first paint.
-  const timer = setTimeout(() => run(true), 1200);
+  return {
+    start() {
+      holders += 1;
+      const attached = holders === 1;
+      if (attached) {
+        detach = env.listen({ online: () => run(true), visible: () => run(false) });
+      }
+      kick();
+      if (attached) env.armedChanged?.();
 
-  return () => {
-    window.removeEventListener('online', onOnline);
-    document.removeEventListener('visibilitychange', onVisible);
-    clearTimeout(timer);
+      let released = false;
+      return () => {
+        // A release called twice must not spend a second holder's share of the count.
+        if (released) return;
+        released = true;
+        holders -= 1;
+        if (holders > 0) return;
+        detach?.();
+        detach = null;
+        // A drain still scheduled when the last holder leaves — a sign-out inside the boot delay —
+        // must not fire for the account that just left.
+        cancelKick?.();
+        cancelKick = null;
+        env.armedChanged?.();
+      };
+    },
+    armed: () => holders > 0,
   };
+}
+
+/**
+ * Might anything be queued on this device — answered WITHOUT creating the queue to find out?
+ *
+ * `drain()` opens the database to read the queue, and opening an IndexedDB database that does not
+ * exist CREATES it. While only the scan screens drained, that was invisible. Now that the drain runs
+ * on every page for a signed-in account, it would create `pulseblr-outbox` on the device of everyone
+ * who ever signs in — and `/cookies` (`app/cookies/inventory.ts`) tells the reader that store is set
+ * "when you scan or add a contact, or create a folder". So the automatic path looks before it opens:
+ * no database means nothing was ever queued here, and there is nothing to upload.
+ *
+ * Already opened in this page means it exists. `indexedDB.databases()` is Chromium 71+, Safari 14+
+ * and Firefox 126+; where it is missing or throws, the answer is "yes, look", which is the behaviour
+ * this replaced — refusing to upload a real capture would be the worse failure.
+ */
+async function outboxMayHoldRecords(): Promise<boolean> {
+  if (dbPromise) return true;
+  if (typeof indexedDB === 'undefined') return false;
+  if (typeof indexedDB.databases !== 'function') return true;
+  try {
+    const known = await indexedDB.databases();
+    return known.some(info => info.name === DB_NAME);
+  } catch {
+    return true;
+  }
+}
+
+let autoDrain: AutoDrain | null = null;
+
+/** THE one controller for this page — every `startAutoDrain()` call holds this same instance. */
+function browserAutoDrain(): AutoDrain {
+  if (autoDrain) return autoDrain;
+  const created = createAutoDrain({
+    listen({ online, visible }) {
+      const onVisible = () => {
+        if (document.visibilityState === 'visible') visible();
+      };
+      window.addEventListener('online', online);
+      document.addEventListener('visibilitychange', onVisible);
+      return () => {
+        window.removeEventListener('online', online);
+        document.removeEventListener('visibilitychange', onVisible);
+      };
+    },
+    defer(run, ms) {
+      const timer = setTimeout(run, ms);
+      return () => clearTimeout(timer);
+    },
+    // An automatic trigger on a device that never queued anything must not create the queue.
+    drain: async () => ((await outboxMayHoldRecords()) ? drain() : {}),
+    signedIn: () => owner !== null,
+    authExpired,
+    now: () => Date.now(),
+    // Only news when somebody is signed in: `autoDrainArmed()` is false without an owner whatever
+    // the triggers are doing, so a screen taking its hold before the session resolves changes
+    // nothing a subscriber can see — and `/folders` reloads its grid on every notification.
+    armedChanged: () => {
+      if (owner !== null) notify();
+    },
+  });
+  autoDrain = created;
+  return created;
+}
+
+/**
+ * Take a hold on the automatic drain triggers. Returns the release.
+ *
+ * Safe to call from as many screens as you like: see `createAutoDrain` for why a second call adds
+ * no second listener set.
+ */
+export function startAutoDrain(): () => void {
+  if (typeof window === 'undefined') return () => {};
+  return browserAutoDrain().start();
+}
+
+/**
+ * Will a capture queued now upload by itself when the network comes back?
+ *
+ * TRUE ONLY WHILE BOTH HALVES HOLD: the triggers are attached, and an account is signed in for
+ * them to upload as. It is what lets `OfflineBanner` promise an upload rather than only a safe
+ * keeping — and it goes false the moment either half does, which matters: a session refetch that
+ * fails offline reads as signed out (`next-auth` stores the failed fetch as a null session), the
+ * owner goes null, and from then on nothing uploads until the session is back.
+ */
+export function autoDrainArmed(): boolean {
+  return owner !== null && autoDrain !== null && autoDrain.armed();
 }

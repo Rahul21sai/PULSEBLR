@@ -1,4 +1,10 @@
 import mongoose, { Schema, Document, Model } from 'mongoose';
+import { isCardProfileId } from '../cards/profile-id';
+
+export const PERSON_SOURCE_PROFILE_INDEX = {
+  keys: { userId: 1, sourceProfileId: 1 },
+  options: { unique: true, partialFilterExpression: { sourceProfileId: { $type: 'string' } } },
+} as const;
 
 /**
  * ONE HUMAN. `Contact` stays the capture record — one encounter — and this is the person those
@@ -44,6 +50,9 @@ export interface IPerson extends Document {
    * provider. Never an ObjectId, never `ref: 'User'`, matching `Contact` and `Folder`.
    */
   userId: string;
+  sourceProfileId?: string;
+  preMergeContactIds?: mongoose.Types.ObjectId[];
+  addedContactKeysOnMerge?: string[];
 
   /**
    * THE EFFECTIVE VALUES — derived from the encounters, with any override already applied on top.
@@ -60,6 +69,7 @@ export interface IPerson extends Document {
   company?: string;
   role?: string;
   headline?: string;
+  photoUrl?: string;
 
   /** USER-SET. Always wins over derived, and survives every recompute. No override for `headline`. */
   overrides: PersonOverrides;
@@ -122,11 +132,15 @@ export interface IPerson extends Document {
 const PersonSchema = new Schema<IPerson>(
   {
     userId: { type: String, required: true, index: true },
+    sourceProfileId: { type: String, validate: { validator: isCardProfileId, message: 'Invalid public profile identifier' } },
+    preMergeContactIds: { type: [Schema.Types.ObjectId], default: undefined },
+    addedContactKeysOnMerge: { type: [String], default: undefined },
 
     displayName: { type: String, required: true, trim: true, maxlength: 200 },
     company: { type: String, trim: true, maxlength: 200 },
     role: { type: String, trim: true, maxlength: 200 },
     headline: { type: String, trim: true, maxlength: 300 },
+    photoUrl: { type: String, maxlength: 2048 },
 
     overrides: {
       // `_id: false` — this is a value object, not a row. An `_id` here would be noise in every
@@ -190,6 +204,7 @@ const PersonSchema = new Schema<IPerson>(
  */
 // The resolver lookup, on the hot capture path: "does a person already hold this key?"
 PersonSchema.index({ userId: 1, contactKeys: 1 });
+PersonSchema.index(PERSON_SOURCE_PROFILE_INDEX.keys, PERSON_SOURCE_PROFILE_INDEX.options);
 // The default `/people` sort — "who have I gone quiet on".
 PersonSchema.index({ userId: 1, lastInteractionAt: -1 });
 // Follow-ups due.

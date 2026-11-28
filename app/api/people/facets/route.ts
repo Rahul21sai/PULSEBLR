@@ -3,8 +3,10 @@ import connectDB from '@/lib/mongodb';
 import Person from '@/lib/models/Person';
 import { requireUser } from '@/lib/api-auth';
 import { getContactTags, getTargetCompanies } from '@/lib/contacts/service';
-import { buildPersonFilter, parsePersonQuery } from '@/lib/people/query';
+import { parsePersonQuery, PersonQueryError } from '@/lib/people/query';
+import { createPersonRecallResolver } from '@/lib/people/recall';
 import type { PersonBucket } from '@/lib/person-types';
+import { errorLogLine, routeFailure } from '@/lib/http/errors';
 
 /**
  * The counts beside every filter on `/people`.
@@ -53,15 +55,17 @@ export async function GET(request: NextRequest) {
   if ('response' in gate) return gate.response;
 
   try {
-    await connectDB();
     const params = parsePersonQuery(request.nextUrl.searchParams);
+    await connectDB();
+    const recall = await createPersonRecallResolver(gate.userId, params, true);
 
     // Same params, one dimension dropped each time — see the header.
-    const withoutCompany = buildPersonFilter(gate.userId, { ...params, company: undefined });
-    const withoutTag = buildPersonFilter(gate.userId, { ...params, tag: undefined });
-    const full = buildPersonFilter(gate.userId, params);
+    const withoutCompany = recall.filter({ company: undefined });
+    const withoutTag = recall.filter({ tag: undefined });
+    const full = recall.filter();
 
-    const [companies, tags, vocabulary, personTags, targets, total, targetCount, followUpCount, repeatCount] =
+    const [companies, tags, vocabulary, personTags, targets, total, targetCount, followUpCount, repeatCount,
+      folderPeople, eventPeople] =
       await Promise.all([
         bucketsFor('companies', withoutCompany),
         bucketsFor('tags', withoutTag),
@@ -77,12 +81,18 @@ export async function GET(request: NextRequest) {
         Person.distinct('tags', { userId: gate.userId, mergedInto: null }) as Promise<string[]>,
         getTargetCompanies(gate.userId),
         Person.countDocuments(full),
-        Person.countDocuments(buildPersonFilter(gate.userId, { ...params, targetOnly: true })),
-        Person.countDocuments(buildPersonFilter(gate.userId, { ...params, followUpDue: true })),
-        Person.countDocuments(buildPersonFilter(gate.userId, { ...params, repeatOnly: true })),
+        Person.countDocuments(recall.filter({ targetOnly: true })),
+        Person.countDocuments(recall.filter({ followUpDue: true })),
+        Person.countDocuments(recall.filter({ repeatOnly: true })),
+        Person.find(recall.filter({ folderId: undefined })).select('_id').lean(),
+        Person.find(recall.filter({ eventId: undefined })).select('_id').lean(),
       ]);
 
     const targetSet = new Set(targets.map(t => t.toLowerCase()));
+    const contextBuckets = await recall.facets(
+      new Set(folderPeople.map(person => String(person._id))),
+      new Set(eventPeople.map(person => String(person._id)))
+    );
 
     return NextResponse.json({
       total,
@@ -94,9 +104,14 @@ export async function GET(request: NextRequest) {
       targetCount,
       followUpCount,
       repeatCount,
-    });
+      ...contextBuckets,
+    }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
-    console.error('Error computing person facets:', error);
-    return NextResponse.json({ error: 'Failed to compute facets' }, { status: 500 });
+    if (error instanceof PersonQueryError) {
+      return NextResponse.json({ error: error.field === 'eventId' ? 'Invalid event id' : 'Invalid folder id', field: error.field }, { status: 400 });
+    }
+    console.error('Error computing person facets:', errorLogLine(error));
+    const failure = routeFailure(error, 'Failed to compute facets');
+    return NextResponse.json(failure.body, { status: failure.status });
   }
 }

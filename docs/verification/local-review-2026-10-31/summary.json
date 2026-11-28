@@ -1,0 +1,151 @@
+{
+  "observedAt": "2026-10-31T05:24:55.970Z",
+  "sourceBaseCommit": "26b6f59",
+  "applicationCodeChanged": false,
+  "qaOnlyChange": "Wait for real Events and People before readonly review captures; record readiness durations",
+  "currentPublicEvents": 133,
+  "storedPreviewEvents": 159,
+  "newEventsInserted": 22,
+  "retainedPreviewPeople": 3,
+  "core": {
+    "functionalPassed": 9,
+    "total": 9,
+    "healthPassed": false,
+    "health": {
+      "unexpectedNetwork": 0,
+      "unexpectedResponses": 0,
+      "unexpectedConsole": 2,
+      "imageFailures": 0,
+      "note": "External cover/font failures remain material findings. Navigation/stale aborts and the named offline fault remain visible with their classification."
+    },
+    "cleanup": true,
+    "eventsUnchanged": true
+  },
+  "defaultView": {
+    "passed": false,
+    "loads": [
+      {
+        "phase": "initial",
+        "status": 200,
+        "readinessDurationMs": 16626,
+        "eventRows": 33,
+        "personRows": 3,
+        "hydrated": true
+      },
+      {
+        "phase": "mobile-approval",
+        "hydrated": true,
+        "status": 200,
+        "readinessDurationMs": 51457,
+        "eventRows": 33,
+        "personRows": 3,
+        "peopleAnchorReadiness": {
+          "readinessDurationMs": 28,
+          "eventRows": 33,
+          "personRows": 3
+        },
+        "viewport": 390,
+        "scrollWidth": 390,
+        "eventsMounted": true,
+        "peopleMounted": true
+      }
+    ],
+    "consoleErrors": [
+      {
+        "phase": "mobile-approval",
+        "text": "Can't perform a React state update on a component that hasn't mounted yet. This indicates that you have a side-effect in your render function that asynchronously tries to update the component. Move this work to useEffect instead.",
+        "location": {
+          "url": "webpack-internal:///(app-pages-browser)/../../../../Desktop/pulseblr/node_modules/next/dist/next-devtools/userspace/app/errors/intercept-console-error.js",
+          "line": 57,
+          "column": 31,
+          "lineNumber": 57,
+          "columnNumber": 31
+        }
+      }
+    ],
+    "exceptions": [
+      {
+        "phase": "mobile-approval",
+        "description": "Invalid or unexpected token"
+      }
+    ],
+    "visualChecks": [
+      {
+        "name": "First mobile event title is fully visible above bottom navigation",
+        "passed": true
+      },
+      {
+        "name": "Visible measured actions have a 44px target",
+        "passed": true
+      },
+      {
+        "name": "Visible measured action centers are not covered",
+        "passed": true
+      }
+    ],
+    "dataUnchanged": true
+  },
+  "scopedView": {
+    "passed": true,
+    "loads": [
+      {
+        "phase": "initial",
+        "status": 200,
+        "readinessDurationMs": 37023,
+        "eventRows": 6,
+        "personRows": 1,
+        "hydrated": true
+      },
+      {
+        "phase": "mobile-approval",
+        "hydrated": true,
+        "status": 200,
+        "readinessDurationMs": 16613,
+        "eventRows": 6,
+        "personRows": 1,
+        "peopleAnchorReadiness": {
+          "readinessDurationMs": 30,
+          "eventRows": 6,
+          "personRows": 1
+        },
+        "viewport": 390,
+        "scrollWidth": 390,
+        "eventsMounted": true,
+        "peopleMounted": true
+      }
+    ],
+    "consoleCount": 0,
+    "exceptionCount": 0,
+    "dataUnchanged": true
+  },
+  "fit": {
+    "strengths": [
+      "Real event feed and private People visible together on desktop",
+      "Both phone sections remain mounted; anchors work",
+      "Selected event scope, capture and follow-up use existing records"
+    ],
+    "beforeMain": [
+      "Diagnose mobile token/React errors and slow local readiness",
+      "Keep People accessible while the desktop feed scrolls; give mobile selection a direct jump and active-section feedback",
+      "Simplify duplicate People toolbar actions and enlarge36px feed tabs"
+    ]
+  },
+  "limits": [
+    "Public event snapshots, not a fresh scrape",
+    "Existing preview Event fields preserved; only new public IDs inserted",
+    "People are labelled synthetic captures, not real attendees",
+    "No physical camera, Google OAuth or production performance verification",
+    "Previous29October build/unit results were not rerun; application code is unchanged"
+  ],
+  "mainMerge": "pending user approval",
+  "pushOrDeployment": false,
+  "qaHelperVerification": {
+    "syntaxExitCode": 0,
+    "lintExitCode": 0,
+    "lintErrors": 0,
+    "lintWarnings": 1,
+    "lintEvidence": "qa-script-lint.txt",
+    "localReportLinksChecked": 16,
+    "missingLinks": 0
+  }
+}

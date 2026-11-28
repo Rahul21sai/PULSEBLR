@@ -66,8 +66,8 @@ nothing to attach to. The join is the product.
   control leaves the hatch open to any old bookmark.
 - **No paywall, no credits, no flagship gating.** The competitor's paid tier is access to rooms; that
   is not a thing this product can or should sell.
-- **Weekly digest, not daily.** A daily email to engineers gets muted, and once muted it is gone.
-  The competitor reached the same answer independently.
+- **Email digest by choice.** New accounts start with email off. Readers can choose a daily Bengaluru
+  briefing at 8 AM IST or a weekly edition on Monday mornings.
 - **"Who else is going" from our own users is deferred** — it renders empty below roughly 200 users
   in one city.
 - **The score is never printed as a number.** It is a ranking signal, not a measurement, and "83"

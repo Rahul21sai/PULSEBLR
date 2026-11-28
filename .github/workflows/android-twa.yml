@@ -1,0 +1,109 @@
+name: Android TWA debug gate
+
+on:
+  workflow_dispatch:
+    inputs:
+      expected_release_commit_sha:
+        description: Exact 40-character commit SHA already deployed to the production origin
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  debug-aab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '20'
+          cache: npm
+
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3.2.2
+        with:
+          cmdline-tools-version: '12266719'
+          accept-android-sdk-licenses: 'true'
+          log-accepted-android-sdk-licenses: 'false'
+          packages: ''
+
+      - name: Install verified Android SDK 36 tooling
+        run: bash scripts/android-install-sdk.sh
+
+      # Bundletool is fetched only from Google's published release URL. Its digest is
+      # verified before BUNDLETOOL_JAR is exported for the AAB inspection command.
+      - name: Download verified Bundletool 1.18.3
+        shell: bash
+        run: |
+          set -euo pipefail
+          bundletool_dir="$RUNNER_TEMP/bundletool"
+          bundletool_jar="$bundletool_dir/bundletool-all-1.18.3.jar"
+          mkdir -p "$bundletool_dir"
+          curl --fail --location --proto '=https' --tlsv1.2 \
+            --output "$bundletool_jar" \
+            https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar
+          echo 'a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29  '"$bundletool_jar" | sha256sum --check --status
+          echo "BUNDLETOOL_JAR=$bundletool_jar" >> "$GITHUB_ENV"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check Android toolchain
+        run: npm run android:toolchain
+
+      - name: Check Android release contract
+        run: npm run android:contract
+
+      # This is intentionally post-deployment: it reads the permanent public origin.
+      - name: Preflight deployed origin
+        env:
+          PULSEBLR_EXPECTED_RELEASE_COMMIT_SHA: ${{ inputs.expected_release_commit_sha }}
+        run: npm run android:preflight
+
+      - name: Generate Android project
+        run: npm run android:generate
+
+      - name: Verify generated Android project
+        run: npm run android:verify-generated
+
+      - name: Build debug AAB
+        run: npm run android:bundle:debug
+
+      # AGP 8.9.1's bundleDebug writes an UNSIGNED app-debug.aab, so the strict signature policy
+      # could never pass here. --unsigned-debug accepts it only if the bundle is debuggable and
+      # wholly unsigned; every metadata, URL and icon assertion still applies.
+      - name: Verify debug AAB
+        run: npm run android:verify-aab -- android/app/build/outputs/bundle/debug/app-debug.aab --unsigned-debug
+
+      - name: Collect Android diagnostics
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "JAVA_HOME=$JAVA_HOME"
+            "$JAVA_HOME/bin/java" -version
+            echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
+            if [[ -n "${SDKMANAGER_BIN:-}" ]]; then "$SDKMANAGER_BIN" --list_installed; fi
+          } > "$RUNNER_TEMP/android-debug-diagnostics.txt" 2>&1
+
+      # Deliberately no SDK cache or signing path is uploaded. This is only the
+      # reproducible debug output plus text needed to diagnose a failed run.
+      - name: Upload debug AAB and diagnostics
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: android-twa-debug
+          if-no-files-found: warn
+          path: |
+            android/app/build/outputs/bundle/debug/app-debug.aab
+            ${{ runner.temp }}/android-debug-diagnostics.txt

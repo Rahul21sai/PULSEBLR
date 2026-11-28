@@ -1,0 +1,30 @@
+{
+  "passed": true,
+  "scope": "Isolated database; only two dedicated synthetic identity scopes; no Event rows written or deleted",
+  "results": [
+    {
+      "label": "a legacy namesake cannot turn a card profile into a repeat",
+      "passed": true
+    },
+    {
+      "label": "a pasted LinkedIn URL joins the card profile at a distinct event",
+      "passed": true
+    },
+    {
+      "label": "canonical repeat reports card tier and the original event IDs",
+      "passed": true
+    },
+    {
+      "label": "contact and tracker references to the same pruned event count only once",
+      "passed": true
+    },
+    {
+      "label": "another recipient cannot contribute an event to the first recipient",
+      "passed": true
+    },
+    {
+      "label": "only the two dedicated fixture identities are cleaned and no fixture rows remain",
+      "passed": true
+    }
+  ]
+}

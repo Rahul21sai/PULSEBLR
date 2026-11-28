@@ -15,6 +15,10 @@
  * as a new property.
  */
 
+import type { PublicCardDTO } from './types';
+import { publicCardWebLinks } from '../cards/public-card';
+import { normalizeCardLink } from '../cards/input';
+
 export interface VCardInput {
   name: string;
   role?: string;
@@ -93,4 +97,18 @@ export function buildVCard(input: VCardInput): string {
 /** Many vCards in one importable file. */
 export function buildVCardFile(inputs: readonly VCardInput[]): string {
   return inputs.map(buildVCard).join('');
+}
+
+export function buildPublicCardVCard(card: PublicCardDTO, baseCardURL?: string): string {
+  const urls = publicCardWebLinks(card).map(link => link.url);
+  const normalized = baseCardURL ? normalizeCardLink(baseCardURL) : undefined;
+  if (normalized) {
+    const base = new URL(normalized);
+    if (/^\/c\/[A-Za-z0-9_-]{16,128}$/.test(base.pathname)) {
+      base.search = ''; base.hash = '';
+      urls.push(base.toString());
+    }
+  }
+  return buildVCard({ name: card.displayName, role: card.role ?? undefined, company: card.company ?? undefined,
+    email: card.email ?? undefined, phone: card.phone ?? undefined, urls: [...new Set(urls)], note: card.headline?.trim() || undefined });
 }

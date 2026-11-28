@@ -1,0 +1,9 @@
+{
+  "unknownOwnerWaitsWithoutNetworkOrStorage": false,
+  "unknownOwnerReasonKeepsReviewedFormRecoverable": false,
+  "deferredFailureRetainsOriginalOwner": false,
+  "immutableSourceAndEventContextPreserved": true,
+  "newCapturesNeverDrainIntoOtherAccount": false,
+  "legacyUnstampedMigrationStillSupported": false,
+  "passed": false
+}

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import TrackerEntry from '@/lib/models/TrackerEntry';
 import Event from '@/lib/models/Event';
+import Folder from '@/lib/models/Folder';
 import { getCurrentUserId } from '@/lib/auth-helpers';
 import {
   validateTrackerInput,
@@ -9,8 +10,33 @@ import {
   isSchemaRejection,
 } from '@/lib/tracker/validate';
 import { canViewEvent } from '@/lib/events/visibility';
+import { publicEventScope } from '@/lib/events/query';
+import { getTrackerRelationships } from '@/lib/tracker/relationships';
+import {
+  TRACKER_EVENT_SELECT,
+  TRACKER_FOLDER_SELECT,
+  shapeTrackerEntries,
+  shapeTrackerEntry,
+} from '@/lib/tracker/entry-view';
+import { errorLogLine } from '@/lib/http/errors';
 
-// GET /api/tracker — list entries for the signed-in user
+/**
+ * GET /api/tracker — list entries for the signed-in user.
+ *
+ * AN EXPLICIT JOIN, NOT `.populate('eventId')`, and the difference is what lets a lost event keep
+ * its name. `populate` replaces a missing ref with `null` and the id goes with it; here the raw id is
+ * still in hand, so an entry whose event is gone can be matched to the user's own folder for that
+ * event, which remembers the title (`lastKnown`). Same two queries `populate` issues underneath, plus
+ * one more for the user's folders.
+ *
+ * THE FOLDER QUERY COVERS EVERY ENTRY, not only the ones whose event is gone, because each entry with
+ * a folder now carries `folderId` — what an Attended card links "Follow up" to. Still ONE query for
+ * the whole list, never one per entry, and user-scoped in the filter (with `shapeTrackerEntries`
+ * checking `userId` again behind it).
+ *
+ * Every event goes out through `shapeTrackerEntries`: nine fields, visibility re-decided on this read,
+ * `createdByUserId` never sent. See lib/tracker/entry-view.ts.
+ */
 export async function GET(request: NextRequest) {
   const userId = await getCurrentUserId();
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -23,14 +49,36 @@ export async function GET(request: NextRequest) {
     const status = request.nextUrl.searchParams.get('status');
     if (status) filter.status = { $in: status.split(',') };
 
-    const entries = await TrackerEntry.find(filter)
-      .populate('eventId')
-      .sort({ updatedAt: -1 })
-      .lean();
+    const entries = await TrackerEntry.find(filter).sort({ updatedAt: -1 }).lean();
 
-    return NextResponse.json({ entries });
+    const eventIds = [...new Set(entries.map(entry => String(entry.eventId)))];
+    const events = eventIds.length
+      ? await Event.find({ ...publicEventScope(userId), _id: { $in: eventIds } }).select(TRACKER_EVENT_SELECT).lean()
+      : [];
+
+    const folders = eventIds.length
+      ? await Folder.find({ userId, eventId: { $in: eventIds } })
+          .select(TRACKER_FOLDER_SELECT)
+          .sort({ updatedAt: -1 })
+          .lean()
+      : [];
+
+    const shaped = shapeTrackerEntries(entries, events, folders, userId);
+    const visibleEntries = shaped.flatMap(entry =>
+      entry.eventId ? [{ ...entry, eventId: entry.eventId._id }] : []
+    );
+    let relationships = null;
+    try {
+      relationships = await getTrackerRelationships(userId, visibleEntries);
+    } catch (error) {
+      console.error('Error fetching tracker relationships:', errorLogLine(error));
+    }
+
+    return NextResponse.json({ entries: shaped, relationships }, {
+      headers: { 'Cache-Control': 'private, no-store' },
+    });
   } catch (error) {
-    console.error('Error fetching tracker entries:', error);
+    console.error('Error fetching tracker entries:', errorLogLine(error));
     return NextResponse.json({ error: 'Failed to fetch tracker entries' }, { status: 500 });
   }
 }
@@ -46,6 +94,12 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const userId = await getCurrentUserId();
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+
+  // A delayed or resumed Save must never write into a different session's tracker.
+  const expectedOwner = request.headers.get('X-PulseBLR-Tracker-Owner');
+  if (expectedOwner !== null && expectedOwner !== userId) {
+    return NextResponse.json({ error: 'Account has changed' }, { status: 412 });
+  }
 
   // request.json() THROWS on a malformed body — the same 500-for-a-client-error one layer up.
   let body: unknown;
@@ -66,7 +120,9 @@ export async function POST(request: NextRequest) {
   try {
     await connectDB();
 
-    const event = await Event.findById(eventId);
+    // TRACKER_EVENT_SELECT carries `visibility`, `createdByUserId` and `deletedAt` — the three fields
+    // `canViewEvent` reads. Drop one and the guard below admits every event it was meant to refuse.
+    const event = await Event.findById(eventId).select(TRACKER_EVENT_SELECT).lean();
     if (!event) return NextResponse.json({ error: 'Event not found' }, { status: 404 });
 
     /**
@@ -100,12 +156,13 @@ export async function POST(request: NextRequest) {
 
     // userId last: a body cannot claim someone else's entry by supplying its own.
     const entry = await TrackerEntry.create({ ...input, userId });
-    const populated = await TrackerEntry.findById(entry._id).populate('eventId');
 
-    return NextResponse.json(populated, { status: 201 });
+    // Shaped from the event already in hand, which saves the re-read-and-populate this used to do —
+    // and that populate sent the whole event document back, `createdByUserId` included.
+    return NextResponse.json(shapeTrackerEntry(entry.toObject(), event, userId), { status: 201 });
   } catch (error) {
     const err = error as { code?: number };
-    console.error('Error creating tracker entry:', error);
+    console.error('Error creating tracker entry:', errorLogLine(error));
     if (err.code === 11000) {
       return NextResponse.json({ error: 'Already tracking this event' }, { status: 409 });
     }

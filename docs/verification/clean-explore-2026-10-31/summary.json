@@ -1,0 +1,78 @@
+{
+  "verifiedAt": "2026-10-31T08:51:01.736Z",
+  "branch": "codex/hobnob-people",
+  "baseCommit": "d93e162",
+  "userDirection": "Remove inline People panel; Add people in header before My card",
+  "preview": "http://localhost:3208/",
+  "testSignInHelper": "http://localhost:3207/__local-preview.html",
+  "changes": [
+    "Events-only Explore and full content width",
+    "Shared header Add people opens typed capture",
+    "People navigation/event links use the existing People page",
+    "Sign-in retains typed mode, event scope and nested return filters",
+    "Legacy People query links redirect to People; removed anchor is normalized",
+    "Existing captures, profiles, APIs and dependency set retained"
+  ],
+  "focusedUnitChecks": {
+    "tests": 60,
+    "suites": 6,
+    "passed": true
+  },
+  "productionBuild": {
+    "exitCode": 0,
+    "typescriptChecked": true,
+    "pages": 88,
+    "report": "production-build.txt"
+  },
+  "compiledBrowser": {
+    "passed": true,
+    "mode": "built-preview",
+    "cases": 9,
+    "health": {
+      "consoleErrors": 0,
+      "pageErrors": 0,
+      "failedParses": 0,
+      "badResponses": 0,
+      "unexpectedNetworkFailures": 0,
+      "imageFailures": 0
+    },
+    "recordAndCardHashUnchanged": true,
+    "forbiddenWrites": 0,
+    "viewports": [
+      1280,
+      768,
+      390,
+      375,
+      320
+    ],
+    "report": "built-preview/browser-qa.json"
+  },
+  "developmentBrowser": {
+    "functionalCasesPassed": 9,
+    "passed": false,
+    "health": {
+      "consoleErrors": 2,
+      "pageErrors": 0,
+      "failedParses": 0,
+      "badResponses": 2,
+      "unexpectedNetworkFailures": 0,
+      "imageFailures": 0
+    },
+    "report": "browser-qa.json",
+    "note": "Development-mode HTTP500s retained; compiled verification does not establish the lower-level cause"
+  },
+  "mainMerge": "pending user approval",
+  "pushOrDeployment": false,
+  "scopedSourceLint": {
+    "errors": 0,
+    "warnings": 0,
+    "passed": true
+  },
+  "qaScript": {
+    "syntaxExitCode": 0,
+    "lintExitCode": 0,
+    "lintErrors": 0,
+    "lintWarnings": 0,
+    "report": "built-preview/qa-script-lint.txt"
+  }
+}

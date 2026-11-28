@@ -1,0 +1,578 @@
+{
+  "date": "2026-10-27T08:31:07.531Z",
+  "target": "http://localhost:3208",
+  "mode": "production",
+  "headless": true,
+  "fixture": "final synthetic fixture; credential values retained only in OS temporary storage",
+  "methods": [
+    "Real Chromium and actual /sw.js; no source edits, build, API mutations or database actions",
+    "One browser context changes synthetic account cookies without invoking app sign-out",
+    "Only images.example.com fixture portraits intercepted with a neutral SVG"
+  ],
+  "checks": [
+    {
+      "label": "old v4 private responses were seeded before worker activation",
+      "status": "pass"
+    },
+    {
+      "label": "actual production v5 worker controls the browser",
+      "status": "pass"
+    },
+    {
+      "label": "v5 activation removes old v4 dynamic responses",
+      "status": "pass",
+      "cacheNames": [
+        "pulseblr-static-v5",
+        "pulseblr-dynamic-v5"
+      ]
+    },
+    {
+      "label": "static precache remains available",
+      "status": "pass"
+    },
+    {
+      "label": "production exposes no dev-login provider",
+      "status": "pass",
+      "providerIds": [
+        "google"
+      ]
+    },
+    {
+      "label": "production accepts fixture account A and returns its real People data",
+      "status": "pass",
+      "httpStatus": 200,
+      "total": 47
+    },
+    {
+      "label": "public card API and HTML resolve online",
+      "status": "pass"
+    },
+    {
+      "label": "private People and card APIs resolve online",
+      "status": "pass",
+      "responses": [
+        {
+          "path": "/api/people",
+          "status": 200,
+          "cacheControl": "no-store"
+        },
+        {
+          "path": "/api/people/facets",
+          "status": 200,
+          "cacheControl": "no-store"
+        },
+        {
+          "path": "/api/me/card",
+          "status": 200,
+          "cacheControl": "no-store"
+        },
+        {
+          "path": "/api/card/<fixture-token>",
+          "status": 200,
+          "cacheControl": "no-store"
+        },
+        {
+          "path": "/c/<fixture-token>",
+          "status": 200,
+          "cacheControl": "private, no-cache, no-store, max-age=0, must-revalidate"
+        },
+        {
+          "path": "/card",
+          "status": 200,
+          "cacheControl": "s-maxage=31536000"
+        },
+        {
+          "path": "/settings",
+          "status": 200,
+          "cacheControl": "s-maxage=31536000"
+        },
+        {
+          "path": "/people/<fixture-id>",
+          "status": 200,
+          "cacheControl": "private, no-cache, no-store, max-age=0, must-revalidate"
+        }
+      ]
+    },
+    {
+      "label": "desktop People shell has no horizontal overflow",
+      "status": "pass"
+    },
+    {
+      "label": "mobile People shell has no horizontal overflow",
+      "status": "pass"
+    },
+    {
+      "label": "online API and private page reads write no sensitive Cache Storage entries",
+      "status": "pass",
+      "sensitiveEntryCount": 0,
+      "caches": [
+        {
+          "name": "pulseblr-static-v5",
+          "entries": [
+            "/manifest.json",
+            "/icon-192.svg",
+            "/icon-512.svg"
+          ]
+        },
+        {
+          "name": "pulseblr-dynamic-v5",
+          "entries": [
+            "/sw.js",
+            "/people",
+            "/",
+            "/calendar",
+            "/tracker",
+            "/people",
+            "/add-event",
+            "/folders",
+            "/dashboard",
+            "/dashboard",
+            "/",
+            "/calendar",
+            "/tracker",
+            "/people",
+            "/add-event",
+            "/folders"
+          ]
+        }
+      ]
+    },
+    {
+      "label": "same browser context switches to fixture account B online",
+      "status": "pass",
+      "httpStatus": 200,
+      "total": 1
+    },
+    {
+      "label": "offline private APIs and pages return 503 despite poisoned current caches",
+      "status": "pass",
+      "responses": [
+        {
+          "path": "/api/people",
+          "status": 503,
+          "offline": true,
+          "leakedAccountA": false
+        },
+        {
+          "path": "/api/people/facets",
+          "status": 503,
+          "offline": true,
+          "leakedAccountA": false
+        },
+        {
+          "path": "/api/me/card",
+          "status": 503,
+          "offline": true,
+          "leakedAccountA": false
+        },
+        {
+          "path": "/api/card/<fixture-token>",
+          "status": 503,
+          "offline": true,
+          "leakedAccountA": false
+        },
+        {
+          "path": "/c/<fixture-token>",
+          "status": 503,
+          "offline": true,
+          "leakedAccountA": false
+        },
+        {
+          "path": "/card",
+          "status": 503,
+          "offline": true,
+          "leakedAccountA": false
+        },
+        {
+          "path": "/settings",
+          "status": 503,
+          "offline": true,
+          "leakedAccountA": false
+        },
+        {
+          "path": "/people/<fixture-id>",
+          "status": 503,
+          "offline": true,
+          "leakedAccountA": false
+        }
+      ]
+    },
+    {
+      "label": "actual offline private navigations fail 503 without old card/person HTML",
+      "status": "pass",
+      "responses": [
+        {
+          "path": "/card",
+          "status": 503,
+          "containsOldData": false
+        },
+        {
+          "path": "/settings",
+          "status": 503,
+          "containsOldData": false
+        },
+        {
+          "path": "/people/<fixture-id>",
+          "status": 503,
+          "containsOldData": false
+        },
+        {
+          "path": "/c/<fixture-token>",
+          "status": 503,
+          "containsOldData": false
+        }
+      ]
+    },
+    {
+      "label": "top-level People offline shell does not recover account A data",
+      "status": "pass",
+      "noAccountAData": true,
+      "textSummary": "Sign-in/recovery shell",
+      "httpStatus": 200
+    },
+    {
+      "label": "isolated browser cache fixtures are removed",
+      "status": "pass"
+    }
+  ],
+  "summary": {
+    "passed": 16,
+    "failed": 0
+  },
+  "onlineCaches": [
+    {
+      "name": "pulseblr-static-v5",
+      "entries": [
+        "/manifest.json",
+        "/icon-192.svg",
+        "/icon-512.svg"
+      ]
+    },
+    {
+      "name": "pulseblr-dynamic-v5",
+      "entries": [
+        "/sw.js",
+        "/people",
+        "/",
+        "/calendar",
+        "/tracker",
+        "/people",
+        "/add-event",
+        "/folders",
+        "/dashboard",
+        "/dashboard",
+        "/",
+        "/calendar",
+        "/tracker",
+        "/people",
+        "/add-event",
+        "/folders"
+      ]
+    }
+  ],
+  "offlinePeopleShell": {
+    "status": 200,
+    "noAccountAData": true,
+    "textSummary": "Sign-in/recovery shell"
+  },
+  "screenshots": [
+    "worker-qa-desktop.png",
+    "worker-qa-mobile.png",
+    "worker-qa-offline.png"
+  ],
+  "browserErrors": [
+    {
+      "phase": "online",
+      "kind": "request",
+      "url": "http://localhost:3208/scan",
+      "text": "net::ERR_ABORTED"
+    },
+    {
+      "phase": "online",
+      "kind": "request",
+      "url": "http://localhost:3208/scan",
+      "text": "net::ERR_ABORTED"
+    },
+    {
+      "phase": "online",
+      "kind": "request",
+      "url": "http://localhost:3208/scan",
+      "text": "net::ERR_ABORTED"
+    },
+    {
+      "phase": "online",
+      "kind": "request",
+      "url": "http://localhost:3208/scan",
+      "text": "net::ERR_ABORTED"
+    },
+    {
+      "phase": "online",
+      "kind": "request",
+      "url": "http://localhost:3208/scan",
+      "text": "net::ERR_ABORTED"
+    },
+    {
+      "phase": "online",
+      "kind": "request",
+      "url": "http://localhost:3208/people/%3Cfixture-id%3E",
+      "text": "net::ERR_ABORTED"
+    },
+    {
+      "phase": "online",
+      "kind": "request",
+      "url": "http://localhost:3208/people/%3Cfixture-id%3E",
+      "text": "net::ERR_ABORTED"
+    },
+    {
+      "phase": "online",
+      "kind": "request",
+      "url": "http://localhost:3208/people/%3Cfixture-id%3E",
+      "text": "net::ERR_ABORTED"
+    },
+    {
+      "phase": "online",
+      "kind": "request",
+      "url": "http://localhost:3208/people/%3Cfixture-id%3E",
+      "text": "net::ERR_ABORTED"
+    },
+    {
+      "phase": "online",
+      "kind": "request",
+      "url": "http://localhost:3208/people/%3Cfixture-id%3E",
+      "text": "net::ERR_ABORTED"
+    },
+    {
+      "phase": "online",
+      "kind": "request",
+      "url": "http://localhost:3208/people/%3Cfixture-id%3E",
+      "text": "net::ERR_ABORTED"
+    },
+    {
+      "phase": "online",
+      "kind": "request",
+      "url": "http://localhost:3208/people/%3Cfixture-id%3E",
+      "text": "net::ERR_ABORTED"
+    },
+    {
+      "phase": "online",
+      "kind": "request",
+      "url": "http://localhost:3208/people/%3Cfixture-id%3E",
+      "text": "net::ERR_ABORTED"
+    },
+    {
+      "phase": "offline",
+      "kind": "console",
+      "text": "Failed to load resource: the server responded with a status of 503 ()"
+    },
+    {
+      "phase": "offline",
+      "kind": "console",
+      "text": "Failed to load resource: the server responded with a status of 503 ()"
+    },
+    {
+      "phase": "offline",
+      "kind": "console",
+      "text": "Failed to load resource: the server responded with a status of 503 ()"
+    },
+    {
+      "phase": "offline",
+      "kind": "console",
+      "text": "Failed to load resource: the server responded with a status of 503 ()"
+    },
+    {
+      "phase": "offline",
+      "kind": "console",
+      "text": "Failed to load resource: the server responded with a status of 503 ()"
+    },
+    {
+      "phase": "offline",
+      "kind": "console",
+      "text": "Failed to load resource: the server responded with a status of 503 ()"
+    },
+    {
+      "phase": "offline",
+      "kind": "console",
+      "text": "Failed to load resource: the server responded with a status of 503 ()"
+    },
+    {
+      "phase": "offline",
+      "kind": "console",
+      "text": "Failed to load resource: the server responded with a status of 503 ()"
+    },
+    {
+      "phase": "offline",
+      "kind": "console",
+      "text": "Failed to load resource: the server responded with a status of 503 ()"
+    },
+    {
+      "phase": "offline",
+      "kind": "console",
+      "text": "Failed to load resource: the server responded with a status of 503 ()"
+    },
+    {
+      "phase": "offline",
+      "kind": "console",
+      "text": "Failed to load resource: the server responded with a status of 503 ()"
+    },
+    {
+      "phase": "offline",
+      "kind": "console",
+      "text": "Failed to load resource: the server responded with a status of 503 ()"
+    },
+    {
+      "phase": "offline",
+      "kind": "request",
+      "url": "http://localhost:3208/_next/static/css/464e4471e360e69d.css",
+      "text": "net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "phase": "offline",
+      "kind": "console",
+      "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "phase": "offline",
+      "kind": "request",
+      "url": "http://localhost:3208/_next/static/chunks/webpack-d5015fcd60fe8094.js",
+      "text": "net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "phase": "offline",
+      "kind": "console",
+      "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "phase": "offline",
+      "kind": "request",
+      "url": "https://fonts.googleapis.com/css2",
+      "text": "net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "phase": "offline",
+      "kind": "console",
+      "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "phase": "offline",
+      "kind": "request",
+      "url": "http://localhost:3208/_next/static/chunks/6107703f-7be21fc8f0a80100.js",
+      "text": "net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "phase": "offline",
+      "kind": "console",
+      "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "phase": "offline",
+      "kind": "request",
+      "url": "http://localhost:3208/_next/static/chunks/9530-b039deb74e78ec8e.js",
+      "text": "net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "phase": "offline",
+      "kind": "console",
+      "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "phase": "offline",
+      "kind": "request",
+      "url": "http://localhost:3208/_next/static/chunks/main-app-eb5f9acceb69363a.js",
+      "text": "net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "phase": "offline",
+      "kind": "console",
+      "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "phase": "offline",
+      "kind": "request",
+      "url": "http://localhost:3208/_next/static/chunks/162-e0778e135f80fb07.js",
+      "text": "net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "phase": "offline",
+      "kind": "console",
+      "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "phase": "offline",
+      "kind": "request",
+      "url": "http://localhost:3208/_next/static/chunks/6169-2865f9f0a6edb135.js",
+      "text": "net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "phase": "offline",
+      "kind": "console",
+      "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "phase": "offline",
+      "kind": "request",
+      "url": "http://localhost:3208/_next/static/chunks/5609-067eb002cbd3a547.js",
+      "text": "net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "phase": "offline",
+      "kind": "console",
+      "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "phase": "offline",
+      "kind": "request",
+      "url": "http://localhost:3208/_next/static/chunks/app/layout-2b63f31b3b74ea8a.js",
+      "text": "net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "phase": "offline",
+      "kind": "console",
+      "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "phase": "offline",
+      "kind": "request",
+      "url": "http://localhost:3208/_next/static/chunks/429-e2c6b642469ae10d.js",
+      "text": "net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "phase": "offline",
+      "kind": "console",
+      "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "phase": "offline",
+      "kind": "request",
+      "url": "http://localhost:3208/_next/static/chunks/6462-b2da14013d6c887d.js",
+      "text": "net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "phase": "offline",
+      "kind": "console",
+      "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "phase": "offline",
+      "kind": "request",
+      "url": "http://localhost:3208/_next/static/chunks/app/people/page-7ce20d1acbef4b7c.js",
+      "text": "net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "phase": "offline",
+      "kind": "console",
+      "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+    }
+  ],
+  "errorClassification": {
+    "unexpectedRuntimeErrors": [],
+    "expectedOfflineFailures": 38,
+    "cancelledNextPrefetches": 13
+  },
+  "limits": [
+    "Synthetic signed sessions exercise production authorization; Google OAuth/account switching was not exercised",
+    "Card disable/rotation writes were verified by the separate fixture diagnostic; this run made read-only requests",
+    "The top-level /people client shell may load offline; private API data and server-rendered private pages must fail",
+    "A fresh offline /people client-shell navigation can be unstyled when its build assets are unavailable; this worker does not cache Next build assets."
+  ],
+  "offlineScreenshot": "Private /card navigation: worker-generated 503 response"
+}

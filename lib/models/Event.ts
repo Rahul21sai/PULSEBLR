@@ -235,6 +235,8 @@ export interface IEvent extends Document {
   onlineLink?: string;
   imageUrl?: string;
   startDateTime: Date;
+  /** True when the source published a calendar date without a start time. */
+  dateOnlyStart?: boolean;
   endDateTime?: Date;
   timezone?: string;
   applyLink?: string;
@@ -358,6 +360,7 @@ const EventSchema = new Schema<IEvent>(
     onlineLink: { type: String, trim: true },
     imageUrl: { type: String, trim: true },
     startDateTime: { type: Date, required: true },
+    dateOnlyStart: Boolean,
     endDateTime: { type: Date },
     timezone: { type: String, trim: true },
     applyLink: { type: String, trim: true },

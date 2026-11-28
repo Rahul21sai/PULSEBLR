@@ -278,3 +278,158 @@ thing without either compromising the other.
 The risk in this bet is concentration: if the ingestion pipeline degrades, the front door closes and
 the people layer never gets used, because nobody arrives. That is why supply work stays ahead of
 everything else in sequencing despite not being the differentiator.
+
+---
+
+## 9. Card exchange and event presentations — 2026-10-27
+
+Implemented within Relationships on `codex/hobnob-people`, following
+`docs/superpowers/plans/2026-10-27-hobnob-people.md`. Photo URLs were explicitly selected for the
+first release; uploads and another storage provider are not introduced.
+
+```text
+User.card (base + revocable token + persistent public profileId + private activeFolderId)
+   ├─ base projection → /c/<token>
+   └─ owned Folder.cardPresentation (published bio/photo/label + opaque publicToken)
+          └─ explicit context → /c/<token>?event=<publicToken>
+                 └─ recipient reviews → Contact.cardSnapshot + sourceProfileId
+                        └─ existing recipient-owned Person/Interaction
+```
+
+Measured against signed-in Hobnob on 2026-10-27: the base card and QR stay independent of the active
+event, and an explicit inactive event link retains its event bio. PulseBLR follows that contract.
+The QR screen selects a base or explicitly published event URL for QR/copy/download/native Share.
+Changing the active selection never rewrites another event link. Invalid, archived, unpublished,
+implicit or foreign context tokens return 404 rather than falling back to a different introduction.
+Event labels are explicit published text, never inferred from private folder names. Account photos,
+account email, owner IDs and folder IDs are not public card fields. Phone remains separately opt-in.
+Instagram and bounded safe named links use the same allowlist in public HTML, vCard and snapshots.
+The vCard NOTE contains the selected published bio, including escaped line breaks, never private notes.
+
+`Contact.cardSnapshot` preserves the published photo/bio/label at capture time and cannot be rewritten
+through the contact edit endpoint. A person's portrait is recomputed from their newest encounter
+that supplied one. A publisher changing or disabling a card does not erase information recipients
+already deliberately saved. Photo references remain external URLs; photo hosts receive image requests
+with no referrer, and removing a card cannot revoke those URLs or downloaded copies.
+
+The scanner recognises only the configured canonical origin or the app's actual browser origin,
+then fetches a fixed local card endpoint with the selected event token. URL tokens remain revocable
+read capabilities, never identity keys. Rahul approved stable card identity on 2026-10-28: a random
+`cp_` plus 22 base64url characters identifies a published profile across events and URL rotation.
+It exposes no account identifier and grants no read access by itself. `User.card.profileId` is
+initialized atomically, not through a random hydration default. Nested atomic card edits cannot
+resurrect a concurrently rotated token. Valid enabled legacy public reads may initialize only this
+metadata; rejected context/token reads cannot write identity metadata.
+
+`Contact.sourceProfileId` is immutable after capture. Recognised source cards use `card:<profileId>`
+before LinkedIn/email/phone/name, and Person keys also retain strong channel aliases, never a weak
+name alias for a source card. A recipient-scoped scalar unique partial Person source claim includes
+merged tombstones; lookups follow their existing merge chain. A first card can reuse one compatible
+strong-channel owner. Contradictions stay separate with the existing merge/dismiss review flow.
+Source-aware merge provenance records original loser captures and actually added aliases so unmerge
+can restore later source captures without stealing the winner's pre-existing shared-channel rows.
+Post-tombstone catch-up and bounded canonical settlement after capture/met writes repair a capture
+arriving during the merge. Source replays use the original stored folder and repair stale attachments
+without another encounter. Weak-name upserts require an absent source claim, rather than an equality
+to null that MongoDB would synthesize into an invalid newly inserted legacy Person.
+Canonical person IDs group event counts; legacy alias bridging declines ambiguous matches.
+
+No-event capture is explicit (`withoutEvent:true`), backed by one owned implicit `Not at an event`
+folder. It cannot publish an event presentation, and contributes no event to repeat counts. Exactly
+one folder, queued folder, or explicit no-event context is accepted. Already resolved, reviewed
+captures sync offline even if the publisher later rotates or disables the card; sync does not fetch
+the publisher again. Each save attempt retains its clientId across retries.
+
+New outbox saves require a known account before HTTP or IndexedDB writes and snapshot that account
+before awaiting anything. Loading clears stale account ownership, and drains stop when it changes.
+A deferred failure cannot stamp A's reviewed capture as B's. Unknown-owner saves keep the form for
+retry. Existing unstamped legacy migration retains its previous policy under a known account; no new
+capture or folder may enter that legacy state.
+
+`lib/people/recall.ts` resolves owned encounter/note candidates before the pure person filter is
+applied. List, totals, facets and export use that same resolution contract. Event and folder filters
+intersect; person-field text OR note matches are then intersected with those constraints. No matches
+is an explicit empty set. It never means dropping a constraint. The public event title join respects
+the existing visibility predicate; deleted event references use the recipient's stored folder name.
+
+Service-worker v5 treats People/card APIs and card/private presentation pages as network-only and
+honours response no-store/private directives on other paths. Activation removes previous dynamic
+caches; it does not touch IndexedDB. No public attendee directory or cross-user mutual-save write is
+introduced.
+
+## 10. Events and People presentation
+
+### Current presentation — main-style Events, 2026-10-31
+
+Rahul's latest request restores main's Events presentation while retaining Add people and My card
+in this feature branch's shared header. Main at `a7182e1` supplies the hero, live-count/week-ahead
+hierarchy, visible event shelves, desktop filter rail and normal event listing/pagination. The
+compact heading/disclosure and extra per-row action frame from the preceding cleanup are historical.
+
+The inline People panel remains removed; private People continues on its existing route and APIs.
+Header typed capture, My card, focused event/Tracker capture and return-path handling retain the
+feature branch's existing ownership, confirmation and privacy contracts. Restoring main's visual
+composition must preserve account-change/request fences and the unconditional tech-only feed.
+Displayed numbers derive from current filtered data rather than the screenshot. No backend, model,
+dependency or production environment changes are introduced; main integration still requires later
+approval. Fresh runtime evidence is required for this presentation.
+
+### Earlier compact presentation — 2026-10-31
+
+This records the preceding cleanup. Its Events composition is superseded above; its independent
+People/capture boundaries and removal of the inline home People area remain applicable.
+
+Rahul's annotated screenshot request removes the inline People panel from Explore and adds Add
+people to the shared header immediately before My card. It explicitly supersedes the 29 October
+always-mounted combined home layout below. The existing event feed uses the full available content
+column; the existing private `/people` route remains reachable through shared navigation and event
+links using its ordinary `eventId` filter. New links must not target a removed home People anchor.
+
+Header Add people starts the existing typed scanner with an appropriate return path and the explicit
+owned folder/event or no-event choice. Event-row capture keeps the event context and the existing
+confirmed folder-preparation path. The standalone People page continues to reuse the existing People
+owner and scoped APIs. Explore does not need Person list/facet/next-action requests for a sidebar.
+Public event HTML, metadata and API responses still do not join private relationship data.
+
+This is a change in presentation and navigation over the existing model, API and capture boundaries.
+It adds no backend, dependency or model, deletes no data, and changes no production environment.
+Feature-branch work continues; main merge remains subject to Rahul's later approval. New runtime
+verification is required; the earlier combined-layout evidence below is retained with its date.
+
+### Earlier combined Explore workspace — 2026-10-29
+
+The following describes the earlier home composition. Its layout, mounted-section and home-query
+requirements are historical where superseded above. Its capture, privacy and relationship rules remain.
+
+Approved for feature-branch implementation and real-data review, with merge to main held for Rahul.
+The existing event feed composes a separate authenticated People client island. Public event
+payloads, HTML and metadata do not join Person data. Home revalidates event data on account change;
+People/next-action results are fenced by account and query, and event-context resolution is fenced
+against a newer selection. A People failure leaves discovery usable.
+
+Event-feed query keys retain their existing meanings; embedded People keys use `people.`. Root
+owns `people.eventId`; the embedded panel preserves it while writing its own search/presets. Clearing
+context cannot be undone by a stale URL writer. Existing standalone `/people` uses its original
+query contract. Both sections stay mounted, with in-page mobile anchors and explicit pagination.
+
+`GET /api/folders/for-event` resolves only an owned destination and writes nothing. Its POST requires
+an authenticated user, a valid event ID and explicit confirmation before DB work; visible Event
+authorization carries all visibility fields. The existing folder service is reused in strict mode
+without adopting an unrelated manual folder. Same-name different-event collisions get bounded,
+human-readable suffixes; tracker adoption remains available for an unlinked same-name folder via
+its existing explicit status transition. Archived destinations are not silently restored.
+
+Tracker's private read now includes a batched canonical relationship summary over its visible tracked
+event set and uses the existing combined follow-up service. Tombstone and migrated-client overlap
+rules are reused, not redefined. New source-aware captures therefore appear in Tracker as well as
+People. No new model, dependency or shared public/private response is introduced.
+
+Completing a Contact reminder through the existing phase6 endpoint settles its canonical Person
+after the Contact save. This recomputes `nextActionAt` for People as well as removing the Tracker
+reminder; replaying completion does not create an encounter.
+
+Preview data is separate from the source database. The guarded importer copies only explicitly
+allowed public scraped engineering Event fields, preserves IDs for real links and uses insert-only
+upserts. Source accounts/People/private notes are never read. The retained local-review captures
+are labelled Preview; verification actors use exact scoped cleanup. No scraper, mail or LLM run is
+part of this data preparation.

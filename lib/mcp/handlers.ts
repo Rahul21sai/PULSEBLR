@@ -67,6 +67,7 @@ const LIST_FIELDS = [
   'city',
   'onlineLink',
   'startDateTime',
+  'dateOnlyStart',
   'endDateTime',
   'applyLink',
   'attendeeCount',

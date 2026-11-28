@@ -26,7 +26,9 @@
 //      never hand a raw `JSON.stringify` to `dangerouslySetInnerHTML`.
 // ─────────────────────────────────────────────────────────────────────────────────────────────
 
-import { fullDateIST, stripMarkdown } from '../format';
+import { registrationDeadlineDate, registrationStatus } from './registration';
+import { startTimeKnown } from './time-known';
+import { dayKeyIST, fullDateIST, stripMarkdown } from '../format';
 import { truncate } from '../scrapers/core/text';
 
 /**
@@ -42,6 +44,9 @@ export interface SeoEvent {
   price?: number | null;
   currency?: string | null;
   soldOut?: boolean | null;
+  registrationDeadline?: string | null;
+  source?: string | null;
+  dateOnlyStart?: boolean;
   venue?: string | null;
   address?: string | null;
   area?: string | null;
@@ -120,14 +125,17 @@ function buildLocation(event: SeoEvent): Record<string, unknown> {
 }
 
 function buildOffer(event: SeoEvent, canonicalUrl: string): Record<string, unknown> {
-  const availability = event.soldOut ? `${SCHEMA}/SoldOut` : `${SCHEMA}/InStock`;
+  const status = registrationStatus(event);
+  const availability = status === 'Sold out' ? `${SCHEMA}/SoldOut` : `${SCHEMA}/InStock`;
+  const deadline = registrationDeadlineDate(event.registrationDeadline);
   const price = event.isFree ? 0 : (event.price ?? 0);
   return {
     '@type': 'Offer',
     price: String(price),
     priceCurrency: event.currency || DEFAULT_CURRENCY,
-    availability,
-    url: event.applyLink || canonicalUrl,
+    ...(status === 'Registration closed' ? {} : { availability }),
+    ...(deadline ? { availabilityEnds: deadline.toISOString() } : {}),
+    url: status ? canonicalUrl : event.applyLink || canonicalUrl,
   };
 }
 
@@ -148,7 +156,7 @@ export function buildEventJsonLd(event: SeoEvent, canonicalUrl: string): EventJs
     '@context': SCHEMA,
     '@type': 'Event',
     name: event.title,
-    startDate,
+    startDate: startTimeKnown(event) ? startDate : dayKeyIST(startDate),
     url: canonicalUrl,
     eventAttendanceMode: ATTENDANCE_MODE[event.format],
     eventStatus: `${SCHEMA}/EventScheduled`,
@@ -158,7 +166,7 @@ export function buildEventJsonLd(event: SeoEvent, canonicalUrl: string): EventJs
   };
 
   const endDate = isoOrNull(event.endDateTime);
-  if (endDate) jsonLd.endDate = endDate;
+  if (endDate) jsonLd.endDate = startTimeKnown(event) ? endDate : dayKeyIST(endDate);
   if (event.imageUrl) jsonLd.image = event.imageUrl;
   if (event.organizer) {
     jsonLd.organizer = { '@type': 'Organization', name: event.organizer };

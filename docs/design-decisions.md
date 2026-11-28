@@ -5,6 +5,68 @@ built; this one records the **rejected options**, because the plan and the archi
 re-derived from the code and the rejections cannot. Started 2026-09-12 with Phase 1 of the UI
 direction brief.
 
+## Main-style Events with header actions — 31 October 2026
+
+After reviewing the compact version, Rahul supplied main's Events screen and asked for Events to
+look similar while keeping Add people and My card on this branch. Main's hero, real live counts,
+visible week-ahead/shelves, desktop filter rail and normal event listing are the selected reference.
+The compact heading, collapsed event sections and added per-row People/Scan frame are superseded.
+
+The earlier inline People panel remains removed. The shared header preserves the two requested
+actions, and private People/capture/card behavior keeps the existing feature-branch owners. Reusing
+main's presentation does not authorize reverting its newer ownership, sign-in or capture safeguards.
+Counts are computed from the preview's real data rather than copied from the screenshot. Main is a
+read-only reference for this pass; merging, pushing and deploying still require later authorization.
+
+## Earlier compact clean Explore — 31 October 2026
+
+The following records the preceding cleanup. Its Events presentation was superseded by the latest
+main-style selection above; its removal of the inline People area and header action placement remain.
+
+Rahul reviewed the real-data interface and marked the inline People area as item 1 to remove,
+because showing people there made the page messy. He marked the shared header area before My card
+as item 2 for Add people. This explicit request supersedes the earlier requirement for always-mounted
+Events and People sections on Explore; it is the approved direction for this feature-branch pass.
+
+Rejected keeping the large People panel beside or below the feed. Explore now gives event discovery
+the full content column, while the existing People route remains available from navigation and from
+event-scoped links. Rejected keeping links to the removed `#workspace-people` anchor: contextual
+People navigation must land on the existing page with the correct event filter.
+
+Add people is a shared header action before My card and starts the existing typed scanner. It keeps
+the explicit folder/event or no-event choice; event-row capture retains its bound event and existing
+folder confirmation. This does not create a second People store or public directory, delete captures,
+change card publication, or authorize a push, merge or deployment. Earlier evidence remains historical;
+new checks must establish the cleaned layout's behavior.
+
+## Earlier combined workspace — 29 October 2026
+
+This section records the earlier accepted alternative and why it was built. Its combined-panel
+presentation was superseded by Rahul's 31 October screenshot request above.
+
+Rahul rejected separate Events/People concept modes and approved one shared interface, then
+approved implementation and isolated real-data review on `codex/hobnob-people`. The retained
+standalone routes support existing links and focused tasks; Explore is the combined entry point.
+
+Rejected a new public social directory or a second relationship store: private People stays an
+authenticated client overlay over existing APIs. Rejected automatic folder preparation on event
+selection: only an explicit capture action can resolve a destination, and a missing folder needs
+confirmation before creation. A same-name folder bound elsewhere or a manual folder must not be
+silently repointed by this explicit capture flow.
+
+Rejected hiding best-ranked events merely because a Featured disclosure is closed. Collapsed
+highlights retain those events in the main ranking; expanded highlights apply existing precedence.
+Rejected automatic infinite pagination above a stacked People panel: explicit Load more preserves
+the reader's position. Kept the current event search/time/topic/ranking controls and photo-URL v1;
+no provider, dependency, storage service or production-data mutation is needed for this review.
+
+Rejected repeating My card in the introductory heading and selected context in the mobile anchor
+bar. Both already have functional owners in the global navigation and contextual People/event
+surfaces. The earlier assembled phone screenshot placed the first title below the usable viewport;
+the compact version exposes its full title with 60px clearance above the bottom navigation at
+390×844, while preserving 44px setup actions. This is an assembled-app measurement on 29 October,
+not a component-harness estimate.
+
 The rule this file exists to serve: a decision recorded without its alternative reads as the only
 thing anyone thought of, and the next person re-litigates it from scratch.
 

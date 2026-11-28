@@ -2,10 +2,12 @@ import { NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import Event from '@/lib/models/Event';
 import { requireAdmin } from '@/lib/api-auth';
+import { findDuplicateCandidates } from '@/lib/admin/duplicate-audit';
+import type { MatchSighting } from '@/lib/scrapers/core/event-match';
 import { offCityReason } from '@/lib/scrapers/core/geo';
+import { errorLogLine } from '@/lib/http/errors';
 import {
   courseAdvertSignals,
-  groupDuplicateClusters,
   techDisagreement,
 } from '@/lib/admin/impact';
 
@@ -27,11 +29,8 @@ import {
  *
  * ── WHAT IS REPORT-ONLY, AND WHY ────────────────────────────────────────────────────────────
  *
- * Duplicate clusters are listed and NOT actionable from here. Collapsing one means picking the most
- * complete row, repointing `TrackerEntry` and `Folder.eventId` at the survivor, and gap-filling —
- * `cleanup-duplicate-clusters.ts` does all three, and the repointing is what makes it unsafe to
- * reimplement behind a button that has no dry-run. The panel prints the command instead. Everything
- * else offered here is either reversible (a flag toggle, an unpin) or restorable from the audit log.
+ * Suspected duplicate pairs are read-only. Confirm the occurrence and check saved links and user
+ * references before choosing a survivor.
  */
 
 /** Longest each list gets. A panel showing 400 rows is a file, not a screen. */
@@ -52,7 +51,12 @@ interface Row {
   isTechEvent?: boolean;
   connectionScore?: number;
   clusterKey?: string;
+  sourceUrl?: string;
+  sourceEventId?: string;
+  visibility?: string;
+  deletedAt?: Date | null;
   startDateTime?: Date;
+  dateOnlyStart?: boolean;
   spotlightAt?: Date;
   createdByUserId?: string;
 }
@@ -112,7 +116,8 @@ export async function GET() {
       {
         title: 1, description: 1, organizer: 1, venue: 1, address: 1, city: 1, lat: 1, lng: 1,
         source: 1, category: 1, isTechEvent: 1, connectionScore: 1, clusterKey: 1,
-        startDateTime: 1, spotlightAt: 1, createdByUserId: 1,
+        startDateTime: 1, dateOnlyStart: 1, spotlightAt: 1, createdByUserId: 1, visibility: 1,
+        deletedAt: 1, sourceUrl: 1, sourceEventId: 1,
       }
     ).lean()) as unknown as Row[];
 
@@ -173,17 +178,13 @@ export async function GET() {
         })
       );
 
-    /* ── 4. Duplicate clusters (report-only) ───────────────────────────────────────────────── */
-    // Hand-entered events excluded: their `clusterKey` is owner-namespaced, and either outcome of
-    // collapsing one is data loss — the user's private row deleted, or the public row deleted in
-    // favour of one only its owner can see.
-    const duplicateGroups = groupDuplicateClusters(upcoming.filter(r => !r.createdByUserId)).map(g => ({
-      clusterKey: g.clusterKey,
-      rows: g.rows.map(r => shape(r)),
-    }));
-
-    // A DIFFERENT fault with a different fix, so counted separately rather than folded in above.
-    const withoutClusterKey = upcoming.filter(r => !r.clusterKey).length;
+    // Match the CLI's database scope including legacy public rows and ongoing events.
+    const publicScraped = upcoming.filter((r): r is Row & MatchSighting =>
+      r.createdByUserId === undefined && r.source !== 'manual' && r.deletedAt == null &&
+      (r.visibility === undefined || r.visibility === 'public') &&
+      typeof r.title === 'string' && r.startDateTime instanceof Date
+    );
+    const duplicatePairs = findDuplicateCandidates(publicScraped);
 
     /* ── 5. Spotlight pins ─────────────────────────────────────────────────────────────────── */
     // `spotlightAt` present AND a real date. A stored null means unpinned — the home page filters on
@@ -221,13 +222,11 @@ export async function GET() {
         auditWith: 'npx tsx scripts/diag-offcity.ts',
       },
       duplicates: {
-        groups: duplicateGroups.length,
-        rows: duplicateGroups.reduce((n, g) => n + g.rows.length, 0),
-        withoutClusterKey,
-        sample: duplicateGroups.slice(0, 12),
-        // Report-only: collapsing needs the repointing that only the script does. Stated on screen so
-        // the absence of a button reads as deliberate rather than as unfinished work.
-        fixWith: 'npx tsx scripts/cleanup-duplicate-clusters.ts --apply',
+        pairs: duplicatePairs.length,
+        rows: new Set(duplicatePairs.flat()).size,
+        withoutClusterKey: publicScraped.filter(r => !r.clusterKey).length,
+        sample: duplicatePairs.slice(0, 12).map(([first, second]) => [shape(first), shape(second)]),
+        auditWith: 'npx tsx scripts/diag-event-duplicates.ts',
         reportOnly: true,
       },
       spotlight: {
@@ -239,7 +238,9 @@ export async function GET() {
       },
     });
   } catch (error) {
-    console.error('Feed quality scan failed:', error);
+    // The scan takes no input, so a failure is always the server's. Its text can quote SCRAPED copy
+    // (a title in a ValidationError), which is third-party text: logged as one inert line.
+    console.error('Feed quality scan failed:', errorLogLine(error));
     return NextResponse.json({ error: 'Failed to scan the corpus' }, { status: 500 });
   }
 }

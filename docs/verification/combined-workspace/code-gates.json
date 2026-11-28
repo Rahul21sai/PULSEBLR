@@ -1,0 +1,58 @@
+{
+  "verifiedAt": "2026-10-29T08:17:02.989Z",
+  "branch": "codex/hobnob-people",
+  "unit": {
+    "command": "vitest run --maxWorkers=2",
+    "exitCode": 0,
+    "suites": 76,
+    "tests": 2054
+  },
+  "lint": {
+    "exitCode": 0,
+    "errors": 0,
+    "warnings": 3,
+    "evidence": "lint.txt"
+  },
+  "typescript": {
+    "command": "tsc --noEmit",
+    "exitCode": 0
+  },
+  "productionBuild": {
+    "command": "next build --webpack",
+    "namedDistDir": false,
+    "typescriptChecked": true,
+    "exitCode": 0,
+    "pages": 88,
+    "evidence": "production-build.txt"
+  },
+  "browser": {
+    "cases": 9,
+    "passed": 9,
+    "evidence": "browser-qa.json"
+  },
+  "readOnlyVisual": {
+    "passed": true,
+    "evidence": "browser-review-screenshots.json"
+  },
+  "auth": {
+    "passed": 80,
+    "total": 80,
+    "evidence": "api-auth.txt",
+    "priorRun": "One500 with Manifest file is empty during development recompilation; preserved in api-auth-first-run.txt. Frozen-source full rerun passed80/80."
+  },
+  "tracker": {
+    "passed": 20,
+    "total": 20,
+    "evidence": "../people-engagement/tracker-relationships.json"
+  },
+  "capture": {
+    "passed": 34,
+    "total": 34
+  },
+  "realDataFlow": {
+    "passed": 20,
+    "total": 20
+  },
+  "mergeApproval": "pending",
+  "pushOrDeployment": false
+}

@@ -1,20 +1,25 @@
 // Small text utilities shared across adapters and the normalizer.
 
-/** Strip HTML tags and collapse whitespace/entities into readable plain text. */
-export function stripHtml(input: string): string {
+/** Decode the entities carried by feed titles without stripping literal code such as <T>. */
+export function decodeEntities(input: string): string {
   return input
-    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/p>/gi, '\n\n')
-    .replace(/<[^>]+>/g, ' ')
     .replace(/&nbsp;/g, ' ')
     .replace(/&amp;/g, '&')
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
-    .replace(/&#39;|&apos;/g, "'")
-    .replace(/&#(\d+);/g, (_, code) => String.fromCharCode(Number(code)))
+    .replace(/&#39;|&#x27;|&apos;/g, "'")
+    .replace(/&#(\d+);/g, (_, code) => Number(code) > 0x10ffff ? _ : String.fromCodePoint(Number(code)));
+}
+
+/** Strip HTML tags and collapse whitespace/entities into readable plain text. */
+export function stripHtml(input: string): string {
+  return decodeEntities(input
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/p>/gi, '\n\n')
+    .replace(/<[^>]+>/g, ' '))
     .replace(/[ \t]+/g, ' ')
     .replace(/\n{3,}/g, '\n\n')
     .trim();

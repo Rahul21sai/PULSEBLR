@@ -1,0 +1,2434 @@
+{
+  "startedAt": "2026-10-31T05:05:52.479Z",
+  "baseURL": "http://localhost:3207",
+  "database": "pulseblr_hobnob_20261027",
+  "account": "workspace-browser-qa@pulseblr.test",
+  "guard": "diag-hobnob-people.ts --verify-server-only passed before sign-in or fixture mutations",
+  "cases": [
+    {
+      "name": "Anonymous: both sections mount, public imported events render, zero private API requests",
+      "passed": true,
+      "durationMs": 32315
+    },
+    {
+      "name": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "passed": true,
+      "durationMs": 21638
+    },
+    {
+      "name": "Keyboard: contextual Add person confirmation, focus trap/return, Cancel creates no folder",
+      "passed": true,
+      "durationMs": 6801
+    },
+    {
+      "name": "Typed capture: explicitly create folder, review synthetic name, save through real API, return to Person",
+      "passed": true,
+      "durationMs": 18115
+    },
+    {
+      "name": "Durable paths: reload and My card close retain selected event and both query namespaces",
+      "passed": true,
+      "durationMs": 21972
+    },
+    {
+      "name": "Mobile: real Okta selection, both sections remain mounted, anchors, no body overflow, reduced motion",
+      "passed": true,
+      "durationMs": 10463
+    },
+    {
+      "name": "Offline recovery: People failure is distinct from empty, Events remain usable, real retry recovers",
+      "passed": true,
+      "durationMs": 15372
+    },
+    {
+      "name": "Race: delayed unmodified real event response cannot replace a newer Agentic selection",
+      "passed": true,
+      "durationMs": 6941
+    },
+    {
+      "name": "Invalid event selection remains explicit until cleared",
+      "passed": true,
+      "durationMs": 9488
+    }
+  ],
+  "screenshots": [
+    "anonymous-desktop-1280.png",
+    "signed-in-desktop-1280.png",
+    "typed-capture-review-desktop.png",
+    "saved-person-desktop-1280.png",
+    "mobile-confirmation-390.png",
+    "mobile-people-390.png",
+    "mobile-events-390.png",
+    "people-offline-error-desktop.png",
+    "stale-context-agentic-desktop-1280.png",
+    "invalid-selection-cleared-desktop-1280.png"
+  ],
+  "layout": [
+    {
+      "label": "anonymous-desktop-1280",
+      "viewport": 1280,
+      "scrollWidth": 1280,
+      "bodyScrollWidth": 1280,
+      "events": {
+        "x": 32,
+        "y": 326.109375,
+        "width": 721.9375,
+        "height": 1684.0625,
+        "right": 753.9375,
+        "bottom": 2010.171875
+      },
+      "people": {
+        "x": 785.9375,
+        "y": 326.109375,
+        "width": 462.0625,
+        "height": 184.78125,
+        "right": 1248,
+        "bottom": 510.890625
+      },
+      "eventsMounted": true,
+      "peopleMounted": true
+    },
+    {
+      "label": "signed-in-desktop-1280",
+      "viewport": 1280,
+      "scrollWidth": 1280,
+      "bodyScrollWidth": 1280,
+      "events": {
+        "x": 32,
+        "y": -195.890625,
+        "width": 721.9375,
+        "height": 1768.0625,
+        "right": 753.9375,
+        "bottom": 1572.171875
+      },
+      "people": {
+        "x": 785.9375,
+        "y": -195.890625,
+        "width": 462.0625,
+        "height": 969.375,
+        "right": 1248,
+        "bottom": 773.484375
+      },
+      "eventsMounted": true,
+      "peopleMounted": true
+    },
+    {
+      "label": "mobile-390",
+      "viewport": 390,
+      "scrollWidth": 390,
+      "bodyScrollWidth": 390,
+      "events": {
+        "x": 16,
+        "y": -79.703125,
+        "width": 358,
+        "height": 698.5,
+        "right": 374,
+        "bottom": 618.796875
+      },
+      "people": {
+        "x": 16,
+        "y": 646.796875,
+        "width": 358,
+        "height": 994.375,
+        "right": 374,
+        "bottom": 1641.171875
+      },
+      "eventsMounted": true,
+      "peopleMounted": true
+    }
+  ],
+  "requests": [
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous: both sections mount, public imported events render, zero private API requests",
+      "method": "GET",
+      "path": "/api/auth/session"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous: both sections mount, public imported events render, zero private API requests",
+      "method": "GET",
+      "path": "/api/auth/session"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous: both sections mount, public imported events render, zero private API requests",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous: both sections mount, public imported events render, zero private API requests",
+      "method": "GET",
+      "path": "/api/events/facets?techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous: both sections mount, public imported events render, zero private API requests",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=soonest&page=1&limit=20"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous: both sections mount, public imported events render, zero private API requests",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=2&spotlight=true"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous: both sections mount, public imported events render, zero private API requests",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=soonest&page=1&limit=6&source=manual"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous: both sections mount, public imported events render, zero private API requests",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=6&followed=true"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous: both sections mount, public imported events render, zero private API requests",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=100&from=2026-10-30T18%3A30%3A00.000Z&to=2026-11-06T18%3A30%3A00.000Z"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous: both sections mount, public imported events render, zero private API requests",
+      "method": "GET",
+      "path": "/api/events?q=React&techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous: both sections mount, public imported events render, zero private API requests",
+      "method": "GET",
+      "path": "/api/events/facets?q=React&techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous: both sections mount, public imported events render, zero private API requests",
+      "method": "GET",
+      "path": "/api/events?q=React&techOnly=true&sort=soonest&page=1&limit=20"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous: both sections mount, public imported events render, zero private API requests",
+      "method": "GET",
+      "path": "/api/auth/session"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous: both sections mount, public imported events render, zero private API requests",
+      "method": "GET",
+      "path": "/api/events?q=React&techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous: both sections mount, public imported events render, zero private API requests",
+      "method": "GET",
+      "path": "/api/events/facets?q=React&techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous: both sections mount, public imported events render, zero private API requests",
+      "method": "GET",
+      "path": "/api/events?q=React&techOnly=true&sort=soonest&page=1&limit=20"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous: both sections mount, public imported events render, zero private API requests",
+      "method": "GET",
+      "path": "/api/auth/session"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous: both sections mount, public imported events render, zero private API requests",
+      "method": "GET",
+      "path": "/api/auth/session"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous: both sections mount, public imported events render, zero private API requests",
+      "method": "GET",
+      "path": "/api/auth/session"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous: both sections mount, public imported events render, zero private API requests",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous: both sections mount, public imported events render, zero private API requests",
+      "method": "GET",
+      "path": "/api/events/facets?techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous: both sections mount, public imported events render, zero private API requests",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=soonest&page=1&limit=20"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous: both sections mount, public imported events render, zero private API requests",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=2&spotlight=true"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous: both sections mount, public imported events render, zero private API requests",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=soonest&page=1&limit=6&source=manual"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous: both sections mount, public imported events render, zero private API requests",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=6&followed=true"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous: both sections mount, public imported events render, zero private API requests",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=100&from=2026-10-30T18%3A30%3A00.000Z&to=2026-11-06T18%3A30%3A00.000Z"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous: both sections mount, public imported events render, zero private API requests",
+      "method": "GET",
+      "path": "/api/events?q=Agentic&techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous: both sections mount, public imported events render, zero private API requests",
+      "method": "GET",
+      "path": "/api/events/facets?q=Agentic&techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous: both sections mount, public imported events render, zero private API requests",
+      "method": "GET",
+      "path": "/api/events?q=Agentic&techOnly=true&sort=soonest&page=1&limit=20"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous: both sections mount, public imported events render, zero private API requests",
+      "method": "GET",
+      "path": "/api/auth/session"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous: both sections mount, public imported events render, zero private API requests",
+      "method": "GET",
+      "path": "/api/events/6addb45ce5b176187cb4b860"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous: both sections mount, public imported events render, zero private API requests",
+      "method": "GET",
+      "path": "/api/events?q=Agentic&techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous: both sections mount, public imported events render, zero private API requests",
+      "method": "GET",
+      "path": "/api/events/facets?q=Agentic&techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous: both sections mount, public imported events render, zero private API requests",
+      "method": "GET",
+      "path": "/api/events?q=Agentic&techOnly=true&sort=soonest&page=1&limit=20"
+    },
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous: both sections mount, public imported events render, zero private API requests",
+      "method": "GET",
+      "path": "/api/auth/session"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "method": "GET",
+      "path": "/api/auth/session"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "method": "GET",
+      "path": "/api/auth/session"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "method": "GET",
+      "path": "/api/events/facets?techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=soonest&page=1&limit=20"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=2&spotlight=true"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=soonest&page=1&limit=6&source=manual"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=6&followed=true"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=100&from=2026-10-30T18%3A30%3A00.000Z&to=2026-11-06T18%3A30%3A00.000Z"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "method": "GET",
+      "path": "/api/events?q=React&techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "method": "GET",
+      "path": "/api/events/facets?q=React&techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "method": "GET",
+      "path": "/api/events?q=React&techOnly=true&sort=soonest&page=1&limit=20"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "method": "GET",
+      "path": "/api/auth/session"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "method": "GET",
+      "path": "/api/me/preferences"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "method": "GET",
+      "path": "/api/events?q=React&techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "method": "GET",
+      "path": "/api/events/facets?q=React&techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "method": "GET",
+      "path": "/api/events?q=React&techOnly=true&sort=soonest&page=1&limit=20"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "method": "GET",
+      "path": "/api/people?limit=1&followUpDue=true&sort=followUp"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "method": "GET",
+      "path": "/api/people?q=Workspace&sort=name"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "method": "GET",
+      "path": "/api/people/facets?q=Workspace&sort=name"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "method": "GET",
+      "path": "/api/auth/session"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "method": "GET",
+      "path": "/api/people?limit=1&sort=recent"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "method": "GET",
+      "path": "/api/people?limit=1&followUpDue=true&sort=followUp&eventId=6addb45ce5b176187cb4b860"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "method": "GET",
+      "path": "/api/people?q=Workspace&eventId=6addb45ce5b176187cb4b860&sort=name"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "method": "GET",
+      "path": "/api/people/facets?q=Workspace&eventId=6addb45ce5b176187cb4b860&sort=name"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "method": "GET",
+      "path": "/api/people?limit=1&sort=recent&eventId=6addb45ce5b176187cb4b860"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "method": "GET",
+      "path": "/api/people?q=Workspace+QA&eventId=6addb45ce5b176187cb4b860&sort=name"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "method": "GET",
+      "path": "/api/people/facets?q=Workspace+QA&eventId=6addb45ce5b176187cb4b860&sort=name"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "method": "GET",
+      "path": "/api/people?limit=1&followUpDue=true&sort=followUp"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "method": "GET",
+      "path": "/api/people?q=Workspace+QA&sort=name"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "method": "GET",
+      "path": "/api/people/facets?q=Workspace+QA&sort=name"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "method": "GET",
+      "path": "/api/people?q=Workspace&sort=name"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "method": "GET",
+      "path": "/api/people/facets?q=Workspace&sort=name"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "method": "GET",
+      "path": "/api/people?limit=1&sort=recent"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "method": "GET",
+      "path": "/api/auth/session"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "method": "GET",
+      "path": "/api/auth/session"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "method": "GET",
+      "path": "/api/events/facets?techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=soonest&page=1&limit=20"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=2&spotlight=true"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=soonest&page=1&limit=6&source=manual"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=6&followed=true"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=100&from=2026-10-30T18%3A30%3A00.000Z&to=2026-11-06T18%3A30%3A00.000Z"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "method": "GET",
+      "path": "/api/events?q=React&techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "method": "GET",
+      "path": "/api/events/facets?q=React&techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "method": "GET",
+      "path": "/api/events?q=React&techOnly=true&sort=soonest&page=1&limit=20"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "method": "GET",
+      "path": "/api/auth/session"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "method": "GET",
+      "path": "/api/me/preferences"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "method": "GET",
+      "path": "/api/events?q=React&techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "method": "GET",
+      "path": "/api/events/facets?q=React&techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "method": "GET",
+      "path": "/api/events?q=React&techOnly=true&sort=soonest&page=1&limit=20"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "method": "GET",
+      "path": "/api/people?limit=1&followUpDue=true&sort=followUp"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "method": "GET",
+      "path": "/api/people?q=Workspace&sort=name"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "method": "GET",
+      "path": "/api/people/facets?q=Workspace&sort=name"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "method": "GET",
+      "path": "/api/auth/session"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "method": "GET",
+      "path": "/api/people?limit=1&sort=recent"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "method": "GET",
+      "path": "/api/people?limit=1&followUpDue=true&sort=followUp&eventId=6addb45ce5b176187cb4b860"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "method": "GET",
+      "path": "/api/people?q=Workspace&eventId=6addb45ce5b176187cb4b860&sort=name"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "method": "GET",
+      "path": "/api/people/facets?q=Workspace&eventId=6addb45ce5b176187cb4b860&sort=name"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "method": "GET",
+      "path": "/api/people?limit=1&sort=recent&eventId=6addb45ce5b176187cb4b860"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Keyboard: contextual Add person confirmation, focus trap/return, Cancel creates no folder",
+      "method": "GET",
+      "path": "/api/folders/for-event?eventId=6addb45ce5b176187cb4b860"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Typed capture: explicitly create folder, review synthetic name, save through real API, return to Person",
+      "method": "GET",
+      "path": "/api/folders/for-event?eventId=6addb45ce5b176187cb4b860"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Typed capture: explicitly create folder, review synthetic name, save through real API, return to Person",
+      "method": "POST",
+      "path": "/api/folders/for-event"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Typed capture: explicitly create folder, review synthetic name, save through real API, return to Person",
+      "method": "GET",
+      "path": "/api/contacts/tags"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Typed capture: explicitly create folder, review synthetic name, save through real API, return to Person",
+      "method": "GET",
+      "path": "/api/contacts/tags"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Typed capture: explicitly create folder, review synthetic name, save through real API, return to Person",
+      "method": "GET",
+      "path": "/api/folders"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Typed capture: explicitly create folder, review synthetic name, save through real API, return to Person",
+      "method": "POST",
+      "path": "/api/contacts"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Typed capture: explicitly create folder, review synthetic name, save through real API, return to Person",
+      "method": "GET",
+      "path": "/api/me/preferences"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Typed capture: explicitly create folder, review synthetic name, save through real API, return to Person",
+      "method": "GET",
+      "path": "/api/me/preferences"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Typed capture: explicitly create folder, review synthetic name, save through real API, return to Person",
+      "method": "GET",
+      "path": "/api/events/6addb45ce5b176187cb4b860"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Typed capture: explicitly create folder, review synthetic name, save through real API, return to Person",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Typed capture: explicitly create folder, review synthetic name, save through real API, return to Person",
+      "method": "GET",
+      "path": "/api/events/facets?techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Typed capture: explicitly create folder, review synthetic name, save through real API, return to Person",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=soonest&page=1&limit=20"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Typed capture: explicitly create folder, review synthetic name, save through real API, return to Person",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=2&spotlight=true"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Typed capture: explicitly create folder, review synthetic name, save through real API, return to Person",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=soonest&page=1&limit=6&source=manual"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Typed capture: explicitly create folder, review synthetic name, save through real API, return to Person",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=6&followed=true"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Typed capture: explicitly create folder, review synthetic name, save through real API, return to Person",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=100&from=2026-10-30T18%3A30%3A00.000Z&to=2026-11-06T18%3A30%3A00.000Z"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Typed capture: explicitly create folder, review synthetic name, save through real API, return to Person",
+      "method": "GET",
+      "path": "/api/events?q=React&techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Typed capture: explicitly create folder, review synthetic name, save through real API, return to Person",
+      "method": "GET",
+      "path": "/api/events/facets?q=React&techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Typed capture: explicitly create folder, review synthetic name, save through real API, return to Person",
+      "method": "GET",
+      "path": "/api/events?q=React&techOnly=true&sort=soonest&page=1&limit=20"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Typed capture: explicitly create folder, review synthetic name, save through real API, return to Person",
+      "method": "GET",
+      "path": "/api/people?limit=1&followUpDue=true&sort=followUp&eventId=6addb45ce5b176187cb4b860"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Typed capture: explicitly create folder, review synthetic name, save through real API, return to Person",
+      "method": "GET",
+      "path": "/api/people?q=Workspace&eventId=6addb45ce5b176187cb4b860&sort=name"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Typed capture: explicitly create folder, review synthetic name, save through real API, return to Person",
+      "method": "GET",
+      "path": "/api/people/facets?q=Workspace&eventId=6addb45ce5b176187cb4b860&sort=name"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Typed capture: explicitly create folder, review synthetic name, save through real API, return to Person",
+      "method": "GET",
+      "path": "/api/people?limit=1&sort=recent&eventId=6addb45ce5b176187cb4b860"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Durable paths: reload and My card close retain selected event and both query namespaces",
+      "method": "GET",
+      "path": "/api/auth/session"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Durable paths: reload and My card close retain selected event and both query namespaces",
+      "method": "GET",
+      "path": "/api/auth/session"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Durable paths: reload and My card close retain selected event and both query namespaces",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Durable paths: reload and My card close retain selected event and both query namespaces",
+      "method": "GET",
+      "path": "/api/events/facets?techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Durable paths: reload and My card close retain selected event and both query namespaces",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=soonest&page=1&limit=20"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Durable paths: reload and My card close retain selected event and both query namespaces",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=2&spotlight=true"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Durable paths: reload and My card close retain selected event and both query namespaces",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=soonest&page=1&limit=6&source=manual"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Durable paths: reload and My card close retain selected event and both query namespaces",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=6&followed=true"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Durable paths: reload and My card close retain selected event and both query namespaces",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=100&from=2026-10-30T18%3A30%3A00.000Z&to=2026-11-06T18%3A30%3A00.000Z"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Durable paths: reload and My card close retain selected event and both query namespaces",
+      "method": "GET",
+      "path": "/api/events?q=React&techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Durable paths: reload and My card close retain selected event and both query namespaces",
+      "method": "GET",
+      "path": "/api/events/facets?q=React&techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Durable paths: reload and My card close retain selected event and both query namespaces",
+      "method": "GET",
+      "path": "/api/events?q=React&techOnly=true&sort=soonest&page=1&limit=20"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Durable paths: reload and My card close retain selected event and both query namespaces",
+      "method": "GET",
+      "path": "/api/auth/session"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Durable paths: reload and My card close retain selected event and both query namespaces",
+      "method": "GET",
+      "path": "/api/me/preferences"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Durable paths: reload and My card close retain selected event and both query namespaces",
+      "method": "GET",
+      "path": "/api/events/6addb45ce5b176187cb4b860"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Durable paths: reload and My card close retain selected event and both query namespaces",
+      "method": "GET",
+      "path": "/api/events?q=React&techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Durable paths: reload and My card close retain selected event and both query namespaces",
+      "method": "GET",
+      "path": "/api/events/facets?q=React&techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Durable paths: reload and My card close retain selected event and both query namespaces",
+      "method": "GET",
+      "path": "/api/events?q=React&techOnly=true&sort=soonest&page=1&limit=20"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Durable paths: reload and My card close retain selected event and both query namespaces",
+      "method": "GET",
+      "path": "/api/auth/session"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Durable paths: reload and My card close retain selected event and both query namespaces",
+      "method": "GET",
+      "path": "/api/people?limit=1&followUpDue=true&sort=followUp&eventId=6addb45ce5b176187cb4b860"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Durable paths: reload and My card close retain selected event and both query namespaces",
+      "method": "GET",
+      "path": "/api/people?q=Workspace&eventId=6addb45ce5b176187cb4b860&sort=name"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Durable paths: reload and My card close retain selected event and both query namespaces",
+      "method": "GET",
+      "path": "/api/people/facets?q=Workspace&eventId=6addb45ce5b176187cb4b860&sort=name"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Durable paths: reload and My card close retain selected event and both query namespaces",
+      "method": "GET",
+      "path": "/api/people?limit=1&sort=recent&eventId=6addb45ce5b176187cb4b860"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Durable paths: reload and My card close retain selected event and both query namespaces",
+      "method": "GET",
+      "path": "/api/me/card"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Durable paths: reload and My card close retain selected event and both query namespaces",
+      "method": "GET",
+      "path": "/api/me/preferences"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Durable paths: reload and My card close retain selected event and both query namespaces",
+      "method": "GET",
+      "path": "/api/me/preferences"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Durable paths: reload and My card close retain selected event and both query namespaces",
+      "method": "GET",
+      "path": "/api/events/6addb45ce5b176187cb4b860"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Durable paths: reload and My card close retain selected event and both query namespaces",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Durable paths: reload and My card close retain selected event and both query namespaces",
+      "method": "GET",
+      "path": "/api/events/facets?techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Durable paths: reload and My card close retain selected event and both query namespaces",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=soonest&page=1&limit=20"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Durable paths: reload and My card close retain selected event and both query namespaces",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=2&spotlight=true"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Durable paths: reload and My card close retain selected event and both query namespaces",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=soonest&page=1&limit=6&source=manual"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Durable paths: reload and My card close retain selected event and both query namespaces",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=6&followed=true"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Durable paths: reload and My card close retain selected event and both query namespaces",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=100&from=2026-10-30T18%3A30%3A00.000Z&to=2026-11-06T18%3A30%3A00.000Z"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Durable paths: reload and My card close retain selected event and both query namespaces",
+      "method": "GET",
+      "path": "/api/events?q=React&techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Durable paths: reload and My card close retain selected event and both query namespaces",
+      "method": "GET",
+      "path": "/api/events/facets?q=React&techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Durable paths: reload and My card close retain selected event and both query namespaces",
+      "method": "GET",
+      "path": "/api/events?q=React&techOnly=true&sort=soonest&page=1&limit=20"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Durable paths: reload and My card close retain selected event and both query namespaces",
+      "method": "GET",
+      "path": "/api/people?limit=1&followUpDue=true&sort=followUp&eventId=6addb45ce5b176187cb4b860"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Durable paths: reload and My card close retain selected event and both query namespaces",
+      "method": "GET",
+      "path": "/api/people?q=Workspace&eventId=6addb45ce5b176187cb4b860&sort=name"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Durable paths: reload and My card close retain selected event and both query namespaces",
+      "method": "GET",
+      "path": "/api/people/facets?q=Workspace&eventId=6addb45ce5b176187cb4b860&sort=name"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Durable paths: reload and My card close retain selected event and both query namespaces",
+      "method": "GET",
+      "path": "/api/people?limit=1&sort=recent&eventId=6addb45ce5b176187cb4b860"
+    },
+    {
+      "actor": "mobile-dedicated-synthetic-user",
+      "phase": "Mobile: real Okta selection, both sections remain mounted, anchors, no body overflow, reduced motion",
+      "method": "GET",
+      "path": "/api/auth/session"
+    },
+    {
+      "actor": "mobile-dedicated-synthetic-user",
+      "phase": "Mobile: real Okta selection, both sections remain mounted, anchors, no body overflow, reduced motion",
+      "method": "GET",
+      "path": "/api/auth/session"
+    },
+    {
+      "actor": "mobile-dedicated-synthetic-user",
+      "phase": "Mobile: real Okta selection, both sections remain mounted, anchors, no body overflow, reduced motion",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "mobile-dedicated-synthetic-user",
+      "phase": "Mobile: real Okta selection, both sections remain mounted, anchors, no body overflow, reduced motion",
+      "method": "GET",
+      "path": "/api/events/facets?techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "mobile-dedicated-synthetic-user",
+      "phase": "Mobile: real Okta selection, both sections remain mounted, anchors, no body overflow, reduced motion",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=soonest&page=1&limit=20"
+    },
+    {
+      "actor": "mobile-dedicated-synthetic-user",
+      "phase": "Mobile: real Okta selection, both sections remain mounted, anchors, no body overflow, reduced motion",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=2&spotlight=true"
+    },
+    {
+      "actor": "mobile-dedicated-synthetic-user",
+      "phase": "Mobile: real Okta selection, both sections remain mounted, anchors, no body overflow, reduced motion",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=soonest&page=1&limit=6&source=manual"
+    },
+    {
+      "actor": "mobile-dedicated-synthetic-user",
+      "phase": "Mobile: real Okta selection, both sections remain mounted, anchors, no body overflow, reduced motion",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=6&followed=true"
+    },
+    {
+      "actor": "mobile-dedicated-synthetic-user",
+      "phase": "Mobile: real Okta selection, both sections remain mounted, anchors, no body overflow, reduced motion",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=100&from=2026-10-30T18%3A30%3A00.000Z&to=2026-11-06T18%3A30%3A00.000Z"
+    },
+    {
+      "actor": "mobile-dedicated-synthetic-user",
+      "phase": "Mobile: real Okta selection, both sections remain mounted, anchors, no body overflow, reduced motion",
+      "method": "GET",
+      "path": "/api/events?q=Okta&techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "mobile-dedicated-synthetic-user",
+      "phase": "Mobile: real Okta selection, both sections remain mounted, anchors, no body overflow, reduced motion",
+      "method": "GET",
+      "path": "/api/events/facets?q=Okta&techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "mobile-dedicated-synthetic-user",
+      "phase": "Mobile: real Okta selection, both sections remain mounted, anchors, no body overflow, reduced motion",
+      "method": "GET",
+      "path": "/api/events?q=Okta&techOnly=true&sort=soonest&page=1&limit=20"
+    },
+    {
+      "actor": "mobile-dedicated-synthetic-user",
+      "phase": "Mobile: real Okta selection, both sections remain mounted, anchors, no body overflow, reduced motion",
+      "method": "GET",
+      "path": "/api/auth/session"
+    },
+    {
+      "actor": "mobile-dedicated-synthetic-user",
+      "phase": "Mobile: real Okta selection, both sections remain mounted, anchors, no body overflow, reduced motion",
+      "method": "GET",
+      "path": "/api/me/preferences"
+    },
+    {
+      "actor": "mobile-dedicated-synthetic-user",
+      "phase": "Mobile: real Okta selection, both sections remain mounted, anchors, no body overflow, reduced motion",
+      "method": "GET",
+      "path": "/api/events?q=Okta&techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "mobile-dedicated-synthetic-user",
+      "phase": "Mobile: real Okta selection, both sections remain mounted, anchors, no body overflow, reduced motion",
+      "method": "GET",
+      "path": "/api/events/facets?q=Okta&techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "mobile-dedicated-synthetic-user",
+      "phase": "Mobile: real Okta selection, both sections remain mounted, anchors, no body overflow, reduced motion",
+      "method": "GET",
+      "path": "/api/events?q=Okta&techOnly=true&sort=soonest&page=1&limit=20"
+    },
+    {
+      "actor": "mobile-dedicated-synthetic-user",
+      "phase": "Mobile: real Okta selection, both sections remain mounted, anchors, no body overflow, reduced motion",
+      "method": "GET",
+      "path": "/api/people?limit=1&followUpDue=true&sort=followUp"
+    },
+    {
+      "actor": "mobile-dedicated-synthetic-user",
+      "phase": "Mobile: real Okta selection, both sections remain mounted, anchors, no body overflow, reduced motion",
+      "method": "GET",
+      "path": "/api/people?q=Workspace&sort=recent"
+    },
+    {
+      "actor": "mobile-dedicated-synthetic-user",
+      "phase": "Mobile: real Okta selection, both sections remain mounted, anchors, no body overflow, reduced motion",
+      "method": "GET",
+      "path": "/api/people/facets?q=Workspace&sort=recent"
+    },
+    {
+      "actor": "mobile-dedicated-synthetic-user",
+      "phase": "Mobile: real Okta selection, both sections remain mounted, anchors, no body overflow, reduced motion",
+      "method": "GET",
+      "path": "/api/auth/session"
+    },
+    {
+      "actor": "mobile-dedicated-synthetic-user",
+      "phase": "Mobile: real Okta selection, both sections remain mounted, anchors, no body overflow, reduced motion",
+      "method": "GET",
+      "path": "/api/people?limit=1&sort=recent"
+    },
+    {
+      "actor": "mobile-dedicated-synthetic-user",
+      "phase": "Mobile: real Okta selection, both sections remain mounted, anchors, no body overflow, reduced motion",
+      "method": "GET",
+      "path": "/api/people?limit=1&followUpDue=true&sort=followUp&eventId=6ac8b4b720deb7fbf3456654"
+    },
+    {
+      "actor": "mobile-dedicated-synthetic-user",
+      "phase": "Mobile: real Okta selection, both sections remain mounted, anchors, no body overflow, reduced motion",
+      "method": "GET",
+      "path": "/api/people?q=Workspace&eventId=6ac8b4b720deb7fbf3456654&sort=recent"
+    },
+    {
+      "actor": "mobile-dedicated-synthetic-user",
+      "phase": "Mobile: real Okta selection, both sections remain mounted, anchors, no body overflow, reduced motion",
+      "method": "GET",
+      "path": "/api/people/facets?q=Workspace&eventId=6ac8b4b720deb7fbf3456654&sort=recent"
+    },
+    {
+      "actor": "mobile-dedicated-synthetic-user",
+      "phase": "Mobile: real Okta selection, both sections remain mounted, anchors, no body overflow, reduced motion",
+      "method": "GET",
+      "path": "/api/folders/for-event?eventId=6ac8b4b720deb7fbf3456654"
+    },
+    {
+      "actor": "mobile-dedicated-synthetic-user",
+      "phase": "Mobile: real Okta selection, both sections remain mounted, anchors, no body overflow, reduced motion",
+      "method": "GET",
+      "path": "/api/people?limit=1&sort=recent&eventId=6ac8b4b720deb7fbf3456654"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Mobile: real Okta selection, both sections remain mounted, anchors, no body overflow, reduced motion",
+      "method": "GET",
+      "path": "/api/auth/session"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Mobile: real Okta selection, both sections remain mounted, anchors, no body overflow, reduced motion",
+      "method": "GET",
+      "path": "/api/auth/session"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Mobile: real Okta selection, both sections remain mounted, anchors, no body overflow, reduced motion",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Mobile: real Okta selection, both sections remain mounted, anchors, no body overflow, reduced motion",
+      "method": "GET",
+      "path": "/api/events/facets?techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Mobile: real Okta selection, both sections remain mounted, anchors, no body overflow, reduced motion",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=soonest&page=1&limit=20"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Mobile: real Okta selection, both sections remain mounted, anchors, no body overflow, reduced motion",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=2&spotlight=true"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Mobile: real Okta selection, both sections remain mounted, anchors, no body overflow, reduced motion",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=soonest&page=1&limit=6&source=manual"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Mobile: real Okta selection, both sections remain mounted, anchors, no body overflow, reduced motion",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=6&followed=true"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Mobile: real Okta selection, both sections remain mounted, anchors, no body overflow, reduced motion",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=100&from=2026-10-30T18%3A30%3A00.000Z&to=2026-11-06T18%3A30%3A00.000Z"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Mobile: real Okta selection, both sections remain mounted, anchors, no body overflow, reduced motion",
+      "method": "GET",
+      "path": "/api/events?q=React&techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Mobile: real Okta selection, both sections remain mounted, anchors, no body overflow, reduced motion",
+      "method": "GET",
+      "path": "/api/events/facets?q=React&techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Mobile: real Okta selection, both sections remain mounted, anchors, no body overflow, reduced motion",
+      "method": "GET",
+      "path": "/api/events?q=React&techOnly=true&sort=soonest&page=1&limit=20"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Mobile: real Okta selection, both sections remain mounted, anchors, no body overflow, reduced motion",
+      "method": "GET",
+      "path": "/api/me/preferences"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Mobile: real Okta selection, both sections remain mounted, anchors, no body overflow, reduced motion",
+      "method": "GET",
+      "path": "/api/events/6addb45ce5b176187cb4b860"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Mobile: real Okta selection, both sections remain mounted, anchors, no body overflow, reduced motion",
+      "method": "GET",
+      "path": "/api/events?q=React&techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Mobile: real Okta selection, both sections remain mounted, anchors, no body overflow, reduced motion",
+      "method": "GET",
+      "path": "/api/events/facets?q=React&techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Mobile: real Okta selection, both sections remain mounted, anchors, no body overflow, reduced motion",
+      "method": "GET",
+      "path": "/api/events?q=React&techOnly=true&sort=soonest&page=1&limit=20"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Mobile: real Okta selection, both sections remain mounted, anchors, no body overflow, reduced motion",
+      "method": "GET",
+      "path": "/api/auth/session"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Offline recovery: People failure is distinct from empty, Events remain usable, real retry recovers",
+      "method": "GET",
+      "path": "/api/auth/session"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Offline recovery: People failure is distinct from empty, Events remain usable, real retry recovers",
+      "method": "GET",
+      "path": "/api/auth/session"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Offline recovery: People failure is distinct from empty, Events remain usable, real retry recovers",
+      "method": "GET",
+      "path": "/api/auth/session"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Offline recovery: People failure is distinct from empty, Events remain usable, real retry recovers",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Offline recovery: People failure is distinct from empty, Events remain usable, real retry recovers",
+      "method": "GET",
+      "path": "/api/events/facets?techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Offline recovery: People failure is distinct from empty, Events remain usable, real retry recovers",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=soonest&page=1&limit=20"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Offline recovery: People failure is distinct from empty, Events remain usable, real retry recovers",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=2&spotlight=true"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Offline recovery: People failure is distinct from empty, Events remain usable, real retry recovers",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=soonest&page=1&limit=6&source=manual"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Offline recovery: People failure is distinct from empty, Events remain usable, real retry recovers",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=6&followed=true"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Offline recovery: People failure is distinct from empty, Events remain usable, real retry recovers",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=100&from=2026-10-30T18%3A30%3A00.000Z&to=2026-11-06T18%3A30%3A00.000Z"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Offline recovery: People failure is distinct from empty, Events remain usable, real retry recovers",
+      "method": "GET",
+      "path": "/api/events?q=React&techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Offline recovery: People failure is distinct from empty, Events remain usable, real retry recovers",
+      "method": "GET",
+      "path": "/api/events/facets?q=React&techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Offline recovery: People failure is distinct from empty, Events remain usable, real retry recovers",
+      "method": "GET",
+      "path": "/api/events?q=React&techOnly=true&sort=soonest&page=1&limit=20"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Offline recovery: People failure is distinct from empty, Events remain usable, real retry recovers",
+      "method": "GET",
+      "path": "/api/auth/session"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Offline recovery: People failure is distinct from empty, Events remain usable, real retry recovers",
+      "method": "GET",
+      "path": "/api/me/preferences"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Offline recovery: People failure is distinct from empty, Events remain usable, real retry recovers",
+      "method": "GET",
+      "path": "/api/events/6addb45ce5b176187cb4b860"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Offline recovery: People failure is distinct from empty, Events remain usable, real retry recovers",
+      "method": "GET",
+      "path": "/api/events?q=React&techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Offline recovery: People failure is distinct from empty, Events remain usable, real retry recovers",
+      "method": "GET",
+      "path": "/api/events/facets?q=React&techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Offline recovery: People failure is distinct from empty, Events remain usable, real retry recovers",
+      "method": "GET",
+      "path": "/api/events?q=React&techOnly=true&sort=soonest&page=1&limit=20"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Offline recovery: People failure is distinct from empty, Events remain usable, real retry recovers",
+      "method": "GET",
+      "path": "/api/auth/session"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Offline recovery: People failure is distinct from empty, Events remain usable, real retry recovers",
+      "method": "GET",
+      "path": "/api/people?limit=1&followUpDue=true&sort=followUp&eventId=6addb45ce5b176187cb4b860"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Offline recovery: People failure is distinct from empty, Events remain usable, real retry recovers",
+      "method": "GET",
+      "path": "/api/people?eventId=6addb45ce5b176187cb4b860&sort=recent"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Offline recovery: People failure is distinct from empty, Events remain usable, real retry recovers",
+      "method": "GET",
+      "path": "/api/people/facets?eventId=6addb45ce5b176187cb4b860&sort=recent"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Offline recovery: People failure is distinct from empty, Events remain usable, real retry recovers",
+      "method": "GET",
+      "path": "/api/people?limit=1&sort=recent&eventId=6addb45ce5b176187cb4b860"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Offline recovery: People failure is distinct from empty, Events remain usable, real retry recovers",
+      "method": "GET",
+      "path": "/api/people?q=offline+QA&eventId=6addb45ce5b176187cb4b860&sort=recent"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Offline recovery: People failure is distinct from empty, Events remain usable, real retry recovers",
+      "method": "GET",
+      "path": "/api/people/facets?q=offline+QA&eventId=6addb45ce5b176187cb4b860&sort=recent"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Offline recovery: People failure is distinct from empty, Events remain usable, real retry recovers",
+      "method": "GET",
+      "path": "/api/people?q=offline+QA&eventId=6addb45ce5b176187cb4b860&sort=recent"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Offline recovery: People failure is distinct from empty, Events remain usable, real retry recovers",
+      "method": "GET",
+      "path": "/api/people/facets?q=offline+QA&eventId=6addb45ce5b176187cb4b860&sort=recent"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Offline recovery: People failure is distinct from empty, Events remain usable, real retry recovers",
+      "method": "GET",
+      "path": "/api/people?eventId=6addb45ce5b176187cb4b860&sort=recent"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Offline recovery: People failure is distinct from empty, Events remain usable, real retry recovers",
+      "method": "GET",
+      "path": "/api/people/facets?eventId=6addb45ce5b176187cb4b860&sort=recent"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Race: delayed unmodified real event response cannot replace a newer Agentic selection",
+      "method": "GET",
+      "path": "/api/auth/session"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Race: delayed unmodified real event response cannot replace a newer Agentic selection",
+      "method": "GET",
+      "path": "/api/auth/session"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Race: delayed unmodified real event response cannot replace a newer Agentic selection",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Race: delayed unmodified real event response cannot replace a newer Agentic selection",
+      "method": "GET",
+      "path": "/api/events/facets?techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Race: delayed unmodified real event response cannot replace a newer Agentic selection",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=soonest&page=1&limit=20"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Race: delayed unmodified real event response cannot replace a newer Agentic selection",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=2&spotlight=true"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Race: delayed unmodified real event response cannot replace a newer Agentic selection",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=soonest&page=1&limit=6&source=manual"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Race: delayed unmodified real event response cannot replace a newer Agentic selection",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=6&followed=true"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Race: delayed unmodified real event response cannot replace a newer Agentic selection",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=100&from=2026-10-30T18%3A30%3A00.000Z&to=2026-11-06T18%3A30%3A00.000Z"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Race: delayed unmodified real event response cannot replace a newer Agentic selection",
+      "method": "GET",
+      "path": "/api/events?q=Agentic&techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Race: delayed unmodified real event response cannot replace a newer Agentic selection",
+      "method": "GET",
+      "path": "/api/events/facets?q=Agentic&techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Race: delayed unmodified real event response cannot replace a newer Agentic selection",
+      "method": "GET",
+      "path": "/api/events?q=Agentic&techOnly=true&sort=soonest&page=1&limit=20"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Race: delayed unmodified real event response cannot replace a newer Agentic selection",
+      "method": "GET",
+      "path": "/api/auth/session"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Race: delayed unmodified real event response cannot replace a newer Agentic selection",
+      "method": "GET",
+      "path": "/api/me/preferences"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Race: delayed unmodified real event response cannot replace a newer Agentic selection",
+      "method": "GET",
+      "path": "/api/events/6addb45ce5b176187cb4b860"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Race: delayed unmodified real event response cannot replace a newer Agentic selection",
+      "method": "GET",
+      "path": "/api/events?q=Agentic&techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Race: delayed unmodified real event response cannot replace a newer Agentic selection",
+      "method": "GET",
+      "path": "/api/events/facets?q=Agentic&techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Race: delayed unmodified real event response cannot replace a newer Agentic selection",
+      "method": "GET",
+      "path": "/api/events?q=Agentic&techOnly=true&sort=soonest&page=1&limit=20"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Race: delayed unmodified real event response cannot replace a newer Agentic selection",
+      "method": "GET",
+      "path": "/api/auth/session"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Race: delayed unmodified real event response cannot replace a newer Agentic selection",
+      "method": "GET",
+      "path": "/api/people?limit=1&followUpDue=true&sort=followUp&eventId=6ad5cf28dbec857d6821d2b3"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Race: delayed unmodified real event response cannot replace a newer Agentic selection",
+      "method": "GET",
+      "path": "/api/people?eventId=6ad5cf28dbec857d6821d2b3&sort=recent"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Race: delayed unmodified real event response cannot replace a newer Agentic selection",
+      "method": "GET",
+      "path": "/api/people/facets?eventId=6ad5cf28dbec857d6821d2b3&sort=recent"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Race: delayed unmodified real event response cannot replace a newer Agentic selection",
+      "method": "GET",
+      "path": "/api/people?limit=1&sort=recent&eventId=6ad5cf28dbec857d6821d2b3"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Invalid event selection remains explicit until cleared",
+      "method": "GET",
+      "path": "/api/auth/session"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Invalid event selection remains explicit until cleared",
+      "method": "GET",
+      "path": "/api/auth/session"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Invalid event selection remains explicit until cleared",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Invalid event selection remains explicit until cleared",
+      "method": "GET",
+      "path": "/api/events/facets?techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Invalid event selection remains explicit until cleared",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=soonest&page=1&limit=20"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Invalid event selection remains explicit until cleared",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=2&spotlight=true"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Invalid event selection remains explicit until cleared",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=soonest&page=1&limit=6&source=manual"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Invalid event selection remains explicit until cleared",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=6&followed=true"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Invalid event selection remains explicit until cleared",
+      "method": "GET",
+      "path": "/api/events?techOnly=true&sort=connections&page=1&limit=100&from=2026-10-30T18%3A30%3A00.000Z&to=2026-11-06T18%3A30%3A00.000Z"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Invalid event selection remains explicit until cleared",
+      "method": "GET",
+      "path": "/api/events?q=Okta&techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Invalid event selection remains explicit until cleared",
+      "method": "GET",
+      "path": "/api/events/facets?q=Okta&techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Invalid event selection remains explicit until cleared",
+      "method": "GET",
+      "path": "/api/events?q=Okta&techOnly=true&sort=soonest&page=1&limit=20"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Invalid event selection remains explicit until cleared",
+      "method": "GET",
+      "path": "/api/auth/session"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Invalid event selection remains explicit until cleared",
+      "method": "GET",
+      "path": "/api/me/preferences"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Invalid event selection remains explicit until cleared",
+      "method": "GET",
+      "path": "/api/events?q=Okta&techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Invalid event selection remains explicit until cleared",
+      "method": "GET",
+      "path": "/api/events/facets?q=Okta&techOnly=true&sort=connections&page=1&limit=30"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Invalid event selection remains explicit until cleared",
+      "method": "GET",
+      "path": "/api/events?q=Okta&techOnly=true&sort=soonest&page=1&limit=20"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Invalid event selection remains explicit until cleared",
+      "method": "GET",
+      "path": "/api/auth/session"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Invalid event selection remains explicit until cleared",
+      "method": "GET",
+      "path": "/api/people?limit=1&followUpDue=true&sort=followUp"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Invalid event selection remains explicit until cleared",
+      "method": "GET",
+      "path": "/api/people?sort=recent"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Invalid event selection remains explicit until cleared",
+      "method": "GET",
+      "path": "/api/people/facets?sort=recent"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Invalid event selection remains explicit until cleared",
+      "method": "GET",
+      "path": "/api/people?limit=1&sort=recent"
+    }
+  ],
+  "warmup": [
+    {
+      "path": "/api/auth/session",
+      "actor": "anonymous",
+      "status": 200,
+      "durationMs": 6537
+    },
+    {
+      "path": "/api/auth/csrf",
+      "actor": "anonymous",
+      "status": 200,
+      "durationMs": 234
+    },
+    {
+      "path": "/login",
+      "actor": "anonymous",
+      "status": 200,
+      "durationMs": 25748
+    },
+    {
+      "path": "/card",
+      "actor": "anonymous",
+      "status": 200,
+      "durationMs": 4351
+    },
+    {
+      "path": "/scan?mode=type",
+      "actor": "anonymous",
+      "status": 200,
+      "durationMs": 2315
+    },
+    {
+      "path": "/people",
+      "actor": "anonymous",
+      "status": 200,
+      "durationMs": 2999
+    },
+    {
+      "path": "/tracker",
+      "actor": "anonymous",
+      "status": 200,
+      "durationMs": 1794
+    },
+    {
+      "path": "/settings",
+      "actor": "anonymous",
+      "status": 200,
+      "durationMs": 1650
+    },
+    {
+      "path": "/calendar",
+      "actor": "anonymous",
+      "status": 200,
+      "durationMs": 1971
+    },
+    {
+      "path": "/folders",
+      "actor": "anonymous",
+      "status": 200,
+      "durationMs": 1694
+    },
+    {
+      "path": "/add-event",
+      "actor": "anonymous",
+      "status": 200,
+      "durationMs": 1739
+    },
+    {
+      "path": "/events/6addb45ce5b176187cb4b860",
+      "actor": "anonymous",
+      "status": 200,
+      "durationMs": 8167
+    },
+    {
+      "path": "/?q=React",
+      "actor": "anonymous",
+      "status": 200,
+      "durationMs": 3176
+    },
+    {
+      "path": "/api/events?techOnly=true&q=React",
+      "actor": "anonymous",
+      "status": 200,
+      "durationMs": 3164
+    },
+    {
+      "path": "/api/events/facets?techOnly=true&q=React",
+      "actor": "anonymous",
+      "status": 200,
+      "durationMs": 3533
+    },
+    {
+      "path": "/api/events/6addb45ce5b176187cb4b860",
+      "actor": "anonymous",
+      "status": 200,
+      "durationMs": 2672
+    },
+    {
+      "path": "/api/people?sort=recent",
+      "actor": "dedicated-synthetic-user",
+      "status": 200,
+      "durationMs": 3960
+    },
+    {
+      "path": "/api/people/facets?sort=recent",
+      "actor": "dedicated-synthetic-user",
+      "status": 200,
+      "durationMs": 3230
+    },
+    {
+      "path": "/api/folders",
+      "actor": "dedicated-synthetic-user",
+      "status": 200,
+      "durationMs": 2394
+    },
+    {
+      "path": "/api/contacts",
+      "actor": "dedicated-synthetic-user",
+      "status": 200,
+      "durationMs": 2552
+    },
+    {
+      "path": "/api/contacts/tags",
+      "actor": "dedicated-synthetic-user",
+      "status": 200,
+      "durationMs": 2259
+    },
+    {
+      "path": "/api/me/preferences",
+      "actor": "dedicated-synthetic-user",
+      "status": 200,
+      "durationMs": 2428
+    },
+    {
+      "path": "/api/tracker",
+      "actor": "dedicated-synthetic-user",
+      "status": 200,
+      "durationMs": 3585
+    },
+    {
+      "path": "/api/phase6/follow-ups",
+      "actor": "dedicated-synthetic-user",
+      "status": 200,
+      "durationMs": 5711
+    },
+    {
+      "path": "/api/me/card",
+      "actor": "dedicated-synthetic-user",
+      "status": 200,
+      "durationMs": 2968
+    },
+    {
+      "path": "/api/folders/for-event?eventId=6addb45ce5b176187cb4b860",
+      "actor": "dedicated-synthetic-user",
+      "status": 200,
+      "durationMs": 29737
+    }
+  ],
+  "consoleErrors": [
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Offline recovery: People failure is distinct from empty, Events remain usable, real retry recovers",
+      "at": "2026-10-31T05:10:00.255Z",
+      "text": "ClientFetchError: Failed to fetch. Read more at https://errors.authjs.dev#autherror\n    at fetchData (webpack-internal:///(app-pages-browser)/../../../../Desktop/pulseblr/node_modules/next-auth/lib/client.js:47:22)\n    at async getSession (webpack-internal:///(app-pages-browser)/../../../../Desktop/pulseblr/node_modules/next-auth/react.js:120:21)\n    at async SessionProvider.useEffect [as _getSession] (webpack-internal:///(app-pages-browser)/../../../../Desktop/pulseblr/node_modules/next-auth/react.js:278:51)",
+      "location": {
+        "url": "webpack-internal:///(app-pages-browser)/../../../../Desktop/pulseblr/node_modules/next/dist/next-devtools/userspace/app/errors/intercept-console-error.js",
+        "line": 57,
+        "column": 31,
+        "lineNumber": 57,
+        "columnNumber": 31
+      },
+      "classification": "unexpected"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Offline recovery: People failure is distinct from empty, Events remain usable, real retry recovers",
+      "at": "2026-10-31T05:10:00.256Z",
+      "text": "ClientFetchError: Failed to fetch. Read more at https://errors.authjs.dev#autherror\n    at fetchData (webpack-internal:///(app-pages-browser)/../../../../Desktop/pulseblr/node_modules/next-auth/lib/client.js:47:22)\n    at async getSession (webpack-internal:///(app-pages-browser)/../../../../Desktop/pulseblr/node_modules/next-auth/react.js:120:21)\n    at async SessionProvider.useEffect [as _getSession] (webpack-internal:///(app-pages-browser)/../../../../Desktop/pulseblr/node_modules/next-auth/react.js:278:51)",
+      "location": {
+        "url": "webpack-internal:///(app-pages-browser)/../../../../Desktop/pulseblr/node_modules/next/dist/next-devtools/userspace/app/errors/intercept-console-error.js",
+        "line": 57,
+        "column": 31,
+        "lineNumber": 57,
+        "columnNumber": 31
+      },
+      "classification": "unexpected"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Offline recovery: People failure is distinct from empty, Events remain usable, real retry recovers",
+      "at": "2026-10-31T05:10:09.549Z",
+      "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+      "location": {
+        "url": "http://localhost:3207/api/people?q=offline+QA&eventId=6addb45ce5b176187cb4b860&sort=recent",
+        "line": 0,
+        "column": 0,
+        "lineNumber": 0,
+        "columnNumber": 0
+      },
+      "classification": "intentional-offline-transport"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Offline recovery: People failure is distinct from empty, Events remain usable, real retry recovers",
+      "at": "2026-10-31T05:10:09.552Z",
+      "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+      "location": {
+        "url": "http://localhost:3207/api/people/facets?q=offline+QA&eventId=6addb45ce5b176187cb4b860&sort=recent",
+        "line": 0,
+        "column": 0,
+        "lineNumber": 0,
+        "columnNumber": 0
+      },
+      "classification": "intentional-offline-transport"
+    }
+  ],
+  "networkFailures": [
+    {
+      "actor": "anonymous",
+      "phase": "Anonymous: both sections mount, public imported events render, zero private API requests",
+      "path": "/__nextjs_font/geist-latin.woff2",
+      "kind": "font",
+      "error": "net::ERR_ABORTED",
+      "classification": "navigation-or-stale-request-abort"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "path": "/api/people?q=Workspace+QA&eventId=6addb45ce5b176187cb4b860&sort=name",
+      "kind": "fetch",
+      "error": "net::ERR_ABORTED",
+      "classification": "navigation-or-stale-request-abort"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "path": "/api/people/facets?q=Workspace+QA&eventId=6addb45ce5b176187cb4b860&sort=name",
+      "kind": "fetch",
+      "error": "net::ERR_ABORTED",
+      "classification": "navigation-or-stale-request-abort"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "path": "/api/people?q=Workspace+QA&sort=name",
+      "kind": "fetch",
+      "error": "net::ERR_ABORTED",
+      "classification": "navigation-or-stale-request-abort"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "path": "/api/people/facets?q=Workspace+QA&sort=name",
+      "kind": "fetch",
+      "error": "net::ERR_ABORTED",
+      "classification": "navigation-or-stale-request-abort"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "path": "/api/people?limit=1&sort=recent",
+      "kind": "fetch",
+      "error": "net::ERR_ABORTED",
+      "classification": "navigation-or-stale-request-abort"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "path": "/api/people/facets?q=Workspace&sort=name",
+      "kind": "fetch",
+      "error": "net::ERR_ABORTED",
+      "classification": "navigation-or-stale-request-abort"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "path": "/api/people?q=Workspace&sort=name",
+      "kind": "fetch",
+      "error": "net::ERR_ABORTED",
+      "classification": "navigation-or-stale-request-abort"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Keyboard: contextual Add person confirmation, focus trap/return, Cancel creates no folder",
+      "path": "/?q=React&people.q=Workspace&people.sort=name&people.eventId=6addb45ce5b176187cb4b860&_rsc=juTjJ3dlHGTNtMVO",
+      "kind": "fetch",
+      "error": "net::ERR_ABORTED",
+      "classification": "navigation-or-stale-request-abort"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Durable paths: reload and My card close retain selected event and both query namespaces",
+      "path": "/card?returnTo=%2F%3Fq%3DReact%26people.q%3DWorkspace%26people.eventId%3D6addb45ce5b176187cb4b860%26people.sort%3Dname%23workspace-people&_rsc=v6vhQJNdBfoBsJH3",
+      "kind": "fetch",
+      "error": "net::ERR_ABORTED",
+      "classification": "navigation-or-stale-request-abort"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Offline recovery: People failure is distinct from empty, Events remain usable, real retry recovers",
+      "path": "/api/events?q=React&techOnly=true&sort=connections&page=1&limit=30",
+      "kind": "fetch",
+      "error": "net::ERR_ABORTED",
+      "classification": "navigation-or-stale-request-abort"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Offline recovery: People failure is distinct from empty, Events remain usable, real retry recovers",
+      "path": "/api/events/facets?q=React&techOnly=true&sort=connections&page=1&limit=30",
+      "kind": "fetch",
+      "error": "net::ERR_ABORTED",
+      "classification": "navigation-or-stale-request-abort"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Offline recovery: People failure is distinct from empty, Events remain usable, real retry recovers",
+      "path": "/api/events?q=React&techOnly=true&sort=soonest&page=1&limit=20",
+      "kind": "fetch",
+      "error": "net::ERR_ABORTED",
+      "classification": "navigation-or-stale-request-abort"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Offline recovery: People failure is distinct from empty, Events remain usable, real retry recovers",
+      "path": "/?q=React&people.q=Workspace&people.sort=name&people.eventId=6addb45ce5b176187cb4b860&_rsc=5VCQo9lq1OwWUIzE",
+      "kind": "fetch",
+      "error": "net::ERR_ABORTED",
+      "classification": "navigation-or-stale-request-abort"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Offline recovery: People failure is distinct from empty, Events remain usable, real retry recovers",
+      "path": "/api/me/preferences",
+      "kind": "fetch",
+      "error": "net::ERR_ABORTED",
+      "classification": "navigation-or-stale-request-abort"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Offline recovery: People failure is distinct from empty, Events remain usable, real retry recovers",
+      "path": "/api/auth/session",
+      "kind": "fetch",
+      "error": "net::ERR_ABORTED",
+      "classification": "navigation-or-stale-request-abort"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Offline recovery: People failure is distinct from empty, Events remain usable, real retry recovers",
+      "path": "/api/events/6addb45ce5b176187cb4b860",
+      "kind": "fetch",
+      "error": "net::ERR_ABORTED",
+      "classification": "navigation-or-stale-request-abort"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Offline recovery: People failure is distinct from empty, Events remain usable, real retry recovers",
+      "path": "/api/auth/session",
+      "kind": "fetch",
+      "error": "net::ERR_ABORTED",
+      "classification": "navigation-or-stale-request-abort"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Offline recovery: People failure is distinct from empty, Events remain usable, real retry recovers",
+      "path": "/_next/static/webpack/76973ba759f8c5ff.webpack.hot-update.json",
+      "kind": "fetch",
+      "error": "net::ERR_ABORTED",
+      "classification": "navigation-or-stale-request-abort"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Offline recovery: People failure is distinct from empty, Events remain usable, real retry recovers",
+      "path": "/api/people?q=offline+QA&eventId=6addb45ce5b176187cb4b860&sort=recent",
+      "kind": "fetch",
+      "error": "net::ERR_INTERNET_DISCONNECTED",
+      "classification": "intentional-offline-transport"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Offline recovery: People failure is distinct from empty, Events remain usable, real retry recovers",
+      "path": "/api/people/facets?q=offline+QA&eventId=6addb45ce5b176187cb4b860&sort=recent",
+      "kind": "fetch",
+      "error": "net::ERR_INTERNET_DISCONNECTED",
+      "classification": "intentional-offline-transport"
+    },
+    {
+      "actor": "dedicated-synthetic-user",
+      "phase": "Invalid event selection remains explicit until cleared",
+      "path": "/__nextjs_font/geist-latin.woff2",
+      "kind": "font",
+      "error": "net::ERR_ABORTED",
+      "classification": "navigation-or-stale-request-abort"
+    }
+  ],
+  "badResponses": [],
+  "imageFailures": [],
+  "deliberateFaults": [
+    {
+      "type": "intentional-offline-transport",
+      "purpose": "Real People request fails offline; no response body/status is fabricated"
+    },
+    {
+      "type": "held-real-event-response",
+      "endpoint": "/api/events/6addb45ce5b176187cb4b860",
+      "purpose": "Upstream response is real and unchanged; only delivery waits until a newer selection"
+    }
+  ],
+  "parseDiagnostics": [],
+  "documentLoads": [
+    {
+      "phase": "Anonymous: both sections mount, public imported events render, zero private API requests",
+      "path": "/?q=React",
+      "status": 200,
+      "bytes": 26207,
+      "sha256": "ed06026c8b61fdb22df3505e8135c9f58c09552bdf1d15b4a35af0d0f1151a11",
+      "suffix": ",{\\\"rel\\\":\\\"icon\\\",\\\"href\\\":\\\"/favicon.ico?603d046c9a6fdfbb\\\",\\\"type\\\":\\\"image/x-icon\\\",\\\"sizes\\\":\\\"16x16\\\"},\\\"$3f\\\",\\\"$71\\\",0],[\\\"$\\\",\\\"$L73\\\",\\\"8\\\",{},\\\"$3f\\\",\\\"$72\\\",0]]\\n\"])</script></body></html>"
+    },
+    {
+      "phase": "Anonymous: both sections mount, public imported events render, zero private API requests",
+      "path": "/?q=Agentic&people.eventId=6addb45ce5b176187cb4b860",
+      "status": 200,
+      "bytes": 26409,
+      "sha256": "fb4230df816513d0b47003174650a1d86bc092fc79e91cf166aa2352eba30364",
+      "suffix": ",{\\\"rel\\\":\\\"icon\\\",\\\"href\\\":\\\"/favicon.ico?603d046c9a6fdfbb\\\",\\\"type\\\":\\\"image/x-icon\\\",\\\"sizes\\\":\\\"16x16\\\"},\\\"$3f\\\",\\\"$71\\\",0],[\\\"$\\\",\\\"$L73\\\",\\\"8\\\",{},\\\"$3f\\\",\\\"$72\\\",0]]\\n\"])</script></body></html>"
+    },
+    {
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "path": "/?q=React&people.q=Workspace&people.sort=name",
+      "status": 200,
+      "bytes": 26419,
+      "sha256": "6198d53e6c409ce62f4ac8555c075e929a6efc47a17c6c6942aff3cf38ed1e13",
+      "suffix": ",{\\\"rel\\\":\\\"icon\\\",\\\"href\\\":\\\"/favicon.ico?603d046c9a6fdfbb\\\",\\\"type\\\":\\\"image/x-icon\\\",\\\"sizes\\\":\\\"16x16\\\"},\\\"$3f\\\",\\\"$71\\\",0],[\\\"$\\\",\\\"$L73\\\",\\\"8\\\",{},\\\"$3f\\\",\\\"$72\\\",0]]\\n\"])</script></body></html>"
+    },
+    {
+      "phase": "Desktop: event selection/clear preserve feed and people query namespaces without folder writes",
+      "path": "/?q=React&people.q=Workspace&people.sort=name",
+      "status": 200,
+      "bytes": 26419,
+      "sha256": "41aed0a21008647fca4018aedca1afd8209154cce4768ef25a989c2104ca156f",
+      "suffix": ",{\\\"rel\\\":\\\"icon\\\",\\\"href\\\":\\\"/favicon.ico?603d046c9a6fdfbb\\\",\\\"type\\\":\\\"image/x-icon\\\",\\\"sizes\\\":\\\"16x16\\\"},\\\"$3f\\\",\\\"$71\\\",0],[\\\"$\\\",\\\"$L73\\\",\\\"8\\\",{},\\\"$3f\\\",\\\"$72\\\",0]]\\n\"])</script></body></html>"
+    },
+    {
+      "phase": "Durable paths: reload and My card close retain selected event and both query namespaces",
+      "path": "/?q=React&people.q=Workspace&people.sort=name&people.eventId=6addb45ce5b176187cb4b860",
+      "status": 200,
+      "bytes": 26613,
+      "sha256": "6e6b450b87297c012ab392911a0ea5b5b2cdd0a159601855d0f091aa626cbe69",
+      "suffix": ",{\\\"rel\\\":\\\"icon\\\",\\\"href\\\":\\\"/favicon.ico?603d046c9a6fdfbb\\\",\\\"type\\\":\\\"image/x-icon\\\",\\\"sizes\\\":\\\"16x16\\\"},\\\"$3f\\\",\\\"$71\\\",0],[\\\"$\\\",\\\"$L73\\\",\\\"8\\\",{},\\\"$3f\\\",\\\"$72\\\",0]]\\n\"])</script></body></html>"
+    },
+    {
+      "phase": "Mobile: real Okta selection, both sections remain mounted, anchors, no body overflow, reduced motion",
+      "path": "/?q=Okta&people.q=Workspace",
+      "status": 200,
+      "bytes": 26313,
+      "sha256": "4c54b0ac988f4a7ee3582dcd3719bccdab1656b130d81035966d211affc8bfd3",
+      "suffix": ",{\\\"rel\\\":\\\"icon\\\",\\\"href\\\":\\\"/favicon.ico?603d046c9a6fdfbb\\\",\\\"type\\\":\\\"image/x-icon\\\",\\\"sizes\\\":\\\"16x16\\\"},\\\"$3f\\\",\\\"$71\\\",0],[\\\"$\\\",\\\"$L73\\\",\\\"8\\\",{},\\\"$3f\\\",\\\"$72\\\",0]]\\n\"])</script></body></html>"
+    },
+    {
+      "phase": "Mobile: real Okta selection, both sections remain mounted, anchors, no body overflow, reduced motion",
+      "path": "/?q=React&people.q=Workspace&people.sort=name&people.eventId=6addb45ce5b176187cb4b860",
+      "status": 200,
+      "bytes": 26613,
+      "sha256": "1e835d39cae27df0f7a6f643eab3e919cd1001b7453c833c8446a7f234ae6c1c",
+      "suffix": ",{\\\"rel\\\":\\\"icon\\\",\\\"href\\\":\\\"/favicon.ico?603d046c9a6fdfbb\\\",\\\"type\\\":\\\"image/x-icon\\\",\\\"sizes\\\":\\\"16x16\\\"},\\\"$3f\\\",\\\"$71\\\",0],[\\\"$\\\",\\\"$L73\\\",\\\"8\\\",{},\\\"$3f\\\",\\\"$72\\\",0]]\\n\"])</script></body></html>"
+    },
+    {
+      "phase": "Offline recovery: People failure is distinct from empty, Events remain usable, real retry recovers",
+      "path": "/?q=React&people.eventId=6addb45ce5b176187cb4b860",
+      "status": 200,
+      "bytes": 26401,
+      "sha256": "99987cb826beb2617a301fc3dd5bcfb5a12cbc22551204a7fbe1d805120f0a04",
+      "suffix": ",{\\\"rel\\\":\\\"icon\\\",\\\"href\\\":\\\"/favicon.ico?603d046c9a6fdfbb\\\",\\\"type\\\":\\\"image/x-icon\\\",\\\"sizes\\\":\\\"16x16\\\"},\\\"$3f\\\",\\\"$71\\\",0],[\\\"$\\\",\\\"$L73\\\",\\\"8\\\",{},\\\"$3f\\\",\\\"$72\\\",0]]\\n\"])</script></body></html>"
+    },
+    {
+      "phase": "Race: delayed unmodified real event response cannot replace a newer Agentic selection",
+      "path": "/?q=Agentic&people.eventId=6addb45ce5b176187cb4b860",
+      "status": 200,
+      "bytes": 26409,
+      "sha256": "1083e662fd57ffe804b499b02ef65862fdd6219052eab4b6f385f72c90b56a04",
+      "suffix": ",{\\\"rel\\\":\\\"icon\\\",\\\"href\\\":\\\"/favicon.ico?603d046c9a6fdfbb\\\",\\\"type\\\":\\\"image/x-icon\\\",\\\"sizes\\\":\\\"16x16\\\"},\\\"$3f\\\",\\\"$71\\\",0],[\\\"$\\\",\\\"$L73\\\",\\\"8\\\",{},\\\"$3f\\\",\\\"$72\\\",0]]\\n\"])</script></body></html>"
+    },
+    {
+      "phase": "Invalid event selection remains explicit until cleared",
+      "path": "/?q=Okta&people.eventId=invalid",
+      "status": 200,
+      "bytes": 26329,
+      "sha256": "dc89db1c59290e6922401f3ff5f5ea060c78b2c2c86bfe148e09ed93dcbc608d",
+      "suffix": ",{\\\"rel\\\":\\\"icon\\\",\\\"href\\\":\\\"/favicon.ico?603d046c9a6fdfbb\\\",\\\"type\\\":\\\"image/x-icon\\\",\\\"sizes\\\":\\\"16x16\\\"},\\\"$3f\\\",\\\"$71\\\",0],[\\\"$\\\",\\\"$L73\\\",\\\"8\\\",{},\\\"$3f\\\",\\\"$72\\\",0]]\\n\"])</script></body></html>"
+    }
+  ],
+  "exclusions": [
+    "Physical camera/QR decoding",
+    "Google OAuth",
+    "Production service worker"
+  ],
+  "browserLaunched": true,
+  "cleanup": {
+    "scope": "devlogin:workspace-browser-qa@pulseblr.test",
+    "counts": {
+      "contacts": 0,
+      "folders": 0,
+      "people": 0,
+      "interactions": 0,
+      "trackerentries": 0
+    },
+    "users": 0,
+    "passed": true
+  },
+  "importedEventsUnchanged": true,
+  "passed": false,
+  "events": [
+    {
+      "key": "react",
+      "id": "6addb45ce5b176187cb4b860",
+      "title": "React Meetup #109"
+    },
+    {
+      "key": "agentic",
+      "id": "6ad5cf28dbec857d6821d2b3",
+      "title": "Agentic Mixer | State of Agentic AI"
+    },
+    {
+      "key": "okta",
+      "id": "6ac8b4b720deb7fbf3456654",
+      "title": "Okta Developer Connect Bengaluru"
+    }
+  ],
+  "priorSyntheticCleanup": {
+    "scope": "devlogin:workspace-browser-qa@pulseblr.test",
+    "counts": {
+      "contacts": 0,
+      "folders": 0,
+      "people": 0,
+      "interactions": 0,
+      "trackerentries": 0
+    },
+    "users": 0,
+    "passed": true
+  },
+  "capturePositions": [
+    {
+      "filename": "anonymous-desktop-1280.png",
+      "fullPage": true,
+      "scrollY": 0
+    },
+    {
+      "filename": "signed-in-desktop-1280.png",
+      "fullPage": true,
+      "scrollY": 0
+    },
+    {
+      "filename": "typed-capture-review-desktop.png",
+      "fullPage": false,
+      "scrollY": 0
+    },
+    {
+      "filename": "saved-person-desktop-1280.png",
+      "fullPage": true,
+      "scrollY": 0
+    },
+    {
+      "filename": "mobile-confirmation-390.png",
+      "fullPage": false,
+      "scrollY": 867
+    },
+    {
+      "filename": "mobile-people-390.png",
+      "fullPage": false,
+      "scrollY": 867
+    },
+    {
+      "filename": "mobile-events-390.png",
+      "fullPage": false,
+      "scrollY": 140
+    },
+    {
+      "filename": "people-offline-error-desktop.png",
+      "fullPage": false,
+      "scrollY": 570
+    },
+    {
+      "filename": "stale-context-agentic-desktop-1280.png",
+      "fullPage": true,
+      "scrollY": 0
+    },
+    {
+      "filename": "invalid-selection-cleared-desktop-1280.png",
+      "fullPage": true,
+      "scrollY": 0
+    }
+  ],
+  "reducedMotion": {
+    "media": true,
+    "animation": "1e-06s",
+    "transition": "1e-06s",
+    "scroll": "auto"
+  },
+  "afterCaptureCounts": {
+    "contacts": 1,
+    "folders": 1,
+    "people": 1,
+    "interactions": 1,
+    "trackerentries": 0
+  },
+  "finishedAt": "2026-10-31T05:10:35.816Z",
+  "health": {
+    "unexpectedNetwork": 0,
+    "unexpectedResponses": 0,
+    "unexpectedConsole": 2,
+    "imageFailures": 0,
+    "note": "External cover/font failures remain material findings. Navigation/stale aborts and the named offline fault remain visible with their classification."
+  }
+}

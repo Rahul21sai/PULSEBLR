@@ -1,89 +1,90 @@
 'use client';
+
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useSession } from 'next-auth/react';
+import { useEffect, useRef, useState } from 'react';
+import { currentPageTarget, LOGIN_PATH, loginHref } from '@/lib/auth-callback-url';
+import { beginSave, saveToTracker } from '@/lib/tracker/save-intent';
+import { announceTrackerSave, TRACKER_SAVED_EVENT } from './TrackerSaveNotice';
 
-import { useState } from 'react';
-
-type State = 'idle' | 'saving' | 'saved' | 'exists' | 'unauthorized' | 'error';
-
-/**
- * Save an event to the personal tracker.
- *
- * The interaction is optimistic and self-explaining: the icon fills the moment
- * you click, and the only states that produce words are the two you can act on
- * — "Sign in to save" and a retryable failure. Silently swallowing errors (the
- * previous behaviour) taught users the button was broken.
- *
- * `initiallySaved` COMES FROM `GET /api/events`'s per-row `tracked` flag. It was declared here
- * from the start and passed by NOBODY, so the feed could never show what the user had already
- * saved — a crawl of one session recorded 20 × `409 Already tracking`, each of them a user
- * discovering a fact the feed already had. See `attachTracked` in `app/api/events/route.ts`.
- *
- * THE HIT AREA IS 44px AND THE PAINTED CONTROL IS STILL 36px. Grown with an `::after` overlay
- * rather than by padding, because the pill's diameter is part of the card's density (see the
- * design-system rules in CLAUDE.md §7) while the touch target is a WCAG 2.5.5 floor on a product
- * used one-handed at an event. The overlay reaches into the card's own `p-3`, so nothing moves.
- */
-export default function SaveButton({
-  eventId,
-  initiallySaved = false,
-  variant = 'icon',
-  onSaved,
-}: {
+type State = 'idle' | 'saving' | 'saved' | 'unauthorized' | 'error';
+interface Props {
   eventId: string;
   initiallySaved?: boolean;
   variant?: 'icon' | 'full';
   onSaved?: () => void;
-}) {
-  const [state, setState] = useState<State>(initiallySaved ? 'saved' : 'idle');
+}
 
-  /*
-   * `initiallySaved` is also honoured while IDLE, not only at mount.
-   *
-   * The rows are rendered after their fetch resolves, so the mount value is normally already
-   * correct — but a section that fills from a second request (the Spotlight, the curated shelf)
-   * can hand the same event to a button that mounted without the flag. Reading it here rather
-   * than syncing it into state means a late arrival is reflected without an effect that could
-   * clobber a save the user has already started: once the state machine has moved off `idle`,
-   * it owns the answer.
-   */
-  const saved = state === 'saved' || state === 'exists' || (initiallySaved && state === 'idle');
+export default function SaveButton(props: Props) {
+  const { data: session, status } = useSession();
+  const owner = session?.user?.id ?? null;
+  return <SaveControl key={JSON.stringify([props.eventId, owner])}
+    {...props} owner={owner} sessionLoading={status === 'loading'} />;
+}
+
+function SaveControl({
+  eventId, initiallySaved = false, variant = 'icon', onSaved, owner, sessionLoading,
+}: Props & { owner: string | null; sessionLoading: boolean }) {
+  const router = useRouter();
+  const [state, setState] = useState<State>('idle');
+  const [signInHref, setSignInHref] = useState(LOGIN_PATH);
+  const busy = useRef(false);
+  const saved = state === 'saved' || (owner !== null && initiallySaved && state === 'idle');
+
+  // The same event can appear in the curated shelf and feed, or both detail layouts.
+  useEffect(() => {
+    if (!owner) return;
+    function onSave(event: Event) {
+      const detail = (event as CustomEvent).detail;
+      if (detail?.owner === owner && detail.eventId === eventId) setState('saved');
+    }
+    window.addEventListener(TRACKER_SAVED_EVENT, onSave);
+    return () => window.removeEventListener(TRACKER_SAVED_EVENT, onSave);
+  }, [eventId, owner]);
+
+  function goToLogin() {
+    const target = currentPageTarget(window.location) + window.location.hash;
+    try {
+      const href = beginSave(eventId, target, owner);
+      busy.current = true;
+      setState('saving');
+      router.push(href);
+    } catch {
+      // A browser that disables tab storage can still sign in and save manually.
+      busy.current = false;
+      setSignInHref(loginHref(target));
+      setState('unauthorized');
+    }
+  }
 
   async function save(event: React.MouseEvent) {
     event.preventDefault();
     event.stopPropagation();
-    if (saved || state === 'saving') return;
+    if (saved || busy.current || sessionLoading) return;
+    if (!owner) { goToLogin(); return; }
 
+    busy.current = true;
     setState('saving');
     try {
-      const res = await fetch('/api/tracker', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ eventId, status: 'Interested' }),
-      });
-
-      if (res.status === 401) {
-        setState('unauthorized');
-        return;
-      }
-      if (res.status === 409) {
-        setState('exists');
-        return;
-      }
-      if (!res.ok) {
-        setState('error');
-        return;
-      }
+      const outcome = await saveToTracker(eventId, owner);
+      if (outcome === 'unauthorized') { goToLogin(); return; }
+      if (outcome !== 'saved') { setState('error'); return; }
       setState('saved');
+      announceTrackerSave(owner, eventId);
+      if (window.location.pathname.startsWith('/events/')) router.refresh();
       onSaved?.();
     } catch {
       setState('error');
+    } finally {
+      busy.current = false;
     }
   }
 
   if (state === 'unauthorized') {
     return (
       <Link
-        href="/login"
+        href={signInHref}
         onClick={e => e.stopPropagation()}
         className={
           variant === 'full'
@@ -91,24 +92,26 @@ export default function SaveButton({
             : "relative shrink-0 h-9 px-3 r-touch border border-[var(--rule)] bg-[var(--surface)] text-[11px] font-semibold text-[var(--accent)] hover:bg-[var(--paper)] transition-colors after:absolute after:-inset-1 after:content-['']"
         }
       >
-        Sign in to save
+        Sign in, then tap Save
       </Link>
     );
   }
 
   const label = saved
-    ? 'Saved to tracker'
+    ? 'Saved to Tracker'
     : state === 'saving'
       ? 'Saving…'
       : state === 'error'
         ? 'Try again'
-        : 'Save to tracker';
+        : 'Save to Tracker';
 
   if (variant === 'full') {
     return (
       <button
         type="button"
         onClick={save}
+        aria-label={label}
+        disabled={sessionLoading || state === 'saving'}
         aria-pressed={saved}
         /* EVERY STATE CARRIES AN EDGE. The default used to be `bg-[var(--paper)]` on a --paper
            page — paper on paper, a word with no button around it. A hairline ring is what separates
@@ -131,6 +134,7 @@ export default function SaveButton({
     <button
       type="button"
       onClick={save}
+      disabled={sessionLoading || state === 'saving'}
       title={label}
       aria-label={label}
       aria-pressed={saved}

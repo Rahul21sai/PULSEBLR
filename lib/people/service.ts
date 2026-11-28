@@ -28,9 +28,12 @@
  */
 import mongoose from 'mongoose';
 import connectDB from '../mongodb';
-import Person, { IPerson, PersonOverrides } from '../models/Person';
+import Person, { IPerson, PersonOverrides, PERSON_SOURCE_PROFILE_INDEX } from '../models/Person';
 import Interaction, { IInteraction, InteractionKind } from '../models/Interaction';
 import Contact from '../models/Contact';
+import { cardProfileKey, isCardProfileId } from '../cards/profile-id';
+import { contactKeyTier, deriveContactKey } from '../scan/contact-key';
+import { CARD_PROFILE_KEY_PATTERN, isSourceAwareIdentity, mayAppendPersonKey, mergeAddedKeys, planCardIdentity, sourceAwareAliasKeys, unmergeContactFilter, type IdentityCandidate } from './identity-resolution';
 import {
   canonicaliseTags,
   deriveContactMeta,
@@ -47,6 +50,7 @@ type IdLike = mongoose.Types.ObjectId | string;
 
 /** Everything a `Contact` contributes to its `Person`. A plain shape, so tests need no database. */
 export interface PersonContactFacts {
+  cardSnapshot?: { photoUrl?: string | null } | null;
   scannedAt: Date;
   name?: string | null;
   company?: string | null;
@@ -64,6 +68,7 @@ export interface PersonInteractionFacts {
 }
 
 export interface DerivedPersonFields {
+  photoUrl?: string;
   displayName?: string;
   company?: string;
   role?: string;
@@ -132,11 +137,13 @@ export function derivePersonFields(
   const role = value(overrides.role) ?? newest(c => c.role);
   // No override for `headline` — it is a self-description, not a field a third party corrects.
   const headline = newest(c => c.headline);
+  const photoUrl = newest(c => c.cardSnapshot?.photoUrl);
 
   if (displayName) out.displayName = displayName;
   if (company) out.company = company;
   if (role) out.role = role;
   if (headline) out.headline = headline;
+  if (photoUrl) out.photoUrl = photoUrl;
 
   return out;
 }
@@ -292,12 +299,17 @@ export interface PersonUpsertSpec {
 export function personUpsertSpec(
   userId: string,
   contactKey: string,
-  seed: PersonSeed = {}
+  seed: PersonSeed = {},
+  identity?: { sourceProfileId: string; aliases: readonly string[] }
 ): PersonUpsertSpec {
+  const sourceKey = identity ? cardProfileKey(identity.sourceProfileId) : null;
   const insert: Record<string, unknown> = {
     userId,
     // AN ARRAY. See above — this single line is the whole guard.
-    contactKeys: [contactKey],
+    contactKeys: sourceKey
+      ? [...new Set([sourceKey, ...identity!.aliases.filter(key => ['linkedin', 'email', 'phone'].includes(contactKeyTier(key)))])]
+      : [contactKey],
+    ...(sourceKey ? { sourceProfileId: identity!.sourceProfileId } : {}),
     displayName: value(seed.displayName) ?? UNNAMED_PERSON,
   };
   const company = value(seed.company);
@@ -308,7 +320,10 @@ export function personUpsertSpec(
   if (headline) insert.headline = headline;
 
   return {
-    filter: { userId, contactKeys: contactKey },
+    filter: sourceKey ? { userId, sourceProfileId: identity!.sourceProfileId }
+      : contactKeyTier(contactKey) === 'name'
+        ? { userId, contactKeys: contactKey, sourceProfileId: { $exists: false }, mergedInto: null, $nor: [{ contactKeys: CARD_PROFILE_KEY_PATTERN }] }
+        : { userId, contactKeys: contactKey },
     update: { $setOnInsert: insert },
     options: { upsert: true, new: true, setDefaultsOnInsert: true },
   };
@@ -329,11 +344,15 @@ const MAX_TOMBSTONE_HOPS = 10;
  * Following the chain rather than treating that as a miss is what stops a later capture re-creating
  * the person that was just merged.
  */
-async function followTombstone(person: IPerson): Promise<IPerson> {
+export async function followTombstone(
+  person: IPerson,
+  read: (id: IdLike, userId: string) => Promise<IPerson | null> =
+    (id, userId) => Person.findOne({ _id: id, userId }).exec()
+): Promise<IPerson> {
   let current = person;
   for (let hop = 0; hop < MAX_TOMBSTONE_HOPS; hop++) {
     if (!current.mergedInto) return current;
-    const next = await Person.findOne({ _id: current.mergedInto, userId: current.userId });
+    const next = await read(current.mergedInto, current.userId);
     if (!next) return current; // Dangling tombstone — the tombstone itself is the best answer left.
     current = next;
   }
@@ -357,6 +376,10 @@ export interface ResolvePersonResult {
 
 /** Just the fields the resolver reads. Accepts a hydrated doc or a lean object. */
 export interface ResolvableContact {
+  sourceProfileId?: string | null;
+  linkedinSlug?: string | null;
+  email?: string | null;
+  phone?: string | null;
   _id?: IdLike;
   contactKey?: string | null;
   personId?: IdLike | null;
@@ -393,6 +416,7 @@ export async function resolvePerson(
   userId: string,
   contact: ResolvableContact
 ): Promise<ResolvePersonResult> {
+  if (isCardProfileId(contact.sourceProfileId)) return resolveCardPerson(userId, contact, contact.sourceProfileId);
   const key = value(contact.contactKey) ?? '';
 
   const seed: PersonSeed = {
@@ -411,23 +435,27 @@ export async function resolvePerson(
   // 2. Whoever holds the incoming key. Tombstones are INCLUDED here on purpose: a merged loser's
   //    keys stay on the loser, so ignoring tombstones would route the next capture to a brand-new
   //    person and silently undo the merge.
-  let byKey: IPerson | null = key
-    ? await Person.findOne({ userId, contactKeys: key })
-    : null;
-  if (byKey) byKey = await followTombstone(byKey);
+  const lookup = key ? await keyOwner(userId, key) : { person: null, ambiguous: false };
+  const byKey = lookup.person;
 
   if (current) {
     if (byKey && !sameId(byKey._id, current._id)) {
       return { person: current, created: false, suggestion: suggestionFor(current, byKey, key) };
     }
-    if (key && !current.contactKeys.includes(key)) {
+    if (key && !current.contactKeys.includes(key) && mayAppendPersonKey(current, key)) {
       current.contactKeys.push(key);
       await current.save();
     }
     return { person: current, created: false, suggestion: null };
   }
 
-  if (byKey) return { person: byKey, created: false, suggestion: null };
+  if (byKey) {
+    if (key && !byKey.contactKeys.includes(key) && mayAppendPersonKey(byKey, key)) {
+      byKey.contactKeys.push(key);
+      await byKey.save();
+    }
+    return { person: byKey, created: false, suggestion: null };
+  }
 
   /**
    * 3. Nobody holds it. Create — atomically, because step 2 and this are not one operation and two
@@ -451,6 +479,10 @@ export async function resolvePerson(
   }
 
   const spec = personUpsertSpec(userId, key, seed);
+  if (lookup.ambiguous) {
+    const person = await Person.create(spec.update.$setOnInsert as Record<string, unknown>);
+    return { person, created: true, suggestion: null };
+  }
   const result = await Person.findOneAndUpdate(spec.filter, spec.update, {
     ...spec.options,
     // Mongoose 9: this is how you learn whether the upsert INSERTED or matched an existing row.
@@ -470,6 +502,105 @@ export async function resolvePerson(
     created: Boolean(result?.lastErrorObject?.upserted),
     suggestion: null,
   };
+}
+
+let sourceProfileIndexReady: Promise<string> | null = null;
+
+async function ensureSourceProfileIndex() {
+  sourceProfileIndexReady ??= Person.collection.createIndex(PERSON_SOURCE_PROFILE_INDEX.keys, PERSON_SOURCE_PROFILE_INDEX.options);
+  try { await sourceProfileIndexReady; }
+  catch (error) { sourceProfileIndexReady = null; throw error; }
+}
+
+function strongContactKeys(contact: ResolvableContact): string[] {
+  return [...new Set([
+    deriveContactKey({ linkedinSlug: contact.linkedinSlug }),
+    deriveContactKey({ email: contact.email }),
+    deriveContactKey({ phone: contact.phone }),
+  ].filter(Boolean))];
+}
+
+async function canonicalPeople(people: readonly IPerson[]): Promise<IPerson[]> {
+  const resolved = await Promise.all(people.map(person => followTombstone(person)));
+  return [...new Map(resolved.map(person => [String(person._id), person])).values()];
+}
+
+async function keyOwner(userId: string, key: string): Promise<{ person: IPerson | null; ambiguous: boolean }> {
+  if (contactKeyTier(key) === 'name') {
+    const candidates = await canonicalPeople(await Person.find({ userId, contactKeys: key }));
+    const legacy = candidates.find(candidate => !isSourceAwareIdentity(candidate));
+    return { person: legacy ?? null, ambiguous: !legacy && candidates.length > 0 };
+  }
+  if (!['linkedin', 'email', 'phone'].includes(contactKeyTier(key))) {
+    const person = await Person.findOne({ userId, contactKeys: key });
+    return { person: person ? await followTombstone(person) : null, ambiguous: false };
+  }
+  const candidates = await canonicalPeople(await Person.find({ userId, contactKeys: key }));
+  if (candidates.length < 2) return { person: candidates[0] ?? null, ambiguous: false };
+  const primaryIds = await Contact.distinct('personId', { userId, contactKey: key, personId: { $ne: null } });
+  const primaryOwners = await canonicalPeople(await Person.find({ userId, _id: { $in: primaryIds } }));
+  return primaryOwners.length === 1
+    ? { person: primaryOwners[0], ambiguous: false }
+    : { person: null, ambiguous: true };
+}
+
+async function resolveCardPerson(userId: string, contact: ResolvableContact, sourceProfileId: string, attempt = 0): Promise<ResolvePersonResult> {
+  await ensureSourceProfileIndex();
+  const key = cardProfileKey(sourceProfileId)!;
+  const aliases = strongContactKeys(contact);
+  const found = await Person.find({ userId, $or: [{ sourceProfileId }, { contactKeys: { $in: [key, ...aliases] } }] });
+  const claim = found.find(person => person.sourceProfileId === sourceProfileId);
+  const claimedPerson = claim ? await followTombstone(claim) : null;
+  const candidates = await canonicalPeople(found);
+  const facts: IdentityCandidate[] = candidates.map(person => ({ id: String(person._id), contactKeys: person.contactKeys, sourceProfileId: person.sourceProfileId }));
+  const plan = planCardIdentity(sourceProfileId, aliases, facts, claimedPerson ? String(claimedPerson._id) : null);
+  let person = plan.personId ? candidates.find(candidate => String(candidate._id) === plan.personId) ?? null : null;
+  let created = false;
+  try {
+    if (person && !claim && !person.sourceProfileId) {
+      const claimed = await Person.findOneAndUpdate(
+        { _id: person._id, userId, sourceProfileId: { $in: [null, sourceProfileId] } },
+        { $set: { sourceProfileId }, $addToSet: { contactKeys: { $each: plan.aliasKeys } } },
+        { new: true, runValidators: true }
+      );
+      if (!claimed) {
+        if (attempt >= 2) throw new Error('Source profile claim changed during capture');
+        return resolveCardPerson(userId, contact, sourceProfileId, attempt + 1);
+      }
+      person = await followTombstone(claimed);
+    } else if (!person) {
+      const spec = personUpsertSpec(userId, key, {
+        displayName: contact.name ?? undefined, company: contact.company ?? undefined,
+        role: contact.role ?? undefined, headline: contact.headline ?? undefined,
+      }, { sourceProfileId, aliases: plan.aliasKeys });
+      const result = await Person.findOneAndUpdate(spec.filter, spec.update, { ...spec.options, includeResultMetadata: true });
+      if (!result?.value) throw new Error('Source profile claim returned no person');
+      person = await followTombstone(result.value as IPerson);
+      created = Boolean(result.lastErrorObject?.upserted);
+    }
+  } catch (error) {
+    if ((error as { code?: number }).code !== 11000) throw error;
+    const winner = await Person.findOne({ userId, sourceProfileId });
+    if (!winner) throw error;
+    person = await followTombstone(winner);
+    created = false;
+  }
+  if (!person) throw new Error('Source profile could not resolve a person');
+  const updated = await Person.findOneAndUpdate(
+    { _id: person._id, userId }, { $addToSet: { contactKeys: { $each: plan.aliasKeys } } }, { new: true }
+  );
+  person = updated ?? person;
+  if (person.contactKeys.some(alias => contactKeyTier(alias) === 'name')) {
+    person = await Person.findOneAndUpdate(
+      { _id: person._id, userId }, { $pull: { contactKeys: /^nm:/ } }, { new: true }
+    ) ?? person;
+  }
+  const suggestion = candidates.filter(candidate => !sameId(candidate._id, person!._id))
+    .map(candidate => {
+      const shared = candidate.contactKeys.find(alias => plan.aliasKeys.includes(alias));
+      return shared ? suggestionFor(person!, candidate, shared) : null;
+    }).find((item): item is MergeSuggestion => item !== null) ?? null;
+  return { person, created, suggestion };
 }
 
 function sameId(a: IdLike | null | undefined, b: IdLike | null | undefined): boolean {
@@ -627,7 +758,7 @@ export async function recomputePerson(
 
   const [contacts, interactions] = await Promise.all([
     Contact.find({ userId, personId: person._id })
-      .select('name company role headline followUpAt followedUp tags scannedAt')
+      .select('name company role headline followUpAt followedUp tags scannedAt cardSnapshot')
       .lean(),
     Interaction.find({ userId, personId: person._id }).select('at eventId').lean(),
   ]);
@@ -641,6 +772,7 @@ export async function recomputePerson(
     followUpAt: c.followUpAt,
     followedUp: c.followedUp,
     tags: c.tags,
+    cardSnapshot: c.cardSnapshot,
   }));
 
   const derived = derivePersonFields(facts, person.overrides ?? {});
@@ -652,6 +784,7 @@ export async function recomputePerson(
   person.company = derived.company;
   person.role = derived.role;
   person.headline = derived.headline;
+  person.photoUrl = derived.photoUrl;
 
   person.tags = derivePersonTags(facts, person.ownTags ?? []);
   person.lastInteractionAt = counters.lastInteractionAt;
@@ -683,6 +816,34 @@ export async function recomputePerson(
 
   await person.save();
   return person;
+}
+
+export async function settleContactPerson(userId: string, contact: ResolvableContact): Promise<IPerson | null> {
+  if (!contact._id) return null;
+  for (let attempt = 0; attempt < MAX_TOMBSTONE_HOPS; attempt++) {
+    const saved = await Contact.findOne({ _id: contact._id, userId });
+    if (!saved?.personId) return null;
+    const owner = await Person.findOne({ _id: saved.personId, userId });
+    if (!owner) return null;
+    const canonical = await followTombstone(owner);
+    if (canonical.mergedInto) throw new Error('Contact person merge chain did not settle');
+    if (!sameId(saved.personId, canonical._id)) {
+      saved.personId = canonical._id as mongoose.Types.ObjectId;
+      await saved.save();
+    }
+    await Interaction.updateMany(
+      { userId, contactId: saved._id, kind: 'met', personId: { $ne: canonical._id } },
+      { $set: { personId: canonical._id } }
+    );
+    const latest = await Person.findOne({ _id: canonical._id, userId });
+    if (!latest) return null;
+    if (latest.mergedInto) continue;
+    const recomputed = await recomputePerson(userId, latest._id as mongoose.Types.ObjectId);
+    if (recomputed?.mergedInto) continue;
+    contact.personId = latest._id as mongoose.Types.ObjectId;
+    return recomputed ?? latest;
+  }
+  throw new Error('Contact person changed too often during merge handoff');
 }
 
 export interface MergeResult {
@@ -719,11 +880,20 @@ export async function mergePersons(
   ]);
   if (!loser || !winner) return null;
   if (loser.mergedInto) return null; // Already merged away; merging it again would chain tombstones.
+  const winnerKeysBeforeMerge = [...winner.contactKeys];
+  let addedKeys = mergeAddedKeys(winner.contactKeys, loser.contactKeys);
+  const sourceAware = [loser, winner].some(person => isCardProfileId(person.sourceProfileId) || person.contactKeys.some(key => contactKeyTier(key) === 'card'));
+  const originalContacts = sourceAware
+    ? await Contact.find({ userId, personId: loser._id }).select('_id').lean()
+    : null;
 
   // Union the keys BEFORE repointing, so a concurrent capture carrying a loser key finds the winner.
   for (const key of loser.contactKeys) {
     if (!winner.contactKeys.includes(key)) winner.contactKeys.push(key);
   }
+  if (sourceAware) winner.contactKeys = sourceAwareAliasKeys(winner.contactKeys);
+  addedKeys = addedKeys.filter(key => winner.contactKeys.includes(key));
+  const removedWinnerKeys = winnerKeysBeforeMerge.filter(key => !winner.contactKeys.includes(key));
   for (const tag of loser.ownTags ?? []) {
     if (!winner.ownTags.includes(tag)) winner.ownTags.push(tag);
   }
@@ -747,7 +917,6 @@ export async function mergePersons(
    * can itself fail, which is why the thrown error names that possibility rather than implying the
    * row is clean.
    */
-  const addedKeys = [...loser.contactKeys];
   await winner.save();
 
   let contactsMoved: { modifiedCount?: number };
@@ -760,7 +929,7 @@ export async function mergePersons(
       Interaction.updateMany({ userId, personId: loser._id }, { $set: { personId: winner._id } }),
     ]);
   } catch (error) {
-    winner.contactKeys = winner.contactKeys.filter(key => !addedKeys.includes(key));
+    winner.contactKeys = [...new Set([...winner.contactKeys.filter(key => !addedKeys.includes(key)), ...removedWinnerKeys])];
     try {
       await winner.save();
     } catch (rollbackError) {
@@ -775,24 +944,48 @@ export async function mergePersons(
   }
 
   loser.mergedInto = winner._id as mongoose.Types.ObjectId;
+  if (originalContacts) {
+    loser.preMergeContactIds = originalContacts.map(contact => contact._id);
+    loser.addedContactKeysOnMerge = addedKeys;
+  }
   await loser.save();
+
+  const handoffOwners = new Set([String(loser._id)]);
+  let destination: IPerson = winner;
+  let handedOff = false;
+  for (let attempt = 0; attempt < MAX_TOMBSTONE_HOPS; attempt++) {
+    destination = await followTombstone(destination);
+    if (destination.mergedInto) throw new Error('Merge destination chain did not settle');
+    const [lateContacts, lateInteractions] = await Promise.all([
+      Contact.updateMany({ userId, personId: { $in: [...handoffOwners] } }, { $set: { personId: destination._id } }),
+      Interaction.updateMany({ userId, personId: { $in: [...handoffOwners] } }, { $set: { personId: destination._id } }),
+    ]);
+    contactsMoved.modifiedCount = (contactsMoved.modifiedCount ?? 0) + lateContacts.modifiedCount;
+    interactionsMoved.modifiedCount = (interactionsMoved.modifiedCount ?? 0) + lateInteractions.modifiedCount;
+    const latest = await Person.findOne({ _id: destination._id, userId });
+    if (!latest) throw new Error('Merge destination disappeared during handoff');
+    if (!latest.mergedInto) { handedOff = true; break; }
+    handoffOwners.add(String(destination._id));
+    destination = latest;
+  }
+  if (!handedOff) throw new Error('Merge destination changed too often during handoff');
 
   // So the timeline explains its own history. `recompute: false` because the recompute below covers
   // it, and doing it twice would read the same rows for nothing.
   await recordInteraction(
     userId,
     {
-      personId: winner._id as mongoose.Types.ObjectId,
+      personId: destination._id as mongoose.Types.ObjectId,
       kind: 'merged',
       note: `Merged "${loser.displayName}" (${String(loser._id)}) into this person`,
     },
     { recompute: false }
   );
 
-  const recomputed = await recomputePerson(userId, winner._id as mongoose.Types.ObjectId);
+  const recomputed = await recomputePerson(userId, destination._id as mongoose.Types.ObjectId);
 
   return {
-    winner: recomputed ?? winner,
+    winner: recomputed ?? destination,
     loser,
     contactsMoved: contactsMoved.modifiedCount ?? 0,
     interactionsMoved: interactionsMoved.modifiedCount ?? 0,
@@ -806,8 +999,9 @@ export async function mergePersons(
  * whose `contactKey` is one the LOSER brought to the merge, and the interactions belonging to those
  * contacts. That is exact for the ordinary case and approximate in two:
  *
- *   · A contact whose key CHANGED after the merge (a `nm:` upgraded to `li:`) no longer matches a
- *     loser key, so it stays with the winner.
+ *   · On legacy source-less merges, a contact whose key CHANGED after the merge no longer matches
+ *     a loser key, so it stays with the winner. Source-aware merges retain original contact IDs
+ *     and recover those captures even after a channel change, plus later matching source captures.
  *   · An interaction with no `contactId` — a note, a sent message — cannot be attributed to either
  *     side, so it stays with the winner. Attributing it by guess would put a private note on the
  *     wrong human, which is worse than leaving it where the user last saw it.
@@ -821,9 +1015,11 @@ export async function unmergePersons(userId: string, loserId: IdLike): Promise<I
 
   const winnerId = loser.mergedInto;
 
-  const returning = loser.contactKeys.length
-    ? await Contact.find({ userId, personId: winnerId, contactKey: { $in: loser.contactKeys } })
-        .select('_id')
+  const sourceAware = loser.preMergeContactIds !== undefined;
+  const returning = loser.contactKeys.length || sourceAware
+    ? await Contact.find(unmergeContactFilter(userId, String(winnerId), loser.contactKeys,
+        sourceAware ? loser.preMergeContactIds!.map(String) : undefined, loser.addedContactKeysOnMerge))
+        .select('_id contactKey sourceProfileId linkedinSlug email phone')
         .lean()
     : [];
   const returningIds = returning.map(c => c._id);
@@ -838,19 +1034,35 @@ export async function unmergePersons(userId: string, loserId: IdLike): Promise<I
       { $set: { personId: loser._id } }
     );
   }
+  if (sourceAware) {
+    loser.contactKeys = [...new Set([...loser.contactKeys, ...returning.flatMap(contact => [
+      contact.contactKey,
+      ...(isCardProfileId(contact.sourceProfileId) ? [cardProfileKey(contact.sourceProfileId)!, ...strongContactKeys(contact)] : []),
+    ]).filter(Boolean)])];
+    if (isSourceAwareIdentity(loser)) loser.contactKeys = sourceAwareAliasKeys(loser.contactKeys);
+  }
 
-  // Keys the loser brought are taken back off the winner, so the next capture resolves to the right
-  // person again. A key BOTH sides genuinely held is lost from the winner here — acceptable, because
-  // the winner's own contacts will restore it on their next recompute-triggering write.
+  // Source-aware merges remove only aliases actually added by the loser, preserving shared winner
+  // aliases. Legacy source-less merges retain their original key-based reversal behaviour.
   await Person.updateOne(
     { _id: winnerId, userId },
-    { $pull: { contactKeys: { $in: loser.contactKeys } } }
+    { $pull: { contactKeys: { $in: sourceAware ? loser.addedContactKeysOnMerge ?? [] : loser.contactKeys } } }
   );
 
   // Explicit null, not `$unset`: `buildPersonFilter` matches `mergedInto: null`, which covers both,
   // but a visible null makes "this was unmerged" readable from the row.
   loser.mergedInto = null;
+  loser.preMergeContactIds = undefined;
+  loser.addedContactKeysOnMerge = undefined;
   await loser.save();
+
+  if (sourceAware) {
+    const winner = await Person.findOne({ _id: winnerId, userId });
+    if (winner && !isSourceAwareIdentity(winner)) {
+      const keys = await Contact.distinct('contactKey', { userId, personId: winnerId });
+      await Person.updateOne({ _id: winnerId, userId }, { $addToSet: { contactKeys: { $each: keys.filter(Boolean) } } });
+    }
+  }
 
   await recomputePerson(userId, winnerId);
   return recomputePerson(userId, loser._id as mongoose.Types.ObjectId);

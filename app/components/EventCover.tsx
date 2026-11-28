@@ -48,10 +48,10 @@ export default function EventCover({
   /** When given, a coverless event shows this date instead of a monogram. */
   date?: string | Date;
 }) {
-  const [failed, setFailed] = useState(false);
+  const [failedSrc, setFailedSrc] = useState<string>();
   const accent = categoryAccent(category);
 
-  if (!src || failed) {
+  if (!src || src === failedSrc) {
     /*
      * FLAT tint, never a 135° two-tone gradient.
      *
@@ -96,6 +96,7 @@ export default function EventCover({
            implementation therefore serves a 76px square on a phone, a 104px one on a desktop row
            and a 16:9 grid tile, with no size prop to keep in step at four call sites. */
         <div className={`cover-date ${className}`} style={tint} aria-hidden="true">
+          {category && <span className="cover-date-topic">{category}</span>}
           <span className="cover-date-day tnum">{day}</span>
           <span className="cover-date-month">{month}</span>
         </div>
@@ -116,7 +117,7 @@ export default function EventCover({
       alt=""
       loading="lazy"
       decoding="async"
-      onError={() => setFailed(true)}
+      onError={() => setFailedSrc(src)}
       className={`cover ${className}`}
     />
   );

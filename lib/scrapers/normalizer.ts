@@ -9,8 +9,9 @@
 
 import Event from '../models/Event';
 import { RawEvent } from './core/types';
+import { allEventsListingId } from './core/event-match';
 import { resolveArea } from './core/geo';
-import { slugify, truncate, stripHtml } from './core/text';
+import { slugify, truncate, stripHtml, decodeEntities } from './core/text';
 import { tagEvents, TaggingInput, TaggingResult } from '../llm/tagger';
 import { isTargetCompanyEvent, hasRecruiterMention } from '../helpers/phase6';
 import { resolveCompanies } from '../companies/resolve';
@@ -49,6 +50,8 @@ export interface NormalizedEvent {
   onlineLink?: string;
   imageUrl?: string;
   startDateTime: Date;
+  /** True when the source published a calendar date without a start time. */
+  dateOnlyStart?: boolean;
   endDateTime?: Date;
   timezone?: string;
   applyLink?: string;
@@ -169,10 +172,15 @@ function assemble(raw: RawEvent, tagged: TaggingResult): NormalizedEvent {
           lng: raw.lng,
         });
 
-  const title = raw.title.trim();
+  const title = decodeEntities(raw.title).trim();
   const description = truncate(stripHtml(raw.description || title), 6000) || title;
 
-  const dedupHash = Event.generateDedupHash(title, raw.startDateTime, raw.venue, raw.source);
+  // AllEvents can rename a listing and change its slug. The upstream ID plus start
+  // identifies the occurrence, including when two scrapes insert it concurrently.
+  const listingId = raw.source === 'allevents' && allEventsListingId(raw.sourceUrl);
+  const dedupHash = listingId
+    ? Event.generateDedupHash(`allevents:${listingId}`, raw.startDateTime, undefined, raw.source)
+    : Event.generateDedupHash(title, raw.startDateTime, raw.venue, raw.source);
   const clusterKey = Event.generateClusterKey(title, raw.startDateTime);
 
   const companies = resolveCompanies({
@@ -217,7 +225,7 @@ function assemble(raw: RawEvent, tagged: TaggingResult): NormalizedEvent {
     price: pricing.price,
     priceMax: pricing.priceMax,
     currency: pricing.currency,
-    soldOut: raw.soldOut ?? false,
+    soldOut: raw.soldOut,
     venue: raw.venue?.trim(),
     address: raw.address?.trim(),
     area,
@@ -227,6 +235,7 @@ function assemble(raw: RawEvent, tagged: TaggingResult): NormalizedEvent {
     onlineLink: raw.onlineLink?.trim(),
     imageUrl: raw.imageUrl,
     startDateTime: raw.startDateTime,
+    dateOnlyStart: raw.dateOnlyStart,
     endDateTime: raw.endDateTime,
     timezone: raw.timezone,
     applyLink: raw.applyLink?.trim() || raw.sourceUrl,

@@ -5,11 +5,14 @@ import Person from '@/lib/models/Person';
 import Interaction from '@/lib/models/Interaction';
 import Contact from '@/lib/models/Contact';
 import Event from '@/lib/models/Event';
+import { publicEventScope } from '@/lib/events/query';
 import { requireUser } from '@/lib/api-auth';
-import { buildPersonFilter, buildPersonSort, type PersonSort, parsePersonQuery } from '@/lib/people/query';
+import { buildPersonSort, type PersonSort, parsePersonQuery, PersonQueryError } from '@/lib/people/query';
+import { resolvePersonRecallFilter } from '@/lib/people/recall';
 import { PERSON_CSV_COLUMNS, type PersonCsvRow } from '@/lib/contacts/export-columns';
 import { toCsv, exportFilename } from '@/lib/scan/csv';
 import { personToDTO, type LeanPerson } from '@/lib/person-types';
+import { errorLogLine, routeFailure } from '@/lib/http/errors';
 
 /**
  * Export everyone the current filter matches — ONE ROW PER HUMAN.
@@ -26,7 +29,7 @@ import { personToDTO, type LeanPerson } from '@/lib/person-types';
  * lifecycle gap that must close "in the same commit as the cutover"; this is that close.
  *
  * THE EQUIVALENCE IS THE WHOLE POINT, so it is enforced structurally rather than by comment: the same
- * `parsePersonQuery` reads the same query string, the same `buildPersonFilter` and `buildPersonSort`
+ * `parsePersonQuery` reads the same query string, the same `resolvePersonRecallFilter` and `buildPersonSort`
  * produce the filter and order, and each row is built from the same `personToDTO` the list serves. The
  * page hands this route its own `params` object verbatim. There is no second definition of "matching"
  * anywhere in the path.
@@ -73,11 +76,11 @@ export async function GET(request: NextRequest) {
   if ('response' in gate) return gate.response;
 
   try {
-    await connectDB();
     const search = request.nextUrl.searchParams;
     const params = parsePersonQuery(search);
 
-    const filter = buildPersonFilter(gate.userId, params);
+    await connectDB();
+    const filter = await resolvePersonRecallFilter(gate.userId, params);
     const sort = buildPersonSort((search.get('sort') as PersonSort) ?? 'recent');
 
     const rows = await Person.find(filter).sort(sort).limit(MAX_ROWS).lean();
@@ -120,7 +123,7 @@ export async function GET(request: NextRequest) {
       ...new Set(eventGroups.flatMap(g => g.eventIds.map(id => String(id)))),
     ];
     const events = eventIds.length
-      ? await Event.find({ _id: { $in: eventIds } })
+      ? await Event.find({ ...publicEventScope(gate.userId), _id: { $in: eventIds } })
           .select('title')
           .lean()
       : [];
@@ -199,12 +202,16 @@ export async function GET(request: NextRequest) {
       },
     });
   } catch (error) {
-    console.error('Error exporting people:', error);
+    if (error instanceof PersonQueryError) {
+      return NextResponse.json({ error: error.field === 'eventId' ? 'Invalid event id' : 'Invalid folder id', field: error.field }, { status: 400 });
+    }
+    console.error('Error exporting people:', errorLogLine(error));
     /**
      * JSON, not an HTML error page, and the client is a fetch rather than a bare `<a>` for exactly
      * this reason. The spec records the folder export's plain anchor as a known defect: a 500 there
      * navigates the browser to a raw error page and the user loses the filtered view they were on.
      */
-    return NextResponse.json({ error: 'Failed to export' }, { status: 500 });
+    const failure = routeFailure(error, 'Failed to export');
+    return NextResponse.json(failure.body, { status: failure.status });
   }
 }

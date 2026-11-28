@@ -17,6 +17,7 @@
 //      Without that gate the adapter returned national college competitions
 //      ("Pitcher Perfect", "Meme-Reelia") that have nothing to do with the city.
 
+import { registrationDeadlineDate } from '../../events/registration';
 import { RawEvent, ScrapeResult } from '../core/types';
 import { fetchJson } from '../core/http';
 import { stripHtml, truncate } from '../core/text';
@@ -88,7 +89,7 @@ export async function scrapeUnstop(): Promise<ScrapeResult> {
         if (!item.title) continue;
 
         // The deadline IS the date for an Unstop opportunity — see the header note.
-        const deadline = item.end_date ? new Date(item.end_date) : undefined;
+        const deadline = registrationDeadlineDate(item.end_date);
         if (!deadline || Number.isNaN(deadline.getTime())) continue;
         if (deadline.getTime() < now) continue;
 
@@ -129,6 +130,7 @@ export async function scrapeUnstop(): Promise<ScrapeResult> {
           venue: where || 'Bengaluru',
           city: 'Bengaluru',
           startDateTime: deadline,
+          dateOnlyStart: true,
           imageUrl: item.banner_mobile?.image_url || item.logoUrl2 || item.logoUrl || item.thumb,
           isFree: !item.isPaid,
           applyLink: sourceUrl,

@@ -5,6 +5,8 @@ import EventRow from '../EventRow';
 import EventGridCard from '../EventGridCard';
 import SectionHeading from './SectionHeading';
 import { FeedEvent } from '@/lib/event-types';
+import { registrationStatus } from '@/lib/events/registration';
+import { TIME_TBA, startTimeKnown } from '@/lib/events/time-known';
 import { dayHeading, timeIST, locationLabel } from '@/lib/format';
 
 /**
@@ -48,6 +50,7 @@ function CompactShelfCard({
    */
   const matched = event.companies?.find(company => highlight.includes(company));
   const place = locationLabel(event);
+  const status = registrationStatus(event);
 
   return (
     <Link
@@ -83,9 +86,10 @@ function CompactShelfCard({
       <span className="mt-auto truncate text-[11.5px] text-[var(--ink-2)]">
         <span className="font-semibold text-[var(--ink-2)]">{dayHeading(event.startDateTime)}</span>
         {' · '}
-        {timeIST(event.startDateTime)}
+        {startTimeKnown(event) ? timeIST(event.startDateTime) : TIME_TBA}
         {place && ` · ${place}`}
       </span>
+      {status && <span className="ty-meta font-semibold">{status}</span>}
     </Link>
   );
 }
@@ -110,7 +114,7 @@ function CompactRail({
 }) {
   return (
     <div
-      className={`-mx-4 flex snap-x snap-mandatory gap-2.5 overflow-x-auto overscroll-x-contain px-4 pb-1 no-scrollbar ${
+      className={`-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-2.5 overflow-x-auto overscroll-x-contain px-4 pb-1 no-scrollbar ${
         reflowAtSm
           ? 'sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-3 sm:overflow-visible sm:px-0 lg:grid-cols-3'
           : 'sm:hidden'
@@ -263,7 +267,7 @@ export default function EventShelf({
           {compactOnMobile ? (
             <CompactRail events={events} highlight={highlight} reflowAtSm={false} />
           ) : (
-            <div className="-mx-4 flex snap-x snap-mandatory gap-3.5 overflow-x-auto overscroll-x-contain px-4 pb-1 no-scrollbar sm:hidden">
+            <div className="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3.5 overflow-x-auto overscroll-x-contain px-4 pb-1 no-scrollbar sm:hidden">
               {events.map(event => (
                 <div key={event._id} className="w-[262px] shrink-0 snap-start">
                   <EventGridCard event={event} />

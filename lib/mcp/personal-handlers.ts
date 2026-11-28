@@ -39,7 +39,7 @@ import TrackerEntry from '../models/TrackerEntry';
 import connectDB from '../mongodb';
 import { canViewEvent } from '../events/visibility';
 import { resolveWindow } from '../events/query';
-import { repeatKeys } from '../contacts/query';
+import { contactEventCount } from '../contacts/event-counts';
 import { buildPersonFilter, buildPersonSort, REPEAT_MIN_EVENTS } from '../people/query';
 import { canonicaliseTags, contactKeyEventCounts } from '../contacts/service';
 import { getPendingFollowUps } from '../helpers/phase6';
@@ -57,7 +57,7 @@ import { invalidArgs, toolResult, type ToolOutcome } from './server';
 /** Same list projection the public tools use, plus the two fields `canViewEvent` re-decides on. */
 const SAVED_EVENT_FIELDS = [
   '_id title slug organizer category format isFree price priceMax currency',
-  'venue area city onlineLink startDateTime endDateTime applyLink attendeeCount',
+  'venue area city onlineLink startDateTime dateOnlyStart endDateTime applyLink attendeeCount',
   'companies connectionScore source sourceUrl',
   // Carried because `canViewEvent` reads all three and treats a field it was NOT GIVEN as the
   // permissive case — so an incomplete projection here does not throw and does not deny, it silently
@@ -312,7 +312,7 @@ async function runWhoDidIMeetAt(userId: string, rawArgs: unknown): Promise<ToolO
 
   const folderIds = folders.map(f => f._id);
   const contacts = await Contact.find({ userId, folderId: { $in: folderIds } })
-    .select('_id name role company headline linkedin linkedinSlug note tags followUpAt followedUp scannedAt folderId contactKey')
+    .select('_id name role company headline linkedin linkedinSlug note tags followUpAt followedUp scannedAt folderId contactKey personId')
     .sort({ scannedAt: -1 })
     .limit(limit)
     .lean();
@@ -324,7 +324,6 @@ async function runWhoDidIMeetAt(userId: string, rawArgs: unknown): Promise<ToolO
    * meetings, which is the bug the `??` in that function exists to prevent.
    */
   const counts = await contactKeyEventCounts(userId);
-  const repeats = new Set(repeatKeys(counts));
 
   const folderName = new Map(folders.map(f => [String(f._id), f.name]));
 
@@ -343,8 +342,9 @@ async function runWhoDidIMeetAt(userId: string, rawArgs: unknown): Promise<ToolO
     if (text(c.note)) row.howWeMet = text(c.note);
     if (c.tags?.length) row.tags = c.tags;
     if (c.followUpAt && !c.followedUp) row.followUpDueAt = iso(c.followUpAt);
-    if (c.contactKey && repeats.has(c.contactKey)) {
-      row.metAtEvents = counts.get(c.contactKey) ?? REPEAT_MIN_EVENTS;
+    const eventCount = contactEventCount(counts, c);
+    if (eventCount !== undefined && eventCount >= REPEAT_MIN_EVENTS) {
+      row.metAtEvents = eventCount;
     }
     const scanned = iso(c.scannedAt);
     if (scanned) row.metAt = scanned;

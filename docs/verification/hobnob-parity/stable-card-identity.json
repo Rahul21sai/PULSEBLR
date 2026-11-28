@@ -1,0 +1,127 @@
+{
+  "passed": true,
+  "checks": 30,
+  "failures": 0,
+  "results": [
+    {
+      "label": "dedicated stable-identity fixtures are removed",
+      "passed": true
+    },
+    {
+      "label": "model hydration does not mint profile identity",
+      "passed": true
+    },
+    {
+      "label": "first owner begins without a card",
+      "passed": true
+    },
+    {
+      "label": "ten concurrent first owner reads return one profile identity and URL token",
+      "passed": true
+    },
+    {
+      "label": "profile identity does not encode its URL read capability",
+      "passed": true
+    },
+    {
+      "label": "new identity remains unpublished with existing privacy defaults",
+      "passed": true
+    },
+    {
+      "label": "null legacy card containers bootstrap safely under concurrent reads",
+      "passed": true
+    },
+    {
+      "label": "disabled, unknown and invalid card reads refuse without initializing identity",
+      "passed": true
+    },
+    {
+      "label": "unknown and invalid explicit contexts refuse without initializing legacy identity",
+      "passed": true
+    },
+    {
+      "label": "ten anonymous legacy-card reads initialize one identity without an owner visit",
+      "passed": true
+    },
+    {
+      "label": "owner read retains the identity initialized by anonymous publication",
+      "passed": true
+    },
+    {
+      "label": "legacy auto-initialization preserves publication and hidden phone",
+      "passed": true
+    },
+    {
+      "label": "profile identity has no client setter and auth runs first",
+      "passed": true
+    },
+    {
+      "label": "published identity is independent of internal user identifiers and read credentials",
+      "passed": true
+    },
+    {
+      "label": "ten concurrent first publications retain one event capability and profile identity",
+      "passed": true
+    },
+    {
+      "label": "base and inactive/active event introductions share one stable profile identity",
+      "passed": true
+    },
+    {
+      "label": "context publication exposes no folder identity or hidden phone",
+      "passed": true
+    },
+    {
+      "label": "capture stores the published source identity and primary key",
+      "passed": true
+    },
+    {
+      "label": "replaying stable-source capture retains one contact and met row",
+      "passed": true
+    },
+    {
+      "label": "different published cards with the same name remain different people",
+      "passed": true
+    },
+    {
+      "label": "same source profile remains scoped to each recipient",
+      "passed": true
+    },
+    {
+      "label": "concurrent rotation and edit preserve identity without resurrecting old URLs",
+      "passed": true
+    },
+    {
+      "label": "rotation preserves context capability while replacing its read URL",
+      "passed": true
+    },
+    {
+      "label": "new name/event/URL rotation still resolve to the same recipient person",
+      "passed": true
+    },
+    {
+      "label": "base and event captures retain one primary person claim",
+      "passed": true
+    },
+    {
+      "label": "editing an encounter cannot replace its stable source identity",
+      "passed": true
+    },
+    {
+      "label": "disabled publication reveals no identity and owner retains it",
+      "passed": true
+    },
+    {
+      "label": "re-enabling reuses the same identity and read capability",
+      "passed": true
+    },
+    {
+      "label": "profile identity uses a single-field sparse unique index",
+      "passed": true
+    },
+    {
+      "label": "dedicated stable-identity fixtures are removed",
+      "passed": true
+    }
+  ]
+}

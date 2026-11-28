@@ -9,6 +9,7 @@
  * Keep in sync with `lib/models/Folder.ts` and `lib/models/Contact.ts`.
  */
 import type { CapturedVia } from '../scan/types';
+import type { CardSnapshot } from '../cards/snapshot';
 
 export type { CapturedVia };
 
@@ -16,6 +17,7 @@ export interface FolderDTO {
   _id: string;
   name: string;
   slug: string;
+  implicit?: boolean;
   eventId?: string | null;
   eventDate?: string | null;
   venue?: string | null;
@@ -38,6 +40,7 @@ export interface ContactDTO {
   folderId: string;
   clientId: string;
   name: string;
+  sourceProfileId?: string | null;
   headline?: string | null;
   role?: string | null;
   company?: string | null;
@@ -49,6 +52,7 @@ export interface ContactDTO {
   email?: string | null;
   phone?: string | null;
   note?: string | null;
+  cardSnapshot?: CardSnapshot | null;
   /** The literal decoded QR string, kept verbatim and never overwritten. */
   rawPayload?: string | null;
   tags: string[];
@@ -101,10 +105,12 @@ export interface ContactDTO {
 /** The editable fields a capture card or the table's inline editor may write. */
 export interface ContactInput {
   clientId: string;
+  withoutEvent?: boolean;
   folderId?: string;
   /** Set instead of `folderId` when the folder itself was created offline. */
   folderClientId?: string;
   name: string;
+  sourceProfileId?: string;
   headline?: string;
   role?: string;
   company?: string;
@@ -116,6 +122,7 @@ export interface ContactInput {
   email?: string;
   phone?: string;
   note?: string;
+  cardSnapshot?: CardSnapshot;
   tags?: string[];
   followUpAt?: string | null;
   followedUp?: boolean;
@@ -125,17 +132,39 @@ export interface ContactInput {
 }
 
 /** The per-user shareable card, as the owner sees it. */
+export interface CardPresentationDTO {
+  folderId: string;
+  folderName: string;
+  archived: boolean;
+  enabled: boolean;
+  headline?: string | null;
+  photoUrl?: string | null;
+  eventLabel?: string | null;
+  url?: string | null;
+}
+
+export interface CardLink {
+  label: string;
+  url: string;
+}
+
 export interface MyCardDTO {
+  profileId?: string | null;
   displayName?: string | null;
   headline?: string | null;
   company?: string | null;
   role?: string | null;
   linkedin?: string | null;
+  instagram?: string | null;
+  links?: CardLink[];
   x?: string | null;
   github?: string | null;
   website?: string | null;
   email?: string | null;
   phone?: string | null;
+  photoUrl?: string | null;
+  activeFolderId?: string | null;
+  presentations?: CardPresentationDTO[];
   revealPhone: boolean;
   enabled: boolean;
   /** Absolute URL the QR encodes. Built server-side from NEXTAUTH_URL. */
@@ -144,15 +173,20 @@ export interface MyCardDTO {
 
 /** What an anonymous visitor to `/c/<token>` is allowed to see. */
 export interface PublicCardDTO {
+  profileId?: string | null;
   displayName: string;
   headline?: string | null;
   company?: string | null;
   role?: string | null;
   linkedin?: string | null;
+  instagram?: string | null;
+  links?: CardLink[];
   x?: string | null;
   github?: string | null;
   website?: string | null;
   email?: string | null;
   /** Only present when the owner turned `revealPhone` on. */
   phone?: string | null;
+  photoUrl?: string | null;
+  eventLabel?: string | null;
 }

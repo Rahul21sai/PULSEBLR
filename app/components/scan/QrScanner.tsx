@@ -43,12 +43,14 @@ export interface QrScannerHandle {
 export default function QrScanner({
   onDetect,
   paused,
+  onTypeDetails,
   onStatusChange,
 }: {
   /** Called with the raw payload. The parent decides what to do and whether to pause. */
   onDetect: (raw: string) => void;
   /** While true the loop stops but the camera stays warm. */
   paused: boolean;
+  onTypeDetails: () => void;
   onStatusChange?: (status: ScannerStatus, detail?: { engine?: EngineName }) => void;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -93,11 +95,7 @@ export default function QrScanner({
 
     async function start() {
       if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
-        setErrorMessage(
-          'This browser will not open a camera here. That usually means the page is not on ' +
-            'https — a plain http address on your local network cannot use the camera. Use the ' +
-            'photo option below instead.'
-        );
+        setErrorMessage('The camera is unavailable in this browser. Type their details or choose a QR photo.');
         report('error');
         return;
       }
@@ -142,10 +140,10 @@ export default function QrScanner({
         const name = (error as DOMException)?.name;
         setErrorMessage(
           name === 'NotAllowedError'
-            ? 'Camera access was refused. Allow it in your browser’s site settings, or use the photo option below.'
+            ? 'Camera access is off. Type their details or choose a QR photo.'
             : name === 'NotFoundError'
-              ? 'No camera found on this device. Use the photo option below.'
-              : 'Could not start the camera. Use the photo option below.'
+              ? 'No camera found. Type their details or choose a QR photo.'
+              : 'The camera could not start. Type their details or choose a QR photo.'
         );
         report('error');
       }
@@ -290,18 +288,19 @@ export default function QrScanner({
       <div className="pointer-events-none absolute inset-x-0 top-0 p-4 text-center">
         <p className="inline-block rounded-full bg-black/55 px-3 py-1.5 text-[12.5px] font-semibold text-white">
           {status === 'starting' && 'Starting the camera…'}
-          {status === 'scanning' && !paused && 'Point at their LinkedIn QR'}
+          {status === 'scanning' && !paused && 'Point at their QR code'}
           {status === 'scanning' && paused && 'Got it'}
           {status === 'paused' && 'Camera paused'}
           {status === 'error' && 'Camera unavailable'}
         </p>
       </div>
 
-      {errorMessage && (
-        <div className="absolute inset-x-0 top-16 mx-auto max-w-[420px] px-4">
-          <p className="rounded-2xl bg-[var(--surface)]/95 px-4 py-3 text-[12.5px] leading-relaxed text-[var(--ink)]" role="alert">
-            {errorMessage}
-          </p>
+      {(errorMessage || status === 'error') && (
+        <div className="absolute inset-x-4 top-16 mx-auto max-w-[420px] rounded-2xl bg-[var(--surface)] px-4 py-3 text-center text-[var(--ink)]">
+          {errorMessage && <p className="text-[13px] leading-relaxed" role="alert">{errorMessage}</p>}
+          {status === 'error' && <button type="button" onClick={onTypeDetails} className="mt-2 inline-flex min-h-11 items-center rounded-full bg-[var(--ink)] px-5 text-[14px] font-semibold text-[var(--accent-ink)]">
+            Type details
+          </button>}
         </div>
       )}
 

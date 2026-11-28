@@ -1,140 +1,119 @@
 import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
-import { newCardToken } from '@/lib/models/User';
+import User, { newCardToken } from '@/lib/models/User';
+import Folder from '@/lib/models/Folder';
 import { requireUser } from '@/lib/api-auth';
 import { ensureUser } from '@/lib/user-record';
 import { auth } from '@/auth';
-import { cardUrl } from '@/lib/canonical-origin';
-import { coerceLinkedInInput } from '@/lib/scan/linkedin';
-import type { MyCardDTO } from '@/lib/contacts/types';
-import type { IUserCard } from '@/lib/models/User';
+import { CARD_CONTEXT_TOKEN_PATTERN, parseCardInput } from '@/lib/cards/input';
+import { ensureOwnerCardIdentity, ownerCardDTO } from '@/lib/cards/service';
+import { errorLogLine, routeFailure } from '@/lib/http/errors';
 
 /**
- * The signed-in user's own shareable card — the thing OTHER people scan.
- *
- * GET returns it (minting a token on first read, so the QR screen always has something to
- * draw). PUT updates it, and `{ "rotate": true }` replaces the token, which invalidates
- * every code already printed or screenshotted.
+ * The card fields a PUT may set, which are the only ones a refusal may name. They are stored under
+ * `card.*` on the User row, so the prefix is stripped: the caller sent `displayName`, not
+ * `card.displayName`, and nothing else on their User document is theirs to be told about.
  */
+const CARD_FIELDS = {
+  prefix: 'card.',
+  fields: [
+    'displayName', 'headline', 'company', 'role', 'linkedin', 'instagram', 'links', 'x', 'github',
+    'website', 'email', 'phone', 'photoUrl', 'revealPhone', 'enabled', 'activeFolderId',
+  ],
+};
 
-function toDTO(card: IUserCard | undefined, fallbackName?: string | null): MyCardDTO {
-  if (!card) {
-    return { revealPhone: false, enabled: false, displayName: fallbackName ?? null };
-  }
-  return {
-    displayName: card.displayName ?? fallbackName ?? null,
-    headline: card.headline ?? null,
-    company: card.company ?? null,
-    role: card.role ?? null,
-    linkedin: card.linkedin ?? null,
-    x: card.x ?? null,
-    github: card.github ?? null,
-    website: card.website ?? null,
-    email: card.email ?? null,
-    phone: card.phone ?? null,
-    revealPhone: Boolean(card.revealPhone),
-    enabled: Boolean(card.enabled),
-    url: card.token ? cardUrl(card.token) : null,
-  };
-}
-
-/** Normalise a handle field: accept a full URL or a bare @handle, store the handle. */
-function handleOf(value: unknown): string | undefined {
-  if (typeof value !== 'string') return undefined;
-  const trimmed = value.trim();
-  if (!trimmed) return '';
-  try {
-    const seg = new URL(trimmed).pathname.split('/').filter(Boolean)[0];
-    if (seg) return seg.replace(/^@/, '');
-  } catch {
-    // Not a URL, which is the common case.
-  }
-  return trimmed.replace(/^@/, '');
-}
+const NO_STORE = { 'Cache-Control': 'no-store' };
 
 export async function GET() {
   const gate = await requireUser();
   if ('response' in gate) return gate.response;
-
   try {
     await connectDB();
     const session = await auth();
-
-    // Created if absent rather than 404: the JWT is the identity, the User row is derived from
-    // it, and the sign-in upsert can legitimately have failed. See ensureUser().
-    const user = await ensureUser(gate.userId, session?.user?.email, session?.user?.name);
-
-    // Mint a token on first read. Doing it lazily means a user who never opens the card
-    // screen never gets one, and the QR page never has to handle "no token yet".
-    if (!user.card?.token) {
-      user.card = {
-        ...(user.card ?? { revealPhone: false, enabled: false }),
-        token: newCardToken(),
-      } as IUserCard;
-      await user.save();
-    }
-
-    return NextResponse.json({ card: toDTO(user.card, session?.user?.name) });
+    const user = await ensureOwnerCardIdentity(await ensureUser(gate.userId, session?.user?.email, session?.user?.name));
+    return NextResponse.json({ card: await ownerCardDTO(user, gate.userId) }, { headers: NO_STORE });
   } catch (error) {
-    console.error('Error reading card:', error);
-    return NextResponse.json({ error: 'Failed to read your card' }, { status: 500 });
+    // No input: always the server's fault, and the error is logged as one inert line.
+    console.error('Error reading card:', errorLogLine(error));
+    return NextResponse.json({ error: 'Failed to read your card' }, { status: 500, headers: NO_STORE });
   }
 }
 
 export async function PUT(request: NextRequest) {
   const gate = await requireUser();
   if ('response' in gate) return gate.response;
+  const body = await request.json().catch(() => null);
+  const parsed = parseCardInput(body);
+  if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400, headers: NO_STORE });
 
   try {
     await connectDB();
-    const body = await request.json().catch(() => ({}));
-
-    const session = await auth();
-    const user = await ensureUser(gate.userId, session?.user?.email, session?.user?.name);
-
-    const card: IUserCard =
-      user.card ?? ({ revealPhone: false, enabled: false, token: newCardToken() } as IUserCard);
-    if (!card.token) card.token = newCardToken();
-
-    const text = (value: unknown) => (typeof value === 'string' ? value.trim() : undefined);
-
-    if ('displayName' in body) card.displayName = text(body.displayName);
-    if ('headline' in body) card.headline = text(body.headline);
-    if ('company' in body) card.company = text(body.company);
-    if ('role' in body) card.role = text(body.role);
-    if ('website' in body) card.website = text(body.website);
-    if ('email' in body) card.email = text(body.email);
-    if ('phone' in body) card.phone = text(body.phone);
-    if ('x' in body) card.x = handleOf(body.x);
-    if ('github' in body) card.github = handleOf(body.github);
-
-    // Stored canonically so the card page and any scanned copy of it agree, and so a
-    // typed-in bare slug works as well as a pasted URL.
-    if ('linkedin' in body) {
-      const raw = text(body.linkedin);
-      card.linkedin = raw ? coerceLinkedInInput(raw)?.url ?? raw : undefined;
+    const input = parsed.value;
+    const presentationFolder = input.presentation
+      ? await Folder.findOne({ _id: input.presentation.folderId, userId: gate.userId, implicit: { $ne: true } }) : null;
+    if (input.presentation && !presentationFolder) return NextResponse.json({ error: 'Not found' }, { status: 404, headers: NO_STORE });
+    if (presentationFolder?.archivedAt && (input.presentation?.enabled === true || (input.presentation?.enabled !== false && presentationFolder.cardPresentation?.enabled))) {
+      return NextResponse.json({ error: 'Archived events cannot publish a card presentation' }, { status: 400, headers: NO_STORE });
     }
-
-    if (typeof body.revealPhone === 'boolean') card.revealPhone = body.revealPhone;
-    if (typeof body.enabled === 'boolean') card.enabled = body.enabled;
-
-    // Rotating invalidates every QR already in circulation. The UI warns before calling it.
-    if (body.rotate === true) card.token = newCardToken();
-
-    user.card = card;
-    user.markModified('card');
-    await user.save();
-
-    return NextResponse.json({ card: toDTO(user.card, user.name) });
+    const nextPresentation = input.presentation && presentationFolder ? {
+      publicToken: presentationFolder.cardPresentation?.publicToken,
+      enabled: presentationFolder.cardPresentation?.enabled ?? false,
+      headline: presentationFolder.cardPresentation?.headline,
+      photoUrl: presentationFolder.cardPresentation?.photoUrl,
+      eventLabel: presentationFolder.cardPresentation?.eventLabel,
+      ...Object.fromEntries(Object.entries(input.presentation).filter(([key]) => key !== 'folderId')),
+    } : null;
+    const activeFolder = input.activeFolderId
+      ? input.activeFolderId === presentationFolder?._id.toString() ? presentationFolder
+        : await Folder.findOne({ _id: input.activeFolderId, userId: gate.userId, implicit: { $ne: true } })
+      : null;
+    if (input.activeFolderId && !activeFolder) return NextResponse.json({ error: 'Not found' }, { status: 404, headers: NO_STORE });
+    if (activeFolder) {
+      const activePresentation = activeFolder === presentationFolder ? nextPresentation : activeFolder.cardPresentation;
+      if (activeFolder.archivedAt || activePresentation?.enabled !== true) {
+        return NextResponse.json({ error: 'Publish an active event presentation before selecting it' }, { status: 400, headers: NO_STORE });
+      }
+    }
+    const session = await auth();
+    const user = await ensureOwnerCardIdentity(await ensureUser(gate.userId, session?.user?.email, session?.user?.name));
+    const changes: Record<string, unknown> = {};
+    for (const key of ['displayName', 'headline', 'company', 'role', 'linkedin', 'instagram', 'x', 'github', 'website', 'email', 'phone', 'photoUrl'] as const) {
+      if (input[key] !== undefined) changes[`card.${key}`] = input[key];
+    }
+    if (input.links !== undefined) changes['card.links'] = input.links;
+    if (input.enabled !== undefined) changes['card.enabled'] = input.enabled;
+    if (input.revealPhone !== undefined) changes['card.revealPhone'] = input.revealPhone;
+    if (input.rotate) changes['card.token'] = newCardToken();
+    if (input.activeFolderId !== undefined) changes['card.activeFolderId'] = input.activeFolderId;
+    if (presentationFolder && nextPresentation) {
+      const scope = { _id: presentationFolder._id, userId: gate.userId, implicit: { $ne: true } };
+      if (!presentationFolder.cardPresentation) {
+        await Folder.updateOne({ ...scope, $or: [{ cardPresentation: { $exists: false } }, { cardPresentation: null }] }, { $set: { cardPresentation: { enabled: false } } });
+      }
+      if (input.presentation?.enabled === true) {
+        await Folder.updateOne({ ...scope, archivedAt: null, 'cardPresentation.publicToken': { $not: CARD_CONTEXT_TOKEN_PATTERN } }, {
+          $set: { 'cardPresentation.publicToken': newCardToken() },
+        }, { runValidators: true });
+      }
+      const presentationChanges: Record<string, unknown> = {};
+      for (const key of ['enabled', 'headline', 'photoUrl', 'eventLabel'] as const) {
+        if (input.presentation?.[key] !== undefined) presentationChanges[`cardPresentation.${key}`] = input.presentation[key];
+      }
+      if (Object.keys(presentationChanges).length) {
+        const updated = await Folder.updateOne({ ...scope, ...(input.presentation?.enabled === true ? { archivedAt: null } : {}) }, { $set: presentationChanges }, { runValidators: true });
+        if (!updated.matchedCount) return NextResponse.json({ error: 'That event is unavailable' }, { status: 400, headers: NO_STORE });
+      }
+      if (input.presentation?.enabled === false && input.activeFolderId === undefined) {
+        await User.updateOne({ _id: user._id, 'card.activeFolderId': presentationFolder._id }, { $set: { 'card.activeFolderId': null } });
+      }
+    }
+    if (Object.keys(changes).length) await User.updateOne({ _id: user._id }, { $set: changes }, { runValidators: true });
+    const saved = await User.findById(user._id);
+    if (!saved) throw new Error('Card owner unavailable');
+    return NextResponse.json({ card: await ownerCardDTO(saved, gate.userId) }, { headers: NO_STORE });
   } catch (error) {
-    /*
-     * NO `details` ON THE 500. The message here is a Mongoose ValidationError naming the User
-     * model and a `card.*` schema path, an E11000 quoting the `card.token` index, or a
-     * `cardUrl()` throw quoting NEXTAUTH_URL. All three describe the deployment or the schema
-     * rather than the caller's mistake, and the GET sibling has always returned a bare message.
-     * The real wording is in the server log.
-     */
-    console.error('Error updating card:', error);
-    return NextResponse.json({ error: 'Failed to update your card' }, { status: 500 });
+    console.error('Error updating card:', errorLogLine(error));
+    const failure = routeFailure(error, 'Failed to update your card', CARD_FIELDS);
+    return NextResponse.json(failure.body, { status: failure.status, headers: NO_STORE });
   }
 }

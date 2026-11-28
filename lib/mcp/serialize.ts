@@ -33,6 +33,8 @@ import {
   timeIST,
 } from '../format';
 import { truncate } from '../scrapers/core/text';
+import { isPlaceholderSourceUrl } from '../events/placeholder';
+import { startTimeKnown } from '@/lib/events/time-known';
 
 /** How much of a description `get_event` will return. */
 const DESCRIPTION_CHARS = 1200;
@@ -71,6 +73,7 @@ export interface StoredEvent {
   companies?: string[] | null;
   connectionScore?: number | null;
   source?: string | null;
+  dateOnlyStart?: boolean;
   sourceUrl?: string | null;
   seenInSources?: string[] | null;
   visibility?: string | null;
@@ -182,7 +185,9 @@ export function toMcpEventRow(event: StoredEvent): McpEventRow {
     startsAtIST:
       spanned > 0
         ? `${dayLabelIST(event.startDateTime)} onward (IST)`
-        : `${dayLabelIST(event.startDateTime)} · ${timeIST(event.startDateTime)} IST`,
+        : startTimeKnown(event)
+          ? `${dayLabelIST(event.startDateTime)} · ${timeIST(event.startDateTime)} IST`
+          : `${dayLabelIST(event.startDateTime)} · time TBA`,
     format: event.format,
     isOnline: event.format === 'online',
     city: text(event.city) ?? 'Bengaluru',
@@ -216,7 +221,12 @@ export function toMcpEventRow(event: StoredEvent): McpEventRow {
   const register = text(event.applyLink) ?? text(event.onlineLink);
   if (register) row.registerUrl = register;
   if (text(event.source)) row.source = text(event.source);
-  if (text(event.sourceUrl)) row.sourceUrl = text(event.sourceUrl);
+  // NOT the placeholder. A hand-added event with no link stores `https://pulseblr.local/manual` to
+  // satisfy the schema; handing that to an assistant as "the source" sends a reader to a host that
+  // cannot exist. Absent is the honest answer, and `url` above is always the real page anyway.
+  if (text(event.sourceUrl) && !isPlaceholderSourceUrl(event.sourceUrl)) {
+    row.sourceUrl = text(event.sourceUrl);
+  }
 
   return row;
 }

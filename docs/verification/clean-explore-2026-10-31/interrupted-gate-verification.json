@@ -1,0 +1,12 @@
+{
+  "at": "2026-10-31T08:29:45.890Z",
+  "reason": "Anonymous gate steps and signed-in feed readiness failed; stop dependent actions after the base page did not load within90s",
+  "knownBeforeStop": [
+    "Anon Home data/header/sidebar checks passed",
+    "Anon typed-action gate heading timed out90s",
+    "Anon scoped People gate heading timed out90s",
+    "Signed-in Home real event rows timed out90s"
+  ],
+  "operatorAction": "Stopped only the verified owned Playwright browser; remaining TargetClosed outcomes are not independent product findings",
+  "noSuppressionOrReclassification": true
+}

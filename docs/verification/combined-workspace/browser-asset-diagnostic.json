@@ -1,0 +1,16 @@
+{
+  "checkedAt": "2026-10-29T07:43:34.6340360Z",
+  "assetPath": "/_next/static/chunks/app/layout.js",
+  "browserExecutedBytes": 327680,
+  "browserExecutedSha256": "3d64d20599890ca4c33dda63f57d7e0314fa22fe981d65dec69c3a56ef298449",
+  "diskPath": ".next-combined-dev/dev/static/chunks/app/layout.js",
+  "diskBytes": 691360,
+  "diskSha256": "f94bd9392dd3137a431c194e81ec5e35bcfde38da25f8e7298334b08ac8c70d2",
+  "diskPrefixBytes": 327680,
+  "diskPrefixSha256": "3d64d20599890ca4c33dda63f57d7e0314fa22fe981d65dec69c3a56ef298449",
+  "freshHttpStatus": 200,
+  "freshHttpBytes": 691360,
+  "freshHttpSha256": "f94bd9392dd3137a431c194e81ec5e35bcfde38da25f8e7298334b08ac8c70d2",
+  "source": "browser-qa-fresh-dev-failure.json CDP failed-to-parse event",
+  "conclusion": "The failing executed source equals a strict prefix of the complete development asset. The cause of the partial delivery has not been established."
+}

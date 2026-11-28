@@ -1,0 +1,20 @@
+{
+  "scope": "Actual app Chromium UI with every API request intercepted; no database writes; no reference-site browser controlled",
+  "checks": [
+    {
+      "name": "390px existing folders can create another and continue capture",
+      "passed": false,
+      "error": "creation stays available when the owned list is nonempty\n\n0 !== 1\n"
+    },
+    {
+      "name": "1280px existing folders can create another and continue capture",
+      "passed": false,
+      "error": "creation stays available when the owned list is nonempty\n\n0 !== 1\n"
+    },
+    {
+      "name": "scanner portrait uses a visible fallback after its image fails",
+      "passed": false,
+      "error": "the failed image is removed\n\n1 !== 0\n"
+    }
+  ]
+}

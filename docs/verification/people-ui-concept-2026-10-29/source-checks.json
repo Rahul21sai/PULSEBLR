@@ -1,0 +1,58 @@
+{
+  "scope": "Static HTML/source validation only; no browser execution, layout, contrast, focus or animation measurement",
+  "results": [
+    {
+      "label": "HTML IDs are unique",
+      "passed": true
+    },
+    {
+      "label": "inline scripts parse without execution",
+      "passed": true
+    },
+    {
+      "label": "no externally loaded scripts or styles",
+      "passed": true
+    },
+    {
+      "label": "no external image or iframe resources",
+      "passed": true
+    },
+    {
+      "label": "no API or browser storage calls in demo source",
+      "passed": true
+    },
+    {
+      "label": "viewport and reduced-motion rules declared",
+      "passed": true
+    },
+    {
+      "label": "demo data is explicitly labelled",
+      "passed": true
+    },
+    {
+      "label": "native card dialog is available",
+      "passed": true
+    },
+    {
+      "label": "Events and People are mounted together in the default workspace",
+      "passed": true
+    },
+    {
+      "label": "event feed and discovery controls are present alongside People",
+      "passed": true
+    },
+    {
+      "label": "mobile navigation links target sections in the same page",
+      "passed": true
+    },
+    {
+      "label": "all literal script ID references resolve in static HTML",
+      "passed": true
+    },
+    {
+      "label": "capture context choices match selectable event contexts without treating All events as a destination",
+      "passed": true
+    }
+  ],
+  "passed": true
+}

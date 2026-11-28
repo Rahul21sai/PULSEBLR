@@ -1,0 +1,8 @@
+
+ RUN  v4.1.11 C:/Users/LOCAL_USER/.codex/worktrees/hobnob-people/pulseblr
+
+
+ Test Files  76 passed (76)
+      Tests  2054 passed (2054)
+   Start at  13:42:39
+   Duration  29.96s (transform 6.49s, setup 0ms, import 25.86s, tests 6.74s, environment 12ms)

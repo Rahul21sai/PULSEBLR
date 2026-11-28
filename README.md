@@ -1,6 +1,8 @@
-# PulseBLR - Bangalore Tech Events Tracker
+# PulseBLR · Bengaluru tech events and networking
 
-> Your personal hub for discovering and tracking tech events in Bangalore. Never miss an AI/ML, fintech, cybersecurity, or hackathon event again.
+Discover engineering events in Bengaluru, exchange a card at the venue, and find the people you met afterwards. PulseBLR runs on the web and includes an Android Trusted Web Activity build.
+
+[Branch review and release notes](docs/launch-review.md) · [Android build](docs/android-twa.md) · [Play submission](docs/play-store-submission.md)
 
 ![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=next.js)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-blue?logo=typescript)
@@ -37,7 +39,7 @@ Built for developers actively job-hunting toward SDE/AI engineer roles who treat
 ## 🚀 Quick Start
 
 ### Prerequisites
-- Node.js 18+
+- Node.js 22 or 24 LTS
 - MongoDB (Atlas free tier or local)
 - Optional: Claude API key, Resend API key
 
@@ -46,17 +48,14 @@ Built for developers actively job-hunting toward SDE/AI engineer roles who treat
 ```bash
 # Clone the repository
 git clone https://github.com/Rahul21sai/PULSEBLR.git
-cd PULSEBLR/pulseblr
+cd PULSEBLR
 
 # Install dependencies
-npm install
+npm ci
 
 # Set up environment variables
 cp .env.example .env.local
-# Edit .env.local with your MongoDB URI and API keys
-
-# Generate PWA icons
-node scripts/generate-icons.js
+# Set MongoDB, auth and public support values as described in .env.example
 
 # Start development server
 npm run dev
@@ -72,10 +71,15 @@ Create `.env.local`:
 # Required
 MONGODB_URI=mongodb+srv://username:password@cluster.mongodb.net/pulseblr
 
-# Optional (for full features)
+# Also configure Google OAuth credentials for sign-in.
+NEXTAUTH_URL=http://localhost:3000
+NEXTAUTH_SECRET=replace-with-a-random-secret
+PULSEBLR_SUPPORT_EMAIL=support@example.com
+
+# Optional integrations
 ANTHROPIC_API_KEY=sk-ant-api03-your-key-here
 RESEND_API_KEY=re_your-key-here
-NOTIFICATION_EMAIL=your-email@example.com
+EMAIL_FROM="PulseBLR <digest@example.com>"
 ```
 
 ## 📖 Documentation
@@ -178,11 +182,9 @@ npm run lint            # Lint code
 - Follow-up date reminders
 - Repeat connection detection
 
-### Daily Digest
-- New events listed today
-- Registration deadlines in next 3 days
-- Tracker updates changelog
-- Sent via email at 8 AM IST
+### Email digest
+
+Choose daily, weekly (Monday), or off in Settings. Each issue ranks upcoming engineering events using the reader’s interests and links to the original listings. Subscribers can unsubscribe from the email.
 
 ### Dashboard Analytics
 - Total events tracked
@@ -220,18 +222,18 @@ Set these in your deployment platform:
 - `MONGODB_URI`
 - `ANTHROPIC_API_KEY` (optional)
 - `RESEND_API_KEY` (optional)
-- `NOTIFICATION_EMAIL` (optional)
+- `PULSEBLR_SUPPORT_EMAIL`, `NEXTAUTH_URL`, `NEXTAUTH_SECRET`, and Google OAuth credentials
 
 ### GitHub Actions
 The project includes workflows for:
-- Daily scraping at 8 AM IST
-- Daily digest email at 8 AM IST
+- Event collection scheduled for 06:17 IST
+- Subscriber digest scheduled for 08:00 IST
 
 Set these secrets in GitHub:
 - `MONGODB_URI`
 - `ANTHROPIC_API_KEY`
 - `RESEND_API_KEY`
-- `NOTIFICATION_EMAIL`
+- `NEXTAUTH_SECRET`, `NEXTAUTH_URL` and a verified `EMAIL_FROM` for email delivery
 
 ## 🤝 Contributing
 

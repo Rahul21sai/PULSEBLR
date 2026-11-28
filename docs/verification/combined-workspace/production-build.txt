@@ -1,0 +1,113 @@
+▲ Next.js 16.3.4 (webpack)
+- Environments: .env.local
+✓ Running next.config.ts took 220ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 35.1s
+  Running TypeScript ...
+  Finished TypeScript in 44s ...
+  Collecting page data using 13 workers ...
+  Generating static pages using 13 workers (0/88) ...
+✅ MongoDB connected successfully
+  Generating static pages using 13 workers (22/88)
+✅ MongoDB connected successfully
+  Generating static pages using 13 workers (44/88)
+  Generating static pages using 13 workers (66/88)
+✓ Generating static pages using 13 workers (88/88) in 5.7s
+  Finalizing page optimization ...
+  Collecting build traces ...
+
+Route (app)                         Revalidate  Expire
+┌ ○ /
+├ ○ /_not-found
+├ ○ /add-event
+├ ƒ /admin
+├ ƒ /api/admin/audit
+├ ƒ /api/admin/audit/undo
+├ ƒ /api/admin/engagement
+├ ƒ /api/admin/events/[id]
+├ ƒ /api/admin/feed-quality
+├ ƒ /api/admin/impact
+├ ƒ /api/admin/sources/[id]
+├ ƒ /api/admin/sources/bulk
+├ ƒ /api/admin/stats
+├ ƒ /api/admin/submissions
+├ ƒ /api/auth/[...nextauth]
+├ ƒ /api/card/[token]
+├ ƒ /api/companies
+├ ƒ /api/contacts
+├ ƒ /api/contacts/[id]
+├ ƒ /api/contacts/bulk
+├ ƒ /api/contacts/export
+├ ƒ /api/contacts/facets
+├ ƒ /api/contacts/sync
+├ ƒ /api/contacts/tags
+├ ƒ /api/digest/unsubscribe
+├ ƒ /api/events
+├ ƒ /api/events/[id]
+├ ƒ /api/events/[id]/ics
+├ ƒ /api/events/calendar
+├ ƒ /api/events/facets
+├ ƒ /api/folders
+├ ƒ /api/folders/[id]
+├ ƒ /api/folders/[id]/export
+├ ƒ /api/folders/[id]/intake
+├ ƒ /api/folders/for-event
+├ ƒ /api/intake/[token]
+├ ƒ /api/mcp
+├ ƒ /api/me/card
+├ ƒ /api/me/mcp-tokens
+├ ƒ /api/me/preferences
+├ ƒ /api/me/whoami
+├ ƒ /api/notifications/send-digest
+├ ƒ /api/people
+├ ƒ /api/people/[id]
+├ ƒ /api/people/[id]/draft
+├ ƒ /api/people/export
+├ ƒ /api/people/facets
+├ ƒ /api/people/merge
+├ ƒ /api/people/tags
+├ ƒ /api/phase6/follow-ups
+├ ƒ /api/phase6/repeat-connections
+├ ƒ /api/phase6/stats
+├ ƒ /api/reminders/unsubscribe
+├ ƒ /api/scrape
+├ ƒ /api/scrape-url
+├ ƒ /api/sources
+├ ƒ /api/sources/[id]
+├ ƒ /api/tracker
+├ ƒ /api/tracker/[id]
+├ ƒ /c/[token]
+├ ○ /calendar
+├ ○ /card
+├ ○ /companies
+├ ○ /dashboard
+├ ƒ /digest
+├ ƒ /events/[id]
+├ ƒ /events/[id]/opengraph-image
+├ ƒ /f/[token]
+├ ○ /folders
+├ ƒ /folders/[id]
+├ ○ /login
+├ ○ /mcp                                    1d      1y
+├ ○ /onboarding
+├ ○ /people
+├ ƒ /people/[id]
+├ ○ /robots.txt
+├ ƒ /scan
+├ ○ /settings
+├ ○ /sitemap.xml                            1h      1y
+├ ○ /topics                                 1h      1y
+├   /topics/[slug]
+│ ├ ● /topics/ai-ml                         1h      1y
+│ ├ ● /topics/data-analytics                1h      1y
+│ ├ ● /topics/cloud-devops                  1h      1y
+│ └ ● [+25 more paths]
+└ ○ /tracker
+
+
+ƒ Proxy (Middleware)
+
+○  (Static)   prerendered as static content
+●  (SSG)      prerendered as static HTML (uses generateStaticParams)
+ƒ  (Dynamic)  server-rendered on demand

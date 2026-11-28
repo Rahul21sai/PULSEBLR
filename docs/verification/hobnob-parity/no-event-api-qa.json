@@ -1,0 +1,147 @@
+{
+  "database": "pulseblr_hobnob_20261027",
+  "baseURL": "http://localhost:3207",
+  "executedAt": "2026-10-27T20:31:37.271Z",
+  "retainedFixture": false,
+  "checks": [
+    {
+      "label": "the shared database/API pairing diagnostic succeeds before HTTP sign-in or mutations",
+      "passed": true
+    },
+    {
+      "label": "cleanup is confined to the two exact no-event synthetic identities",
+      "passed": true
+    },
+    {
+      "label": "cleanup removes its recorded fixture events without a broad event delete",
+      "passed": true
+    },
+    {
+      "label": "anonymous create and sync refuse before invalid context validation",
+      "passed": true
+    },
+    {
+      "label": "both dedicated synthetic accounts begin with zero folders",
+      "passed": true
+    },
+    {
+      "label": "bad withoutEvent shape is refused without provisioning a folder",
+      "passed": true
+    },
+    {
+      "label": "zero-folder capture provisions an owned implicit folder with no event",
+      "passed": true
+    },
+    {
+      "label": "concurrent first replays recover one Contact, interaction and implicit folder",
+      "passed": true
+    },
+    {
+      "label": "direct replay returns the same capture rather than a conflict",
+      "passed": true
+    },
+    {
+      "label": "direct replay leaves exactly one Contact and one off-event met interaction",
+      "passed": true
+    },
+    {
+      "label": "the no-event fixture publishes only its dedicated synthetic owner card",
+      "passed": true
+    },
+    {
+      "label": "queued no-event capture derives the same implicit folder",
+      "passed": true
+    },
+    {
+      "label": "sync replay is idempotent for both capture and met interaction",
+      "passed": true
+    },
+    {
+      "label": "client implicit/slug/owner fields cannot turn a real event folder into the reserved context",
+      "passed": true
+    },
+    {
+      "label": "parallel off-event captures create exactly one implicit folder for their owner",
+      "passed": true
+    },
+    {
+      "label": "same clientId across users cannot borrow the first user folder or Contact",
+      "passed": true
+    },
+    {
+      "label": "a pre-existing same-name event folder is not adopted or repointed",
+      "passed": true
+    },
+    {
+      "label": "other-user folder capture is refused in both create and sync",
+      "passed": true
+    },
+    {
+      "label": "withoutEvent cannot be combined with a caller-chosen folder",
+      "passed": true
+    },
+    {
+      "label": "implicit folder mutation remains scoped by owner",
+      "passed": true
+    },
+    {
+      "label": "implicit folder refuses context conversion without changing it",
+      "passed": true
+    },
+    {
+      "label": "implicit folder refuses context conversion without changing it",
+      "passed": true
+    },
+    {
+      "label": "implicit folder refuses context conversion without changing it",
+      "passed": true
+    },
+    {
+      "label": "implicit folder refuses context conversion without changing it",
+      "passed": true
+    },
+    {
+      "label": "private notes remain editable while reserved context stays unchanged",
+      "passed": true
+    },
+    {
+      "label": "off-event activity creates no Event document of its own",
+      "passed": true
+    },
+    {
+      "label": "general and named-event captures resolve the same LinkedIn person",
+      "passed": true
+    },
+    {
+      "label": "general plus one real event is not reported as two events by phase6",
+      "passed": true
+    },
+    {
+      "label": "phase6 counts exactly the two real contexts after a third general encounter",
+      "passed": true
+    },
+    {
+      "label": "phase6 repeat places omit the general context",
+      "passed": true
+    },
+    {
+      "label": "phase6 repeat results do not borrow another user LinkedIn person",
+      "passed": true
+    },
+    {
+      "label": "all planned no-event capture scenarios completed",
+      "passed": true
+    },
+    {
+      "label": "cleanup is confined to the two exact no-event synthetic identities",
+      "passed": true
+    },
+    {
+      "label": "cleanup removes its recorded fixture events without a broad event delete",
+      "passed": true
+    }
+  ],
+  "passed": 34,
+  "failed": 0,
+  "safety": "Fresh database/API canary before sign-in; exact dedicated identity cleanup; cookies stay in OS temp"
+}

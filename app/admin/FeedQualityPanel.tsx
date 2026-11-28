@@ -17,9 +17,7 @@ import { shortDateIST } from '@/lib/format';
  * restorable from the audit log (a delete keeps a whole-document snapshot). Two things are
  * deliberately REPORT-ONLY and say so on screen:
  *
- *   · duplicate clusters — collapsing one means choosing the most complete row, repointing
- *     `TrackerEntry` and `Folder.eventId` at the survivor and gap-filling. `cleanup-duplicate-
- *     clusters.ts` does all three and has a dry run; a button with no dry run does not.
+ *   · duplicate candidates — an operator compares each pair with the organizer’s listing.
  *   · bulk re-tagging — `retag-events.ts --inconsistent` replaces categories via the LLM. It is the
  *     right fix for the disagreement list, it takes minutes, and it is not something to fire from a
  *     serverless request. The command is printed instead.
@@ -61,11 +59,11 @@ interface FeedQuality {
   courseAdverts: { count: number; highScoring: number; rows: QRow[] };
   offCity: { count: number; inTechFeed: number; rows: QRow[]; auditWith: string };
   duplicates: {
-    groups: number;
+    pairs: number;
     rows: number;
     withoutClusterKey: number;
-    sample: Array<{ clusterKey: string; rows: QRow[] }>;
-    fixWith: string;
+    sample: Array<[QRow, QRow]>;
+    auditWith: string;
     reportOnly: boolean;
   };
   spotlight: { pinned: number; shown: number; rows: QRow[] };
@@ -265,7 +263,7 @@ export default function FeedQualityPanel({ onChanged }: { onChanged: () => void 
     data.techDisagreement.unbacked.count +
     data.courseAdverts.count +
     data.offCity.count +
-    data.duplicates.groups;
+    data.duplicates.pairs;
 
   const techButton = (row: QRow) => (
     <Button
@@ -317,7 +315,7 @@ export default function FeedQualityPanel({ onChanged }: { onChanged: () => void 
             ['tech', 'Mis-tagged', data.techDisagreement.hidden.count + data.techDisagreement.unbacked.count],
             ['adverts', 'Course adverts', data.courseAdverts.count],
             ['offcity', 'Off-city', data.offCity.count],
-            ['duplicates', 'Duplicates', data.duplicates.groups],
+            ['duplicates', 'Duplicates', data.duplicates.pairs],
             ['spotlight', 'Spotlight', data.spotlight.pinned],
           ] as Array<[Section, string, number]>
         ).map(([id, label, count]) => (
@@ -461,41 +459,27 @@ export default function FeedQualityPanel({ onChanged }: { onChanged: () => void 
       {/* ── Duplicates (report-only) ───────────────────────────────────────────── */}
       {section === 'duplicates' && (
         <Panel
-          title={`Duplicate clusters (${data.duplicates.groups})`}
-          subtitle={`${data.duplicates.rows} documents share a cluster key with another, so the feed shows them twice.`}
+          title={`Possible duplicate pairs (${data.duplicates.pairs})`}
+          subtitle={`${data.duplicates.rows} distinct public listings share a possible occurrence. Check each pair against the organizer’s schedule.`}
         >
           {data.duplicates.withoutClusterKey > 0 && (
             <Banner tone="warn">
-              <strong>{data.duplicates.withoutClusterKey}</strong> upcoming events have no cluster key
-              at all. That is a different fault with a different fix — usually the daily cron running an
-              older default branch — and those documents cannot de-duplicate at ingest. Run{' '}
-              <code className="font-mono">scripts/migrate-events.ts</code> first.
+              {data.duplicates.withoutClusterKey} public listings lack an exact-match key.
             </Banner>
           )}
-
-          <Banner tone="info">
-            <strong>Report-only, deliberately.</strong> Collapsing a cluster means picking the most
-            complete row, repointing every <code className="font-mono">TrackerEntry</code> and{' '}
-            <code className="font-mono">Folder.eventId</code> at the survivor, and gap-filling. The
-            script does all three and has a dry run; a button here would have neither.
-          </Banner>
-
           {data.duplicates.sample.length === 0 ? (
-            <NoRows>No duplicate clusters. Cross-source dedup is working.</NoRows>
+            <NoRows>No matching pairs found in the current public listings.</NoRows>
           ) : (
-            <div className="mt-3 space-y-3">
-              {data.duplicates.sample.map(g => (
-                <div key={g.clusterKey} className="rounded-xl bg-[var(--paper)] p-3">
-                  <p className="truncate font-mono text-[11.5px] text-[var(--ink-2)]">{g.clusterKey}</p>
-                  <ul className="mt-1 divide-y divide-[var(--rule)]">
-                    {g.rows.map(r => (
-                      <Row key={r.id} row={r} actions={deleteButton(r)} />
-                    ))}
-                  </ul>
-                </div>
+            <div className="space-y-3">
+              {data.duplicates.sample.map(([first, second]) => (
+                <ul key={`${first.id}-${second.id}`} className="divide-y divide-[var(--rule)] rounded-xl bg-[var(--paper)] px-3">
+                  <Row row={first} />
+                  <Row row={second} />
+                </ul>
               ))}
               <Well>
-                <code className="font-mono">{data.duplicates.fixWith}</code>
+                Review all {data.duplicates.pairs} pairs with{' '}
+                <code className="font-mono">{data.duplicates.auditWith}</code>.
               </Well>
             </div>
           )}

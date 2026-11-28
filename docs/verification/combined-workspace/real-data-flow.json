@@ -1,0 +1,160 @@
+{
+  "observedAt": "2026-10-29T06:47:09.327Z",
+  "mode": "retained-review-preview",
+  "database": "pulseblr_hobnob_20261027",
+  "localPreview": "http://localhost:3207",
+  "passed": 20,
+  "failed": 0,
+  "checks": [
+    {
+      "name": "fresh existing server canary succeeds before preview sign-in and writes",
+      "passed": true
+    },
+    {
+      "name": "both capture contexts are real imported public tech events",
+      "passed": true
+    },
+    {
+      "name": "review folders are explicitly bound to React and Agentic Mixer",
+      "passed": true
+    },
+    {
+      "name": "synthetic publisher has one stable public identity across both Preview introductions",
+      "passed": true
+    },
+    {
+      "name": "hidden synthetic phone and publisher account email are absent from public cards",
+      "passed": true
+    },
+    {
+      "name": "replayed capture returns one Contact and one met interaction",
+      "passed": true
+    },
+    {
+      "name": "the same stable profile at two real events resolves to one Person with two events",
+      "passed": true
+    },
+    {
+      "name": "both event snapshots preserve their published bio and label without the hidden phone",
+      "passed": true
+    },
+    {
+      "name": "People at React contains only the expected seeded person",
+      "passed": true
+    },
+    {
+      "name": "People at Agentic Mixer contains both expected seeded people",
+      "passed": true
+    },
+    {
+      "name": "All people search recalls all three seeded humans",
+      "passed": true
+    },
+    {
+      "name": "private-note search intersects the selected real event",
+      "passed": true
+    },
+    {
+      "name": "no-event capture has no event and contributes zero to event counts",
+      "passed": true
+    },
+    {
+      "name": "both real events are confirmed or attended in the review tracker",
+      "passed": true
+    },
+    {
+      "name": "tracker canonical counts include two-event identity once and exclude the no-event guest",
+      "passed": true
+    },
+    {
+      "name": "Done completes only the disposable overdue follow-up and that capture is removed",
+      "passed": true
+    },
+    {
+      "name": "one retained Preview follow-up remains overdue for review",
+      "passed": true
+    },
+    {
+      "name": "no-event disposable capture does not alter canonical tracker counts",
+      "passed": true
+    },
+    {
+      "name": "capturing a published profile never creates publisher contacts",
+      "passed": true
+    },
+    {
+      "name": "unrelated review contacts and tracker entries retain their original update markers",
+      "passed": true
+    }
+  ],
+  "seeded": {
+    "folders": {
+      "react": "6ae2ebbed36f0ba46548169a",
+      "agentic": "6ae2ebbfd36f0ba46548169b",
+      "withoutEvent": "6ae2ebd4d36f0ba4654816a7"
+    },
+    "people": {
+      "alex": "6ae2ebcc599b691862bd5a01",
+      "sam": "6ae2ebd3599b691862bd5a03",
+      "guest": "6ae2ebd5599b691862bd5a04"
+    },
+    "pendingFollowUpContactId": "6ae2ebd2d36f0ba4654816a5",
+    "tracker": {
+      "peopleCount": 2,
+      "events": {
+        "6ad5cf28dbec857d6821d2b3": {
+          "peopleCount": 2,
+          "folderId": "6ae2ebbfd36f0ba46548169b"
+        },
+        "6addb45ce5b176187cb4b860": {
+          "peopleCount": 1,
+          "folderId": "6ae2ebbed36f0ba46548169a"
+        }
+      }
+    },
+    "sourceProfileId": "cp_PRGVAq0EU_16sNVgGWdYMw",
+    "contextURLs": {
+      "react": "/?people.eventId=6addb45ce5b176187cb4b860#workspace-people",
+      "agentic": "/?people.eventId=6ad5cf28dbec857d6821d2b3#workspace-people"
+    }
+  },
+  "retainedCaptureIds": [
+    {
+      "clientId": "workspace-review:alex:react",
+      "contactId": "6ae2ebcbd36f0ba4654816a0",
+      "personId": "6ae2ebcc599b691862bd5a01",
+      "folderId": "6ae2ebbed36f0ba46548169a"
+    },
+    {
+      "clientId": "workspace-review:alex:agentic",
+      "contactId": "6ae2ebced36f0ba4654816a2",
+      "personId": "6ae2ebcc599b691862bd5a01",
+      "folderId": "6ae2ebbfd36f0ba46548169b"
+    },
+    {
+      "clientId": "workspace-review:sam:agentic",
+      "contactId": "6ae2ebd2d36f0ba4654816a5",
+      "personId": "6ae2ebd3599b691862bd5a03",
+      "folderId": "6ae2ebbfd36f0ba46548169b"
+    },
+    {
+      "clientId": "workspace-review:guest:none",
+      "contactId": "6ae2ebd4d36f0ba4654816a8",
+      "personId": "6ae2ebd5599b691862bd5a04",
+      "folderId": "6ae2ebd4d36f0ba4654816a7"
+    }
+  ],
+  "cleanup": {
+    "intentionallyRetainedWithSeedReview": true,
+    "disposableCaptureRemoved": true
+  },
+  "boundaries": {
+    "sourceDatabaseOpened": false,
+    "importedEventWrites": false,
+    "existingPrivatePeopleCopied": false,
+    "realProfileDataUsed": false,
+    "previewLabels": true,
+    "reviewUserDeleted": false,
+    "cookiesOrCardTokensSaved": false
+  }
+}

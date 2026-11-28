@@ -41,6 +41,7 @@ export type { InteractionKind };
 
 /** One human, as `/api/people` and `/api/people/[id]` serve them. Mirrors `lib/models/Person.ts`. */
 export interface PersonDTO {
+  photoUrl?: string | null;
   _id: string;
   /** EFFECTIVE name — `derivePersonFields` has already applied any override. */
   displayName: string;
@@ -75,6 +76,12 @@ export interface PersonDTO {
   linkedin?: string | null;
 }
 
+export interface InteractionContext {
+  folderId: string;
+  label: string;
+  withoutEvent: boolean;
+}
+
 export interface InteractionDTO {
   _id: string;
   kind: InteractionKind;
@@ -90,6 +97,43 @@ export interface InteractionDTO {
   eventStartAt?: string | null;
   contactId?: string | null;
   note?: string | null;
+  context?: InteractionContext;
+}
+
+export interface InteractionGroup {
+  key: string;
+  eventId: string | null;
+  title: string | null;
+  startAt: string | null;
+  contextFolderId?: string;
+  linkHref?: string | null;
+  withoutEvent: boolean;
+  items: InteractionDTO[];
+}
+
+export function groupInteractionsByContext(interactions: readonly InteractionDTO[]): InteractionGroup[] {
+  const groups = new Map<string, InteractionGroup>();
+  for (const item of interactions) {
+    const manual = item.context && !item.context.withoutEvent ? item.context : undefined;
+    const key = item.eventId ? `event:${item.eventId}` : manual ? `folder:${manual.folderId}` : '__none__';
+    let group = groups.get(key);
+    if (!group) {
+      group = { key, eventId: item.eventId ?? null, title: item.eventTitle ?? item.context?.label ?? (key === '__none__' ? 'Not at an event' : null),
+        startAt: item.eventStartAt ?? null, contextFolderId: manual?.folderId,
+        linkHref: item.eventId && item.eventTitle ? `/events/${item.eventId}` : manual ? `/folders/${manual.folderId}` : null,
+        withoutEvent: key === '__none__', items: [] };
+      groups.set(key, group);
+    }
+    if (item.eventTitle) {
+      group.title = item.eventTitle;
+      if (item.eventId) group.linkHref = `/events/${item.eventId}`;
+    }
+    if (!group.contextFolderId && manual) group.contextFolderId = manual.folderId;
+    if (!group.linkHref && manual) group.linkHref = `/folders/${manual.folderId}`;
+    if (!group.startAt && item.eventStartAt) group.startAt = item.eventStartAt;
+    group.items.push(item);
+  }
+  return [...groups.values()];
 }
 
 /** How many encounters ride along on each list row. Three, matching the card's three lines. */
@@ -104,6 +148,8 @@ export interface PersonBucket {
 }
 
 export interface PersonFacets {
+  folders?: Array<{ folderId: string; name: string; eventId: string | null; eventTitle: string | null; count: number }>;
+  events?: Array<{ eventId: string; title: string; count: number }>;
   total: number;
   companies: PersonBucket[];
   tags: PersonBucket[];
@@ -195,6 +241,7 @@ type MaybeDate = Date | string | null | undefined;
  * supplies the same defaults the schema does, so a pre-spine row renders rather than throwing.
  */
 export interface LeanPerson {
+  photoUrl?: string | null;
   _id: unknown;
   displayName?: string | null;
   company?: string | null;
@@ -232,6 +279,7 @@ export function personToDTO(person: LeanPerson): PersonDTO {
     company: person.company ?? null,
     role: person.role ?? null,
     headline: person.headline ?? null,
+    photoUrl: person.photoUrl ?? null,
     overrides: {
       displayName: person.overrides?.displayName ?? null,
       company: person.overrides?.company ?? null,

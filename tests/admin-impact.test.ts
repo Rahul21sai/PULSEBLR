@@ -1,9 +1,9 @@
+import { findDuplicateCandidates } from '@/lib/admin/duplicate-audit';
 import { describe, it, expect } from 'vitest';
 import {
   classifyEventDelete,
   classifySourceDelete,
   courseAdvertSignals,
-  groupDuplicateClusters,
   looksLikeCourseAdvert,
   summariseBulkImpact,
   techDisagreement,
@@ -156,44 +156,28 @@ describe('techDisagreement — the app\'s two definitions of tech', () => {
   });
 });
 
-/* ────────────────────────────── Duplicate clusters ────────────────────────────── */
-
-describe('groupDuplicateClusters', () => {
-  it('groups rows sharing a clusterKey and ignores singletons', () => {
-    const groups = groupDuplicateClusters([
-      { id: 'a', clusterKey: 'react meetup|2026-09-10' },
-      { id: 'b', clusterKey: 'react meetup|2026-09-10' },
-      { id: 'c', clusterKey: 'kafka|2026-09-11' },
-    ]);
-    expect(groups).toHaveLength(1);
-    expect(groups[0].rows.map(r => r.id)).toEqual(['a', 'b']);
+describe('findDuplicateCandidates', () => {
+  it('keeps competing same-title occurrences as independent pairs', () => {
+    const title = 'Database Meetup';
+    const calendar = { title, source: 'devevents', startDateTime: new Date('2027-04-27T00:00:00Z') };
+    const morning = { title, source: 'meetup', startDateTime: new Date('2027-04-27T05:00:00Z') };
+    const afternoon = { ...morning, startDateTime: new Date('2027-04-27T09:00:00Z') };
+    const input = [afternoon, calendar, morning];
+    expect(findDuplicateCandidates(input)).toEqual([[calendar, morning], [calendar, afternoon]]);
+    expect(input[0]).toBe(afternoon);
+    expect(() => findDuplicateCandidates(input, 1)).toThrow('Candidate limit exceeded');
   });
 
-  it('does NOT treat missing keys as a group of their own', () => {
-    // A document with no clusterKey is a different fault with a different fix (migrate-events.ts),
-    // and lumping them together would report one problem as another.
-    const groups = groupDuplicateClusters([
-      { id: 'a', clusterKey: undefined },
-      { id: 'b', clusterKey: null },
-      { id: 'c', clusterKey: '' },
-    ]);
-    expect(groups).toEqual([]);
-  });
-
-  it('orders the worst clusters first', () => {
-    const groups = groupDuplicateClusters([
-      { id: '1', clusterKey: 'pair' },
-      { id: '2', clusterKey: 'pair' },
-      { id: '3', clusterKey: 'triple' },
-      { id: '4', clusterKey: 'triple' },
-      { id: '5', clusterKey: 'triple' },
-    ]);
-    expect(groups[0].clusterKey).toBe('triple');
-    expect(groups[0].rows).toHaveLength(3);
-  });
-
-  it('returns nothing for an empty corpus', () => {
-    expect(groupDuplicateClusters([])).toEqual([]);
+  it('recognizes an upstream AllEvents title change', () => {
+    const first = {
+      title: 'Wedding Show', source: 'allevents', startDateTime: new Date('2026-12-06T13:30:00Z'),
+      sourceUrl: 'https://allevents.in/bangalore/wedding-show/3900030734166809',
+    };
+    const second = {
+      ...first, title: 'Mere Yaar ki Shaadi',
+      sourceUrl: 'https://allevents.in/bangalore/mere-yaar-ki-shaadi/3900030734166809',
+    };
+    expect(findDuplicateCandidates([first, second])).toEqual([[first, second]]);
   });
 });
 

@@ -1,9 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
+import { currentPageTarget, loginHref } from '@/lib/auth-callback-url';
 import { isAdminOnlyPath, isProtectedPath } from '@/lib/protected-routes';
+import { DesktopNav, MobileBottomNav } from './NavBar';
 
 /**
  * Shown to a signed-in user who is not an admin. Deliberately explains WHY rather than just
@@ -27,7 +29,7 @@ function AdminOnlyNotice() {
         <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
           <Link
             href="/"
-            className="pressable inline-flex h-11 items-center justify-center rounded-full bg-[var(--accent)] px-6 text-[13.5px] font-semibold text-[var(--accent-ink)] hover:bg-blue-600"
+            className="pressable inline-flex h-11 items-center justify-center rounded-full bg-[var(--accent)] px-6 text-[13.5px] font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent)]"
           >
             Back to events
           </Link>
@@ -71,6 +73,7 @@ function AdminOnlyNotice() {
  */
 export default function ProtectedRouteGate({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const { data: session, status } = useSession();
 
   if (!isProtectedPath(pathname)) return <>{children}</>;
@@ -94,12 +97,18 @@ export default function ProtectedRouteGate({ children }: { children: React.React
 
   if (status !== 'unauthenticated') return <>{children}</>;
 
-  // Carry the current path so signing in returns here rather than the home page — the whole
-  // point of `lib/auth-callback-url.ts`, which validates it on the way back out.
-  const callbackUrl = `/login?callbackUrl=${encodeURIComponent(pathname || '/')}`;
+  const signInHref = () => {
+    const location = typeof window === 'undefined' ? undefined : window.location;
+    const target = currentPageTarget(location, pathname);
+    return loginHref(target + (location?.pathname === pathname ? location.hash : ''));
+  };
 
   return (
     <div className="min-h-screen bg-[var(--paper)]">
+      {/* The navigation stays. This screen REPLACES the page, and without it an installed iPhone
+          app — which has no browser back button — could leave only through the "browse events"
+          link. Every tab is still one tap away, exactly as on the page the user asked for. */}
+      <DesktopNav />
       <div className="mx-auto max-w-[520px] px-5 pt-24 text-center">
         <span
           aria-hidden="true"
@@ -113,9 +122,17 @@ export default function ProtectedRouteGate({ children }: { children: React.React
           when to follow up.
         </p>
 
+        {/* `hover:bg-[var(--accent)]` — a no-op hover, as `ui.tsx`'s Button tones do. It was
+            `hover:bg-blue-600`, a Tailwind palette blue that flashed over the canopy-green accent
+            on every desktop hover: not one of the nine palette values. */}
         <Link
-          href={callbackUrl}
-          className="pressable mt-6 inline-flex h-11 items-center justify-center rounded-full bg-[var(--accent)] px-6 text-[13.5px] font-semibold text-[var(--accent-ink)] hover:bg-blue-600"
+          href={signInHref()}
+          onClick={(event) => {
+            if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            router.push(signInHref());
+          }}
+          className="pressable mt-6 inline-flex h-11 items-center justify-center rounded-full bg-[var(--accent)] px-6 text-[13.5px] font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent)]"
         >
           Sign in with Google
         </Link>
@@ -129,6 +146,7 @@ export default function ProtectedRouteGate({ children }: { children: React.React
           </Link>
         </p>
       </div>
+      <MobileBottomNav />
     </div>
   );
 }

@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
-import connectDB from '@/lib/mongodb';
-import User from '@/lib/models/User';
+import { loadPublicCard } from '@/lib/cards/service';
 import { rateLimit, clientKey } from '@/lib/security/rate-limit';
-import { buildVCard } from '@/lib/contacts/vcf';
-import type { PublicCardDTO } from '@/lib/contacts/types';
+import { buildPublicCardVCard } from '@/lib/contacts/vcf';
+import { cardUrl } from '@/lib/canonical-origin';
+import { errorLogLine, routeFailure } from '@/lib/http/errors';
+
+const NO_STORE = { 'Cache-Control': 'no-store' };
 
 /**
  * PUBLIC — resolve a card token into the details its owner chose to publish.
@@ -33,52 +35,27 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   if (!limit.ok) {
     return NextResponse.json(
       { error: 'Too many requests' },
-      { status: 429, headers: { 'Retry-After': String(limit.retryAfterSeconds) } }
+      { status: 429, headers: { ...NO_STORE, 'Retry-After': String(limit.retryAfterSeconds) } }
     );
   }
 
   try {
-    await connectDB();
     const { token } = await params;
     if (!token || token.length < 16) {
-      return NextResponse.json({ error: 'Not found' }, { status: 404 });
+      return NextResponse.json({ error: 'Not found' }, { status: 404, headers: NO_STORE });
     }
 
-    const user = await User.findOne({ 'card.token': token }).select('name card').lean();
+    const contexts = request.nextUrl.searchParams.getAll('event');
+    const eventToken = contexts.length === 0 ? undefined : contexts.length === 1 ? contexts[0] : '';
+    const dto = await loadPublicCard(token, eventToken);
     // Same 404 whether the token is wrong or the card is switched off: which of the two it
     // is would itself be information about somebody.
-    if (!user?.card?.enabled) {
-      return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    if (!dto) {
+      return NextResponse.json({ error: 'Not found' }, { status: 404, headers: NO_STORE });
     }
 
-    const card = user.card;
-    const dto: PublicCardDTO = {
-      displayName: card.displayName || user.name || 'PulseBLR user',
-      headline: card.headline ?? null,
-      company: card.company ?? null,
-      role: card.role ?? null,
-      linkedin: card.linkedin ?? null,
-      x: card.x ?? null,
-      github: card.github ?? null,
-      website: card.website ?? null,
-      email: card.email ?? null,
-      phone: card.revealPhone ? card.phone ?? null : null,
-    };
-
     if (request.nextUrl.searchParams.get('format') === 'vcf') {
-      const vcf = buildVCard({
-        name: dto.displayName,
-        role: dto.role ?? undefined,
-        company: dto.company ?? undefined,
-        email: dto.email ?? undefined,
-        phone: dto.phone ?? undefined,
-        urls: [
-          dto.linkedin,
-          dto.website,
-          dto.github && `https://github.com/${dto.github}`,
-          dto.x && `https://x.com/${dto.x}`,
-        ],
-      });
+      const vcf = buildPublicCardVCard(dto, cardUrl(token));
       return new NextResponse(vcf, {
         headers: {
           'Content-Type': 'text/vcard; charset=utf-8',
@@ -95,10 +72,13 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       { card: dto },
       // Not cached: rotating the token or switching the card off must take effect at once,
       // and the service worker caches successful GETs into an origin-wide store.
-      { headers: { 'Cache-Control': 'no-store' } }
+      { headers: NO_STORE }
     );
   } catch (error) {
-    console.error('Error resolving card token:', error);
-    return NextResponse.json({ error: 'Failed to load that card' }, { status: 500 });
+    // PUBLIC, so whatever a stranger put in the token reaches this log: one inert line, never raw.
+    console.error('Error resolving card token:', errorLogLine(error));
+    // The only input is the token, stored at `card.token`: name nothing else on the User document.
+    const failure = routeFailure(error, 'Failed to load that card', { prefix: 'card.', fields: ['token'] });
+    return NextResponse.json(failure.body, { status: failure.status, headers: NO_STORE });
   }
 }

@@ -1,0 +1,101 @@
+Probing http://localhost:3207 with NO credentials
+
+MUST REFUSE (401 / 403 / 503)
+
+  PASS  401  POST   /api/events                                create a global event (renders applyLink into an href)
+  PASS  401  PUT    /api/events/000000000000000000000000       rewrite any event
+  PASS  401  DELETE /api/events/000000000000000000000000       delete any event — ids come from the public feed
+  PASS  401  POST   /api/sources                               inject a handle the next scrape will fetch
+  PASS  401  GET    /api/sources                               full scraper inventory — every upstream URL, handle and lastError
+  PASS  401  GET    /api/sources/000000000000000000000000      one source row, same disclosure as the collection
+  PASS  401  PUT    /api/sources/000000000000000000000000      disable a source, silently shrinking the feed
+  PASS  401  DELETE /api/sources/000000000000000000000000      destroy persisted discovery state
+  PASS  401  POST   /api/scrape                                ~700 upstream requests + LLM spend + prune deleteMany
+  PASS  401  POST   /api/scrape-url                            SSRF to cloud metadata
+  PASS  401  POST   /api/notifications/send-digest             drain the Resend quota
+  PASS  401  GET    /api/notifications/send-digest             read EVERY user's contacts and private notes
+  PASS  401  GET    /api/admin/stats                           source health, user counts and corpus internals
+  PASS  401  GET    /api/folders                               list a user's event folders
+  PASS  401  POST   /api/folders                               create a folder in someone's account
+  PASS  401  GET    /api/folders/000000000000000000000000      read a folder and everyone in it
+  PASS  401  PATCH  /api/folders/000000000000000000000000      rename any folder
+  PASS  401  DELETE /api/folders/000000000000000000000000      delete a folder AND cascade-delete its contacts
+  PASS  401  POST   /api/folders/000000000000000000000000/intake mint a public write token for somebody else’s folder
+  PASS  401  GET    /api/folders/000000000000000000000000/export?format=csv bulk PII export — names, phones, notes
+  PASS  401  GET    /api/contacts                              read every person a user has ever met
+  PASS  401  POST   /api/contacts                              write a contact into another account
+  PASS  401  PATCH  /api/contacts/000000000000000000000000     rewrite any contact
+  PASS  401  DELETE /api/contacts/000000000000000000000000     delete any contact
+  PASS  401  POST   /api/contacts/sync                         bulk-write contacts via the offline outbox drain
+  PASS  401  GET    /api/me/card                               read a user’s own card, including an unpublished phone number
+  PASS  401  GET    /api/folders/for-event?eventId=not-an-id   resolve a private capture destination before invalid event validation
+  PASS  401  POST   /api/folders/for-event                     prepare a contextual capture folder before validation
+  PASS  401  PUT    /api/me/card                               publish somebody’s card without their say
+  PASS  401  POST   /api/tracker                               track an event in someone else’s account — invalid body, so a 400 here means validation outran the guard
+  PASS  401  GET    /api/tracker/000000000000000000000000      read a tracker entry, including its private notes
+  PASS  401  PUT    /api/tracker/000000000000000000000000      rewrite any tracker entry — invalid status, so a 400 here means validation outran the guard
+  PASS  401  DELETE /api/tracker/000000000000000000000000      delete any tracker entry
+  PASS  401  POST   /api/phase6/follow-ups                     mark somebody else’s follow-up complete
+  PASS  401  GET    /api/people                                read every human a user has met, merged across folders
+  PASS  401  GET    /api/people/facets                         per-company and per-tag counts of somebody’s contacts
+  PASS  401  GET    /api/people/000000000000000000000000       one person, their captures, timeline and private notes
+  PASS  401  PATCH  /api/people/000000000000000000000000       rewrite a person, their tags or their follow-up
+  PASS  401  GET    /api/people/export                         bulk PII export - names, companies, reach, notes
+  PASS  401  POST   /api/people/tags                           bulk-tag people in another account
+  PASS  401  GET    /api/people/merge                          suggested duplicate pairs, i.e. a list of who they know
+  PASS  401  POST   /api/people/merge                          merge or unmerge somebody else’s people
+  PASS  401  POST   /api/people/000000000000000000000000/draft send a stranger’s private notes to an LLM on their behalf
+  PASS  401  POST   /api/contacts/bulk                         bulk-rewrite contacts in another account
+  PASS  401  GET    /api/me/mcp-tokens                         list somebody’s MCP tokens
+  PASS  401  POST   /api/me/mcp-tokens                         MINT a bearer credential against another account
+  PASS  401  DELETE /api/me/mcp-tokens?id=000000000000000000000000 revoke another user’s credential
+  PASS  401  GET    /api/me/preferences                        read a user’s topics, areas and notification settings
+  PASS  401  PUT    /api/me/preferences                        rewrite feed preferences and opt somebody into mail
+  PASS  401  GET    /api/admin/audit                           the full audit log - who changed what, with before/after
+  PASS  401  POST   /api/admin/audit/undo                      undo an operator action, i.e. resurrect or revert any event
+  PASS  401  GET    /api/admin/impact                          which users have tracked or scanned a given event
+  PASS  401  GET    /api/admin/engagement                      per-account activity - signups, actives, what each user saved
+  PASS  401  GET    /api/admin/feed-quality                    corpus internals and delete candidates
+  PASS  401  PATCH  /api/admin/events/000000000000000000000000 rewrite any event through the audited path
+  PASS  401  DELETE /api/admin/events/000000000000000000000000 soft-delete any event out of the public feed
+  PASS  401  PATCH  /api/admin/sources/000000000000000000000000 disable a source, silently shrinking the feed
+  PASS  401  POST   /api/admin/sources/bulk                    disable sources in bulk
+  PASS  401  GET    /api/admin/submissions                     read pending submissions awaiting review
+  PASS  401  PATCH  /api/admin/submissions                     publish an event to the whole city
+
+MUST STAY PUBLIC (200)
+
+  PASS  200  GET    /api/events?limit=1                        the feed is public
+  PASS  200  POST   /api/mcp                                   the MCP server is public and read-only by design
+  PASS  200  GET    /api/events/facets                         filter counts are public
+  PASS  200  GET    /api/companies                             the companies directory is public
+
+PUBLIC BUT MUST NOT DESCRIBE THE DEPLOYMENT
+
+  PASS  200  GET    /api/me/whoami                             unguarded by design; must diagnose a session without describing the deployment
+
+PUBLIC TOKEN ENDPOINTS (must run un-authed and refuse a bad token on their own terms)
+
+  PASS  404  GET    /api/card/0000000000000000000000           a card page must resolve for a stranger; an unknown token is simply not found
+  PASS  404  POST   /api/intake/0000000000000000000000         folder self-registration must accept an anonymous POST, and refuse an unknown token
+  PASS  400  GET    /api/reminders/unsubscribe?u=diag&t=0&s=not-a-signature an unsubscribe link must open without a session, and reject a forged signature
+  PASS  400  POST   /api/reminders/unsubscribe?u=diag&t=0&s=not-a-signature the acting verb must also refuse a forged signature rather than trusting the query
+  PASS  400  GET    /api/digest/unsubscribe?u=diag&t=0&s=not-a-signature the digest opt-out is opened from a mail client with no session; GET only confirms
+  PASS  400  POST   /api/digest/unsubscribe?u=diag&t=0&s=not-a-signature RFC 8058 one-click POSTs this itself, so a forged signature must refuse on its own terms
+
+SERVER-CHECKED PAGES THAT MUST REDIRECT TO /login (307)
+
+  PASS  307  /admin         -> /login?callbackUrl=%2Fadmin
+
+CLIENT-GATED PAGES: reachable signed-out, and carry nothing private
+
+  PASS  200  /settings      no private data in HTML
+  PASS  200  /dashboard     no private data in HTML
+  PASS  200  /tracker       no private data in HTML
+  PASS  200  /add-event     no private data in HTML
+  PASS  200  /folders       no private data in HTML
+  PASS  200  /people        no private data in HTML
+  PASS  200  /scan          no private data in HTML
+  PASS  200  /card          no private data in HTML
+
+All checks passed.

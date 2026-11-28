@@ -1,0 +1,24 @@
+{
+  "phase": "red",
+  "responseLost": true,
+  "postRequests": 3,
+  "createdResponses": 1,
+  "folderCount": 1,
+  "previewRestored": false,
+  "sameDraft": false,
+  "savedDraft": false,
+  "preexistingCollisionRefused": false,
+  "horizontalOverflow": 0,
+  "consoleErrors": [],
+  "expectedNetworkFailures": [
+    {
+      "path": "/settings",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/folders",
+      "error": "net::ERR_FAILED"
+    }
+  ],
+  "passed": false
+}

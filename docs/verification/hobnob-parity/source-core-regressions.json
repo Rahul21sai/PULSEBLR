@@ -1,0 +1,63 @@
+{
+  "scope": "Guarded isolated database; exactly two dedicated source-core identities",
+  "database": "pulseblr_hobnob_20261027",
+  "results": [
+    {
+      "label": "first card reuses prior name-to-LinkedIn person",
+      "passed": true
+    },
+    {
+      "label": "claim removes retained weak names",
+      "passed": true
+    },
+    {
+      "label": "later unrelated same-name source-less capture does not attach to profile",
+      "passed": true
+    },
+    {
+      "label": "editing already-owned legacy capture keeps ownership without minting name alias",
+      "passed": true
+    },
+    {
+      "label": "known source survives hidden LinkedIn and changed name",
+      "passed": true
+    },
+    {
+      "label": "canonical contact repeat counts bridge old LinkedIn and card keys",
+      "passed": true
+    },
+    {
+      "label": "phase6 reports one canonical old-channel/card repeat",
+      "passed": true
+    },
+    {
+      "label": "concurrent first source captures claim one person",
+      "passed": true
+    },
+    {
+      "label": "concurrent source client replay has one capture and met interaction",
+      "passed": true
+    },
+    {
+      "label": "same public identifier remains recipient-scoped",
+      "passed": true
+    },
+    {
+      "label": "different existing source profile does not automatically join shared LinkedIn owner",
+      "passed": true
+    },
+    {
+      "label": "source alias conflict is exposed for review",
+      "passed": true
+    },
+    {
+      "label": "review dismissal remains effective",
+      "passed": true
+    },
+    {
+      "label": "source replacement and late addition remain immutable",
+      "passed": true
+    }
+  ],
+  "failures": 0
+}

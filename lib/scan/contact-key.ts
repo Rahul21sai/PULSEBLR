@@ -17,6 +17,7 @@
  *
  * PRECEDENCE, strongest first. Each tier is a different kind of promise:
  *
+ *   card: published profile identity — stable across name, channel and QR-token changes
  *   li:  LinkedIn slug — globally unique, and exactly what a LinkedIn QR gives us
  *   em:  email         — unique in practice
  *   ph:  phone         — unique, but typo-prone and shared landlines exist
@@ -35,8 +36,10 @@
  * ─────────────────────────────────────────────────────────────────────────────────
  */
 import { normalizeLinkedInSlug } from './linkedin';
+import { cardProfileKey, isCardProfileId } from '../cards/profile-id';
 
 export interface ContactKeyInput {
+  sourceProfileId?: string | null;
   linkedinSlug?: string | null;
   email?: string | null;
   phone?: string | null;
@@ -48,6 +51,9 @@ export interface ContactKeyInput {
  * a `required` validator produce a clean message rather than storing a meaningless key.
  */
 export function deriveContactKey(input: ContactKeyInput): string {
+  const profileKey = cardProfileKey(input.sourceProfileId);
+  if (profileKey) return profileKey;
+
   const slug = input.linkedinSlug ? normalizeLinkedInSlug(input.linkedinSlug) : '';
   if (slug) return `li:${slug}`;
 
@@ -64,7 +70,8 @@ export function deriveContactKey(input: ContactKeyInput): string {
 }
 
 /** Which tier a stored key came from — useful for showing how confident a match is. */
-export function contactKeyTier(key: string): 'linkedin' | 'email' | 'phone' | 'name' | 'unknown' {
+export function contactKeyTier(key: string): 'card' | 'linkedin' | 'email' | 'phone' | 'name' | 'unknown' {
+  if (key.startsWith('card:') && isCardProfileId(key.slice(5))) return 'card';
   if (key.startsWith('li:')) return 'linkedin';
   if (key.startsWith('em:')) return 'email';
   if (key.startsWith('ph:')) return 'phone';

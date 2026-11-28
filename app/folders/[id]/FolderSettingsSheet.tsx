@@ -4,6 +4,15 @@ import { useState } from 'react';
 import Sheet from '../../components/Sheet';
 import { Banner, Button } from '../../components/ui';
 import type { FolderDTO } from '@/lib/contacts/types';
+import { dayKeyIST } from '@/lib/format';
+
+export function folderSettingsPatch(folder: FolderDTO, draft: { name: string; venue: string; note: string; eventDate: string }) {
+  if (folder.implicit) return { note: draft.note.trim() };
+  return {
+    name: draft.name.trim(), venue: draft.venue.trim(), note: draft.note.trim(),
+    ...(draft.eventDate ? { eventDate: `${draft.eventDate}T12:00:00+05:30` } : {}),
+  };
+}
 
 /**
  * Rename, re-date, archive or delete a folder.
@@ -46,7 +55,9 @@ export default function FolderSettingsSheet({
   const [venue, setVenue] = useState(folder.venue ?? '');
   const [note, setNote] = useState(folder.note ?? '');
   const [eventDate, setEventDate] = useState(
-    folder.eventDate ? new Date(folder.eventDate).toISOString().slice(0, 10) : ''
+    // IST: a folder auto-created from an event copies its start instant, and an event before
+    // 05:30 IST is the PREVIOUS day in UTC, so `toISOString()` showed (and re-saved) the wrong date.
+    folder.eventDate ? dayKeyIST(folder.eventDate) : ''
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -78,19 +89,12 @@ export default function FolderSettingsSheet({
   }
 
   async function save() {
-    if (!name.trim()) {
+    if (!folder.implicit && !name.trim()) {
       setError('Give the folder a name.');
       return;
     }
     await patch(
-      {
-        name: name.trim(),
-        venue: venue.trim(),
-        note: note.trim(),
-        // Noon IST, not the raw YYYY-MM-DD: Mongoose casts a bare date to UTC midnight, which is
-        // 5:30 AM IST the same day, so anything that later subtracts hours slides it a day earlier.
-        ...(eventDate ? { eventDate: `${eventDate}T12:00:00+05:30` } : {}),
-      },
+      folderSettingsPatch(folder, { name, venue, note, eventDate }),
       onSaved
     );
   }
@@ -119,7 +123,7 @@ export default function FolderSettingsSheet({
       subtitle={folder.name}
       labelledBy="folder-settings-title"
       footer={
-        <Button tone="primary" full onClick={() => void save()} disabled={busy}>
+        <Button className="min-h-11" tone="primary" full onClick={() => void save()} disabled={busy}>
           {busy ? 'Saving…' : 'Save changes'}
         </Button>
       }
@@ -130,6 +134,7 @@ export default function FolderSettingsSheet({
         </div>
       )}
 
+      {folder.implicit ? <p className="text-[13.5px] leading-relaxed text-[var(--ink-2)]">For people you met outside an event. You can add a private note below.</p> : <>
       <label className="block">
         <span className="t-label text-[var(--ink-2)]">Name</span>
         <input value={name} onChange={e => setName(e.target.value)} className={field} />
@@ -149,6 +154,7 @@ export default function FolderSettingsSheet({
         <span className="t-label text-[var(--ink-2)]">Venue</span>
         <input value={venue} onChange={e => setVenue(e.target.value)} className={field} />
       </label>
+      </>}
 
       <label className="mt-4 block">
         <span className="t-label text-[var(--ink-2)]">Note</span>
@@ -162,6 +168,7 @@ export default function FolderSettingsSheet({
 
       {/* Archive before delete, deliberately: it does what "clear this off my list" means and
           destroys nothing. */}
+      {!folder.implicit && <>
       <div className="rule-t mt-6 pt-4">
         <p className="t-label text-[var(--ink-2)]">
           {archived ? 'Archived' : 'Tidy up'}
@@ -217,6 +224,7 @@ export default function FolderSettingsSheet({
           </Button>
         )}
       </div>
+      </>}
     </Sheet>
   );
 }

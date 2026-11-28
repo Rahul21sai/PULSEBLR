@@ -21,9 +21,9 @@ jobs:
     timeout-minutes: 15
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '20'
           cache: 'npm'
@@ -41,6 +41,11 @@ jobs:
       - name: Unit tests
         run: npm test
 
+      # This is intentionally an offline manifest-only gate. Android SDK installation,
+      # deployed-origin checks, and Gradle builds stay in the manual Android workflows.
+      - name: Android release contract
+        run: npm run android:contract
+
       # The build needs no secrets: every page that touches Mongo is server-rendered on
       # demand, so nothing connects at build time. If that ever changes this step is where
       # it will surface.
@@ -52,3 +57,4 @@ jobs:
           # deployment has. See auth.ts.
           NEXTAUTH_URL: http://localhost:3000
           NEXTAUTH_SECRET: ci-build-only-not-a-real-secret
+          PULSEBLR_SUPPORT_EMAIL: ci@example.invalid

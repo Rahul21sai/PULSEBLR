@@ -1,0 +1,32 @@
+{
+  "phase": "green",
+  "responseLost": true,
+  "postRequests": 4,
+  "createdResponses": 1,
+  "folderCount": 1,
+  "previewRestored": true,
+  "sameDraft": true,
+  "savedDraft": true,
+  "preexistingCollisionRefused": true,
+  "horizontalOverflow": 0,
+  "consoleErrors": [],
+  "expectedNetworkFailures": [
+    {
+      "path": "/api/folders",
+      "error": "net::ERR_FAILED"
+    },
+    {
+      "path": "/retry-photo.jpg",
+      "error": "net::ERR_NAME_NOT_RESOLVED"
+    },
+    {
+      "path": "/settings",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/folders",
+      "error": "net::ERR_FAILED"
+    }
+  ],
+  "passed": true
+}

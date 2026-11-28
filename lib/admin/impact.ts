@@ -100,36 +100,6 @@ export function techDisagreement(event: {
   return 'none';
 }
 
-/**
- * Collapse rows into duplicate-cluster groups.
- *
- * A group is two or more stored documents sharing a `clusterKey`, which means the feed shows the
- * same event twice. Hand-entered events are excluded by the CALLER's query, not filtered here, for
- * the reason `cleanup-duplicate-clusters.ts` gives: their keys are owner-namespaced, so either
- * outcome of collapsing one is data loss — the user's private row deleted, or the public row
- * deleted in favour of one only its owner can see.
- *
- * Rows with no key are NOT a group. They are a different fault (a document written before the
- * `pre('validate')` hook existed, usually by the cron running an older default branch) with a
- * different fix, and lumping them in would report one problem as another.
- */
-export function groupDuplicateClusters<T extends { clusterKey?: string | null }>(
-  rows: readonly T[]
-): Array<{ clusterKey: string; rows: T[] }> {
-  const byKey = new Map<string, T[]>();
-  for (const row of rows) {
-    const key = row.clusterKey;
-    if (!key) continue;
-    const bucket = byKey.get(key);
-    if (bucket) bucket.push(row);
-    else byKey.set(key, [row]);
-  }
-  return [...byKey.entries()]
-    .filter(([, group]) => group.length > 1)
-    .map(([clusterKey, group]) => ({ clusterKey, rows: group }))
-    .sort((a, b) => b.rows.length - a.rows.length);
-}
-
 /* ═══════════════════════════════ 2. What happens if I act ═══════════════════════════════ */
 
 /**

@@ -1,5 +1,8 @@
 import mongoose, { Schema, Document, Model } from 'mongoose';
 import { deriveContactKey } from '../scan/contact-key';
+import type { CardSnapshot } from '../cards/snapshot';
+import { MAX_CARD_LINKS, MAX_CARD_LINK_LABEL } from '../cards/input';
+import { isCardProfileId } from '../cards/profile-id';
 
 /**
  * One person you met, in one folder.
@@ -34,6 +37,9 @@ export const CAPTURED_VIA = [
 ] as const;
 
 export interface IContact extends Document {
+  cardSnapshot?: CardSnapshot;
+  /** Published source identity captured once, independent of the revocable card URL token. */
+  sourceProfileId?: string;
   /**
    * Owner. A PLAIN STRING — the Google `sub` in production, `devlogin:<email>` under the
    * dev-only provider. Never an ObjectId, never `ref: 'User'`.
@@ -55,7 +61,7 @@ export interface IContact extends Document {
   company?: string;
   /** Canonical, query-free profile URL. */
   linkedin?: string;
-  /** The vanity slug — the strongest identity signal we can get, and it comes free. */
+  /** The vanity slug — the strongest external channel when no source profile was captured. */
   linkedinSlug?: string;
   x?: string;
   github?: string;
@@ -111,6 +117,11 @@ const ContactSchema = new Schema<IContact>(
     userId: { type: String, required: true, index: true },
     folderId: { type: Schema.Types.ObjectId, ref: 'Folder', required: true, index: true },
     clientId: { type: String, required: true },
+    sourceProfileId: {
+      type: String,
+      immutable: true,
+      validate: { validator: (value: unknown) => value === undefined || isCardProfileId(value), message: 'Invalid public card profile identifier.' },
+    },
 
     name: { type: String, required: true, trim: true, maxlength: 200 },
     headline: { type: String, trim: true, maxlength: 300 },
@@ -126,6 +137,16 @@ const ContactSchema = new Schema<IContact>(
     phone: { type: String, trim: true },
 
     note: { type: String, trim: true, maxlength: 4000 },
+    cardSnapshot: {
+      type: new Schema<CardSnapshot>({
+        photoUrl: { type: String, maxlength: 2048 },
+        bio: { type: String, maxlength: 300 },
+        eventLabel: { type: String, maxlength: 120 },
+        instagram: { type: String, maxlength: 30 },
+        links: { type: [new Schema({ label: { type: String, maxlength: MAX_CARD_LINK_LABEL }, url: { type: String, maxlength: 2048 } }, { _id: false })], default: undefined,
+          validate: (links: unknown[]) => !links || links.length <= MAX_CARD_LINKS },
+      }, { _id: false }),
+    },
     // `maxlength` on the element type, matching every sibling text field. `canonicaliseTags()`
     // already caps at 40, so this is the schema-level backstop for a write that somehow bypasses
     // `pickWritable` — and it stops a tag being the one unbounded string on the document.
@@ -214,7 +235,7 @@ ContactSchema.index({ userId: 1, tags: 1, scannedAt: -1 });
  * UNLIKE `Event.clusterKey`, THE KEY IS RECOMPUTED when a source field changes rather
  * than frozen on first write. An event's identity is fixed at ingest; a person's sharpens
  * as you learn more. Meet someone, type their name (`nm:priya sharma`), add their
- * LinkedIn a week later — the key must become `li:…` so the next scan of their QR
+ * LinkedIn a week later — without a captured profile id, the key must become `li:…` so the next scan of their QR
  * matches. It also self-heals when absent, so a document written before this field
  * existed repairs itself the next time it is touched instead of throwing
  * "Path `contactKey` is required" and losing the write.
@@ -225,6 +246,7 @@ ContactSchema.pre('validate', function () {
   };
 
   const sourceChanged =
+    self.isModified('sourceProfileId') ||
     self.isModified('linkedinSlug') ||
     self.isModified('email') ||
     self.isModified('phone') ||
@@ -232,6 +254,7 @@ ContactSchema.pre('validate', function () {
 
   if (!self.contactKey || sourceChanged) {
     const key = deriveContactKey({
+      sourceProfileId: self.sourceProfileId,
       linkedinSlug: self.linkedinSlug,
       email: self.email,
       phone: self.phone,

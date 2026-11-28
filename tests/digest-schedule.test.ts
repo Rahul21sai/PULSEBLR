@@ -6,6 +6,7 @@ import {
   DIGEST_EVENT_COUNT,
   DIGEST_KIND,
   digestDecision,
+  digestMailOrigin,
   digestPeriodKey,
   digestUnsubscribeToken,
   digestWhyLine,
@@ -443,7 +444,7 @@ describe('formatDigestEmail — the non-negotiables', () => {
     // happened. `lib/format.ts` is pinned to Asia/Kolkata.
     expect(email.html).not.toContain('2026-09-09T13:00:00');
     expect(email.text).not.toContain('2026-09-09T13:00:00');
-    expect(email.text).toContain('18:30');
+    expect(email.text).toContain('Wed, 9 Sept · 18:30 IST');
   });
 
   it('has a subject that says which cadence this is, and counts events on the daily one', () => {
@@ -469,6 +470,17 @@ describe('formatDigestEmail — the non-negotiables', () => {
       now: MONDAY_MORNING,
     });
     expect(one.text.startsWith('One Bengaluru tech event')).toBe(true);
+  });
+});
+
+describe('links that leave PulseBLR in a scheduled email', () => {
+  it('requires a configured HTTPS origin and rejects local and malformed destinations', () => {
+    for (const origin of [undefined, '', 'not a url', 'http://pulseblr.in', 'https://localhost',
+      'https://127.0.0.1', 'https://[::1]', 'https://app.localhost', 'https://user:pw@pulseblr.in',
+      'https://pulseblr.in/deploy', 'https://pulseblr.in/?debug=1']) {
+      expect(digestMailOrigin(origin)).toBeNull();
+    }
+    expect(digestMailOrigin('https://pulseblr.in/')).toBe('https://pulseblr.in');
   });
 });
 

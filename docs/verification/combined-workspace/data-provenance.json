@@ -1,0 +1,235 @@
+{
+  "observedAt": "2026-10-31T05:04:23.886Z",
+  "mode": "applied",
+  "source": {
+    "database": "pulseblr",
+    "origin": "Existing Desktop PulseBLR configuration; read-only Event queries",
+    "totalEventDocuments": 848,
+    "publicScrapedDocuments": 835,
+    "publicScrapedTechDocuments": 231,
+    "eligibleUpcomingPublicScrapedTechDocuments": 133,
+    "techDateRange": {
+      "earliestStart": "2026-10-23T11:30:00.000Z",
+      "latestStart": "2027-06-26T09:30:00.000Z",
+      "latestEnd": "2027-06-26T11:30:00.000Z",
+      "mostRecentSighting": "2026-10-30T08:58:30.861Z"
+    },
+    "eligibleDateRange": {
+      "earliestStart": "2026-10-30T03:30:00.000Z",
+      "latestStart": "2027-06-26T09:30:00.000Z",
+      "latestEnd": "2027-06-26T11:30:00.000Z",
+      "mostRecentSighting": "2026-10-30T08:58:30.861Z"
+    },
+    "eligibleBySource": [
+      {
+        "source": "meetup",
+        "count": 68
+      },
+      {
+        "source": "luma",
+        "count": 35
+      },
+      {
+        "source": "devevents",
+        "count": 10
+      },
+      {
+        "source": "allevents",
+        "count": 5
+      },
+      {
+        "source": "hasgeek",
+        "count": 5
+      },
+      {
+        "source": "bevy",
+        "count": 4
+      },
+      {
+        "source": "company",
+        "count": 2
+      },
+      {
+        "source": "devfolio",
+        "count": 2
+      },
+      {
+        "source": "eventbrite",
+        "count": 2
+      }
+    ],
+    "commands": [
+      "aggregate",
+      "find",
+      "getMore"
+    ],
+    "collectionsRead": [
+      "events"
+    ]
+  },
+  "target": {
+    "database": "pulseblr_hobnob_20261027",
+    "localPreview": "http://localhost:3207",
+    "serverCanary": "passed before import",
+    "eventDocumentsBefore": 137,
+    "eventDocumentsAfter": 159,
+    "inserted": 22,
+    "wouldInsert": 22,
+    "skippedExistingId": 111,
+    "skippedExistingHash": 0,
+    "skippedConcurrentCollision": 0,
+    "eligibleSourceIdsPresent": 133,
+    "unsafeCopies": 0,
+    "unexpectedFieldDocuments": 0
+  },
+  "policy": {
+    "sourceWrites": false,
+    "targetEventDeletes": false,
+    "existingTargetEventUpdates": false,
+    "sourceIdsPreserved": true,
+    "selection": "publicEventScope(null), no createdByUserId, non-manual source, buildEventFilter techOnly + includeOngoing",
+    "allowlist": [
+      "title",
+      "source",
+      "sourceUrl",
+      "slug",
+      "organizer",
+      "hostAvatarUrl",
+      "category",
+      "tags",
+      "format",
+      "hasFood",
+      "isFree",
+      "price",
+      "priceMax",
+      "currency",
+      "soldOut",
+      "venue",
+      "area",
+      "city",
+      "lat",
+      "lng",
+      "onlineLink",
+      "imageUrl",
+      "startDateTime",
+      "endDateTime",
+      "applyLink",
+      "registrationDeadline",
+      "attendeeCount",
+      "capacity",
+      "isTechEvent",
+      "companies",
+      "connectionScore",
+      "isTargetCompany",
+      "recruiterMentioned",
+      "seenInSources",
+      "spotlightAt",
+      "createdAt",
+      "audience",
+      "perks",
+      "tier",
+      "description",
+      "address",
+      "timezone",
+      "sourceEventId",
+      "dedupHash",
+      "clusterKey",
+      "lastSeenAt",
+      "updatedAt",
+      "agenda",
+      "speakers"
+    ],
+    "sourcePrivatePeopleOrAccountsRead": false,
+    "scrapingOrLLMCalls": false,
+    "temporaryServerCanary": "Existing guarded diagnostic creates and removes one exact synthetic account in the isolated target before import.",
+    "excluded": [
+      "owned/manual events",
+      "private/pending/deleted events",
+      "users",
+      "people",
+      "contacts",
+      "folders",
+      "tracker rows",
+      "credentials",
+      "googleId",
+      "phone",
+      "private notes",
+      "extraction text and model responses"
+    ]
+  },
+  "examples": [
+    {
+      "id": "6ae3090268ae4330feb1b16a",
+      "title": "STRANGER BUILDS I 10k in PRIZES I Halloween hackathon (BANGALORE)",
+      "source": "luma",
+      "startDateTime": "2026-10-31T04:30:00.000Z",
+      "endDateTime": "2026-10-31T12:30:00.000Z",
+      "sourceUrl": "https://luma.com/strangerbuilds-india",
+      "previewPath": "/events/6ae3090268ae4330feb1b16a"
+    },
+    {
+      "id": "6aaba02ce8479545c1e80486",
+      "title": "QFF 2026: QuantumX Summit",
+      "source": "luma",
+      "startDateTime": "2026-11-28T04:30:00.000Z",
+      "endDateTime": "2026-11-28T10:30:00.000Z",
+      "sourceUrl": "https://luma.com/rzpptnuq",
+      "previewPath": "/events/6aaba02ce8479545c1e80486"
+    },
+    {
+      "id": "6ae45b9af2e7639adaf9f56b",
+      "title": "ChatGPT 101: Build a Multiplayer Game x ASCII",
+      "source": "luma",
+      "startDateTime": "2026-11-03T08:30:00.000Z",
+      "endDateTime": "2026-11-03T10:30:00.000Z",
+      "sourceUrl": "https://luma.com/y5ulj09e",
+      "previewPath": "/events/6ae45b9af2e7639adaf9f56b"
+    },
+    {
+      "id": "6ac8b4b720deb7fbf3456654",
+      "title": "Okta Developer Connect Bengaluru",
+      "source": "luma",
+      "startDateTime": "2026-11-04T06:00:00.000Z",
+      "endDateTime": "2026-11-04T12:30:00.000Z",
+      "sourceUrl": "https://luma.com/2mgw9sne",
+      "previewPath": "/events/6ac8b4b720deb7fbf3456654"
+    },
+    {
+      "id": "6ad1d2d38abfa15febec1683",
+      "title": "Zero-Churn Utopia: Is It Possible to Engineer the Customer Journey to Eliminate Unwanted Downgrades and Cancellations?",
+      "source": "luma",
+      "startDateTime": "2026-11-28T05:30:00.000Z",
+      "endDateTime": "2026-11-28T07:30:00.000Z",
+      "sourceUrl": "https://luma.com/i3hwgqoa",
+      "previewPath": "/events/6ad1d2d38abfa15febec1683"
+    },
+    {
+      "id": "6ad1d2d48abfa15febec1684",
+      "title": "Beyond the Feature: How Do We Build True Innovation Moats That Competitors Cannot Easily Replicate?",
+      "source": "luma",
+      "startDateTime": "2026-12-19T05:30:00.000Z",
+      "endDateTime": "2026-12-19T07:30:00.000Z",
+      "sourceUrl": "https://luma.com/39738mc4",
+      "previewPath": "/events/6ad1d2d48abfa15febec1684"
+    },
+    {
+      "id": "6ad5cf28dbec857d6821d2b3",
+      "title": "Agentic Mixer | State of Agentic AI",
+      "source": "luma",
+      "startDateTime": "2026-11-01T11:00:00.000Z",
+      "endDateTime": "2026-11-01T14:00:00.000Z",
+      "sourceUrl": "https://luma.com/7cbnj5li",
+      "previewPath": "/events/6ad5cf28dbec857d6821d2b3"
+    },
+    {
+      "id": "6adb12a6d5973eac095c589d",
+      "title": "AI Tools that Earn: a hackathon by Apify",
+      "source": "luma",
+      "startDateTime": "2026-11-22T02:30:00.000Z",
+      "endDateTime": "2026-11-22T12:30:00.000Z",
+      "sourceUrl": "https://luma.com/apify-yc12",
+      "previewPath": "/events/6adb12a6d5973eac095c589d"
+    }
+  ],
+  "limitation": "Public scraped event snapshot only. Source freshness is reported, not refreshed; existing preview rows are preserved rather than synchronized."
+}

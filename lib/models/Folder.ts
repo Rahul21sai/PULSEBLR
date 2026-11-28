@@ -1,6 +1,7 @@
 import mongoose, { Schema, Document, Model } from 'mongoose';
 import crypto from 'crypto';
 import { slugify } from '../scrapers/core/text';
+import { GENERAL_FOLDER_NAME, GENERAL_FOLDER_SLUG } from '../contacts/capture-context';
 
 /**
  * A folder collects the people you met at one event.
@@ -26,6 +27,14 @@ import { slugify } from '../scrapers/core/text';
  * it collapses a duplicate cluster, and must repoint `Folder.eventId` too.
  */
 
+export interface ICardPresentation {
+  publicToken?: string;
+  enabled: boolean;
+  headline?: string;
+  photoUrl?: string;
+  eventLabel?: string;
+}
+
 export interface IFolder extends Document {
   /**
    * Owner. A PLAIN STRING, never an ObjectId and with no `ref: 'User'` — it is the
@@ -45,6 +54,8 @@ export interface IFolder extends Document {
   clientId?: string;
   name: string;
   slug: string;
+  /** Server-provisioned home for captures made outside an event. Never caller-assignable. */
+  implicit: boolean;
   eventId?: mongoose.Types.ObjectId;
   eventDate?: Date;
   venue?: string;
@@ -54,9 +65,18 @@ export interface IFolder extends Document {
   intakeEnabled: boolean;
   intakeExpiresAt?: Date;
   archivedAt?: Date;
+  cardPresentation?: ICardPresentation;
   createdAt: Date;
   updatedAt: Date;
 }
+
+const CardPresentationSchema = new Schema<ICardPresentation>({
+  publicToken: { type: String },
+  enabled: { type: Boolean, default: false },
+  headline: { type: String, trim: true, maxlength: 200 },
+  photoUrl: { type: String, trim: true, maxlength: 2048 },
+  eventLabel: { type: String, trim: true, maxlength: 120 },
+}, { _id: false });
 
 const FolderSchema = new Schema<IFolder>(
   {
@@ -64,6 +84,7 @@ const FolderSchema = new Schema<IFolder>(
     clientId: { type: String },
     name: { type: String, required: true, trim: true, maxlength: 120 },
     slug: { type: String, required: true },
+    implicit: { type: Boolean, default: false },
     eventId: { type: Schema.Types.ObjectId, ref: 'Event' },
     eventDate: { type: Date },
     venue: { type: String, trim: true },
@@ -73,6 +94,7 @@ const FolderSchema = new Schema<IFolder>(
     intakeEnabled: { type: Boolean, default: false },
     intakeExpiresAt: { type: Date },
     archivedAt: { type: Date },
+    cardPresentation: { type: CardPresentationSchema },
   },
   { timestamps: true }
 );
@@ -122,9 +144,15 @@ FolderSchema.index({ intakeToken: 1 }, { unique: true, sparse: true });
  */
 FolderSchema.pre('validate', function () {
   const self = this as unknown as IFolder;
+  if (self.implicit) {
+    self.name = GENERAL_FOLDER_NAME;
+    self.slug = GENERAL_FOLDER_SLUG;
+    if (self.eventId != null) self.invalidate('eventId', 'This folder cannot be linked to an event.');
+    return;
+  }
   if (!self.name) return; // Let the required-field validator report it cleanly.
 
-  if (!self.slug || self.isModified('name')) {
+  if (!self.slug || self.slug === GENERAL_FOLDER_SLUG || self.isModified('name')) {
     self.slug = folderSlug(self.name);
   }
 });
