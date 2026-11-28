@@ -5,12 +5,14 @@ import Person from '@/lib/models/Person';
 import Interaction from '@/lib/models/Interaction';
 import Contact from '@/lib/models/Contact';
 import Event from '@/lib/models/Event';
+import { publicEventScope } from '@/lib/events/query';
 import { requireUser } from '@/lib/api-auth';
 import { buildPersonSort, type PersonSort, parsePersonQuery, PersonQueryError } from '@/lib/people/query';
 import { resolvePersonRecallFilter } from '@/lib/people/recall';
 import { PERSON_CSV_COLUMNS, type PersonCsvRow } from '@/lib/contacts/export-columns';
 import { toCsv, exportFilename } from '@/lib/scan/csv';
 import { personToDTO, type LeanPerson } from '@/lib/person-types';
+import { errorLogLine, routeFailure } from '@/lib/http/errors';
 
 /**
  * Export everyone the current filter matches — ONE ROW PER HUMAN.
@@ -121,7 +123,7 @@ export async function GET(request: NextRequest) {
       ...new Set(eventGroups.flatMap(g => g.eventIds.map(id => String(id)))),
     ];
     const events = eventIds.length
-      ? await Event.find({ _id: { $in: eventIds } })
+      ? await Event.find({ ...publicEventScope(gate.userId), _id: { $in: eventIds } })
           .select('title')
           .lean()
       : [];
@@ -201,14 +203,15 @@ export async function GET(request: NextRequest) {
     });
   } catch (error) {
     if (error instanceof PersonQueryError) {
-      return NextResponse.json({ error: error.message, field: error.field }, { status: 400 });
+      return NextResponse.json({ error: error.field === 'eventId' ? 'Invalid event id' : 'Invalid folder id', field: error.field }, { status: 400 });
     }
-    console.error('Error exporting people:', error);
+    console.error('Error exporting people:', errorLogLine(error));
     /**
      * JSON, not an HTML error page, and the client is a fetch rather than a bare `<a>` for exactly
      * this reason. The spec records the folder export's plain anchor as a known defect: a 500 there
      * navigates the browser to a raw error page and the user loses the filtered view they were on.
      */
-    return NextResponse.json({ error: 'Failed to export' }, { status: 500 });
+    const failure = routeFailure(error, 'Failed to export');
+    return NextResponse.json(failure.body, { status: failure.status });
   }
 }

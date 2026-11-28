@@ -37,6 +37,7 @@
 //      real. Events that don't win the budget are still kept — they were found via
 //      a Bengaluru-scoped search, so the city is already evidence.
 
+import { rawOccurrenceKey } from '../core/event-match';
 import { RawEvent, ScrapeResult } from '../core/types';
 import { fetchText, mapPool } from '../core/http';
 import { rawEventsFromHtml, extractNextData } from '../core/jsonld';
@@ -185,9 +186,10 @@ export async function scrapeMeetupCity(
       for (const event of rawEventsFromHtml(html, { baseUrl: url, source: MEETUP_SOURCE })) {
         // Keyword fan-out returns heavy overlap; collapse on canonical URL here so
         // downstream stages see each event once.
-        if (!byUrl.has(event.sourceUrl)) {
+        const key = rawOccurrenceKey(event);
+        if (!byUrl.has(key)) {
           event.tags = [...(event.tags || []), `kw:${keyword}`];
-          byUrl.set(event.sourceUrl, event);
+          byUrl.set(key, event);
         }
       }
     } catch (err) {
@@ -628,14 +630,14 @@ function mergeGroupEvents(ics: RawEvent[], page: RawEvent[]): { events: RawEvent
   const byUrl = new Map<string, RawEvent>();
   const order: string[] = [];
   for (const event of ics) {
-    const key = eventUrlKey(event.sourceUrl);
+    const key = JSON.stringify([eventUrlKey(event.sourceUrl), +event.startDateTime]);
     if (!byUrl.has(key)) order.push(key);
     byUrl.set(key, event);
   }
 
   let gained = 0;
   for (const fresh of page) {
-    const key = eventUrlKey(fresh.sourceUrl);
+    const key = JSON.stringify([eventUrlKey(fresh.sourceUrl), +fresh.startDateTime]);
     const existing = byUrl.get(key);
     if (!existing) {
       order.push(key);

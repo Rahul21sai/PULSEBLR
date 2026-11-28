@@ -7,6 +7,20 @@ import { ensureUser } from '@/lib/user-record';
 import { auth } from '@/auth';
 import { CARD_CONTEXT_TOKEN_PATTERN, parseCardInput } from '@/lib/cards/input';
 import { ensureOwnerCardIdentity, ownerCardDTO } from '@/lib/cards/service';
+import { errorLogLine, routeFailure } from '@/lib/http/errors';
+
+/**
+ * The card fields a PUT may set, which are the only ones a refusal may name. They are stored under
+ * `card.*` on the User row, so the prefix is stripped: the caller sent `displayName`, not
+ * `card.displayName`, and nothing else on their User document is theirs to be told about.
+ */
+const CARD_FIELDS = {
+  prefix: 'card.',
+  fields: [
+    'displayName', 'headline', 'company', 'role', 'linkedin', 'instagram', 'links', 'x', 'github',
+    'website', 'email', 'phone', 'photoUrl', 'revealPhone', 'enabled', 'activeFolderId',
+  ],
+};
 
 const NO_STORE = { 'Cache-Control': 'no-store' };
 
@@ -19,7 +33,8 @@ export async function GET() {
     const user = await ensureOwnerCardIdentity(await ensureUser(gate.userId, session?.user?.email, session?.user?.name));
     return NextResponse.json({ card: await ownerCardDTO(user, gate.userId) }, { headers: NO_STORE });
   } catch (error) {
-    console.error('Error reading card:', error);
+    // No input: always the server's fault, and the error is logged as one inert line.
+    console.error('Error reading card:', errorLogLine(error));
     return NextResponse.json({ error: 'Failed to read your card' }, { status: 500, headers: NO_STORE });
   }
 }
@@ -97,7 +112,8 @@ export async function PUT(request: NextRequest) {
     if (!saved) throw new Error('Card owner unavailable');
     return NextResponse.json({ card: await ownerCardDTO(saved, gate.userId) }, { headers: NO_STORE });
   } catch (error) {
-    console.error('Error updating card:', error);
-    return NextResponse.json({ error: 'Failed to update your card' }, { status: 500, headers: NO_STORE });
+    console.error('Error updating card:', errorLogLine(error));
+    const failure = routeFailure(error, 'Failed to update your card', CARD_FIELDS);
+    return NextResponse.json(failure.body, { status: failure.status, headers: NO_STORE });
   }
 }

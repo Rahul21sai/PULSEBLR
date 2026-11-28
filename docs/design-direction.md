@@ -4,7 +4,15 @@ Binding on every UI change. Four agents work from this so the app reads as one p
 than four dialects. **Where this document and a component disagree, this document wins; where this
 document and `app/globals.css`'s four settled rules disagree, globals.css wins.**
 
-## Current update — main-style Events, 31 October 2026
+## Events release candidate, 28 November 2026
+
+The Events opening pairs the city and networking ranking with up to two actual picks. On a phone,
+the same cards form a swipeable row. Keep the digest accessible from the opening and Add people
+and My card in the shared header. The week strip, filter rail and ranked schedule retain their
+existing data and the schedule and grid controls are available at phone widths. Once a shelf
+displays an event, both views exclude that event from the rest of the ranked feed.
+
+## Earlier update — main-style Events, 31 October 2026
 
 Rahul's latest screenshots select main's Events presentation while keeping this branch's shared
 **Add people** and **My card** actions. Use main at `a7182e1` as the presentation reference for this

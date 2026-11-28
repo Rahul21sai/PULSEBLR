@@ -3,6 +3,7 @@ import { loadPublicCard } from '@/lib/cards/service';
 import { rateLimit, clientKey } from '@/lib/security/rate-limit';
 import { buildPublicCardVCard } from '@/lib/contacts/vcf';
 import { cardUrl } from '@/lib/canonical-origin';
+import { errorLogLine, routeFailure } from '@/lib/http/errors';
 
 const NO_STORE = { 'Cache-Control': 'no-store' };
 
@@ -74,7 +75,10 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       { headers: NO_STORE }
     );
   } catch (error) {
-    console.error('Error resolving card token:', error);
-    return NextResponse.json({ error: 'Failed to load that card' }, { status: 500, headers: NO_STORE });
+    // PUBLIC, so whatever a stranger put in the token reaches this log: one inert line, never raw.
+    console.error('Error resolving card token:', errorLogLine(error));
+    // The only input is the token, stored at `card.token`: name nothing else on the User document.
+    const failure = routeFailure(error, 'Failed to load that card', { prefix: 'card.', fields: ['token'] });
+    return NextResponse.json(failure.body, { status: failure.status, headers: NO_STORE });
   }
 }

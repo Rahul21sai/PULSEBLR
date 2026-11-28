@@ -4,6 +4,8 @@ import "./globals.css";
 import Script from "next/script";
 import Providers from "./providers";
 import ProtectedRouteGate from "./components/ProtectedRouteGate";
+import InstallPrompt from "./components/InstallPrompt";
+import OfflineBanner from "./components/OfflineBanner";
 
 /*
  * ══════════════════════════════════════════════════════════════════════════════════════════════
@@ -58,11 +60,18 @@ const serif = Newsreader({
 
 export const metadata: Metadata = {
   title: "PulseBLR - Bangalore Tech Events",
-  description: "Your curated pipeline for AI, Fintech, and Networking events in Bangalore.",
+  description: "Bengaluru software and hardware engineering events, and the people you meet there.",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
-    statusBarStyle: "black-translucent",
+    /*
+     * `default`, NOT `black-translucent`. Translucent lets the page run up UNDER the status bar,
+     * and every mobile header here is `fixed top-0` with no `env(safe-area-inset-top)` - about a
+     * dozen of them - so on an installed iPhone the clock sat on top of the nav. `default` makes
+     * iOS reserve that strip itself (the inset becomes 0), which fixes all of them at once. The
+     * cost is a light system bar over the full-bleed dark scan screen; this UI is light otherwise.
+     */
+    statusBarStyle: "default",
     title: "PulseBLR",
   },
   formatDetection: { telephone: false },
@@ -77,7 +86,14 @@ export const viewport: Viewport = {
   themeColor: "#FAF9F5",
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
+  /*
+   * NO ZOOM CAP. There was a maximum scale of 1 here, which fails WCAG 1.4.4 (resize text) on the
+   * platform that matters most: Chrome honours it by disabling pinch zoom outright, and the Play
+   * Store build is a TWA running in Chrome. iOS Safari ignores it for pinch zoom but uses it to
+   * suppress the auto-zoom on focusing an input set below 16px — removing it brings that zoom back
+   * on those inputs (the feed search is 14px). The fix for THAT is a 16px input on mobile, not a
+   * zoom lock for everyone. `tests/viewport-zoom.test.ts` keeps the cap from returning.
+   */
   /**
    * `cover` is what makes `env(safe-area-inset-*)` resolve to a real value.
    *
@@ -88,7 +104,8 @@ export const viewport: Viewport = {
    *
    * THIS IS A GLOBAL CHANGE: it activates the inset on every page at once and lets content
    * extend under the notch, so the feed and tracker need re-checking after any edit here.
-   * `appleWebApp.statusBarStyle` is already `black-translucent`, which assumed this all along.
+   * With `statusBarStyle: "default"` (above) iOS keeps the status bar out of the page, so the TOP
+   * inset is 0 in an installed app; the bottom inset (home indicator) is the one this buys.
    */
   viewportFit: "cover",
 };
@@ -106,21 +123,74 @@ export default function RootLayout({
     >
       <head>
         <meta name="google" content="notranslate" />
-        <link rel="icon" href="/icon-192.svg" />
-        <link rel="apple-touch-icon" href="/icon-192.svg" />
+        {/*
+          NO HAND-WRITTEN ICON LINKS HERE. Two used to sit on this line and both were wrong:
+
+            <link rel="icon" href="/icon-192.svg" />
+            <link rel="apple-touch-icon" href="/icon-192.svg" />
+
+          The first COMPETED with `app/favicon.ico`, which Next's file convention already emits a
+          tag for — two `rel="icon"` links, and the browser picks whichever it likes. Worse, that
+          favicon.ico was still the untouched Create-Next-App default, so the app was shipping the
+          Next.js logo in the browser tab.
+
+          The second was inert: `apple-touch-icon` does not support SVG, so iOS ignored it and
+          screenshotted the page for the home screen instead of using the brand mark.
+
+          Both are now generated from `app/favicon.ico` and `app/apple-icon.png` (see
+          `scripts/generate-icons.js`), whose tags Next writes itself with the right `type` and
+          `sizes` attributes read off the actual files. Do not re-add a manual link: it would
+          reintroduce the duplicate rather than override it.
+        */}
         {/* Material Symbols — loaded globally for all pages */}
         <link
           rel="stylesheet"
           href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap"
         />
+        {/*
+          Catch `beforeinstallprompt` before React exists.
+
+          Chrome fires it as soon as it decides the app is installable, which is routinely
+          BEFORE hydration, and it does not fire again for the life of the page. A listener
+          added inside a component's effect therefore misses it on a cold load — and the event
+          object is the only way to open the OS install dialog, so missing it means the Install
+          button cannot work at all. `preventDefault()` suppresses Chrome's own mini-infobar so
+          our banner is the single affordance rather than the second one.
+
+          `beforeInteractive` is required here: `afterInteractive` runs too late to be a
+          reliable catch, which is the whole point of this script.
+        */}
+        <Script id="capture-install-prompt" strategy="beforeInteractive">
+          {`
+            window.__pblrInstall = null;
+            window.addEventListener('beforeinstallprompt', function (e) {
+              e.preventDefault();
+              window.__pblrInstall = e;
+            });
+            window.addEventListener('appinstalled', function () {
+              window.__pblrInstall = null;
+            });
+          `}
+        </Script>
       </head>
       <body className="min-h-full antialiased">
         <Providers>
+        {/* FIRST, so a screen reader meets it where a sighted user does — at the top. A sibling of
+            the gate for the same reason as InstallPrompt below: a signed-out visitor on a
+            protected page, offline, is exactly who needs to know sign-in cannot work right now.
+            Positioned below the header and never at the bottom; see OfflineBanner.tsx. */}
+        <OfflineBanner />
         {/* Inside Providers because it needs the SessionProvider. This replaced the cookie-name
             check in proxy.ts, which had no secret to verify a token with and so could only ask
             "is a cookie present" — no security, and it locked out users whose session was
             demonstrably valid. See lib/protected-routes.ts. */}
         <ProtectedRouteGate>{children}</ProtectedRouteGate>
+        {/* A SIBLING of the gate, not a child, and that matters. For a protected path with a
+            settled `unauthenticated` status the gate returns a sign-in panel INSTEAD of its
+            children — so nested here the prompt would be swallowed on exactly the pages a
+            signed-out visitor sees. It needs no session of its own; it decides what to draw
+            from `display-mode` and `beforeinstallprompt`. */}
+        <InstallPrompt />
         </Providers>
         <Script id="register-sw" strategy="afterInteractive">
           {process.env.NODE_ENV === "production"

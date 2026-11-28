@@ -20,6 +20,7 @@
 // For those companies the right move is to register the Luma calendar or Meetup
 // group they actually host on, which the Luma/Meetup adapters discover anyway.
 
+import { rawOccurrenceKey } from '../core/event-match';
 import { RawEvent, ScrapeResult } from '../core/types';
 import { fetchText, mapPool } from '../core/http';
 import { rawEventsFromHtml, extractNextData } from '../core/jsonld';
@@ -233,7 +234,8 @@ export async function scrapeUrlUniversal(
     if (verdict === false) continue;
     if (verdict === null && geoPolicy === 'require' && !isOnline) continue;
 
-    if (!byUrl.has(event.sourceUrl)) byUrl.set(event.sourceUrl, event);
+    const key = rawOccurrenceKey(event);
+    if (!byUrl.has(key)) byUrl.set(key, event);
   }
 
   result.events = [...byUrl.values()];

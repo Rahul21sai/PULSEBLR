@@ -42,6 +42,14 @@ function LoginBody() {
    *
    * `safeCallbackUrl` is not decoration: the value comes from the URL, so forwarding it
    * unchecked would be an open redirect. See `lib/auth-callback-url.ts`.
+   *
+   * It is written today by `ProtectedRouteGate` and `SaveButton` (both via `loginHref`), and it
+   * can carry a QUERY STRING — a share into the installed app arrives as
+   * `/add-event?title=…&text=…&url=…` and the shared content is nothing but that query.
+   * `searchParams.get()` has already decoded the one layer `loginHref` added, and
+   * `safeCallbackUrl` returns what is left verbatim; `signIn()` then posts it inside a
+   * `URLSearchParams` body, which round-trips exactly. Decoding it anywhere on this path a second
+   * time is what used to drop or split the share, so do not add a `decodeURIComponent` here.
    */
   const callbackUrl = safeCallbackUrl(searchParams.get('callbackUrl'));
 
@@ -198,6 +206,20 @@ function LoginBody() {
           </button>
           )}
 
+          {!signedIn && (
+            <p className="mt-3 text-center text-[12px] leading-relaxed text-[var(--ink-2)]">
+              By continuing, you agree to the{' '}
+              <Link href="/terms" className="font-semibold text-[var(--accent)] hover:underline">
+                Terms
+              </Link>{' '}
+              and{' '}
+              <Link href="/privacy" className="font-semibold text-[var(--accent)] hover:underline">
+                Privacy Policy
+              </Link>
+              .
+            </p>
+          )}
+
           {error && (
             <p className="mt-3 rounded-xl border-l-2 border-l-[var(--live)] bg-[var(--paper)] px-3.5 py-2.5 text-[12.5px] text-[var(--live)]" role="alert">
               {error}
@@ -221,7 +243,15 @@ function LoginBody() {
 
           <p className="mt-5 text-[12px] leading-relaxed text-[var(--ink-2)]">
             We store your name, email and profile picture from Google, and the events and
-            contacts you choose to save. Nothing else.
+            contacts you choose to save. Read the{' '}
+            <Link href="/privacy" className="font-semibold text-[var(--accent)] hover:underline">
+              privacy policy
+            </Link>
+            {' '}or learn how to{' '}
+            <Link href="/delete-account" className="font-semibold text-[var(--accent)] hover:underline">
+              delete your account
+            </Link>
+            .
           </p>
         </div>
       </div>

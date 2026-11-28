@@ -231,7 +231,6 @@ export default function PeopleWorkspace({ embedded = false, eventContext = null,
   }, [debouncedQ, company, tag, folderId, effectiveEventId, targetOnly, followUpDue, repeatOnly, sort]);
 
   const requestKey = `${userId ?? ''}:${params.toString()}`;
-  const latestRequest = useRef(0);
   const listAbort = useRef<AbortController | null>(null);
   const people = status === 'authenticated' && userId && loadedFor === requestKey ? storedPeople : [];
   const facets = loadedFor === requestKey ? storedFacets : EMPTY_FACETS;
@@ -245,7 +244,6 @@ export default function PeopleWorkspace({ embedded = false, eventContext = null,
 
   const load = useCallback(async () => {
     if (!ready || status !== 'authenticated' || !userId) return;
-    const request = ++latestRequest.current;
     listAbort.current?.abort();
     const controller = new AbortController();
     listAbort.current = controller;
@@ -269,7 +267,7 @@ export default function PeopleWorkspace({ embedded = false, eventContext = null,
       } catch {
         nextFacetError = 'Could not load People filters. Your people are still available; try again.';
       }
-      if (controller.signal.aborted || request !== latestRequest.current) return;
+      if (controller.signal.aborted) return;
       setPeople(list.people ?? []);
       setTotal(list.total ?? 0);
       setHasMore(Boolean(list.hasMore));
@@ -279,20 +277,20 @@ export default function PeopleWorkspace({ embedded = false, eventContext = null,
       setError(null);
       setLoadedFor(requestKey);
     } catch {
-      if (controller.signal.aborted || request !== latestRequest.current) return;
+      if (controller.signal.aborted) return;
       setPeople([]);
       setFacets(EMPTY_FACETS);
       setFacetError(null);
       setLoadedFor(requestKey);
       setError('Could not load your people. Nothing has been lost — try again in a moment.');
     } finally {
-      if (!controller.signal.aborted && request === latestRequest.current) setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
   }, [params, ready, status, userId, requestKey]);
 
   useEffect(() => {
     const timer = setTimeout(load, 0);
-    return () => { clearTimeout(timer); listAbort.current?.abort(); latestRequest.current++; };
+    return () => { clearTimeout(timer); listAbort.current?.abort(); };
   }, [load]);
 
   useEffect(() => {
@@ -384,15 +382,17 @@ export default function PeopleWorkspace({ embedded = false, eventContext = null,
   }
 
   async function loadMore() {
-    const request = latestRequest.current;
+    // Share the list request's lifetime. Switching account or filters aborts pagination too.
+    const signal = listAbort.current?.signal;
+    if (!signal || signal.aborted || loadedFor !== requestKey) return;
     setLoadingMore(true);
     try {
       const more = new URLSearchParams(params);
       more.set('skip', String(nextSkip));
-      const res = await fetch(`/api/people?${more}`, { cache: 'no-store' });
+      const res = await fetch(`/api/people?${more}`, { cache: 'no-store', signal });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
-      if (request !== latestRequest.current) return;
+      if (signal.aborted) return;
       // Deduped by id: a person written between page 1 and page 2 shifts the offset and would
       // otherwise appear twice — a real hazard on a page whose data is still being captured.
       setPeople(current => {
@@ -402,10 +402,10 @@ export default function PeopleWorkspace({ embedded = false, eventContext = null,
       setHasMore(Boolean(data.hasMore));
       setNextSkip(data.nextSkip ?? nextSkip);
     } catch {
-      if (request !== latestRequest.current) return;
+      if (signal.aborted) return;
       setError('Could not load more.');
     } finally {
-      if (request === latestRequest.current) setLoadingMore(false);
+      if (!signal.aborted) setLoadingMore(false);
     }
   }
 
@@ -795,6 +795,7 @@ export default function PeopleWorkspace({ embedded = false, eventContext = null,
                 <Button
                   size="sm"
                   tone="primary"
+                  className="min-h-11"
                   onClick={() => void applyBulkTag('add')}
                   disabled={tagging || !bulkTag.trim()}
                 >
@@ -805,12 +806,13 @@ export default function PeopleWorkspace({ embedded = false, eventContext = null,
                 <Button
                   size="sm"
                   tone="quiet"
+                  className="min-h-11"
                   onClick={() => void applyBulkTag('remove')}
                   disabled={tagging || !bulkTag.trim()}
                 >
                   Remove tag
                 </Button>
-                <Button size="sm" tone="quiet" onClick={leaveSelection} disabled={tagging}>
+                <Button size="sm" tone="quiet" className="min-h-11" onClick={leaveSelection} disabled={tagging}>
                   Cancel
                 </Button>
               </div>

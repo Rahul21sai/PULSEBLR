@@ -20,7 +20,7 @@ async function workerFetch(path: string, offline = false, noStore = false) {
     },
   });
   handlers.get('fetch')?.({
-    request: { method: 'GET', url: path.startsWith('https:') ? path : `https://pulse.example${path}`, mode: path.startsWith('/api/') ? 'cors' : 'navigate' },
+    request: { method: 'GET', headers: new Headers(), url: path.startsWith('https:') ? path : `https://pulse.example${path}`, mode: path.startsWith('/api/') ? 'cors' : 'navigate' },
     respondWith: (result: Promise<Response>) => { response = result; },
   });
   const result = await (response ?? Promise.resolve(new Response('browser fetch')));
@@ -30,11 +30,11 @@ async function workerFetch(path: string, offline = false, noStore = false) {
 }
 
 describe('service worker sensitive responses', () => {
-  it.each(['/api/people', '/api/people/abc', '/api/card/token', '/c/token', '/card', '/settings'])
+  it.each(['/api/people', '/api/people/abc', '/api/card/token', '/c/token', '/f/token', '/people', '/card', '/settings'])
     ('never caches %s', async path => {
       expect((await workerFetch(path)).writes).toEqual([]);
     });
-  it.each(['/api/people', '/api/card/token', '/c/token'])
+  it.each(['/api/people', '/api/card/token', '/c/token', '/%63/token', '/f/token'])
     ('does not restore an old cached %s while offline', async path => {
       const result = await workerFetch(path, true);
       expect(result.status).toBe(503);

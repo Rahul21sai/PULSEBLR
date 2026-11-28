@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   mergePreferences,
   readPreferences,
+  readOnboardingPreferences,
   preferenceError,
   DEFAULT_PREFERENCES,
   FORMAT_PREFERENCES,
@@ -274,16 +275,18 @@ describe('readPreferences — absence is the normal state', () => {
   });
 });
 
-describe('the notification defaults are the ones the plan argued for', () => {
-  /**
-   * Not arbitrary. A DAILY email to engineers gets muted, and a muted sender is gone for good — so
-   * weekly is the default and daily is an explicit opt-in. Reminders default ON because a reminder
-   * for an event you saved yourself is relevant by construction, which is the one kind of message
-   * that does not need to earn its place.
-   */
-  it('defaults to a weekly digest with reminders on', () => {
-    expect(DEFAULT_PREFERENCES.digestFrequency).toBe('weekly');
+describe('first-time digest preferences', () => {
+  it('starts with email off, including for a legacy account that skips onboarding', () => {
+    expect(DEFAULT_PREFERENCES.digestFrequency).toBe('off');
     expect(DEFAULT_PREFERENCES.remindersEnabled).toBe(true);
+    const legacy = { digestFrequency: 'weekly', onboardedAt: null };
+    expect(mergePreferences(readOnboardingPreferences(legacy), {}).preferences?.digestFrequency).toBe('off');
+  });
+
+  it('keeps an existing cadence and allows a first-time user to choose daily', () => {
+    const existing = { digestFrequency: 'weekly', onboardedAt: new Date() };
+    expect(readOnboardingPreferences(existing).digestFrequency).toBe('weekly');
+    expect(mergePreferences(readOnboardingPreferences(null), { digestFrequency: 'daily' }).preferences?.digestFrequency).toBe('daily');
   });
 
   it('leaves every ranking preference empty, so a skipped onboarding changes nothing', () => {

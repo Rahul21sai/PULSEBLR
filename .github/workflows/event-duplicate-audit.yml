@@ -1,0 +1,30 @@
+name: Read-only event duplicate audit
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, 'release/**']
+    paths:
+      - '.github/workflows/event-duplicate-audit.yml'
+      - 'scripts/diag-event-duplicates.ts'
+      - 'lib/scrapers/core/event-match.ts'
+      - 'lib/scrapers/ingestion.ts'
+
+permissions:
+  contents: read
+
+jobs:
+  count:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Count candidate pairs in active scraped listings
+        env:
+          MONGODB_URI: ${{ secrets.MONGODB_READ_ONLY_URI || secrets.MONGODB_URI }}
+        run: node --import=tsx scripts/diag-event-duplicates.ts --summary

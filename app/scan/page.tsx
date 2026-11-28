@@ -6,8 +6,10 @@ export const dynamic = 'force-dynamic';
 
 export default function ScanPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-black" />}>
-      <ScanScreen trustedOrigin={canonicalOrigin()} />
-    </Suspense>
+    <div className="contents" data-pulseblr-route="scan">
+      <Suspense fallback={<div className="min-h-screen bg-black" />}>
+        <ScanScreen trustedOrigin={canonicalOrigin()} />
+      </Suspense>
+    </div>
   );
 }

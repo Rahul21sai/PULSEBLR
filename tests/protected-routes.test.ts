@@ -47,7 +47,15 @@ describe('isProtectedPath: PUBLIC pages that must never be gated', () => {
   });
 
   it('leaves the public browsing surface alone', () => {
-    for (const path of ['/', '/login', '/companies', '/calendar', '/events/6a8c75ac']) {
+    for (const path of [
+      '/',
+      '/login',
+      '/companies',
+      '/calendar',
+      '/events/6a8c75ac',
+      '/delete-account',
+      '/delete-account?complete=1',
+    ]) {
       expect(isProtectedPath(path)).toBe(false);
     }
   });
@@ -63,6 +71,55 @@ describe('isProtectedPath: PUBLIC pages that must never be gated', () => {
     expect(isProtectedPath(null)).toBe(false);
     expect(isProtectedPath(undefined)).toBe(false);
     expect(isProtectedPath('')).toBe(false);
+  });
+});
+
+/**
+ * `/my-events` — a user's own hand-added events. PRIVATE, and one word away from the most public page
+ * in the app, `/events/<id>`, which every shared link opens with no account. Both directions pinned.
+ */
+describe('isProtectedPath: /my-events', () => {
+  it('gates /my-events, its children and its query string', () => {
+    expect(isProtectedPath('/my-events')).toBe(true);
+    expect(isProtectedPath('/my-events/6a8c75ac1d13c5f121502f3c')).toBe(true);
+    expect(isProtectedPath('/my-events?tab=past')).toBe(true);
+  });
+
+  it('does NOT gate the public event page or a same-prefix look-alike', () => {
+    expect(isProtectedPath('/events/6a8c75ac1d13c5f121502f3c')).toBe(false);
+    expect(isProtectedPath('/events')).toBe(false);
+    expect(isProtectedPath('/my-events-guide')).toBe(false);
+  });
+
+  it('is signed-in only, not admin-only — any user can add, and so manage, their own events', () => {
+    expect(isAdminOnlyPath('/my-events')).toBe(false);
+  });
+});
+
+/**
+ * `/follow-ups/<folderId>` — the screen the morning-after push opens. PRIVATE, and it sits beside two
+ * things it must not be confused with: the public `/f/<token>` intake page (a stranger adding
+ * themselves to a folder, no account) and the private `/folders`, which does NOT cover it by prefix.
+ */
+describe('isProtectedPath: /follow-ups', () => {
+  it('gates the landing screen, bare and with the id a notification carries', () => {
+    expect(isProtectedPath('/follow-ups')).toBe(true);
+    expect(isProtectedPath('/follow-ups/6a8c75ac1d13c5f121502f3c')).toBe(true);
+    expect(isProtectedPath('/follow-ups/6a8c75ac1d13c5f121502f3c?from=push')).toBe(true);
+  });
+
+  it('is listed in its own right — /folders does not cover it', () => {
+    expect(PROTECTED_PATHS).toContain('/follow-ups');
+    expect('/follow-ups/x'.startsWith('/folders')).toBe(false);
+  });
+
+  it('does NOT gate the public intake page or a same-prefix look-alike', () => {
+    expect(isProtectedPath('/f/some-token')).toBe(false);
+    expect(isProtectedPath('/follow-ups-guide')).toBe(false);
+  });
+
+  it('is signed-in only, not admin-only', () => {
+    expect(isAdminOnlyPath('/follow-ups/6a8c75ac1d13c5f121502f3c')).toBe(false);
   });
 });
 

@@ -59,6 +59,74 @@ const nextConfig: NextConfig = {
    */
   typescript: { ignoreBuildErrors: Boolean(process.env.PULSEBLR_DIST_DIR) },
 
+  /**
+   * `/sw.js` MUST NOT BE CACHED BY THE BROWSER'S HTTP CACHE.
+   *
+   * This is the one file whose staleness is unrecoverable by shipping a fix. Every other
+   * asset is either content-hashed or reachable through a fresh document; the service
+   * worker is fetched by the browser on its own schedule, and if that fetch is answered
+   * from the HTTP cache the OLD worker keeps running — including the old worker's caching
+   * rules. A worker version that leaks or serves stale content therefore cannot be
+   * withdrawn: the fix is sitting on the server and the browser never asks for it.
+   *
+   * Browsers do bypass the HTTP cache for a worker script that is more than 24 hours old,
+   * and since Chrome 68 the update check bypasses it for the top-level script by default —
+   * but that is the platform's floor, not a guarantee to build on, and 24 hours is a long
+   * time to be leaking. An intermediary or CDN that decided to cache this file on its own
+   * is not covered by either rule. Saying `no-store` outright removes the question.
+   *
+   * `public/sw.js` is served as a static file, and headers() is the only place its response
+   * headers can be set — a static file has no route handler to set them in.
+   *
+   * The rest of this config is deliberately untouched: `distDir`, `typescript
+   * .ignoreBuildErrors` and `images.remotePatterns` each carry their own long
+   * justification above and below.
+   */
+  async headers() {
+    return [
+      {
+        source: '/sw.js',
+        headers: [
+          { key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' },
+        ],
+      },
+      // THE TWO PUBLIC TOKEN PAGES: somebody's contact card, and a folder's "add yourself"
+      // intake form. Both are reached by a bearer token with no session, both show or collect
+      // another person's details, and both can be REVOKED — a card switched off, an intake
+      // token withdrawn. A cached copy outlives the revocation, in the browser's HTTP cache,
+      // in any intermediary, and in the service worker's navigation cache.
+      //
+      // Today they are safe only by accident of how they render, and NOT because they read the
+      // database: Next cannot see a Mongoose query at all. `/f/<token>` uses no dynamic API
+      // whatsoever; it is rendered per request only because it has a dynamic segment and no
+      // `generateStaticParams` (node_modules/next/dist/docs/.../generate-static-params.md:
+      // "Otherwise, the route will be dynamically rendered"). `/c/<token>` also calls `auth()`.
+      // That is what earns them Next's own
+      // `private, no-cache, no-store, max-age=0, must-revalidate`. Adding an empty
+      // `generateStaticParams` or `dynamic = 'force-static'` — both documented ways to get ISR —
+      // would silently switch the response to `s-maxage=…`, and nothing would report it. This
+      // makes the requirement explicit instead of inherited. (It governs the RESPONSE caches
+      // only; it would not stop such a change freezing the page in Next's own ISR cache.)
+      //
+      // It survives rendering because Next only writes its own Cache-Control when none is set
+      // (server/send-payload.js, and the non-SSG branch of build/templates/app-page-runtime.js
+      // both check `res.getHeader('Cache-Control')` first). `private` as well as `no-store`
+      // because `mayStore()` in public/sw.js refuses either, and says why `private` counts.
+      //
+      // `:path*` and not a bare prefix: tests/sw-policy.test.ts runs these patterns through
+      // Next's own matcher and asserts they do NOT reach `/card` or `/folders`, which share
+      // the first letter and must stay cacheable for offline use.
+      {
+        source: '/c/:path*',
+        headers: [{ key: 'Cache-Control', value: 'private, no-store' }],
+      },
+      {
+        source: '/f/:path*',
+        headers: [{ key: 'Cache-Control', value: 'private, no-store' }],
+      },
+    ];
+  },
+
   images: {
     remotePatterns: [
       {

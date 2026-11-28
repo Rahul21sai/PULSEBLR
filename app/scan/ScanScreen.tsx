@@ -12,6 +12,7 @@ import { Banner, Button, ButtonLink, Skeleton } from '../components/ui';
 import { parseScanPayload } from '@/lib/scan/parse-payload';
 import { cardResolutionPath, parsePulseblrCardUrl, type PulseblrCardRef } from '@/lib/scan/pulseblr-card';
 import { publicCardToContactFields } from '@/lib/cards/to-contact';
+import { dayKeyIST } from '@/lib/format';
 import { safeCallbackUrl } from '@/lib/auth-callback-url';
 import { capturedViaFor, type ParsedScan } from '@/lib/scan/types';
 import {
@@ -175,8 +176,8 @@ export default function ScanScreen({ trustedOrigin }: { trustedOrigin: string })
       setFolderId(current => {
         if (current === WITHOUT_EVENT) return current;
         if (folders.some(item => item._id === current)) return current;
-        const today = new Date().toISOString().slice(0, 10);
-        return (folders.find(item => item.eventDate?.slice(0, 10) === today) ?? folders[0])._id;
+        const today = dayKeyIST(new Date());
+        return (folders.find(item => item.eventDate && dayKeyIST(item.eventDate) === today) ?? folders[0])._id;
       });
     }, 0);
     return () => clearTimeout(timer);
@@ -273,8 +274,9 @@ export default function ScanScreen({ trustedOrigin }: { trustedOrigin: string })
       if (!parsed.isPerson) {
         // Recognised, and definitely not a contact — a ticket, a Wi-Fi code, a UPI code. Say so
         // rather than saving rubbish, and keep scanning.
-        setToast(parsed.reason ?? 'That is not a contact code.');
-        setTimeout(() => setToast(null), 3500);
+        const reason = parsed.reason ?? 'That is not a contact code.';
+        setToast(reason);
+        setTimeout(() => setToast(null), reason.length > 60 ? 5500 : 3500);
         navigator.vibrate?.([20, 60, 20]);
         return;
       }
@@ -731,13 +733,14 @@ export default function ScanScreen({ trustedOrigin }: { trustedOrigin: string })
           // title asks the question the form is actually asking.
           title={capture.via === 'card' && capture.state !== 'ready' ? 'PulseBLR card' : draft.name.trim() || (capture.via !== 'manual' ? 'Who was that?' : 'Who did you meet?')}
           subtitle={withoutEvent ? GENERAL_FOLDER_NAME : folder ? `Into ${folder.name}` : undefined}
+          initialFocus={capture.via === 'manual' ? 'input' : undefined}
           labelledBy="capture-title"
           footer={capture.via === 'card' && capture.state !== 'ready' ? undefined :
             <div className="flex items-center gap-2">
               <Button className="min-h-11" tone="primary" full onClick={() => save(true)} disabled={saving}>
                 {saving ? 'Saving…' : capture.via !== 'manual' ? 'Save & scan next' : 'Save & add next'}
               </Button>
-              <Button className="min-h-11" tone="quiet" onClick={() => save(false)} disabled={saving}>
+              <Button className="min-h-11 shrink-0 whitespace-nowrap" tone="quiet" onClick={() => save(false)} disabled={saving}>
                 Save & close
               </Button>
             </div>
@@ -808,6 +811,7 @@ export default function ScanScreen({ trustedOrigin }: { trustedOrigin: string })
           )}
           <fieldset disabled={saving} className="min-w-0 border-0 p-0">
           <ContactFields
+            key={capture.clientId}
             tagSuggestions={tagVocabulary}
             draft={draft}
             onChange={setDraft}

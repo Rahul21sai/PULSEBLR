@@ -77,7 +77,7 @@ export default function CardPage() {
     } catch { setError('Could not turn your card on. Try again.'); }
   }
 
-  return <div className="fixed inset-0 flex flex-col bg-[var(--surface)]">
+  return <div className="fixed inset-0 flex flex-col bg-[var(--surface)]" data-pulseblr-route="card">
     <div className="flex shrink-0 items-center justify-between px-3 pb-1" style={{ paddingTop: 'max(12px, env(safe-area-inset-top))' }}>
       <Link href={returnTo} aria-label="Close card" className="grid h-11 w-11 place-items-center r-touch bg-[var(--paper)] text-[var(--ink)]"><span aria-hidden="true" className="material-symbols-outlined text-[20px]">close</span></Link>
       <ButtonLink href="/settings#my-card" tone="quiet" icon="edit" className="min-h-11">Edit</ButtonLink>

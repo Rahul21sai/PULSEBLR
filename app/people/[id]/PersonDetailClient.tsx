@@ -695,7 +695,7 @@ export default function PersonDetailClient({ id }: { id: string }) {
                         </span>
                       )}
                     </p>
-                    <p className="text-[color:var(--ink-3)]">
+                    <p className="text-[color:var(--ink-2)]">
                       {shortDateIST(contact.scannedAt)}
                       {contact.company ? ` · ${contact.company}` : ''}
                     </p>
@@ -714,7 +714,7 @@ export default function PersonDetailClient({ id }: { id: string }) {
                         <div className="min-w-0">
                           <p className="ty-meta">Card details saved then</p>
                           {contact.cardSnapshot.bio && <p className="mt-1 whitespace-pre-wrap text-[var(--ink-2)]">{contact.cardSnapshot.bio}</p>}
-                          {contact.cardSnapshot.eventLabel && <p className="mt-1 text-[var(--ink-3)]">Shared event label: {contact.cardSnapshot.eventLabel}</p>}
+                          {contact.cardSnapshot.eventLabel && <p className="mt-1 text-[var(--ink-2)]">Shared event label: {contact.cardSnapshot.eventLabel}</p>}
                           <CardLinks card={{ displayName: contact.name, instagram: contact.cardSnapshot.instagram, links: contact.cardSnapshot.links }} />
                         </div>
                       </div>
@@ -1300,7 +1300,7 @@ function EditPersonSheet({
             autoComplete="off"
             className={FIELD}
           />
-          <span className="mt-1.5 block text-[12px] text-[color:var(--ink-3)]">
+          <span className="mt-1.5 block text-[12px] text-[color:var(--ink-2)]">
             Leave blank to use what your captures say ({person.displayName}).
           </span>
         </label>
@@ -1331,7 +1331,7 @@ function EditPersonSheet({
 
         <div>
           <span className={SHEET_LABEL}>Your tags</span>
-          <p className="mt-1 text-[12px] leading-relaxed text-[color:var(--ink-3)]">
+          <p className="mt-1 text-[12px] leading-relaxed text-[color:var(--ink-2)]">
             For employers the registry doesn&apos;t know, and anything else worth filtering by. These
             stay yours — they are never fed back into the company registry, because a tag counted as
             company evidence once filed a hardware engineer tagged “arm” under the company Arm.

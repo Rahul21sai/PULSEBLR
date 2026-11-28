@@ -11,6 +11,7 @@
 // It is kept because those ARE real Bengaluru events and the goal is city-wide
 // coverage, but it is a single cheap request, not a breadth lever.
 
+import { rawOccurrenceKey } from '../core/event-match';
 import { ScrapeResult, RawEvent } from '../core/types';
 import { fetchText } from '../core/http';
 import { rawEventsFromHtml } from '../core/jsonld';
@@ -43,7 +44,8 @@ export async function scrapeAllEvents(): Promise<ScrapeResult> {
         // These pages are city-scoped by URL, so we trust the city rather than
         // re-gating on venue text (many listings give only a hall name).
         event.city = event.city || 'Bengaluru';
-        if (!byUrl.has(event.sourceUrl)) byUrl.set(event.sourceUrl, event);
+        const key = rawOccurrenceKey(event);
+        if (!byUrl.has(key)) byUrl.set(key, event);
       }
       // The second URL exists only as a fallback; if the first worked, stop.
       if (byUrl.size > 0) break;

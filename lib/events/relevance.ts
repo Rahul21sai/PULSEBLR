@@ -60,9 +60,7 @@ export type FormatPreference = (typeof FORMAT_PREFERENCES)[number];
  * them, and one shape for both streams to agree on. Nothing here scores on them — if you are
  * looking for why a notification did or did not send, this is not the file.
  *
- * `'weekly'` is the DEFAULT rather than `'daily'`, and that is a decision with a reason: a daily
- * email to engineers gets muted, and a muted sender is gone permanently. Daily is available as an
- * explicit opt-in.
+ * Email starts off. Users can choose a morning briefing or the Monday edition.
  */
 export const DIGEST_FREQUENCIES = ['weekly', 'daily', 'off'] as const;
 export type DigestFrequency = (typeof DIGEST_FREQUENCIES)[number];
@@ -95,9 +93,7 @@ export interface UserPreferences {
  * `relevanceScore` return the same number for every event — see `RELEVANCE_BASELINE`. A user who
  * skips onboarding therefore gets today's feed exactly, not an empty one.
  *
- * The two notification fields are NOT empty, because "no answer" has a sensible reading there:
- * a reminder for an event you saved yourself is relevant by construction, and a weekly digest is
- * the cadence that does not get muted.
+ * Saved-event reminders are on. Receiving a recurring digest requires choosing a cadence.
  */
 export const DEFAULT_PREFERENCES: UserPreferences = {
   topics: [],
@@ -105,7 +101,7 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   format: 'any',
   evenings: [],
   remindersEnabled: true,
-  digestFrequency: 'weekly',
+  digestFrequency: 'off',
 };
 
 /**
@@ -843,4 +839,13 @@ export function readPreferences(stored: unknown): UserPreferences {
       : {}),
   });
   return preferences ?? { ...DEFAULT_PREFERENCES };
+}
+
+/** A previously unopened account may have the old weekly schema default stored on it. */
+export function readOnboardingPreferences(
+  stored: { onboardedAt?: Date | string | null } | null | undefined
+): UserPreferences {
+  const prefs = readPreferences(stored);
+  if (!stored?.onboardedAt) prefs.digestFrequency = 'off';
+  return prefs;
 }

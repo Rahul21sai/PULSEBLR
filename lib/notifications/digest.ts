@@ -5,6 +5,7 @@ import {
   UnhealthySource,
 } from '../scrapers/ingestion';
 import type { PipelineStage } from 'mongoose';
+import { isNearTwin, type MatchSighting } from '../scrapers/core/event-match';
 import connectDB from '../mongodb';
 import TrackerEntry from '../models/TrackerEntry';
 import Event, { IEvent } from '../models/Event';
@@ -16,13 +17,14 @@ import { buildEventFilter, buildForYouPipeline, buildSort, FEED_SELECT } from '.
 import { readPreferences } from '../events/relevance';
 import { toFeedEvents } from '../events/serialize';
 import type { FeedEvent } from '../event-types';
-import { sendDigestEmail } from './email';
+import { isMailRecipient, sendDigestEmail } from './email';
 import type { UserPreferencesLike } from './reminder-policy';
 import {
   applyDigestCap,
   buildDigestUnsubscribeUrl,
   digestDecision,
   digestWindow,
+  digestMailOrigin,
   DIGEST_EVENT_COUNT,
   DIGEST_KIND,
   formatDigestEmail,
@@ -455,8 +457,7 @@ export { escapeHtml } from './html';
 /**
  * Base URL for every link in the email, including the unsubscribe one.
  *
- * Reuses `APP_URL` above, which reads `NEXTAUTH_URL` — already required in production for auth to
- * work at all, so this does not invent a second variable that can disagree with it.
+ * Scheduled emails require a configured public HTTPS origin. The preview uses APP_URL above.
  */
 
 /** A `User` row as the digest sender reads it. `preferences` may legitimately be absent. */
@@ -479,7 +480,7 @@ export interface SendDigestOptions {
   /** Digest emails per user per IST day. Defaults to `MAX_DIGESTS_PER_IST_DAY`. */
   maxPerDay?: number;
   /**
-   * Delete this user's `failed`/`pending` row for the CURRENT period so it can be attempted again.
+   * Reclaim a failed send for the current period. Never take over an in-flight send.
    * OPERATOR-ONLY and off by default — see `DigestLog`'s header for why an automatic retry would
    * reintroduce the double send.
    */
@@ -578,18 +579,38 @@ async function selectDigestEvents(
    * discriminated union a plain record cannot structurally satisfy. The stages themselves are
    * asserted by `tests/relevance.test.ts`, which evaluates the expression they carry.
    */
-  const docs = await Event.aggregate<Record<string, unknown>>(
+  type Candidate = Record<string, unknown> & MatchSighting;
+  const docs = await Event.aggregate<Candidate>(
     buildForYouPipeline(
-      filter,
+      {
+        $and: [
+          filter,
+          { soldOut: { $ne: true } },
+          { $or: [{ registrationDeadline: null }, { registrationDeadline: { $gte: now } }] },
+        ],
+      },
       {
         preferences: readPreferences(user.preferences),
         targetCompanies: user.targetCompanies ?? [],
       },
-      { skip: 0, limit }
+      { skip: 0, limit: limit * 3 }
     ) as unknown as PipelineStage[]
   );
 
-  return docs.map(toDigestEventView);
+  // Fill duplicate slots from the next-ranked listings without changing the order.
+  const selected: Candidate[] = [];
+  for (const candidate of docs) {
+    const duplicate = candidate.source && candidate.source !== 'manual' && selected.some(other =>
+      other.source && other.source !== 'manual' &&
+      +candidate.startDateTime === +other.startDateTime &&
+      (candidate.source !== other.source || candidate.source === 'allevents' ||
+        Boolean(candidate.sourceUrl && candidate.sourceUrl === other.sourceUrl)) &&
+      isNearTwin(candidate, other)
+    );
+    if (!duplicate) selected.push(candidate);
+    if (selected.length === limit) break;
+  }
+  return selected.map(toDigestEventView);
 }
 
 function toDigestEventView(doc: Record<string, unknown>): DigestEventView {
@@ -604,6 +625,7 @@ function toDigestEventView(doc: Record<string, unknown>): DigestEventView {
     organizer: (doc.organizer as string) ?? null,
     isFree: (doc.isFree as boolean) ?? null,
     applyLink: (doc.applyLink as string) ?? null,
+    source: (doc.source as string) ?? null,
   };
 }
 
@@ -643,14 +665,17 @@ export async function sendScheduledDigests(
    *
    * A dry run needs neither, which is what makes `--dry` usable on a laptop.
    */
+  const appUrl = digestMailOrigin(process.env.NEXTAUTH_URL);
   const secret = process.env.NEXTAUTH_SECRET || '';
   if (!dryRun) {
     if (!process.env.RESEND_API_KEY) report.notConfigured.push('RESEND_API_KEY');
     if (!secret) report.notConfigured.push('NEXTAUTH_SECRET');
+    if (!appUrl) report.notConfigured.push('NEXTAUTH_URL');
     if (report.notConfigured.length > 0) return report;
   }
 
   await connectDB();
+  if (!dryRun) await DigestLog.init();
 
   /*
    * EVERY USER IS FETCHED AND CONSENT IS DECIDED IN JS, deliberately, rather than filtered in the
@@ -717,36 +742,15 @@ export async function sendScheduledDigests(
       sentToday: 0,
     };
 
-    if (!email) {
-      // `User.email` is required by the schema, so this is defensive rather than expected.
+    if (!isMailRecipient(email)) {
       perUser.outcome = 'no-email';
       report.perUser.push(perUser);
       continue;
     }
 
-    /*
-     * An explicit, operator-invoked retry. The ONLY thing that frees a claimed row, and off by
-     * default because "the send failed" cannot be established from this side: a timeout after Resend
-     * accepted the message is indistinguishable from one before.
-     */
-    if (options.retryFailed && !dryRun) {
-      await DigestLog.deleteMany({
-        userId,
-        kind: DIGEST_KIND,
-        periodKey,
-        status: { $in: ['failed', 'pending'] },
-      });
-    }
-
-    /*
-     * A pre-read, for the REPORT and to avoid a pointless insert attempt. It is NOT the guard — the
-     * guard is the unique index below, because between this read and that insert another run can do
-     * the same thing.
-     */
-    const existing = await DigestLog.findOne({ userId, kind: DIGEST_KIND, periodKey })
-      .select('_id status')
-      .lean();
-    if (existing) {
+    const identity = { userId, kind: DIGEST_KIND, periodKey };
+    const existing = await DigestLog.findOne(identity).select('_id status').lean();
+    if (existing && !(options.retryFailed && existing.status === 'failed')) {
       perUser.outcome = 'already-sent';
       report.perUser.push(perUser);
       continue;
@@ -757,6 +761,7 @@ export async function sendScheduledDigests(
     const sentToday = await DigestLog.countDocuments({
       userId,
       sentAt: { $gte: istDayStart(now) },
+      ...(existing && { _id: { $ne: existing._id } }),
     });
     perUser.sentToday = sentToday;
 
@@ -790,43 +795,45 @@ export async function sendScheduledDigests(
       continue;
     }
 
-    /* ── CLAIM FIRST. A duplicate key means a concurrent run beat us to this period. ── */
-    let claimed = false;
+    // The up-front check already skips a live send with a missing origin.
+    if (!appUrl) throw new Error('A public HTTPS origin is required for the digest');
+    const unsubscribeUrl = buildDigestUnsubscribeUrl(appUrl, userId, secret);
+    const { subject, html, text } = formatDigestEmail({ events, frequency, unsubscribeUrl, appUrl, now });
+
+    const payload = {
+      frequency, email, eventCount: events.length, eventIds: events.map(event => event.id),
+      status: 'pending' as const, sentAt: now,
+    };
+    let claimId: string | undefined;
     try {
-      await DigestLog.create({
-        userId,
-        kind: DIGEST_KIND,
-        periodKey,
-        frequency,
-        email,
-        eventCount: events.length,
-        eventIds: events.map(event => event.id),
-        status: 'pending',
-        sentAt: now,
-      });
-      claimed = true;
+      if (existing) {
+        const retry = await DigestLog.findOneAndUpdate(
+          { _id: existing._id, status: 'failed' },
+          { $set: payload, $unset: { error: 1 } }
+        );
+        claimId = retry?.id;
+      } else {
+        const created = await DigestLog.create({ ...identity, ...payload });
+        claimId = created.id;
+      }
     } catch (error) {
       if (!isDuplicateKey(error)) throw error;
+    }
+    if (!claimId) {
       perUser.outcome = 'already-sent';
       perUser.raced = true;
       report.perUser.push(perUser);
+      continue;
     }
-    if (!claimed) continue;
 
-    const unsubscribeUrl = buildDigestUnsubscribeUrl(APP_URL, userId, secret);
-    const { subject, html, text } = formatDigestEmail({
-      events,
-      frequency,
-      unsubscribeUrl,
-      appUrl: APP_URL,
-      now,
+    // The Mongo claim remains authoritative beyond the provider's 24-hour idempotency window.
+    const result = await sendDigestEmail({
+      to: email, subject, html, text, unsubscribeUrl, idempotencyKey: `digest/${claimId}`,
     });
-
-    const result = await sendDigestEmail({ to: email, subject, html, text, unsubscribeUrl });
 
     if (result.ok) {
       await DigestLog.updateOne(
-        { userId, kind: DIGEST_KIND, periodKey },
+        { _id: claimId, status: 'pending' },
         { $set: { status: 'sent', providerId: result.id } }
       );
       perUser.outcome = 'sent';
@@ -839,7 +846,7 @@ export async function sendScheduledDigests(
        * this design refuses. `--retry-failed` is the deliberate way out.
        */
       await DigestLog.updateOne(
-        { userId, kind: DIGEST_KIND, periodKey },
+        { _id: claimId, status: 'pending' },
         { $set: { status: 'failed', error: (result.error ?? 'unknown').slice(0, 500) } }
       );
       perUser.outcome = 'failed';

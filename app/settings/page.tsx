@@ -5,6 +5,10 @@ import { useEffect, useState } from 'react';
 import { useSession, signOut } from 'next-auth/react';
 import { DesktopNav, MobileBottomNav } from '../components/NavBar';
 import MyCardSection from './MyCardSection';
+import CalendarFeedSection from './CalendarFeedSection';
+import PushSection from './PushSection';
+import AccountDeletionSection from './AccountDeletionSection';
+import { loginHref } from '@/lib/auth-callback-url';
 
 /**
  * /settings — the USER's surface: their account, their digest, what the app is.
@@ -18,16 +22,41 @@ import MyCardSection from './MyCardSection';
  * What is left is genuinely per-user, so there is nothing here to hide.
  */
 /**
- * Wipe the service worker's caches, then sign out.
+ * Release this device's push subscription and wipe the service worker's caches, then sign out.
  *
  * Sign-out is the only moment the app knows the identity behind an origin-wide cache is about
  * to change. `sw.js` v3 already refuses to cache private API responses, but cached NAVIGATIONS
  * can carry server-rendered private markup, and a device shared between two Google accounts is
  * exactly the case that made this a real leak rather than a theoretical one.
  *
+ * THE PUSH SUBSCRIPTION IS THE SAME PROBLEM WITH A LOUDER FAILURE, and it is why this function
+ * grew a second job. A push endpoint identifies a BROWSER PROFILE, not an account — which is why
+ * `PushSubscription`'s unique index is on `endpoint` alone. So when a shared phone changes hands,
+ * the row still points at the previous account until the new one happens to open Settings, and
+ * until then that account's saved-event reminders keep arriving on somebody else's lock screen.
+ * A cache leak needs the other person to go looking; this one walks up and taps them on the
+ * shoulder.
+ *
+ * Order matters: release the subscription while the session cookie is still valid, because
+ * `DELETE /api/me/push` is behind `requireUser()` and answers 401 the moment it is gone.
+ *
  * Bounded by a short timeout so a wedged worker can never trap somebody signed in.
  */
 async function signOutAfterPurgingCaches() {
+  try {
+    // Best-effort and deliberately not awaited into the failure path: if this 401s, times out or
+    // the user is offline, the row is repaired by the self-heal on next sign-in. Losing a
+    // notification is the acceptable failure; blocking sign-out is not.
+    await fetch('/api/me/push?all=true', { method: 'DELETE', cache: 'no-store' }).catch(() => {});
+    // Drop the browser-side subscription too, so the next account starts clean rather than
+    // re-POSTing an endpoint the server has just forgotten.
+    const reg = await navigator.serviceWorker?.getRegistration();
+    const existing = await reg?.pushManager?.getSubscription();
+    await existing?.unsubscribe().catch(() => {});
+  } catch {
+    // Never block sign-out on cleanup.
+  }
+
   try {
     const registration = await navigator.serviceWorker?.getRegistration();
     if (registration?.active) {
@@ -58,8 +87,17 @@ async function signOutAfterPurgingCaches() {
 }
 
 export default function SettingsPage() {
-  const { data: session } = useSession();
+  const { data: session, status } = useSession();
+  // `useSession()` starts as `loading` on every hard navigation, and on a phone network that
+  // window is seconds long (measured ~5 s on a cold dev server). Rendering `session === null` as
+  // "Not signed in" + a Sign in button during it tells a signed-in user they are signed out -
+  // the false-negative class ProtectedRouteGate refuses to create. So loading is its own state.
+  const sessionLoading = status === 'loading';
   const isAdmin = session?.user?.isAdmin === true;
+  const userId =
+    typeof session?.user?.id === 'string' && session.user.id.trim().length > 0
+      ? session.user.id
+      : null;
 
   // Public counts, so a normal user still gets a sense of the corpus without being shown
   // source health or the scraper.
@@ -127,7 +165,12 @@ export default function SettingsPage() {
                 </div>
               )}
               <div className="flex-1 min-w-0">
-                {session?.user ? (
+                {sessionLoading ? (
+                  <>
+                    <p className="text-[15px] font-semibold text-[var(--ink-2)]">Checking your account…</p>
+                    <p className="text-[13px]" aria-hidden="true">&nbsp;</p>
+                  </>
+                ) : session?.user ? (
                   <>
                     <p className="text-[15px] font-semibold text-[var(--ink)] truncate flex items-center gap-2">
                       {session.user.name || 'Signed in'}
@@ -148,18 +191,18 @@ export default function SettingsPage() {
                   </>
                 )}
               </div>
-              {session?.user ? (
+              {sessionLoading ? null : session?.user ? (
                 <button
                   type="button"
                   onClick={() => void signOutAfterPurgingCaches()}
-                  className="shrink-0 px-4 py-2 rounded-full text-[12.5px] font-semibold text-[var(--live)] bg-[var(--paper)] hover:bg-[var(--paper)] transition-colors"
+                  className="shrink-0 inline-flex items-center min-h-11 px-4 py-2 rounded-full text-[12.5px] font-semibold text-[var(--live)] bg-[var(--paper)] hover:bg-[var(--paper)] transition-colors"
                 >
                   Sign out
                 </button>
               ) : (
                 <Link
-                  href="/login"
-                  className="shrink-0 px-4 py-2 rounded-full text-[12.5px] font-semibold text-[var(--accent-ink)] bg-[var(--accent)] hover:bg-[var(--accent)] transition-colors"
+                  href={loginHref('/settings')}
+                  className="shrink-0 inline-flex items-center min-h-11 px-4 py-2 rounded-full text-[12.5px] font-semibold text-[var(--accent-ink)] bg-[var(--accent)] hover:bg-[var(--accent)] transition-colors"
                 >
                   Sign in
                 </Link>
@@ -201,8 +244,37 @@ export default function SettingsPage() {
             </section>
           )}
 
+          {/* ── Events you added ────────────────────────────────────────────
+              /my-events is the only place an owner can edit or delete an event they typed in
+              without first finding it in the feed, and nothing else links to it. */}
+          {session?.user && (
+            <section className="rounded-[var(--r-flat)] border border-[var(--rule)] p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h2 className="text-[16px] font-bold text-[var(--ink)]">Events you added</h2>
+                  <p className="mt-0.5 text-[13px] leading-relaxed text-[var(--ink-2)]">
+                    Edit, delete or check the review status of events you entered yourself.
+                  </p>
+                </div>
+                <Link
+                  href="/my-events"
+                  className="pressable inline-flex h-11 shrink-0 items-center rounded-full border border-[var(--rule)] px-5 text-[13px] font-semibold text-[var(--ink)]"
+                >
+                  My events
+                </Link>
+              </div>
+            </section>
+          )}
+
           {/* ── My card ─────────────────────────────────────────────────── */}
           {session?.user && <MyCardSection />}
+
+          {/* ── Calendar subscription ───────────────────────────────────────
+              Placed here rather than beside the digest on purpose: this is a
+              one-time setup that hands the user a URL, closer in kind to their
+              card than to a recurring message. The digest and push sections
+              below are the two things that actually arrive. */}
+          {session?.user && <CalendarFeedSection />}
 
           {/* ── Assistant access (MCP tokens) ───────────────────────────── */}
           {session?.user && <McpTokensSection />}
@@ -300,11 +372,21 @@ export default function SettingsPage() {
                   </a>{' '}
                   — it is scoped to your tracker, so it shows only your data.
                 </p>
-              ) : (
+              ) : sessionLoading ? null : (
                 <p className="text-[var(--ink-2)]">Sign in to preview your digest.</p>
               )}
             </div>
           </section>
+
+          {/* ── Push notifications ──────────────────────────────────────────
+              Directly after the digest because they are the same question asked
+              twice — how should we reach you — and a reader deciding about one is
+              deciding about the other. They are NOT one setting: the digest is
+              gated on `preferences.remindersEnabled`, while for push the existence
+              of a PushSubscription row IS the consent, since it took a click and an
+              OS permission grant. Turning off email must not silence push, and
+              vice versa. */}
+          {session?.user && <PushSection />}
 
           {/* ── About ───────────────────────────────────────────────────── */}
           <section className="rounded-[var(--r-flat)] border border-[var(--rule)] p-5">
@@ -324,10 +406,38 @@ export default function SettingsPage() {
               </div>
               <div className="flex justify-between gap-4">
                 <dt className="text-[var(--ink-2)]">Stack</dt>
-                <dd className="font-semibold text-right">Next.js 16 · MongoDB · NVIDIA NIM</dd>
+                <dd className="font-semibold text-right">Next.js 16 · MongoDB · IBM ICA</dd>
               </div>
             </dl>
+            <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 border-t border-[var(--rule)] pt-4">
+              <Link
+                href="/privacy"
+                className="text-[13px] font-semibold text-[var(--accent)] hover:underline"
+              >
+                Privacy policy
+              </Link>
+              <Link
+                href="/terms"
+                className="text-[13px] font-semibold text-[var(--accent)] hover:underline"
+              >
+                Terms of use
+              </Link>
+              <Link
+                href="/cookies"
+                className="text-[13px] font-semibold text-[var(--accent)] hover:underline"
+              >
+                Cookies
+              </Link>
+              <Link
+                href="/delete-account"
+                className="text-[13px] font-semibold text-[var(--accent)] hover:underline"
+              >
+                Account deletion
+              </Link>
+            </div>
           </section>
+
+          {userId && <AccountDeletionSection userId={userId} />}
         </div>
       </main>
 

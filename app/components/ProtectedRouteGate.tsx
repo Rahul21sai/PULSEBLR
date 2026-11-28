@@ -1,29 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
-import { Suspense, type MouseEvent } from 'react';
+import { currentPageTarget, loginHref } from '@/lib/auth-callback-url';
 import { isAdminOnlyPath, isProtectedPath } from '@/lib/protected-routes';
-import { signInPathFor } from '@/lib/auth-callback-url';
-
-function SignInLink({ href, onClick }: { href: string; onClick?: (event: MouseEvent<HTMLAnchorElement>) => void }) {
-  return <Link href={href} onClick={onClick}
-    className="pressable mt-6 inline-flex h-11 items-center justify-center rounded-full bg-[var(--accent)] px-6 text-[13.5px] font-semibold text-[var(--accent-ink)] hover:bg-blue-600">
-    Sign in with Google
-  </Link>;
-}
-
-function CurrentSignInLink({ pathname }: { pathname: string }) {
-  const search = useSearchParams();
-  const router = useRouter();
-  const target = pathname + (search.size ? `?${search}` : '');
-  return <SignInLink href={signInPathFor(target)} onClick={event => {
-    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    router.push(signInPathFor(window.location.pathname + window.location.search + window.location.hash));
-  }} />;
-}
+import { DesktopNav, MobileBottomNav } from './NavBar';
 
 /**
  * Shown to a signed-in user who is not an admin. Deliberately explains WHY rather than just
@@ -47,7 +29,7 @@ function AdminOnlyNotice() {
         <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
           <Link
             href="/"
-            className="pressable inline-flex h-11 items-center justify-center rounded-full bg-[var(--accent)] px-6 text-[13.5px] font-semibold text-[var(--accent-ink)] hover:bg-blue-600"
+            className="pressable inline-flex h-11 items-center justify-center rounded-full bg-[var(--accent)] px-6 text-[13.5px] font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent)]"
           >
             Back to events
           </Link>
@@ -91,6 +73,7 @@ function AdminOnlyNotice() {
  */
 export default function ProtectedRouteGate({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const { data: session, status } = useSession();
 
   if (!isProtectedPath(pathname)) return <>{children}</>;
@@ -114,8 +97,18 @@ export default function ProtectedRouteGate({ children }: { children: React.React
 
   if (status !== 'unauthenticated') return <>{children}</>;
 
+  const signInHref = () => {
+    const location = typeof window === 'undefined' ? undefined : window.location;
+    const target = currentPageTarget(location, pathname);
+    return loginHref(target + (location?.pathname === pathname ? location.hash : ''));
+  };
+
   return (
     <div className="min-h-screen bg-[var(--paper)]">
+      {/* The navigation stays. This screen REPLACES the page, and without it an installed iPhone
+          app — which has no browser back button — could leave only through the "browse events"
+          link. Every tab is still one tap away, exactly as on the page the user asked for. */}
+      <DesktopNav />
       <div className="mx-auto max-w-[520px] px-5 pt-24 text-center">
         <span
           aria-hidden="true"
@@ -129,9 +122,20 @@ export default function ProtectedRouteGate({ children }: { children: React.React
           when to follow up.
         </p>
 
-        <Suspense fallback={<SignInLink href={signInPathFor(pathname || '/')} />}>
-          <CurrentSignInLink pathname={pathname || '/'} />
-        </Suspense>
+        {/* `hover:bg-[var(--accent)]` — a no-op hover, as `ui.tsx`'s Button tones do. It was
+            `hover:bg-blue-600`, a Tailwind palette blue that flashed over the canopy-green accent
+            on every desktop hover: not one of the nine palette values. */}
+        <Link
+          href={signInHref()}
+          onClick={(event) => {
+            if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            router.push(signInHref());
+          }}
+          className="pressable mt-6 inline-flex h-11 items-center justify-center rounded-full bg-[var(--accent)] px-6 text-[13.5px] font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent)]"
+        >
+          Sign in with Google
+        </Link>
 
         {/* The feed, search, filters and company directory are all public, so this is a real
             alternative rather than a dead end. */}
@@ -142,6 +146,7 @@ export default function ProtectedRouteGate({ children }: { children: React.React
           </Link>
         </p>
       </div>
+      <MobileBottomNav />
     </div>
   );
 }

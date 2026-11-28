@@ -3,9 +3,19 @@ import Event, { IEvent } from '../models/Event';
 import Source from '../models/Source';
 import { NormalizedEvent } from './normalizer';
 import { resolveCompanies } from '../companies/resolve';
+import {
+  NEAR_TWIN_QUERY_WINDOW_MS,
+  isDateOnlyStart,
+  istDayGap,
+  pickNearTwin,
+  preciseTimingUpgrade,
+} from './core/event-match';
 // The ONE definition of who may see which event, shared with the feed rather than re-stated here.
 // `lib/events/query.ts` imports nothing, so this cannot create a cycle.
 import { visibilityClause } from '../events/query';
+import { Types } from 'mongoose';
+import { decodeEntities } from './core/text';
+import type { MatchSighting } from './core/event-match';
 
 export interface IngestionResult {
   total: number;
@@ -113,7 +123,11 @@ export async function updateSource(
  * Spread into each of the four `findOne` filters rather than applied afterwards, so a lookup that
  * forgets it is a visible omission at the call site rather than a missing line somewhere else.
  */
-const SCRAPED_ONLY = { createdByUserId: { $exists: false } } as const;
+const SCRAPED_ONLY = {
+  source: { $ne: 'manual' },
+  createdByUserId: { $exists: false },
+  $or: [{ visibility: 'public' as const }, { visibility: { $exists: false } }],
+};
 
 function mergeInto(existing: IEvent, incoming: NormalizedEvent): boolean {
   /**
@@ -131,13 +145,36 @@ function mergeInto(existing: IEvent, incoming: NormalizedEvent): boolean {
    * reports no error at all. A guard at the one function every path funnels through means a fifth
    * lookup written next year cannot reintroduce that.
    */
-  if (existing.createdByUserId) return false;
+  if (existing.createdByUserId || existing.source === 'manual') return false;
 
   let changed = false;
 
+  // The platform ID belongs to the primary source, even when another source enriches the card.
+  if (existing.source === incoming.source && incoming.sourceEventId !== existing.sourceEventId &&
+      incoming.sourceEventId && (!existing.sourceEventId || incoming.source === 'allevents')) {
+    existing.sourceEventId = incoming.sourceEventId;
+    changed = true;
+  }
+  const cleanTitle = decodeEntities(existing.title);
+  if (cleanTitle !== existing.title) {
+    existing.title = cleanTitle;
+    changed = true;
+  }
+
+  // A date-only start (developers.events: a DATE stored as UTC midnight, shown as "05:30") is
+  // replaced by a precise start from another source on the SAME IST day — never the reverse, and
+  // never across days. The keys are left alone: the IST day is unchanged, so `clusterKey` still
+  // holds, and `dedupHash` is the first sighting's identity, which its next re-scrape must match.
+  const timing = preciseTimingUpgrade(existing, incoming);
+  if (timing) {
+    existing.startDateTime = timing.startDateTime;
+    if (timing.endDateTime) existing.endDateTime = timing.endDateTime;
+    changed = true;
+  }
+
   const fillIfEmpty: Array<keyof NormalizedEvent & keyof IEvent> = [
     'imageUrl', 'venue', 'address', 'area', 'city', 'organizer', 'hostAvatarUrl',
-    'onlineLink', 'applyLink', 'timezone', 'currency', 'sourceEventId', 'slug',
+    'onlineLink', 'applyLink', 'timezone', 'currency', 'slug',
   ];
   for (const field of fillIfEmpty) {
     const next = incoming[field];
@@ -303,8 +340,8 @@ function mergeInto(existing: IEvent, incoming: NormalizedEvent): boolean {
  *   1. dedupHash    — the exact same listing from the same source → merge/refresh.
  *   2. sourceEventId — same platform id but the organiser edited title/time →
  *                      update in place instead of creating a ghost duplicate.
- *   3. clusterKey   — the same event from a DIFFERENT source → merge into the
- *                      existing card so the feed shows it once.
+ *   3. A matching occurrence in the surrounding date window, checked against title,
+ *      location, timing and source identity (including legacy stored titles).
  * No match ⇒ insert.
  */
 export async function ingestEvents(events: NormalizedEvent[]): Promise<IngestionResult> {
@@ -320,41 +357,44 @@ export async function ingestEvents(events: NormalizedEvent[]): Promise<Ingestion
     errorDetails: [],
   };
 
-  // Within-run collapse: the same event can arrive from several adapters in one
-  // run, and two inserts would race on the unique dedupHash index.
-  const seenThisRun = new Set<string>();
-
   for (const event of events) {
     try {
-      if (seenThisRun.has(event.clusterKey)) {
-        // Already handled this logical event this run — still merge so the second
-        // sighting's extra fields (image, price) aren't lost.
-        const existing = await Event.findOne({ ...SCRAPED_ONLY, clusterKey: event.clusterKey });
-        if (existing && mergeInto(existing, event)) {
-          existing.lastSeenAt = new Date();
-          await existing.save();
-          result.updated++;
-        } else {
-          result.duplicates++;
-        }
-        continue;
-      }
-
       let existing = await Event.findOne({ ...SCRAPED_ONLY, dedupHash: event.dedupHash });
-      let matchedBy: 'hash' | 'sourceId' | 'cluster' | null = existing ? 'hash' : null;
+      let matchedBy: 'hash' | 'sourceId' | 'occurrence' | null = existing ? 'hash' : null;
 
       if (!existing && event.sourceEventId) {
         existing = await Event.findOne({
           ...SCRAPED_ONLY,
           source: event.source,
           sourceEventId: event.sourceEventId,
+          // A ticketing page may reuse its URL across performances. Platform-native
+          // single-event IDs (e.g. Meetup UID, Luma api_id) still support reschedules.
+          ...(/^(?:https?:|allevents:)/i.test(event.sourceEventId) ? { startDateTime: event.startDateTime } : {}),
         });
         if (existing) matchedBy = 'sourceId';
       }
 
       if (!existing) {
-        existing = await Event.findOne({ ...SCRAPED_ONLY, clusterKey: event.clusterKey });
-        if (existing) matchedBy = 'cluster';
+        // A cluster key alone can cover multiple performances. Look for a compatible sighting: same title once the edition year is
+        // ignored, and — only when one side is date-only — up to one IST day apart. The predicate
+        // and every case it must refuse live in `core/event-match.ts` (tests/event-match.test.ts).
+        // Lean + narrow projection first, full document only for the winner: this runs for every
+        // event the corpus has never seen, and a 4-day window holds ~100 Bengaluru rows.
+        const start = +event.startDateTime;
+        const candidates = await Event.find({
+          ...SCRAPED_ONLY,
+          startDateTime: {
+            $gte: new Date(start - NEAR_TWIN_QUERY_WINDOW_MS),
+            $lte: new Date(start + NEAR_TWIN_QUERY_WINDOW_MS),
+          },
+        })
+          .select('_id title startDateTime source city venue sourceUrl sourceEventId')
+          .lean<Array<MatchSighting & { _id: Types.ObjectId }>>();
+        const twin = pickNearTwin(event, candidates);
+        if (twin) {
+          existing = await Event.findOne({ ...SCRAPED_ONLY, _id: twin._id });
+          if (existing) matchedBy = 'occurrence';
+        }
       }
 
       if (existing) {
@@ -362,15 +402,22 @@ export async function ingestEvents(events: NormalizedEvent[]): Promise<Ingestion
 
         // A source-id match means the organiser edited the listing; the incoming
         // title/time are authoritative for that platform's own record.
-        if (matchedBy === 'sourceId') {
-          if (existing.title !== event.title || +existing.startDateTime !== +event.startDateTime) {
+        if (matchedBy === 'sourceId' || (matchedBy === 'hash' && event.source === 'allevents' && event.sourceEventId?.startsWith('allevents:'))) {
+          // A date-only re-sighting must not undo a precise time a merge already adopted for the
+          // same IST day — that would put "05:30" back on a card that had its real start.
+          const keepsUpgradedTime =
+            isDateOnlyStart(event.source, event.startDateTime) &&
+            !isDateOnlyStart(existing.source, existing.startDateTime) &&
+            istDayGap(existing.startDateTime, event.startDateTime) === 0;
+          const timeMoved = +existing.startDateTime !== +event.startDateTime && !keepsUpgradedTime;
+          if (existing.title !== event.title || timeMoved) {
             existing.title = event.title;
-            existing.startDateTime = event.startDateTime;
+            if (timeMoved) existing.startDateTime = event.startDateTime;
             existing.dedupHash = event.dedupHash;
             existing.clusterKey = event.clusterKey;
+            existing.lastSeenAt = new Date();
             await existing.save();
             result.updated++;
-            seenThisRun.add(event.clusterKey);
             continue;
           }
         }
@@ -381,17 +428,15 @@ export async function ingestEvents(events: NormalizedEvent[]): Promise<Ingestion
         // Count a cluster match as a cross-source merge whether or not it also
         // changed fields. Reporting it as a plain "update" hid the dedup entirely
         // — the first run showed "0 merged" while genuinely collapsing duplicates.
-        if (matchedBy === 'cluster') result.crossSourceMerged++;
+        if (matchedBy === 'occurrence' && existing.source !== event.source) result.crossSourceMerged++;
         else if (changed) result.updated++;
         else result.duplicates++;
 
-        seenThisRun.add(event.clusterKey);
         continue;
       }
 
       await Event.create(event);
       result.inserted++;
-      seenThisRun.add(event.clusterKey);
     } catch (error: unknown) {
       const err = error as { code?: number; message?: string };
       // A duplicate-key race means another path already inserted it — benign.

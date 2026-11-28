@@ -177,12 +177,14 @@ function veventToRawEvent(
     `${location} ${description}`
   );
 
+  const uid = props.UID?.value?.trim();
+  const recurrence = props['RECURRENCE-ID'] && parseIcsDate(props['RECURRENCE-ID']);
   return {
     title,
     description: truncate(stripHtml(description) || title, 4000),
     sourceUrl: url,
     source: opts.source,
-    sourceEventId: props.UID?.value?.trim() || url,
+    sourceEventId: uid && recurrence ? `${uid}#${recurrence.toISOString()}` : uid || props.URL?.value?.trim(),
     organizer: opts.organizer,
     venue: isOnline || !location ? undefined : location,
     address: isOnline ? undefined : location || undefined,

@@ -9,6 +9,7 @@
 // Everything here is defensive: schema.org allows almost every field to be a
 // string, an object, or an array of either, and real sites use all three forms.
 
+import { allEventsListingId } from './event-match';
 import { RawEvent } from './types';
 import { stripHtml, truncate, firstText, absoluteUrl } from './text';
 
@@ -214,6 +215,17 @@ function parseDate(value: unknown): Date | undefined {
   if (/^\d{4}-\d{2}-\d{2}$/.test(text)) {
     return new Date(`${text}T19:00:00+05:30`);
   }
+  // A date-time with NO zone ("2027-04-26 10:00:00", as developersummit.com publishes) is a wall
+  // time, and `new Date()` reads a zoneless wall time in the PROCESS's zone. So the stored instant
+  // depended on the machine: 10:00 IST from a laptop in Bengaluru, 15:30 IST from the UTC GitHub
+  // runner the daily cron uses. Measured on the live GIDS row: 2027-04-26T10:00:00Z, shown as
+  // "15:30". Every event here is in Bengaluru, so the wall time is IST; pin it rather than let the
+  // runner decide. Values carrying `Z` or an offset never match this and are unchanged.
+  const zoneless = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?)$/.exec(text);
+  if (zoneless) {
+    const pinned = new Date(`${zoneless[1]}T${zoneless[2]}+05:30`);
+    return Number.isNaN(pinned.getTime()) ? undefined : pinned;
+  }
   const parsed = new Date(text);
   return Number.isNaN(parsed.getTime()) ? undefined : parsed;
 }
@@ -244,7 +256,9 @@ export function eventNodeToRawEvent(
   const isOnline = location.isVirtual || /Online/i.test(attendanceMode);
   const isHybrid = /Mixed/i.test(attendanceMode);
 
-  const url = absoluteUrl(scalar(node.url), opts.baseUrl) || opts.baseUrl;
+  const listingUrl = absoluteUrl(scalar(node.url), opts.baseUrl);
+  const url = listingUrl || opts.baseUrl;
+  const numericId = opts.source === 'allevents' && allEventsListingId(listingUrl);
   const image = absoluteUrl(scalar(node.image), opts.baseUrl);
   const descriptionRaw = scalar(node.description) || title;
 
@@ -259,7 +273,7 @@ export function eventNodeToRawEvent(
     description: truncate(stripHtml(descriptionRaw), 4000),
     sourceUrl: url,
     source: opts.source,
-    sourceEventId: scalar(node['@id']) || url,
+    sourceEventId: numericId ? `allevents:${numericId}` : absoluteUrl(scalar(node['@id']), opts.baseUrl) || listingUrl,
     organizer: scalar(node.organizer) ?? scalar(node.performer),
     venue: isOnline ? undefined : location.venue,
     address: isOnline ? undefined : location.address,
@@ -291,7 +305,21 @@ export function rawEventsFromHtml(html: string, opts: JsonLdParseOptions): RawEv
   const events: RawEvent[] = [];
   for (const node of nodes) {
     const event = eventNodeToRawEvent(node, opts);
-    if (event && !event.tags?.includes('__cancelled')) events.push(event);
+    if (event && !event.tags?.some(tag => tag === '__cancelled' || tag === '__postponed')) events.push(event);
+  }
+  // Some listing pages reuse the same URL or @id for every session.
+  // Only an ID associated with a single occurrence can identify a reschedule.
+  const occurrences = new Map<string, Set<string>>();
+  for (const event of events) {
+    if (!event.sourceEventId) continue;
+    const slots = occurrences.get(event.sourceEventId) ?? new Set<string>();
+    slots.add(JSON.stringify([event.title, +event.startDateTime]));
+    occurrences.set(event.sourceEventId, slots);
+  }
+  for (const event of events) {
+    if (event.sourceEventId && occurrences.get(event.sourceEventId)!.size > 1) {
+      event.sourceEventId = undefined;
+    }
   }
   return events;
 }

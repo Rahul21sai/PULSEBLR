@@ -28,6 +28,11 @@ function getResend(): Resend {
   return resendClient;
 }
 
+/** Subject-only accounts have a reserved .invalid address until they own a mailbox. */
+export function isMailRecipient(email: string | null | undefined): email is string {
+  return Boolean(email?.trim() && !email.trim().toLowerCase().endsWith('.invalid'));
+}
+
 export interface EmailConfig {
   to: string;
   /**
@@ -197,6 +202,7 @@ export async function sendDigestEmail(input: {
   text: string;
   /** Absolute, and must resolve with no session. See `buildDigestUnsubscribeUrl`. */
   unsubscribeUrl: string;
+  idempotencyKey: string;
   from?: string;
 }): Promise<ReminderSendResult> {
   return sendListEmail(input);
@@ -214,6 +220,7 @@ async function sendListEmail(input: {
   html: string;
   text: string;
   unsubscribeUrl: string;
+  idempotencyKey?: string;
   from?: string;
 }): Promise<ReminderSendResult> {
   if (!process.env.RESEND_API_KEY) {
@@ -233,7 +240,7 @@ async function sendListEmail(input: {
         'List-Unsubscribe': `<${input.unsubscribeUrl}>`,
         'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
       },
-    });
+    }, { idempotencyKey: input.idempotencyKey });
 
     if (error) {
       return { ok: false, error: String(error.message ?? error).slice(0, 500) };

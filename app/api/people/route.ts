@@ -19,6 +19,7 @@ import {
   type LeanPerson,
   type PersonDTO,
 } from '@/lib/person-types';
+import { errorLogLine, routeFailure } from '@/lib/http/errors';
 
 /**
  * GET /api/people — one row per HUMAN, with their recent encounters attached.
@@ -204,11 +205,12 @@ export async function GET(request: NextRequest) {
     }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     if (error instanceof PersonQueryError) {
-      return NextResponse.json({ error: error.message, field: error.field }, { status: 400 });
+      return NextResponse.json({ error: error.field === 'eventId' ? 'Invalid event id' : 'Invalid folder id', field: error.field }, { status: 400 });
     }
-    console.error('Error listing people:', error);
+    console.error('Error listing people:', errorLogLine(error));
     // No `details`. On a Mongoose error that string names the model and the schema path, which is
     // the leak the tracker write paths had to stop; the real wording is in the log line above.
-    return NextResponse.json({ error: 'Failed to list people' }, { status: 500 });
+    const failure = routeFailure(error, 'Failed to list people');
+    return NextResponse.json(failure.body, { status: failure.status });
   }
 }

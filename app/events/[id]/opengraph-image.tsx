@@ -5,6 +5,8 @@ import connectDB from '@/lib/mongodb';
 import Event from '@/lib/models/Event';
 import { isIndexableEvent } from '@/lib/events/seo';
 import { fullDateIST, timeIST } from '@/lib/format';
+import { displayOrganizer } from '@/lib/events/organizer-display';
+import { startTimeKnown } from '@/lib/events/time-known';
 
 /**
  * The share card for an event — GENERATED, never the scraped cover.
@@ -63,6 +65,7 @@ const BLUE = '#12513C';
 
 interface CardEvent {
   title: string;
+  source?: string | null;
   startDateTime: Date;
   venue?: string | null;
   area?: string | null;
@@ -77,15 +80,21 @@ async function loadCardEvent(id: string): Promise<CardEvent | null> {
 
   await connectDB();
   const doc = await Event.findById(id)
-    .select('title startDateTime venue area city format organizer isFree visibility')
+    .select('title source startDateTime venue area city format organizer isFree visibility deletedAt')
     .lean();
   if (!doc) return null;
 
   // The gate. Same predicate as the page's `robots` and JSON-LD; see the header.
-  if (!isIndexableEvent(doc)) return null;
+  //
+  // `deletedAt` TOO, which this used to miss: the select did not fetch it and `isIndexableEvent`
+  // reads only `visibility`, so a soft-deleted public event — whose page 404s — kept rendering its
+  // title, date and venue on the share card. Owners can soft-delete their public events now, so that
+  // is the ordinary path rather than a rare admin action.
+  if (doc.deletedAt || !isIndexableEvent(doc)) return null;
 
   return {
     title: doc.title,
+    source: doc.source ?? null,
     startDateTime: doc.startDateTime,
     venue: doc.venue ?? null,
     area: doc.area ?? null,
@@ -180,8 +189,10 @@ function EventCard({ event }: { event: CardEvent }) {
   const title = clamp(event.title, 96);
   const titleSize = title.length > 62 ? 56 : title.length > 40 ? 66 : 76;
 
-  const when = `${fullDateIST(event.startDateTime).toUpperCase()} · ${timeIST(event.startDateTime)} IST`;
-  const footer = [clamp(where, 40), event.organizer ? clamp(event.organizer, 34) : null]
+  const when = startTimeKnown(event)
+    ? `${fullDateIST(event.startDateTime).toUpperCase()} · ${timeIST(event.startDateTime)} IST`
+    : `${fullDateIST(event.startDateTime).toUpperCase()} · TIME TBA`;
+  const footer = [clamp(where, 40), event.organizer ? clamp(displayOrganizer(event.organizer), 34) : null]
     .filter(Boolean)
     .join('  ·  ');
 

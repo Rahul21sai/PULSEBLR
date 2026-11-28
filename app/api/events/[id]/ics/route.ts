@@ -4,6 +4,7 @@ import connectDB from '@/lib/mongodb';
 import Event from '@/lib/models/Event';
 import { getCurrentUserId } from '@/lib/auth-helpers';
 import { canViewEvent } from '@/lib/events/visibility';
+import { buildEventIcs } from '@/lib/calendar/ics';
 
 /**
  * GET /api/events/[id]/ics — download the event as a calendar file.
@@ -23,37 +24,31 @@ import { canViewEvent } from '@/lib/events/visibility';
  * route's `public, max-age=3600`, since that is a shared calendar and this is one person's private
  * list". A private event makes THIS route the second instance of the same mistake, which is why the
  * header is decided per-event rather than being a constant.
+ *
+ * ── `escapeIcsText`, `toIcsUtc` AND `foldLine` NOW LIVE IN `lib/calendar/ics.ts`. ─────────────
+ * They were defined inline here until the subscription feed needed all three, and a second copy of
+ * a line-folding function is the duplication this repo has already paid for twice (the
+ * `WorthGoing` panel's copy of `FUNNEL_PATTERN` fell behind the original). They were moved
+ * VERBATIM, and `foldLine` was then FIXED there — it folded on UTF-16 code units rather than
+ * octets, so an em-dash title produced a 91-octet line and a fold could split a surrogate pair
+ * into two lone halves that become U+FFFD on the wire. Both were live in this route, since event
+ * titles are scraped from third-party pages. See that module's header for the measurements.
+ *
+ * `METHOD:PUBLISH` STAYS. It marks the body as an iTIP message (RFC 5546), which is exactly
+ * right for a one-shot download — and exactly wrong for the feed, where Outlook then offers to
+ * import once rather than treating the URL as a living calendar. The feed omits it deliberately.
+ * The `UID` shape is shared, so a user who both subscribes and downloads gets a merge.
+ *
+ * ── THE CONTENT LINES NOW COME FROM `buildEventIcs` IN THE SAME MODULE (CWE-93). ─────────────
+ * They were built inline here, and three line-injection sinks were among them. `URL:${sourceUrl}`
+ * was raw, so a scraped source URL carrying CR or LF began new content lines, up to and including a
+ * second VEVENT. The organiser went into `ORGANIZER;CN=` through TEXT escaping, which is the wrong
+ * rule for a parameter: it let a lone CR through, split a name at every comma, and ended the
+ * parameter at a colon. And `escapeIcsText` itself stopped at `\r?\n`. None of that could be
+ * tested here, because this route needs mongoose and a session. So the lines moved to a pure
+ * function, and `tests/calendar-ics.test.ts` feeds hostile input through both producers. This file
+ * keeps what really is the route's: the lookup, the visibility guard and the headers.
  */
-
-/** RFC 5545 requires escaping these characters inside TEXT values. */
-function escapeIcsText(value: string): string {
-  return value
-    .replace(/\\/g, '\\\\')
-    .replace(/;/g, '\\;')
-    .replace(/,/g, '\\,')
-    .replace(/\r?\n/g, '\\n');
-}
-
-/** UTC timestamp in the basic format ICS expects: 20260822T103000Z */
-function toIcsUtc(date: Date): string {
-  return `${date.toISOString().replace(/[-:]/g, '').split('.')[0]}Z`;
-}
-
-/**
- * Fold lines at 75 octets as the spec requires. Long descriptions otherwise
- * produce single multi-kilobyte lines that some clients (notably Outlook) reject.
- */
-function foldLine(line: string): string {
-  if (line.length <= 75) return line;
-  const parts: string[] = [line.slice(0, 75)];
-  let rest = line.slice(75);
-  while (rest.length > 74) {
-    parts.push(` ${rest.slice(0, 74)}`);
-    rest = rest.slice(74);
-  }
-  if (rest) parts.push(` ${rest}`);
-  return parts.join('\r\n');
-}
 
 export async function GET(
   request: NextRequest,
@@ -79,50 +74,28 @@ export async function GET(
     }
     const isPublic = !event.visibility || event.visibility === 'public';
 
-    const start = new Date(event.startDateTime);
-    // No end time published: assume two hours, the typical meetup length. Emitting
-    // a zero-length event makes it render as a sliver users can't click.
-    const end = event.endDateTime
-      ? new Date(event.endDateTime)
-      : new Date(start.getTime() + 2 * 3600 * 1000);
-
-    const location = [event.venue, event.address, event.area, event.city]
-      .filter(Boolean)
-      .join(', ');
-
-    const descriptionParts = [event.description];
-    if (event.organizer) descriptionParts.push(`Host: ${event.organizer}`);
-    if (event.onlineLink) descriptionParts.push(`Join: ${event.onlineLink}`);
-    descriptionParts.push(`Source: ${event.sourceUrl}`);
-
-    const lines = [
-      'BEGIN:VCALENDAR',
-      'VERSION:2.0',
-      'PRODID:-//PulseBLR//Bengaluru Events//EN',
-      'CALSCALE:GREGORIAN',
-      'METHOD:PUBLISH',
-      'BEGIN:VEVENT',
-      `UID:${String(event._id)}@pulseblr`,
-      `DTSTAMP:${toIcsUtc(new Date())}`,
-      `DTSTART:${toIcsUtc(start)}`,
-      `DTEND:${toIcsUtc(end)}`,
-      `SUMMARY:${escapeIcsText(event.title)}`,
-      `DESCRIPTION:${escapeIcsText(descriptionParts.join('\n\n'))}`,
-      location ? `LOCATION:${escapeIcsText(location)}` : '',
-      `URL:${event.sourceUrl}`,
-      event.organizer ? `ORGANIZER;CN=${escapeIcsText(event.organizer)}:MAILTO:noreply@pulseblr.local` : '',
-      'STATUS:CONFIRMED',
-      'BEGIN:VALARM',
-      'TRIGGER:-PT2H',
-      'ACTION:DISPLAY',
-      `DESCRIPTION:${escapeIcsText(event.title)} starts in 2 hours`,
-      'END:VALARM',
-      'END:VEVENT',
-      'END:VCALENDAR',
-    ]
-      .filter(Boolean)
-      .map(foldLine)
-      .join('\r\n');
+    // Every content line, and every sanitiser that guards one, lives in `buildEventIcs`. See the
+    // header. `new Date()` is the DTSTAMP: this is a one-shot download, not a feed with an ETag.
+    const lines = buildEventIcs(
+      {
+        id: String(event._id),
+        title: event.title,
+        description: event.description,
+        // Decides whether the start is a real time or only a date, which is then an all-day
+        // event. Absent reads as "real", so dropping this line fails silently. See `FeedEvent`.
+        source: event.source,
+        startDateTime: event.startDateTime,
+        endDateTime: event.endDateTime,
+        venue: event.venue,
+        address: event.address,
+        area: event.area,
+        city: event.city,
+        organizer: event.organizer,
+        onlineLink: event.onlineLink,
+        sourceUrl: event.sourceUrl,
+      },
+      new Date()
+    );
 
     const filename = `${(event.slug || 'event').slice(0, 60)}.ics`;
 

@@ -10,6 +10,7 @@ import SaveButton from './SaveButton';
 // threshold already had. It is also what keeps the view toggle honest — grid changes the SHAPE of
 // the list, never what it tells you.
 import { EventFactsLine } from './EventRow';
+import { TIME_TBA, startTimeKnown } from '@/lib/events/time-known';
 
 /**
  * Image-forward card for grid view, the Spotlight and the curated shelf.
@@ -50,7 +51,7 @@ export default function EventGridCard({ event }: { event: FeedEvent }) {
           The 16:9 box reserves the image's space, so a grid does not reflow as covers land. */}
       <Link
         href={href}
-        className="relative block aspect-[16/9] overflow-hidden"
+        className="event-card-cover relative block aspect-[16/9] overflow-hidden"
         tabIndex={-1}
         aria-hidden="true"
       >
@@ -66,38 +67,21 @@ export default function EventGridCard({ event }: { event: FeedEvent }) {
         />
       </Link>
 
-      <div className="flex flex-1 flex-col gap-[var(--s-2)] pt-[var(--s-3)] pb-[var(--s-4)]">
-        {/* `.ty-meta` on the ROW, not on the date span — see the long note in `EventRow`: the class
-            is unlayered, so a `font-semibold` or `text-[…]` utility on the same element is silently
-            discarded and the date rendered at weight 500 in --ink-2. On the parent it supplies the
-            size, the face and `tabular-nums` by inheritance and the child keeps its overrides. */}
-        <div className="ty-meta flex items-start justify-between gap-[var(--s-2)]">
-          {/* "at" rather than a middle dot: this card spends its one dot chain on the facts line
-              below, where the parts genuinely are a list of equals. A date and a time are a
-              sentence. `--live` on the whole clause is the same signal the list row's gutter
-              carries, and the only second hue on the card. */}
-          <span className={`font-semibold ${live ? 'text-[var(--live)]' : 'text-[var(--ink-2)]'}`}>
-            {live
-              ? 'Happening now'
-              : `${dayLabelIST(event.startDateTime)} at ${timeIST(event.startDateTime)}`}
-          </span>
-          {/* Same as the list row: the feed can only show what you already saved if the flag the
-              API sends actually reaches the button. */}
-          <SaveButton eventId={event._id} initiallySaved={event.tracked} />
-        </div>
-
-        {/* `.ty-row-title` — the SAME class the list row uses, and the same class the event page
-            gives a venue name. An event title is a thing in the world at every size, so the two
-            card shapes share one step of the scale rather than each picking its own; `.ty-lede` was
-            tried and is wrong by role (it is an editorial standfirst) and by leading (1.6 on a
-            clamped two-line title sets the second line adrift). */}
+      <div className="event-card-body flex flex-1 flex-col gap-2 pt-3 pb-4">
+        <time dateTime={event.startDateTime} className={`ty-meta font-semibold ${live ? 'text-[var(--live)]' : 'text-[var(--ink-2)]'}`}>
+          {live ? 'Happening now' : startTimeKnown(event)
+            ? `${dayLabelIST(event.startDateTime)} at ${timeIST(event.startDateTime)}`
+            : `${dayLabelIST(event.startDateTime)} · ${TIME_TBA}`}
+        </time>
         <h3 className="ty-row-title text-[var(--ink)]">
-          <Link href={href} className="line-clamp-2 hover:text-[var(--accent)] transition-colors">
+          <Link href={href} className="line-clamp-2 hover:text-[var(--accent)] hover:underline">
             {event.title}
           </Link>
         </h3>
-
-        <EventFactsLine event={event} className="mt-auto" />
+        <div className="mt-auto flex items-end justify-between gap-3 pt-1">
+          <EventFactsLine event={event} />
+          <SaveButton eventId={event._id} initiallySaved={event.tracked} />
+        </div>
       </div>
     </article>
   );

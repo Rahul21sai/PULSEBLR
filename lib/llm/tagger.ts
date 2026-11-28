@@ -147,6 +147,9 @@ Two of those categories are read as tech topics and are easy to reach for wrongl
   book clubs, dating and social mixers, generic business/sales/marketing
   networking, real-estate and investing pitches, and certification or
   course-selling sessions that merely mention a technology.
+  Judge the subject even when the format is a hackathon or conference. Referral
+  circles, pitch nights, sales kickoffs and employer-only hiring tickets are not
+  practitioner events.
   COURSE SELLING IS FALSE EVEN WHEN THE SESSION IS FREE. A free demo class, a
   trial lecture, a "training with placement assistance", a batch-starting
   announcement or a coaching-institute enquiry session is lead generation for a
@@ -678,7 +681,7 @@ function coerceVocabulary(
  * can prevent and only a live measurement can detect. See the header of
  * `scripts/diag-card-metadata.ts` for why that measurement is currently impossible.
  */
-function coerce(raw: unknown, fallback: TaggingResult): TaggingResult {
+function coerce(raw: unknown, fallback: TaggingResult, title: string): TaggingResult {
   if (!raw || typeof raw !== 'object') return fallback;
   const obj = raw as Record<string, unknown>;
 
@@ -716,7 +719,8 @@ function coerce(raw: unknown, fallback: TaggingResult): TaggingResult {
     categories: categories.length > 0 ? [...new Set(categories)].slice(0, 3) : fallback.categories,
     format,
     hasFood,
-    isTechEvent: typeof obj.isTechEvent === 'boolean' ? obj.isTechEvent : fallback.isTechEvent,
+    isTechEvent: !looksLikeBusinessGathering(title) &&
+      (typeof obj.isTechEvent === 'boolean' ? obj.isTechEvent : fallback.isTechEvent),
     confidence: typeof obj.confidence === 'number' ? obj.confidence : 0.8,
     audience,
     perks,
@@ -870,7 +874,7 @@ export async function tagEvents(inputs: TaggingInput[]): Promise<TaggingResult[]
         const eventNumber = typeof raw === 'number' ? raw : Number.parseInt(String(raw ?? ''), 10);
         if (!Number.isInteger(eventNumber) || eventNumber < 1 || eventNumber > batch.length) continue;
         const target = offset + eventNumber - 1;
-        results[target] = coerce(item, fallbacks[target]);
+        results[target] = coerce(item, fallbacks[target], inputs[target].title);
         applied++;
         mappedByIndex++;
       }
@@ -881,7 +885,7 @@ export async function tagEvents(inputs: TaggingInput[]): Promise<TaggingResult[]
       // authoritative-looking tags belonging to a different event.
       if (mappedByIndex === 0 && parsed.length === batch.length) {
         parsed.forEach((item, index) => {
-          results[offset + index] = coerce(item, fallbacks[offset + index]);
+          results[offset + index] = coerce(item, fallbacks[offset + index], inputs[offset + index].title);
         });
         applied = parsed.length;
       }
@@ -1013,6 +1017,15 @@ export const CATEGORY_KEYWORDS: Array<[string, RegExp]> = [
 // and the manual-add route), and a second copy of this set is how the two definitions of
 // "tech" drift apart. See the note on TECH_FLAG_CATEGORIES.
 const TECH_CATEGORIES = TECH_FLAG_CATEGORIES;
+
+// Anchored to named sales formats. Bare “pitch”, “networking”, “GTM” and
+// “MLM” also occur in audio, systems, Google Tag Manager and model-training talks.
+const BUSINESS_GATHERING_TITLE_RE =
+  /\b(referral circle|business referral|business networking|network marketing|mlm (?:success|sales|opportunity)|go[-\s]?to[-\s]?market|gtm (?:buildathon|sales|strategy|engineering 101)|employer ticket|recruiter ticket|pitch (?:circuit|night|day)|sales (?:kickoff|summit))\b/i;
+
+export function looksLikeBusinessGathering(title: string | null | undefined): boolean {
+  return !!title && BUSINESS_GATHERING_TITLE_RE.test(title);
+}
 
 const FOOD_RE =
   /\b(food|snacks?|refreshments?|lunch|dinner|breakfast|pizza|beverages?|drinks?|meal|catering|high tea|buffet)\b/i;
@@ -1503,7 +1516,7 @@ export function keywordTagging(input: TaggingInput): TaggingResult {
     categories: chosen,
     format,
     hasFood,
-    isTechEvent: chosen.some(c => TECH_CATEGORIES.has(c)),
+    isTechEvent: !looksLikeBusinessGathering(input.title) && chosen.some(c => TECH_CATEGORIES.has(c)),
     confidence: 0.6,
     audience: card.audience,
     perks: card.perks,

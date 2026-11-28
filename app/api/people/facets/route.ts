@@ -6,6 +6,7 @@ import { getContactTags, getTargetCompanies } from '@/lib/contacts/service';
 import { parsePersonQuery, PersonQueryError } from '@/lib/people/query';
 import { createPersonRecallResolver } from '@/lib/people/recall';
 import type { PersonBucket } from '@/lib/person-types';
+import { errorLogLine, routeFailure } from '@/lib/http/errors';
 
 /**
  * The counts beside every filter on `/people`.
@@ -107,9 +108,10 @@ export async function GET(request: NextRequest) {
     }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     if (error instanceof PersonQueryError) {
-      return NextResponse.json({ error: error.message, field: error.field }, { status: 400 });
+      return NextResponse.json({ error: error.field === 'eventId' ? 'Invalid event id' : 'Invalid folder id', field: error.field }, { status: 400 });
     }
-    console.error('Error computing person facets:', error);
-    return NextResponse.json({ error: 'Failed to compute facets' }, { status: 500 });
+    console.error('Error computing person facets:', errorLogLine(error));
+    const failure = routeFailure(error, 'Failed to compute facets');
+    return NextResponse.json(failure.body, { status: failure.status });
   }
 }
