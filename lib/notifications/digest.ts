@@ -18,7 +18,7 @@ import { buildEventFilter, buildForYouPipeline, buildSort, FEED_SELECT } from '.
 import { readPreferences } from '../events/relevance';
 import { toFeedEvents } from '../events/serialize';
 import type { FeedEvent } from '../event-types';
-import { isMailRecipient, sendDigestEmail } from './email';
+import { hasSubscriberMailSender, isMailRecipient, sendDigestEmail } from './email';
 import type { UserPreferencesLike } from './reminder-policy';
 import {
   applyDigestCap,
@@ -664,9 +664,7 @@ export async function sendScheduledDigests(
   const appUrl = digestMailOrigin(process.env.NEXTAUTH_URL);
   const secret = process.env.NEXTAUTH_SECRET || '';
   if (!dryRun) {
-    const from = process.env.EMAIL_FROM?.trim();
-    // Resend's shared domain can only deliver to the account owner's test mailbox.
-    if (!options.onlyEmail && (!from || /@resend\.dev\s*>?$/i.test(from))) {
+    if (!options.onlyEmail && !hasSubscriberMailSender(process.env.EMAIL_FROM)) {
       report.notConfigured.push('EMAIL_FROM');
     }
     if (!process.env.RESEND_API_KEY) report.notConfigured.push('RESEND_API_KEY');

@@ -9,13 +9,14 @@ import { DesktopNav, MobileBottomNav, MobileHeader } from './components/NavBar';
 import AppShell from './components/AppShell';
 import GuestEventPreview from './components/GuestEventPreview';
 import Sheet from './components/Sheet';
-import { Banner, Button, Skeleton } from './components/ui';
+import { Banner, Button, ButtonLink, Skeleton } from './components/ui';
 import { preserveWorkspacePeopleParams, readWorkspacePeopleParams } from '@/lib/people/workspace-query';
 import EventRow from './components/EventRow';
 import rowStyles from './components/EventRow.module.css';
 import SeriesRow from './components/SeriesRow';
 import { startTimeKnown } from '@/lib/events/time-known';
 import { groupSeries } from '@/lib/events/series';
+import { claimCuratedOccurrence } from '@/lib/events/curated-occurrence';
 import EventGridCard from './components/EventGridCard';
 import FilterRail, {
   FilterState,
@@ -32,7 +33,6 @@ import WeekAheadStrip, {
   type WeekDay,
 } from './components/shelves/WeekAheadStrip';
 import {
-  claimSection,
   followedCaption,
   shelfEligible,
   splitForPreview,
@@ -248,8 +248,8 @@ type Cursor = { generation: number; page: number; hasMore: boolean };
  * its own failure where the counts are used, and a second voice for one failure is noise.
  */
 const SHELF_NAMES = {
-  week: 'the week ahead',
   curated: 'events added by hand',
+  week: 'the week ahead',
   following: 'events from companies you follow',
   live: 'the full list of what’s happening now',
 } as const;
@@ -980,9 +980,11 @@ function MemberEventDirectory() {
        * through the same filter builder as everything else, so a pin still respects `techOnly`
        * and the upcoming window: an event pinned in August cannot resurface in October.
        */
-      const wantsSpotlight = !query && countActive(filters) <= 1 && effectiveSort !== 'soonest';
+      const wantsSpotlight = shelfEligible(query, countActive(filters)) &&
+        (effectiveSort === 'connections' || effectiveSort === 'foryou');
       const pinnedParams = buildParams(1);
       pinnedParams.set('spotlight', 'true');
+      pinnedParams.set('publicOnly', 'true');
       pinnedParams.set('limit', String(SPOTLIGHT_COUNT));
 
       /*
@@ -1002,6 +1004,7 @@ function MemberEventDirectory() {
        */
       const curatedParams = buildParams(1);
       curatedParams.set('source', 'manual');
+      curatedParams.set('publicOnly', 'true');
       curatedParams.set('sort', 'soonest');
       curatedParams.set('limit', String(CURATED_COUNT));
 
@@ -1383,7 +1386,8 @@ function MemberEventDirectory() {
    * Never alongside a failed LIST. The error card already says the page failed and retries all of
    * it; two voices describing one failure is worse than one.
    */
-  const shelvesDrawn = !chronological && shelfEligible(query, activeCount);
+  const shelvesDrawn = (effectiveSort === 'connections' || effectiveSort === 'foryou') &&
+    shelfEligible(query, activeCount);
   const missingShelves = SHELF_ORDER.filter(
     key =>
       shelfFailures[key] !== undefined &&
@@ -1441,108 +1445,36 @@ function MemberEventDirectory() {
     // `liveEvents` comes from its own soonest-ordered request, so it is authoritative for what
     // is on now. Live rows that ALSO happen to rank onto the page are folded in and de-duplicated
     // by id, then removed from "coming up" so nothing is listed twice.
-    const seen = new Set<string>();
-    const live: FeedEvent[] = [];
-    for (const event of [...liveEvents, ...events]) {
-      if (!startTimeKnown(event) || !isHappeningNow(event.startDateTime, event.endDateTime)) continue;
-      if (seen.has(event._id)) continue;
-      seen.add(event._id);
-      live.push(event);
+    const eligible = (effectiveSort === 'connections' || effectiveSort === 'foryou') &&
+      shelfEligible(query, countActive(filters));
+    const claimedIds = new Set<string>();
+    const occurrences = new Set<string>();
+
+    function take(rows: FeedEvent[], cap = Infinity): FeedEvent[] {
+      const picked: FeedEvent[] = [];
+      for (const row of rows) {
+        if (picked.length >= cap) break;
+        if (claimedIds.has(row._id) || (eligible && !claimCuratedOccurrence(row, occurrences))) continue;
+        picked.push(row);
+        claimedIds.add(row._id);
+      }
+      return picked;
     }
-    const ranked = events.filter(event => !seen.has(event._id));
 
-    /*
-     * SPOTLIGHT: the highest-scoring events, given the room to be seen.
-     *
-     * Only on the untouched landing view. Once someone searches or narrows the filters they have
-     * said what they want, and promoting two rows above their own query is noise, not curation.
-     *
-     * The test is `countActive(filters) === 0`. It was `<= 1`, justified by a comment saying
-     * `techOnly` "is on by default and counts as one" — but `countActive` has never counted
-     * `techOnly`, so the allowance was spurious and the Spotlight kept rendering above a feed the
-     * user had already narrowed with one real filter. `techOnly` is not in `FilterState` at all
-     * now, which makes the off-by-one unambiguous.
-     *
-     * The events are the top of the SAME ranking the list below uses, not a separate hand-picked
-     * set. That is the difference from the site this was compared against, where the spotlight is
-     * editorial and paid ("FLAGSHIP", "INVITE ONLY", "GET TICKETS"): ours is just the ranking
-     * being honest about its own top result, so it cannot disagree with the list underneath it.
-     */
-    const eligible = shelfEligible(query, countActive(filters));
-    /*
-     * AN ADMIN PIN WINS OVER THE RANKING, and the fallback is the ranking rather than nothing.
-     *
-     * Two states, one component. With pins, the Spotlight is editorial — an admin decided.
-     * Without any, it is the top of the same ranking the list below uses. Falling back rather
-     * than hiding matters: an empty pin set is the NORMAL state, not a misconfiguration, so the
-     * feature has to look finished on a database where nobody has ever opened /admin.
-     *
-     * Pinned rows already in the live set are dropped instead of shown twice — "happening now"
-     * is the more urgent fact about an event than "an admin liked it".
-     */
-    const featured = !eligible
-      ? []
-      : pinnedEvents.length
-        ? pinnedEvents.filter(event => !seen.has(event._id)).slice(0, SPOTLIGHT_COUNT)
-        : ranked.slice(0, SPOTLIGHT_COUNT);
+    // A cap only claims rows that will actually render. Keep real-time events first in this
+    // precedence, then published Spotlight, manual review, followed hosts and the ranked list.
+    const live = take([...liveEvents, ...events].filter(event =>
+      startTimeKnown(event) && isHappeningNow(event.startDateTime, event.endDateTime)
+    ));
+    // A pin takes precedence over the ranking; if pins are absent or already live, fill from rank.
+    const featured = eligible ? take([...pinnedEvents, ...events], SPOTLIGHT_COUNT) : [];
+    const hand = eligible ? take(curatedEvents, CURATED_COUNT) : [];
+    const followed = eligible ? take(followingEvents, FOLLOWING_COUNT) : [];
 
-    // Filter by id rather than slicing: a pinned event need not be at the top of the ranked page,
-    // or on it at all, so `slice` would remove the wrong rows.
-    const featuredIds = new Set(featured.map(event => event._id));
-
-    /*
-     * CURATED: hand-added events, after the two sections that outrank them.
-     *
-     * The precedence is live > spotlight > curated > coming up, and it is enforced by SUBTRACTION
-     * at each step rather than by hoping the sets are disjoint — they are not. A hand-added event
-     * can be in progress, and an admin can pin one, and it can also rank onto page 1 on its own
-     * merit, so the same `_id` can legitimately arrive from three requests. Whichever section
-     * claims it first wins, because "happening now" is a more urgent fact than "we added this",
-     * which is in turn more specific than the ranking.
-     */
-    const hand = !eligible
-      ? []
-      : curatedEvents
-          .filter(event => !seen.has(event._id) && !featuredIds.has(event._id))
-          .slice(0, CURATED_COUNT);
-    const handIds = new Set(hand.map(event => event._id));
-
-    /*
-     * FOLLOWING: events hosted by a company the reader follows, after the three that outrank it.
-     *
-     * ORDER: live > spotlight > curated > following > coming up. It sits below "curated" because a
-     * hand-added event is the rarer and more specific claim — somebody typed it in — while following
-     * is a standing preference that can match many events; and above "coming up" because it is a
-     * fact about the reader rather than about the ranking.
-     *
-     * Done with `claimSection` rather than a fourth `!seen.has(id) && !featuredIds.has(id) &&
-     * !handIds.has(id)` chain. The three sections above still spell theirs out (they predate this)
-     * and adding a fourth in the same style is where the pattern breaks: the clause list grows with
-     * every shelf, and forgetting one term does not crash — it renders one event twice in two
-     * sections that each look right on their own. Threading the claimed set through makes that
-     * impossible instead of merely unlikely. See `components/shelves/precedence.ts`.
-     */
-    const followed = claimSection(
-      eligible ? followingEvents : [],
-      new Set([...seen, ...featuredIds, ...handIds]),
-      FOLLOWING_COUNT
-    );
-    const followedIds = new Set(followed.rows.map(event => event._id));
-
-    return [
-      live,
-      featured,
-      hand,
-      followed.rows,
-      ranked.filter(
-        event =>
-          !featuredIds.has(event._id) &&
-          !handIds.has(event._id) &&
-          !followedIds.has(event._id)
-      ),
-    ];
+    return [live, featured, hand, followed, take(events)];
   }, [
     chronological,
+    effectiveSort,
     events,
     liveEvents,
     pinnedEvents,
@@ -1871,6 +1803,9 @@ function MemberEventDirectory() {
                 <span className="discovery-live font-semibold text-[var(--live)]">{liveNow.length} happening now</span>
               )}
             </div>
+            <ButtonLink href="/add-event" icon="add_circle" tone="quiet" className="min-h-11 self-start">
+              Add event
+            </ButtonLink>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
               <div
                 role="group"
@@ -1950,7 +1885,7 @@ function MemberEventDirectory() {
           {showPicks && (
             <FeaturedPicks
               events={spotlight}
-              title={pinnedEvents.length ? 'Picked by the editors' : feed === 'for-you' && personalised ? 'Top picks for you' : 'Top picks for networking'}
+              title={spotlight.every(event => pinnedEvents.some(pin => pin._id === event._id)) ? 'Picked by the editors' : feed === 'for-you' && personalised ? 'Top picks for you' : 'Top picks for networking'}
             >
               {feedFollowUp}
             </FeaturedPicks>
@@ -2005,27 +1940,6 @@ function MemberEventDirectory() {
             </Banner>
           </div>
         )}
-
-        {/* ── The week ahead ─────────────────────────────────────────────────
-            FIRST OF THE SECTIONS, above every shelf, because it is the only one that is NAVIGATION
-            rather than content: it answers "what does my week look like" and then lets a reader
-            narrow to a day. Putting it below the shelves would mean scrolling past curated content
-            to reach the control that decides what the page is showing.
-
-            It is NOT in the `useMemo` chain and claims none of its events — see the component
-            header. A day cell names an event; it does not render its card, and subtracting seven
-            events from the feed so they could be named here would remove this week's best events
-            from the list underneath.
-
-            Rendered under a chronological sort too, unlike the shelves below: the strip is about
-            time, so `soonest` is the view it makes the most sense in, not the one it should vanish
-            from. */}
-        <WeekAheadStrip
-          days={weekDays}
-          selectedDay={day}
-          onSelectDay={selectDay}
-          truncated={weekTruncated}
-        />
 
         {/* CURATED BY US — the events a human typed in.
 
@@ -2082,6 +1996,27 @@ function MemberEventDirectory() {
             is looking at. A count earns its place when the section is capped and the reader cannot see
             what was left out — which is true of "Happening now" and false here. */}
         <EventShelf heading="Added by hand" events={curated} compactOnMobile />
+
+        {/* ── The week ahead ─────────────────────────────────────────────────
+            The week strip is NAVIGATION
+            rather than content: it answers "what does my week look like" and then lets a reader
+            narrow to a day. Putting it below the shelves would mean scrolling past curated content
+            to reach the control that decides what the page is showing.
+
+            It is NOT in the `useMemo` chain and claims none of its events — see the component
+            header. A day cell names an event; it does not render its card, and subtracting seven
+            events from the feed so they could be named here would remove this week's best events
+            from the list underneath.
+
+            Rendered under a chronological sort too, unlike the shelves below: the strip is about
+            time, so `soonest` is the view it makes the most sense in, not the one it should vanish
+            from. */}
+        <WeekAheadStrip
+          days={weekDays}
+          selectedDay={day}
+          onSelectDay={selectDay}
+          truncated={weekTruncated}
+        />
 
         {/* HOSTED BY A COMPANY YOU FOLLOW — `Event.companies` x `User.targetCompanies`.
 

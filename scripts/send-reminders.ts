@@ -24,6 +24,7 @@
 
 import './load-env'; // MUST be first — populates process.env from .env.local
 import { sendEventReminders, type SendRemindersReport } from '../lib/notifications/reminders';
+import { reminderOutcomeLines } from '../lib/notifications/reminder-run-summary';
 
 function flag(name: string): boolean {
   return process.argv.includes(`--${name}`);
@@ -41,7 +42,7 @@ function numeric(name: string): number | undefined {
   // A typo must not silently become a different policy: `--lead=twelve` would otherwise parse to
   // NaN and every event would fall outside the window, reported as "nothing due".
   if (!Number.isFinite(parsed) || parsed <= 0) {
-    console.error(`❌ --${name} must be a positive number (got "${raw}")`);
+    console.error(`❌ --${name} must be a positive number`);
     process.exit(2);
   }
   return parsed;
@@ -58,24 +59,8 @@ function summarise(report: SendRemindersReport): void {
   console.log(`events reminded    ${report.eventsReminded}`);
 
   if (report.perUser.length > 0) {
-    console.log('');
-    console.log('per user:');
-    for (const row of report.perUser) {
-      const bits = [
-        `due ${row.due}`,
-        `already ${row.alreadyLogged}`,
-        `claimed ${row.claimed}`,
-        row.deferred ? `deferred ${row.deferred}` : null,
-        row.raced ? `raced ${row.raced}` : null,
-        `emails today ${row.emailsSentToday}`,
-      ]
-        .filter(Boolean)
-        .join(' · ');
-      // The address is printed because this is an operator tool run against their own data, and
-      // "which account did nothing happen for" is the first question every time.
-      console.log(`  ${row.outcome.padEnd(12)} ${row.email.padEnd(32)} ${bits}`);
-      if (row.error) console.log(`               ↳ ${row.error}`);
-    }
+    console.log('Outcomes:');
+    for (const line of reminderOutcomeLines(report.perUser)) console.log(line);
   }
 
   /*
@@ -119,10 +104,12 @@ async function main() {
         `ℹ️  Reminders not configured (${report.notConfigured.join(', ')} unset) — skipping, no ` +
           'email sent.'
       );
-      console.log(
-        '   NEXTAUTH_SECRET is required because it signs the unsubscribe link. An email with no ' +
-          'working way off the list is worse than no email, so nothing is sent without it.'
-      );
+      if (report.notConfigured.includes('EMAIL_FROM')) {
+        console.log('   Set EMAIL_FROM to an address on your Resend-verified domain.');
+      }
+      if (report.notConfigured.includes('NEXTAUTH_SECRET')) {
+        console.log('   NEXTAUTH_SECRET signs the unsubscribe link and is required for sending.');
+      }
       process.exit(0);
     }
 
@@ -142,10 +129,9 @@ async function main() {
     console.log('');
     console.log(dryRun ? '✅ Dry run complete.' : '✅ Reminder run complete.');
     process.exit(0);
-  } catch (error) {
+  } catch {
     console.error('');
-    console.error('❌ Fatal error sending reminders:');
-    console.error(error);
+    console.error('❌ Fatal error sending reminders. Check restricted operational logs.');
     process.exit(1);
   }
 }

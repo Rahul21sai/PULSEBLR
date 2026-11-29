@@ -44,7 +44,7 @@ import {
   sendFollowUpNudges,
   type SendFollowUpNudgesReport,
 } from '../lib/notifications/followup-nudge';
-import { toLogLine } from '../lib/security/control-chars';
+import { reminderOutcomeLines } from '../lib/notifications/reminder-run-summary';
 
 function flag(name: string): boolean {
   return process.argv.includes(`--${name}`);
@@ -62,7 +62,7 @@ function numeric(name: string): number | undefined {
   // A typo must not silently become a different policy: `--lead=twelve` would parse to NaN and every
   // event would fall outside the window, reported as "nothing due".
   if (!Number.isFinite(parsed) || parsed <= 0) {
-    console.error(`❌ --${name} must be a positive number (got "${raw}")`);
+    console.error(`❌ --${name} must be a positive number`);
     process.exit(2);
   }
   return parsed;
@@ -71,47 +71,15 @@ function numeric(name: string): number | undefined {
 function summarise(report: SendPushRemindersReport): void {
   console.log('');
   console.log(`accounts with a subscription   ${report.usersWithSubscriptions}`);
-  // "considered", not "reached": this is the count at load time, before any 410 pruning. The
-  // per-account `devices` figure below is the count still live when the run finished, so after a
-  // prune the two legitimately disagree.
+  // This is the count at load time, before any 410 pruning.
   console.log(`devices considered             ${report.subscriptions}`);
   console.log(`notifications sent             ${report.notificationsSent}`);
   console.log(`notifications failed           ${report.notificationsFailed}`);
   console.log(`endpoints pruned (404/410)     ${report.endpointsPruned}`);
 
   if (report.perUser.length > 0) {
-    console.log('');
-    console.log('per account:');
-    for (const row of report.perUser) {
-      const bits = [
-        `devices ${row.devices}`,
-        `due ${row.due}`,
-        `already ${row.alreadyLogged}`,
-        `claimed ${row.claimed}`,
-        row.deferred ? `deferred ${row.deferred}` : null,
-        row.raced ? `raced ${row.raced}` : null,
-        `delivered ${row.delivered}`,
-        row.deviceFailures ? `device-fail ${row.deviceFailures}` : null,
-        row.pruned ? `pruned ${row.pruned}` : null,
-        `today ${row.pushesSentToday}`,
-      ]
-        .filter(Boolean)
-        .join(' · ');
-      // The address is printed because this is an operator tool run against their own data, and
-      // "which account did nothing happen for" is the first question every time.
-      //
-      // BOTH STRINGS GO THROUGH `toLogLine` AT PRINT TIME, although `sendToDevice` already sanitises
-      // every `error` it produces. `row.error` can hold a push service's response body, and the
-      // endpoint that answered is a URL any signed-in user registered, so it may be the attacker's
-      // own server (CWE-117). Printed raw, a CR/LF forged report lines, ESC drove this terminal, and
-      // `::` or `##[` became a workflow command if this ever runs in Actions. Sanitising where the
-      // text is BORN only holds while every writer remembers to do it. This is the last point
-      // before a terminal, so it holds regardless. 500 and 254 are the `ReminderLog.error` cap and
-      // the longest valid address, so neither cuts a legitimate value.
-      const email = toLogLine(row.email, 254);
-      console.log(`  ${row.outcome.padEnd(16)} ${email.padEnd(32)} ${bits}`);
-      if (row.error) console.log(`                   ↳ ${toLogLine(row.error, 500)}`);
-    }
+    console.log('Outcomes:');
+    for (const line of reminderOutcomeLines(report.perUser)) console.log(line);
   }
 
   /*
@@ -146,34 +114,9 @@ function summariseNudges(report: SendFollowUpNudgesReport): void {
   console.log(`follow-up nudges failed        ${report.notificationsFailed}`);
   console.log(`follow-up endpoints pruned     ${report.endpointsPruned}`);
 
-  const active = report.perUser.filter(row => row.outcome !== 'nothing-due' || row.candidates > 0);
-  if (active.length === 0) return;
-  console.log('');
-  console.log('follow-ups per account:');
-  for (const row of active) {
-    const bits = [
-      `devices ${row.devices}`,
-      `candidates ${row.candidates}`,
-      `already ${row.alreadyLogged}`,
-      `claimed ${row.claimed}`,
-      row.deferred ? `deferred ${row.deferred}` : null,
-      row.raced ? `raced ${row.raced}` : null,
-      `delivered ${row.delivered}`,
-      row.deviceFailures ? `device-fail ${row.deviceFailures}` : null,
-      row.pruned ? `pruned ${row.pruned}` : null,
-      `today ${row.pushesSentToday}`,
-    ]
-      .filter(Boolean)
-      .join(' · ');
-    const email = toLogLine(row.email, 254);
-    console.log(`  ${row.outcome.padEnd(16)} ${email.padEnd(32)} ${bits}`);
-    // A folder name is text the user typed, so it is sanitised like every other printed string.
-    for (const nudge of row.nudges) {
-      console.log(
-        `                   · ${toLogLine(nudge.title, 80)} — met ${nudge.metCount}, to do ${nudge.pendingCount}`
-      );
-    }
-    if (row.error) console.log(`                   ↳ ${toLogLine(row.error, 500)}`);
+  if (report.perUser.length > 0) {
+    console.log('Follow-up outcomes:');
+    for (const line of reminderOutcomeLines(report.perUser)) console.log(line);
   }
 }
 
@@ -203,10 +146,9 @@ async function main() {
       });
       summariseNudges(nudges);
       return nudges.notificationsFailed;
-    } catch (error) {
+    } catch {
       console.error('');
-      console.error('❌ Fatal error sending follow-up nudges:');
-      console.error(error);
+      console.error('❌ Fatal error sending follow-up nudges. Check restricted operational logs.');
       return -1;
     }
   }
@@ -257,10 +199,9 @@ async function main() {
     console.log('');
     console.log(dryRun ? '✅ Dry run complete.' : '✅ Push reminder run complete.');
     process.exit(0);
-  } catch (error) {
+  } catch {
     console.error('');
-    console.error('❌ Fatal error sending push reminders:');
-    console.error(error);
+    console.error('❌ Fatal error sending push reminders. Check restricted operational logs.');
     // The reminder pass crashed; the follow-up pass is independent and still gets its morning.
     await followUpPass();
     process.exit(1);

@@ -176,3 +176,39 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Failed to create tracker entry' }, { status: 500 });
   }
 }
+
+/** Remove a simple bookmark; editing or deleting a progressed entry still belongs in Tracker. */
+export async function DELETE(request: NextRequest) {
+  const userId = await getCurrentUserId();
+  if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (request.headers.get('X-PulseBLR-Tracker-Owner') !== userId) {
+    return NextResponse.json({ error: 'Account has changed' }, { status: 412 });
+  }
+
+  const eventId = request.nextUrl.searchParams.get('eventId');
+  const issues = validateTrackerInput({ eventId }, { requireEventId: true });
+  if (issues.length) return NextResponse.json(trackerValidationError(issues), { status: 400 });
+
+  try {
+    await connectDB();
+    const bookmark = { userId, eventId };
+    // Put the safeguards in the write itself: do not delete notes or a status update made in
+    // another tab between reading the bookmark and clicking Saved.
+    const result = await TrackerEntry.deleteOne({
+      ...bookmark,
+      status: { $in: ['New', 'Interested'] },
+      notes: { $in: ['', null] },
+      outcome: { $in: ['', null] },
+      appliedAt: null,
+      'connections.0': { $exists: false },
+    });
+    if (result.deletedCount === 0 && await TrackerEntry.exists(bookmark)) {
+      return NextResponse.json({ error: 'Manage this entry in Tracker' }, { status: 409 });
+    }
+    // Repeating a removal or using a stale copy of the button also ends in the unsaved state.
+    return new NextResponse(null, { status: 204 });
+  } catch (error) {
+    console.error('Error removing tracker bookmark:', errorLogLine(error));
+    return NextResponse.json({ error: 'Failed to remove tracker bookmark' }, { status: 500 });
+  }
+}

@@ -2,7 +2,8 @@ import { NextResponse } from 'next/server';
 import type { PipelineStage } from 'mongoose';
 import connectDB from '@/lib/mongodb';
 import Event from '@/lib/models/Event';
-import { buildEventFilter, buildSort, FEED_FIELDS } from '@/lib/events/query';
+import { buildEventFilter, FEED_FIELDS } from '@/lib/events/query';
+import { discoveryRankExpr, discoverySort } from '@/lib/events/discovery-order';
 import { toFeedEvents } from '@/lib/events/serialize';
 import { countGuestPreviewLoad } from '@/lib/guest-preview/metrics';
 import { errorLogLine, routeFailure } from '@/lib/http/errors';
@@ -19,8 +20,8 @@ type Pick = {
 async function topPick(filter: PipelineStage.Match['$match']): Promise<Pick | undefined> {
   const [pick] = await Event.aggregate<Pick>([
     { $match: filter },
-    { $set: { pinned: { $eq: [{ $type: '$spotlightAt' }, 'date'] } } },
-    { $sort: { pinned: -1, ...buildSort('connections', false), _id: 1 } },
+    { $set: { pinned: { $eq: [{ $type: '$spotlightAt' }, 'date'] }, discoveryRank: discoveryRankExpr() } },
+    { $sort: { pinned: -1, ...discoverySort } },
     { $limit: 1 },
     { $project: {
       _id: 0,

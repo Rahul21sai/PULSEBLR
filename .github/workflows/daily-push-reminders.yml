@@ -61,10 +61,10 @@ on:
         description: 'Decide and report only: write nothing, send nothing'
         type: boolean
         default: true
-      only_email:
-        description: 'Restrict the run to one account, by its email (optional)'
-        type: string
-        required: false
+      test_recipient_only:
+        description: 'Limit to the address in the DIGEST_TEST_EMAIL repository secret'
+        type: boolean
+        default: false
       # Exposed because the script's own failure message says "run with --retry-failed once you
       # have decided", and without this input the only way to do that is to put the production
       # VAPID private key on a laptop. A failed row is NOT retried automatically (a client-side
@@ -169,8 +169,7 @@ jobs:
           fi
 
           if [ "${#missing[@]}" -eq 3 ]; then
-            # The count, from the sender's own dry run. Captured, not streamed, because a dry run
-            # prints one row per account and this step only needs the total.
+            # Read the subscriber total from the sender's aggregate-only dry-run summary.
             if ! dry_output=$(npx tsx scripts/send-push-reminders.ts --dry 2>&1); then
               printf '%s\n' "$dry_output"
               echo "::error::Push is not configured, and the dry run that would say whether anybody is"
@@ -283,16 +282,20 @@ jobs:
           VAPID_SUBJECT: ${{ secrets.VAPID_SUBJECT }}
           VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
-          # Dispatch inputs reach the shell through the ENVIRONMENT, never pasted into the command
-          # with ${{ }}. Interpolated, `only_email` is text the shell would parse, so a value like
-          # `x; curl …` would run as a command in a step holding the VAPID private key. As an
-          # environment variable it is only ever data.
+          # Select a test account by secret, never a public workflow text input.
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
           RETRY_FAILED: ${{ github.event_name == 'workflow_dispatch' && inputs.retry_failed }}
-          ONLY_EMAIL: ${{ github.event_name == 'workflow_dispatch' && inputs.only_email || '' }}
+          TEST_RECIPIENT_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.test_recipient_only }}
+          TEST_EMAIL: ${{ secrets.DIGEST_TEST_EMAIL }}
         run: |
           args=()
           if [ "$DRY_RUN" = "true" ]; then args+=(--dry); fi
           if [ "$RETRY_FAILED" = "true" ]; then args+=(--retry-failed); fi
-          if [ -n "$ONLY_EMAIL" ]; then args+=("--only=$ONLY_EMAIL"); fi
+          if [ "$TEST_RECIPIENT_ONLY" = "true" ]; then
+            if [ -z "$TEST_EMAIL" ]; then
+              echo "::error::Configure DIGEST_TEST_EMAIL before targeting a test account."
+              exit 1
+            fi
+            args+=("--only=$TEST_EMAIL")
+          fi
           npx tsx scripts/send-push-reminders.ts "${args[@]}"

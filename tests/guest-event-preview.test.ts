@@ -19,7 +19,8 @@ import { GET as facets } from '../app/api/events/facets/route';
 import { GET as calendar } from '../app/api/events/calendar/route';
 import { GET as preview } from '../app/api/events/preview/route';
 import { GET as detail } from '../app/api/events/[id]/route';
-import { buildEventFilter, buildSort } from '../lib/events/query';
+import { buildEventFilter } from '../lib/events/query';
+import { discoveryRankExpr, discoverySort } from '../lib/events/discovery-order';
 
 const now = new Date('2027-02-06T10:00:00Z');
 const event = { _id: 'a', title: 'QA meet', organizer: 'QA community', price: 250, startDateTime: now };
@@ -96,8 +97,8 @@ describe('guest discovery', () => {
     });
     for (const query of [firstQuery, secondQuery]) {
       expect(query.slice(1, 4)).toEqual([
-        { $set: { pinned: { $eq: [{ $type: '$spotlightAt' }, 'date'] } } },
-        { $sort: { pinned: -1, ...buildSort('connections', false), _id: 1 } },
+        { $set: { pinned: { $eq: [{ $type: '$spotlightAt' }, 'date'] }, discoveryRank: discoveryRankExpr() } },
+        { $sort: { pinned: -1, ...discoverySort } },
         { $limit: 1 },
       ]);
       const projection = query[4].$project.event;
@@ -116,6 +117,26 @@ describe('guest discovery', () => {
       total, events: total ? [expect.objectContaining({ _id: 'a' })] : [],
     });
     expect(aggregate).toHaveBeenCalledOnce();
+  });
+
+  it('ranks the whole member result before paging without projecting internal proof', async () => {
+    auth.mockResolvedValue({ user: { id: 'member' } });
+    aggregate.mockResolvedValue([event]);
+    distinct.mockResolvedValue([]);
+    count.mockResolvedValue(21);
+    const response = await directory(request('?techOnly=true&sort=connections&page=2&limit=10'));
+    expect(response.status).toBe(200);
+    const pipeline = aggregate.mock.calls[0][0];
+    expect(pipeline.slice(1, 5)).toEqual([
+      { $set: { discoveryRank: discoveryRankExpr() } },
+      { $sort: discoverySort },
+      { $skip: 10 },
+      { $limit: 10 },
+    ]);
+    expect(pipeline[5].$project).not.toHaveProperty('reviewedEditionId');
+    expect(pipeline[5].$project).not.toHaveProperty('discoveryRank');
+    expect(count).toHaveBeenCalledWith(pipeline[0].$match);
+    expect(find).not.toHaveBeenCalled();
   });
 
   it.each([false, true])('uses the member session for saved states with publicOnly=%s', async publicOnly => {

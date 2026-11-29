@@ -33,6 +33,12 @@ export function isMailRecipient(email: string | null | undefined): email is stri
   return Boolean(email?.trim() && !email.trim().toLowerCase().endsWith('.invalid'));
 }
 
+/** Resend's shared sender is only suitable for an explicitly targeted account-owner test. */
+export function hasSubscriberMailSender(from: string | null | undefined): boolean {
+  const value = from?.trim();
+  return Boolean(value && !/@resend\.dev\s*>?$/i.test(value));
+}
+
 export interface EmailConfig {
   to: string;
   /**

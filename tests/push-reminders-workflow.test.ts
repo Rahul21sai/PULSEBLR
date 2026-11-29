@@ -255,15 +255,14 @@ describe('daily-push-reminders.yml — shape', () => {
     expect(workflow().on.schedule?.map(entry => entry.cron)).toEqual(['30 3 * * *']);
   });
 
-  it('gives the send step the four variables the push path reads, and no email or session secret', () => {
-    // The push path reads MONGODB_URI and the three VAPID variables, nothing else (grep
-    // `process.env` across lib/notifications/push.ts and what it imports). RESEND_API_KEY and
-    // NEXTAUTH_SECRET belong to the email job; this one has no business holding them.
+  it('gives the push sender its configuration and a private test-account selector', () => {
+    // Only the target address is reused from email configuration; push needs no email or session credentials.
     expect(Object.keys(step(SEND).env ?? {}).sort()).toEqual(
       [
         'DRY_RUN',
         'MONGODB_URI',
-        'ONLY_EMAIL',
+        'TEST_EMAIL',
+        'TEST_RECIPIENT_ONLY',
         'RETRY_FAILED',
         'VAPID_PRIVATE_KEY',
         'VAPID_PUBLIC_KEY',
@@ -281,7 +280,7 @@ describe('daily-push-reminders.yml — shape', () => {
 
   it('exposes the three dispatch inputs the script understands', () => {
     expect(Object.keys(workflow().on.workflow_dispatch?.inputs ?? {}).sort()).toEqual(
-      ['dry_run', 'only_email', 'retry_failed']
+      ['dry_run', 'retry_failed', 'test_recipient_only']
     );
   });
 });

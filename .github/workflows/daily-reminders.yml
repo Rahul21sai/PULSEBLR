@@ -29,10 +29,10 @@ on:
         description: 'Decide and report only — write nothing, send nothing'
         type: boolean
         default: true
-      only_email:
-        description: 'Restrict the run to one address (optional)'
-        type: string
-        required: false
+      test_recipient_only:
+        description: 'Limit to the address in the DIGEST_TEST_EMAIL repository secret'
+        type: boolean
+        default: false
 
 # One reminder run at a time. Two concurrent runs cannot double-send (the unique index prevents
 # it), but they would race for the daily cap and make the logs hard to read.
@@ -104,8 +104,7 @@ jobs:
             exit 1
           fi
           if [ -z "$EMAIL_FROM" ]; then
-            echo "::warning::EMAIL_FROM is not set — falling back to Resend's shared sender, which a"
-            echo "::warning::verified domain will reject with a 403 and leave the ReminderLog row 'failed'."
+            echo "::warning::Set EMAIL_FROM to an address on your Resend-verified domain before subscriber delivery."
           fi
           echo "Email secrets present ✓"
 
@@ -120,13 +119,18 @@ jobs:
           # value means localhost URLs in somebody's inbox.
           NEXTAUTH_URL: ${{ secrets.NEXTAUTH_URL }}
           EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
-          # Dispatch inputs arrive as ENVIRONMENT VARIABLES, never pasted into the command.
-          # An expression inside `run:` is spliced into the script before bash parses
-          # it, so an input like `x; curl … $MONGODB_URI` would run with every secret above in scope.
+          # Select a test account by secret, never a public workflow text input.
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
-          ONLY_EMAIL: ${{ github.event_name == 'workflow_dispatch' && inputs.only_email || '' }}
+          TEST_RECIPIENT_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.test_recipient_only }}
+          TEST_EMAIL: ${{ secrets.DIGEST_TEST_EMAIL }}
         run: |
           args=()
           if [ "$DRY_RUN" = "true" ]; then args+=(--dry); fi
-          if [ -n "$ONLY_EMAIL" ]; then args+=("--only=$ONLY_EMAIL"); fi
+          if [ "$TEST_RECIPIENT_ONLY" = "true" ]; then
+            if [ -z "$TEST_EMAIL" ]; then
+              echo "::error::Configure DIGEST_TEST_EMAIL before targeting a test account."
+              exit 1
+            fi
+            args+=("--only=$TEST_EMAIL")
+          fi
           npx tsx scripts/send-reminders.ts "${args[@]}"

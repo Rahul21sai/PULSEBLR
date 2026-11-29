@@ -24,7 +24,7 @@ import Event from '../models/Event';
 import ReminderLog from '../models/ReminderLog';
 import TrackerEntry from '../models/TrackerEntry';
 import User from '../models/User';
-import { isMailRecipient, sendReminderEmail } from './email';
+import { hasSubscriberMailSender, isMailRecipient, sendReminderEmail } from './email';
 import {
   applyReminderCaps,
   buildUnsubscribeUrl,
@@ -182,6 +182,9 @@ export async function sendEventReminders(
    */
   const secret = process.env.NEXTAUTH_SECRET || '';
   if (!dryRun) {
+    if (!options.onlyEmail && !hasSubscriberMailSender(process.env.EMAIL_FROM)) {
+      report.notConfigured.push('EMAIL_FROM');
+    }
     if (!process.env.RESEND_API_KEY) report.notConfigured.push('RESEND_API_KEY');
     if (!secret) report.notConfigured.push('NEXTAUTH_SECRET');
     if (report.notConfigured.length > 0) return report;
