@@ -269,11 +269,12 @@ export function durationLabel(
 
 /** Price pill text. */
 export function priceLabel(event: {
-  isFree?: boolean;
+  isFree?: boolean | null;
   price?: number | null;
   priceMax?: number | null;
   currency?: string | null;
 }): string {
+  if (event.isFree === null && event.price == null) return 'Price unconfirmed';
   if (event.isFree || !event.price) return 'Free';
   const symbol = !event.currency || event.currency === 'INR' ? '₹' : `${event.currency} `;
   if (event.priceMax && event.priceMax > event.price) {

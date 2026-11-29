@@ -100,7 +100,7 @@ export interface McpEventRow {
   /** One-line location, the same string the website's cards show. */
   location: string;
   price: string;
-  isFree: boolean;
+  isFree: boolean | null;
   /**
    * 0-100. PulseBLR's own signal for "will I leave with useful contacts" — deterministic, not a
    * popularity count. See `lib/events/connection-score.ts`.
@@ -173,7 +173,7 @@ export function toMcpEventRow(event: StoredEvent): McpEventRow {
   const endsAt = iso(event.endDateTime);
   const spanned = event.endDateTime ? istDaysSpanned(event.startDateTime, event.endDateTime) : 0;
   const score = typeof event.connectionScore === 'number' ? event.connectionScore : 0;
-  const isFree = event.isFree !== false;
+  const isFree = event.isFree === null ? null : event.isFree !== false;
 
   const row: McpEventRow = {
     id,

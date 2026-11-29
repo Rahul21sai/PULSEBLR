@@ -5,17 +5,18 @@
  *
  * Run:  npx tsx scripts/test-adapters.ts            (fast set)
  *       npx tsx scripts/test-adapters.ts --all      (includes slow/broad sources)
+ *       npx tsx scripts/test-adapters.ts --meetup bangalore-kafka-data-ai
  */
 import './load-env';
 import { ScrapeResult, RawEvent } from '../lib/scrapers/core/types';
 import { scrapeLumaCity, scrapeLumaCalendar, enrichLumaDescriptions } from '../lib/scrapers/adapters/luma';
-import { scrapeMeetupCity, scrapeMeetupGroups, SEED_MEETUP_GROUPS } from '../lib/scrapers/adapters/meetup';
+import { scrapeMeetupCity, scrapeMeetupGroup, scrapeMeetupGroups, SEED_MEETUP_GROUPS } from '../lib/scrapers/adapters/meetup';
 import { scrapeEventbrite } from '../lib/scrapers/adapters/eventbrite';
 import { scrapeBevy } from '../lib/scrapers/adapters/bevy';
 import { scrapeDevfolio } from '../lib/scrapers/adapters/devfolio';
 import { scrapeUnstop } from '../lib/scrapers/adapters/unstop';
 import { scrapeAllEvents } from '../lib/scrapers/adapters/allevents';
-import { scrapeUrlUniversal, COMPANY_EVENT_PAGES } from '../lib/scrapers/adapters/universal';
+import { scrapeCompanyPage, COMPANY_EVENT_PAGES } from '../lib/scrapers/adapters/universal';
 
 const ALL = process.argv.includes('--all');
 const IST = 'Asia/Kolkata';
@@ -77,6 +78,21 @@ function report(result: ScrapeResult) {
 }
 
 async function main() {
+  if (process.argv[2] === '--meetup') {
+    const slugs = process.argv.slice(3);
+    if (!slugs.length || slugs.some(slug => !/^[a-z0-9][a-z0-9-]{2,60}$/i.test(slug))) {
+      throw new Error('Supply one or more Meetup group slugs after --meetup.');
+    }
+    for (const slug of new Set(slugs)) {
+      const result = await scrapeMeetupGroup(slug);
+      report(result);
+      if (result.errors.length || !result.events.some(event => event.startDateTime.getTime() > Date.now())) {
+        process.exitCode = 1;
+      }
+    }
+    return;
+  }
+
   const started = Date.now();
   const all: RawEvent[] = [];
 
@@ -128,11 +144,7 @@ async function main() {
   let companyEvents = 0;
   let companyWorking = 0;
   for (const page of pages) {
-    const one = await scrapeUrlUniversal(page.url, {
-      organizer: page.organizer,
-      source: 'company',
-      followRssItems: 0,
-    });
+    const one = await scrapeCompanyPage(page);
     const mark = one.events.length > 0 ? '✅' : '·';
     console.log(
       `  ${mark} ${page.organizer.padEnd(20)} ${String(one.events.length).padStart(3)} events   ${one.errors[0]?.slice(0, 70) || ''}`

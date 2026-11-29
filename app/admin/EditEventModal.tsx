@@ -49,7 +49,7 @@ interface Draft {
   organizer: string;
   format: string;
   hasFood: string;
-  isFree: boolean;
+  admission: string;
   price: string;
   currency: string;
   imageUrl: string;
@@ -72,7 +72,7 @@ const EMPTY: Draft = {
   organizer: '',
   format: 'offline',
   hasFood: 'unknown',
-  isFree: true,
+  admission: 'Free',
   price: '',
   currency: '',
   imageUrl: '',
@@ -120,7 +120,7 @@ export default function EditEventModal({
           organizer: event.organizer ?? '',
           format: event.format ?? 'offline',
           hasFood: event.hasFood ?? 'unknown',
-          isFree: event.isFree !== false,
+          admission: event.isFree === null ? 'Unconfirmed' : event.isFree === false ? 'Paid' : 'Free',
           price: event.price === undefined || event.price === null ? '' : String(event.price),
           currency: event.currency ?? '',
           imageUrl: event.imageUrl ?? '',
@@ -186,7 +186,7 @@ export default function EditEventModal({
         organizer: draft.organizer,
         format: draft.format,
         hasFood: draft.hasFood,
-        isFree: draft.isFree,
+        isFree: draft.admission === 'Unconfirmed' ? null : draft.admission === 'Free',
         price: draft.price,
         currency: draft.currency,
         imageUrl: draft.imageUrl,
@@ -298,7 +298,8 @@ export default function EditEventModal({
             </div>
 
             <div className="grid gap-4 sm:grid-cols-3">
-              <Toggle label="Free" checked={draft.isFree} onChange={v => set('isFree', v)} />
+              <Select label="Admission" value={draft.admission} options={['Unconfirmed', 'Free', 'Paid']}
+                onChange={v => set('admission', v)} error={fieldErrors.isFree} />
               <Text label="Price" value={draft.price} onChange={v => set('price', v)} error={fieldErrors.price} />
               <Text label="Currency" value={draft.currency} onChange={v => set('currency', v)} error={fieldErrors.currency} />
             </div>

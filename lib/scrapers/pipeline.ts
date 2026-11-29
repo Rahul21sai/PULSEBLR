@@ -64,7 +64,8 @@ import { scrapeDevEvents, DEVEVENTS_SOURCE_URL } from './adapters/devevents';
 import { scrapeHasgeek } from './adapters/hasgeek';
 import { scrapeFossUnited } from './adapters/fossunited';
 import { scrapeDistrict, DISTRICT_SOURCE_URL } from './adapters/district';
-import { scrapeUrlUniversal, COMPANY_EVENT_PAGES } from './adapters/universal';
+import { readReviewedEvents, REVIEWED_EVENTS_URL } from './adapters/reviewed-events';
+import { scrapeCompanyPage, COMPANY_EVENT_PAGES } from './adapters/universal';
 import {
   scrapeMicrosites,
   candidateToRawEvent,
@@ -1398,9 +1399,11 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
   // run benefits from every calendar/group ever discovered.
   // Seed the verified company/community calendars before loading, so they persist
   // and get scraped even when they have nothing in the current city window.
-  await persistDiscovered(
-    LUMA_SEED_CALENDARS.map(c => ({ kind: 'luma-calendar', handle: c.handle, label: c.label }))
-  );
+  if (wants('luma-calendars')) {
+    await persistDiscovered(
+      LUMA_SEED_CALENDARS.map(c => ({ kind: 'luma-calendar', handle: c.handle, label: c.label }))
+    );
+  }
   const newlyDiscovered = await persistDiscovered(collector.discovered);
   const backoff = { ignoreBackoff: opts.ignoreBackoff, now: timestamp };
 
@@ -1608,6 +1611,10 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
     // always-on listings without fetching them — see the adapter header.
     [{ id: 'district', label: 'District — Bengaluru city events', type: 'scrape', url: DISTRICT_SOURCE_URL }, scrapeDistrict],
   ];
+  platformSources.push([
+    { id: 'reviewed-events', label: 'Reviewed organizer events', type: 'scrape', url: REVIEWED_EVENTS_URL },
+    async () => readReviewedEvents(undefined, timestamp),
+  ]);
   if (opts.includeEventbrite) {
     platformSources.push([
       { id: 'eventbrite', label: 'Eventbrite — Bengaluru', type: 'scrape', url: 'https://www.eventbrite.com/d/india--bengaluru/all-events/' },
@@ -1626,11 +1633,7 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
     console.log(`Sweeping ${COMPANY_EVENT_PAGES.length} company/community pages…`);
     const pages = COMPANY_EVENT_PAGES.filter(page => isEnabled(page.url));
     const results = await mapPool(pages, 5, page =>
-      scrapeUrlUniversal(page.url, {
-        organizer: page.organizer,
-        source: 'company',
-        geoPolicy: 'require',
-      }).then(result => {
+      scrapeCompanyPage(page).then(result => {
         claim(
           collector,
           {

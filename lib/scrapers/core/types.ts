@@ -43,7 +43,8 @@ export interface RawEvent {
   imageUrl?: string;
 
   // ── commerce ──────────────────────────────────────────────────────────────
-  isFree?: boolean;
+  /** Null when the adapter positively records that the organizer has not specified pricing. */
+  isFree?: boolean | null;
   price?: number;
   priceMax?: number;
   currency?: string;

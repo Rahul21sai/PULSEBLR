@@ -36,7 +36,7 @@ export interface NormalizedEvent {
   perks: string[];
   /** `undefined` means NO EVIDENCE, not "ordinary" — `EVENT_TIERS` has no unknown member. */
   tier?: string;
-  isFree: boolean;
+  isFree: boolean | null;
   price?: number;
   priceMax?: number;
   currency?: string;
@@ -80,7 +80,7 @@ function extractPriceFromText(text: string): number | undefined {
 
 /** Decide free/paid, trusting adapter data first. */
 function resolvePricing(raw: RawEvent): {
-  isFree: boolean;
+  isFree: boolean | null;
   price?: number;
   priceMax?: number;
   currency?: string;
@@ -95,6 +95,8 @@ function resolvePricing(raw: RawEvent): {
       currency: raw.currency || (raw.price ? 'INR' : undefined),
     };
   }
+
+  if (raw.isFree === null) return { isFree: null };
 
   // 2. Nothing observed — fall back to text, but only on an explicit price token.
   const text = `${raw.title} ${raw.description}`;
@@ -151,7 +153,7 @@ function toTaggingInput(raw: RawEvent): TaggingInput {
      */
     organizer: raw.organizer,
     attendeeCount: raw.attendeeCount,
-    isFree: pricing.isFree,
+    isFree: pricing.isFree ?? undefined,
     price: pricing.price,
   };
 }

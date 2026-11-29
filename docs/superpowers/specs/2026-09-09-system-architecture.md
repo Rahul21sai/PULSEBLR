@@ -208,6 +208,13 @@ Actions cron → discover handles → scrape per source (isolated try/catch)
 ```
 Every source is isolated: one dead feed contributes zero events and can never fail a run.
 
+Organizer announcements found in a digest enter through `lib/scrapers/data/reviewed-events.json`.
+Verify the specific edition, Bengaluru location and dates on a public organizer page. Check the
+directory for the same occurrence before adding it. Keep one stable ID per edition across schedule
+corrections. The file holds public facts and the organizer's event URL. Mail, attendance records,
+and unresolved leads stay in the research dataset. On a change to this file on `main`, the scraper
+imports just the reviewed events with pruning disabled. Its scheduled run also includes them.
+
 **Discovery (anonymous).**
 ```
 GET /events/[id]  → server component → visibilityClause + canViewEvent

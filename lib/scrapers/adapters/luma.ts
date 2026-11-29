@@ -346,6 +346,7 @@ export async function scrapeLumaCalendar(
  * that turns out to be run from another city contributes nothing rather than noise.
  */
 export const LUMA_SEED_CALENDARS: Array<{ handle: string; label: string }> = [
+  { handle: 'cal-ReqeSF7s9AJd2sQ', label: 'AAIF Community Bengaluru' },
   // ── Deeptech / hardware hosts ──────────────────────────────────────────────
   // Hardware is this product's weakest dimension, and diag-hardware-gap.ts established
   // WHY: exactly 1 of 788 upcoming events mentioned real hardware vocabulary, so it is a

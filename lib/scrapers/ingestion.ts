@@ -2,6 +2,7 @@ import connectDB from '../mongodb';
 import Event, { IEvent } from '../models/Event';
 import Source from '../models/Source';
 import { NormalizedEvent } from './normalizer';
+import { reviewedEditionFor, sameOrganizerOccurrence } from './adapters/reviewed-events';
 import { resolveCompanies } from '../companies/resolve';
 import {
   NEAR_TWIN_QUERY_WINDOW_MS,
@@ -375,6 +376,8 @@ export async function ingestEvents(events: NormalizedEvent[]): Promise<Ingestion
 
   for (const event of events) {
     try {
+      const reviewed = event.source === 'company' && !!event.sourceEventId?.startsWith('reviewed:');
+      let editionId = reviewed ? event.sourceEventId : reviewedEditionFor(event);
       let existing = await Event.findOne({ ...SCRAPED_ONLY, dedupHash: event.dedupHash });
       let matchedBy: 'hash' | 'sourceId' | 'occurrence' | null = existing ? 'hash' : null;
 
@@ -388,6 +391,32 @@ export async function ingestEvents(events: NormalizedEvent[]): Promise<Ingestion
           ...(/^(?:https?:|allevents:)/i.test(event.sourceEventId) ? { startDateTime: event.startDateTime } : {}),
         });
         if (existing) matchedBy = 'sourceId';
+      }
+
+      if (!existing && editionId) {
+        const bound = await Event.findOne({ ...SCRAPED_ONLY, reviewedEditionId: editionId });
+        if (bound && (reviewed || bound.sourceEventId === editionId)) {
+          existing = bound;
+          if (reviewed && bound.sourceEventId === editionId) matchedBy = 'sourceId';
+        } else if (bound) {
+          // A different native identity cannot take over the first one's review ID.
+          editionId = undefined;
+        }
+      }
+      if (!existing && reviewed) {
+        const base = event.sourceUrl.replace(/\/$/, '');
+        const start = +event.startDateTime;
+        const matches = await Event.find({
+          ...SCRAPED_ONLY, sourceUrl: { $in: [base, base + '/'] },
+          startDateTime: { $gte: new Date(start - 86400000), $lte: new Date(start + 86400000) },
+        });
+        const compatible = matches.filter(candidate => sameOrganizerOccurrence(candidate, event));
+        if (compatible.length > 1) {
+          result.errorDetails.push('Ambiguous live organizer listing: ' + event.sourceUrl);
+          result.errors++;
+          continue;
+        }
+        existing = compatible[0] ?? null;
       }
 
       if (!existing) {
@@ -414,11 +443,51 @@ export async function ingestEvents(events: NormalizedEvent[]): Promise<Ingestion
       }
 
       if (existing) {
-        const changed = mergeInto(existing, event);
+        const wasReviewed = existing.source === 'company' && !!existing.sourceEventId?.startsWith('reviewed:');
+        if (reviewed && !wasReviewed) {
+          // A static review supplies gaps in coverage. Its replay cannot undo
+          // a live reschedule, replace a platform ID or refresh stale sightings.
+          if (!existing.reviewedEditionId) {
+            existing.reviewedEditionId = editionId;
+            await existing.save();
+            result.crossSourceMerged++;
+          } else result.duplicates++;
+          continue;
+        }
+        if (wasReviewed && !reviewed) {
+          // Preserve the document ID for tracker and people references. Keep
+          // the review ID only as an alias for later fallback runs.
+          existing.reviewedEditionId = existing.sourceEventId;
+          existing.source = event.source;
+          existing.sourceEventId = event.sourceEventId;
+          existing.sourceUrl = event.sourceUrl;
+          existing.title = event.title;
+          const sameDay = istDayGap(existing.startDateTime, event.startDateTime) === 0;
+          if (!sameDay || !isDateOnlyStart(event.source, event.startDateTime, event.dateOnlyStart) ||
+              existing.dateOnlyStart) {
+            existing.startDateTime = event.startDateTime;
+            existing.dateOnlyStart = event.dateOnlyStart;
+          }
+          if (!sameDay || event.endDateTime) existing.endDateTime = event.endDateTime;
+          if (event.venue) existing.venue = event.venue;
+          if (event.applyLink) existing.applyLink = event.applyLink;
+          existing.isFree = event.isFree;
+          existing.dedupHash = event.dedupHash;
+          existing.clusterKey = event.clusterKey;
+          matchedBy = 'occurrence';
+        }
+        if (wasReviewed && reviewed && event.sourceEventId === existing.sourceEventId) {
+          existing.sourceUrl = event.sourceUrl;
+          existing.applyLink = event.applyLink;
+          existing.venue = event.venue;
+          existing.description = event.description;
+          existing.endDateTime = event.endDateTime;
+        }
+        const changed = mergeInto(existing, event) || existing.isModified();
 
         // A source-id match means the organiser edited the listing; the incoming
         // title/time are authoritative for that platform's own record.
-        if (matchedBy === 'sourceId' || (matchedBy === 'hash' && event.source === 'allevents' && event.sourceEventId?.startsWith('allevents:'))) {
+        if (matchedBy === 'sourceId' || (wasReviewed && reviewed && event.sourceEventId === existing.sourceEventId) || (matchedBy === 'hash' && event.source === 'allevents' && event.sourceEventId?.startsWith('allevents:'))) {
           // A date-only re-sighting must not undo a precise time a merge already adopted for the
           // same IST day — that would put "05:30" back on a card that had its real start.
           const keepsUpgradedTime =
@@ -447,14 +516,14 @@ export async function ingestEvents(events: NormalizedEvent[]): Promise<Ingestion
         // Count a cluster match as a cross-source merge whether or not it also
         // changed fields. Reporting it as a plain "update" hid the dedup entirely
         // — the first run showed "0 merged" while genuinely collapsing duplicates.
-        if (matchedBy === 'occurrence' && existing.source !== event.source) result.crossSourceMerged++;
+        if ((wasReviewed && !reviewed) || (matchedBy === 'occurrence' && existing.source !== event.source)) result.crossSourceMerged++;
         else if (changed) result.updated++;
         else result.duplicates++;
 
         continue;
       }
 
-      await Event.create(event);
+      await Event.create(editionId ? { ...event, reviewedEditionId: editionId } : event);
       result.inserted++;
     } catch (error: unknown) {
       const err = error as { code?: number; message?: string };

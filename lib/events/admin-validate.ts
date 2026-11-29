@@ -192,6 +192,10 @@ export function validateEventUpdate(body: unknown): EventValidationResult {
   for (const field of BOOLEAN_FIELDS) {
     if (!(field in body)) continue;
     const raw = body[field];
+    if (field === 'isFree' && raw === null) {
+      update.isFree = null;
+      continue;
+    }
     if (typeof raw !== 'boolean') {
       issues.push({ field, message: 'must be true or false' });
       continue;

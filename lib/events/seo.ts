@@ -40,7 +40,7 @@ export interface SeoEvent {
   title: string;
   description?: string | null;
   format: 'online' | 'offline' | 'hybrid';
-  isFree: boolean;
+  isFree: boolean | null;
   price?: number | null;
   currency?: string | null;
   soldOut?: boolean | null;
@@ -161,7 +161,7 @@ export function buildEventJsonLd(event: SeoEvent, canonicalUrl: string): EventJs
     eventAttendanceMode: ATTENDANCE_MODE[event.format],
     eventStatus: `${SCHEMA}/EventScheduled`,
     location: buildLocation(event),
-    offers: buildOffer(event, canonicalUrl),
+    ...(event.isFree === null && event.price == null ? {} : { offers: buildOffer(event, canonicalUrl) }),
     description: eventSeoDescription(event),
   };
 
