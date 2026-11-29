@@ -12,7 +12,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "icons": "node scripts/generate-icons.js",
-    "postinstall": "node scripts/copy-wasm.js",
+    "postinstall": "node scripts/copy-wasm.js && node scripts/copy-ocr.js",
     "android:contract": "tsx scripts/android-contract.ts",
     "android:toolchain": "tsx scripts/android-toolchain.ts",
     "android:preflight": "tsx scripts/android-preflight.ts",
@@ -24,6 +24,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.106.0",
+    "@tesseract.js-data/eng": "1.0.0",
     "axios": "^1.18.1",
     "cheerio": "^1.2.0",
     "crypto-js": "^4.2.0",
@@ -38,6 +39,7 @@
     "react-dom": "19.2.4",
     "resend": "^6.14.0",
     "rss-parser": "^3.13.0",
+    "tesseract.js": "6.0.1",
     "web-push": "3.6.7",
     "zxing-wasm": "^3.1.3"
   },

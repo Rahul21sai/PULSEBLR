@@ -31,7 +31,7 @@ export default async function DeleteAccountPage({
       <h2 className="ty-section mt-8">What is removed</h2>
       <p className="mt-3 text-[14px] leading-7 text-[var(--ink-2)]">
         Your profile, preferences, saved and tracked events, submitted events, contacts, people,
-        private notes, folders, base and event-specific cards, card and calendar links, MCP tokens,
+        private notes, folders, base and event-specific cards, card exchange invitations, card and calendar links, MCP tokens,
         push subscriptions, reminder records, and digest records are permanently deleted.
       </p>
 

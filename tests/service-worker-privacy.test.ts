@@ -30,11 +30,11 @@ async function workerFetch(path: string, offline = false, noStore = false) {
 }
 
 describe('service worker sensitive responses', () => {
-  it.each(['/api/people', '/api/people/abc', '/api/card/token', '/c/token', '/f/token', '/people', '/card', '/settings'])
+  it.each(['/api/people', '/api/people/abc', '/api/card/token', '/c/token', '/f/token', '/exchange/token', '/login?callbackUrl=%2Fexchange%2Ftoken', '/people', '/card', '/settings'])
     ('never caches %s', async path => {
       expect((await workerFetch(path)).writes).toEqual([]);
     });
-  it.each(['/api/people', '/api/card/token', '/c/token', '/%63/token', '/f/token'])
+  it.each(['/api/people', '/api/card/token', '/c/token', '/%63/token', '/f/token', '/exchange/token', '/login?callbackUrl=%2Fexchange%2Ftoken'])
     ('does not restore an old cached %s while offline', async path => {
       const result = await workerFetch(path, true);
       expect(result.status).toBe(503);

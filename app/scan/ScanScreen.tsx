@@ -1,20 +1,23 @@
 'use client';
 
 import Link from 'next/link';
+import { useSession } from 'next-auth/react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import QrScanner from '../components/scan/QrScanner';
+import PrintedCardCapture from '../components/scan/PrintedCardCapture';
+import ExchangeCardsButton from '../components/people/ExchangeCardsButton';
 import Sheet from '../components/Sheet';
 import ContactFields, { useTagVocabulary, type ContactDraft } from '../components/scan/ContactFields';
 import FolderPicker, { useFolderChoices } from '../components/scan/FolderPicker';
 import PersonPortrait from '../components/people/PersonPortrait';
 import { Banner, Button, ButtonLink, Skeleton } from '../components/ui';
 import { parseScanPayload } from '@/lib/scan/parse-payload';
-import { cardResolutionPath, parsePulseblrCardUrl, type PulseblrCardRef } from '@/lib/scan/pulseblr-card';
+import { cardResolutionPath, parsePulseblrCardUrl, parsePulseblrExchangePath, type PulseblrCardRef } from '@/lib/scan/pulseblr-card';
 import { publicCardToContactFields } from '@/lib/cards/to-contact';
 import { dayKeyIST } from '@/lib/format';
 import { safeCallbackUrl } from '@/lib/auth-callback-url';
-import { capturedViaFor, type ParsedScan } from '@/lib/scan/types';
+import { capturedViaFor, type ParsedPerson, type ParsedScan } from '@/lib/scan/types';
 import {
   drain,
   newClientId,
@@ -39,21 +42,6 @@ import { GENERAL_FOLDER_NAME } from '@/lib/contacts/capture-context';
  *
  * Rendered with no app chrome (`AppShell bare`): the nav is a near-opaque `--surface` and looks wrong over
  * a viewfinder, and this is the app's only dark surface.
- */
-/**
- * The three ways to record somebody.
- *
- * WHY THERE ARE THREE, AND WHY THE MIDDLE ONE MATTERS MOST. Everything above assumes a QR code
- * exists. At a Bengaluru meetup most people will not produce a LinkedIn QR — they have not enabled
- * it, they cannot find it, their phone is at 4%, or they simply hand you a business card. Until
- * this existed the whole scan → people → export loop had a hole at its entrance: the app could
- * remember only the minority of people who arrived machine-readable.
- *
- * `photo` is deliberately a STUB and says so on screen. It needs a vision model, and a vision model
- * will misread names — so shipping it without the manual-edit fallback that `type` provides would
- * quietly fill the contact list with wrong names, which is the one failure this feature cannot
- * absorb (a wrong name is a wrong `contactKey`, and `deriveContactKey` falls back to `nm:<name>`
- * exactly when there is no LinkedIn slug to key on).
  */
 type CaptureMode = 'qr' | 'type' | 'photo';
 
@@ -94,6 +82,16 @@ const MODES: ReadonlyArray<{ id: CaptureMode; label: string; icon: string }> = [
 const WITHOUT_EVENT = 'without-event';
 
 export default function ScanScreen({ trustedOrigin }: { trustedOrigin: string }) {
+  const { data: session } = useSession();
+  return <ScannerForAccount key={session?.user?.id ?? 'guest'} trustedOrigin={trustedOrigin} />;
+}
+
+function reviewDraft(person: ParsedPerson): ContactDraft {
+  const { name, nameIsGuess, headline, company, role, linkedin, phone, email, x, github, website, note } = person;
+  return { name: name ?? '', nameIsGuess, headline, company, role, linkedin, phone, email, x, github, website, note, followUpAt: null };
+}
+
+function ScannerForAccount({ trustedOrigin }: { trustedOrigin: string }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const folderParam = searchParams.get('folderId') ?? searchParams.get('folder');
@@ -118,6 +116,7 @@ export default function ScanScreen({ trustedOrigin }: { trustedOrigin: string })
   const [capture, setCapture] = useState<Capture | null>(null);
   const [draft, setDraft] = useState<ContactDraft>({ name: '' });
   const [showAllFields, setShowAllFields] = useState(false);
+  const [savedScan, setSavedScan] = useState<{ name: string; folderName?: string; eventId?: string } | null>(null);
   const [recent, setRecent] = useState<string[]>([]);
   const [pending, setPending] = useState<PendingSummary>({
     waiting: 0,
@@ -265,6 +264,12 @@ export default function ScanScreen({ trustedOrigin }: { trustedOrigin: string })
         return;
       }
 
+      const exchangePath = parsePulseblrExchangePath(raw, trustedOrigin) ?? parsePulseblrExchangePath(raw, window.location.origin);
+      if (exchangePath) {
+        captureBusyRef.current = true;
+        router.push(exchangePath);
+        return;
+      }
       const card = parsePulseblrCardUrl(raw, trustedOrigin) ?? parsePulseblrCardUrl(raw, window.location.origin);
       if (card) {
         void resolveCard(raw, card, { clientId: newClientId(), scannedAt: new Date().toISOString() });
@@ -287,23 +292,9 @@ export default function ScanScreen({ trustedOrigin }: { trustedOrigin: string })
       // A new person, so any verdict about the last one is stale.
       setSheetError(null);
       setShowAllFields(!parsed.person.linkedinSlug);
-      setDraft({
-        name: parsed.person.name ?? '',
-        nameIsGuess: parsed.person.nameIsGuess,
-        headline: parsed.person.headline,
-        company: parsed.person.company,
-        role: parsed.person.role,
-        linkedin: parsed.person.linkedin,
-        phone: parsed.person.phone,
-        email: parsed.person.email,
-        x: parsed.person.x,
-        github: parsed.person.github,
-        website: parsed.person.website,
-        note: parsed.person.note,
-        followUpAt: null,
-      });
+      setDraft(reviewDraft(parsed.person));
     },
-    [resolveCard, trustedOrigin]
+    [resolveCard, trustedOrigin, router]
   );
 
   /**
@@ -351,7 +342,7 @@ export default function ScanScreen({ trustedOrigin }: { trustedOrigin: string })
 
   /* ── Save ───────────────────────────────────────────────────────────── */
   const save = useCallback(
-    async (thenScanNext: boolean) => {
+    async (after: 'next' | 'close' | 'review') => {
       const destination = withoutEvent ? { withoutEvent: true } : folder ? { folderId: folder._id } : null;
       if (!capture || !destination || saveLockRef.current || (capture.via === 'card' && capture.state !== 'ready')) return;
       if (!draft.name.trim()) {
@@ -464,14 +455,17 @@ export default function ScanScreen({ trustedOrigin }: { trustedOrigin: string })
        * button would cost a tap per person for no reason, and a queue of people waiting to be
        * recorded is exactly when taps matter.
        */
-      if (thenScanNext) {
-        if (capture.via === 'manual') startTyping();
+      if (after === 'review' && result.outcome === 'saved') {
+        setToast(null);
+        setSavedScan({ name: record.name, folderName: folder?.name, eventId: folder?.eventId ?? undefined });
+      } else if (after === 'next') {
+        if (capture.via === 'manual' && mode === 'type') startTyping();
       } else if (result.outcome === 'saved') {
         // Keep the owner-scoped retry status visible after a device-only save.
         router.push(returnTo ?? (withoutEvent ? '/people' : `/folders/${folderId}`));
       }
     },
-    [capture, draft, folder, folderId, withoutEvent, returnTo, router, startTyping]
+    [capture, draft, folder, folderId, withoutEvent, returnTo, router, startTyping, mode]
   );
 
   async function syncNow() {
@@ -502,6 +496,31 @@ export default function ScanScreen({ trustedOrigin }: { trustedOrigin: string })
                     : 'Still offline'
     );
     setTimeout(() => setToast(null), summary.blocked > 0 || result.authExpired ? 6000 : 2500);
+  }
+
+  if (savedScan) {
+    const closeHref = returnTo ?? (withoutEvent ? '/people' : `/folders/${folderId}`);
+    return (
+      <main className="fixed inset-0 overflow-y-auto bg-[var(--paper)] px-5 text-[var(--ink)]">
+        <section className="mx-auto flex min-h-full max-w-md flex-col justify-center gap-5 py-10">
+          <p role="status" className="flex items-center gap-2 text-sm font-semibold text-[var(--accent)]">
+            <span aria-hidden="true" className="material-symbols-outlined">check_circle</span>Saved to People
+          </p>
+          <div>
+            <h1 className="ty-section break-words">{savedScan.name}</h1>
+            {savedScan.folderName && <p className="ty-meta mt-1 break-words">{savedScan.folderName}</p>}
+          </div>
+          <div className="rule-y py-5">
+            <p className="mb-3 text-sm text-[var(--ink-2)]">Give them a QR or link. Once they accept, you’ll each have the other’s shared details.</p>
+            <ExchangeCardsButton label="Share my card back" eventId={savedScan.eventId} returnTo={scanReturnPath} />
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button tone="secondary" className="min-h-11" icon="qr_code_scanner" onClick={() => setSavedScan(null)}>Scan another</Button>
+            <ButtonLink href={closeHref} tone="quiet" className="min-h-11">Done</ButtonLink>
+          </div>
+        </section>
+      </main>
+    );
   }
 
   return (
@@ -539,7 +558,7 @@ export default function ScanScreen({ trustedOrigin }: { trustedOrigin: string })
         </Link>
       </div>
 
-      {/* ── The capture surface: viewfinder, typed panel, or the photo stub ── */}
+      {/* ── Capture surface ───────────────────────────────────────────────── */}
       <div className="relative min-h-0 flex-1">
         {!folder && !withoutEvent ? (
           <div className="grid h-full place-items-center px-6 text-center">
@@ -585,42 +604,11 @@ export default function ScanScreen({ trustedOrigin }: { trustedOrigin: string })
             </p>
           </div>
         ) : (
-          /**
-           * The card-photo stub.
-           *
-           * SAYS IT IS NOT BUILT, rather than offering a file picker that leads nowhere. A control
-           * that appears to work and then does nothing is worse than an absent one at an event —
-           * the user believes the person is recorded and moves on, and the loss is silent and
-           * unrecoverable. The honest panel costs one screen and routes to the mode that works.
-           *
-           * What it is waiting on, so the next person does not have to re-derive it: OCR needs a
-           * vision model, and a misread name becomes a wrong `nm:` contact key (see
-           * `deriveContactKey`) that no later scan reconciles. So it is only worth shipping behind
-           * the same editable review step the typed form already is — which is precisely why that
-           * one had to come first.
-           */
-          <div className="flex h-full flex-col justify-end px-6 pb-8 text-center">
-            <span
-              aria-hidden="true"
-              className="material-symbols-outlined mx-auto text-[34px] text-white/40"
-            >
-              photo_camera
-            </span>
-            <p className="mt-2 text-[17px] font-semibold text-[var(--accent-ink)]">Card photo is not built yet</p>
-            <p className="mx-auto mt-2 max-w-[320px] text-[13px] leading-relaxed text-white/70">
-              Reading a business card needs a vision model, and it will get names wrong. Rather than
-              quietly file somebody under a misspelling, this stays switched off until it can hand
-              you the same editable form to correct first.
-            </p>
-            <div className="mt-6">
-              <Button tone="secondary" full onClick={() => selectMode('type')}>
-                Type it instead
-              </Button>
-            </div>
-            <p className="mt-3 text-[12px] text-white/55">
-              Keep the card. Ten seconds of typing beats a wrong name.
-            </p>
-          </div>
+          <PrintedCardCapture onType={() => selectMode('type')} onReview={person => {
+            startTyping();
+            setDraft(reviewDraft(person));
+            setShowAllFields(true);
+          }} />
         )}
 
         {/* Recent captures, so it visibly works even when the sheet is closed. */}
@@ -738,15 +726,15 @@ export default function ScanScreen({ trustedOrigin }: { trustedOrigin: string })
           // title asks the question the form is actually asking.
           title={capture.via === 'card' && capture.state !== 'ready' ? 'PulseBLR card' : draft.name.trim() || (capture.via !== 'manual' ? 'Who was that?' : 'Who did you meet?')}
           subtitle={withoutEvent ? GENERAL_FOLDER_NAME : folder ? `Into ${folder.name}` : undefined}
-          initialFocus={capture.via === 'manual' ? 'input' : undefined}
+          initialFocus={mode === 'type' ? 'input' : undefined}
           labelledBy="capture-title"
           footer={capture.via === 'card' && capture.state !== 'ready' ? undefined :
             <div className="flex items-center gap-2">
-              <Button className="min-h-11" tone="primary" full onClick={() => save(true)} disabled={saving}>
-                {saving ? 'Saving…' : capture.via !== 'manual' ? 'Save & scan next' : 'Save & add next'}
+              <Button className="min-h-11" tone="primary" full onClick={() => save(mode === 'type' ? 'next' : 'review')} disabled={saving}>
+                {saving ? 'Saving…' : mode === 'type' ? 'Save & add next' : 'Save contact'}
               </Button>
-              <Button className="min-h-11 shrink-0 whitespace-nowrap" tone="quiet" onClick={() => save(false)} disabled={saving}>
-                Save & close
+              <Button className="min-h-11 shrink-0 whitespace-nowrap" tone="quiet" onClick={() => save(mode === 'type' ? 'close' : 'next')} disabled={saving}>
+                {mode === 'type' ? 'Save & close' : 'Save & scan next'}
               </Button>
             </div>
           }
@@ -782,7 +770,9 @@ export default function ScanScreen({ trustedOrigin }: { trustedOrigin: string })
                 {capture.parsed.actionLabel ?? 'Open profile'}
               </ButtonLink>
               <p className="mt-1.5 text-center text-[12px] text-[var(--ink-2)]">
-                Opens LinkedIn. Come back here — this is already saved when you tap Save.
+                {capture.parsed.kind === 'linkedin'
+                  ? 'The QR shares a LinkedIn link. Confirm their name and add any details they give you.'
+                  : 'Review the details from this code before saving.'}
               </p>
             </div>
           )}
@@ -824,7 +814,7 @@ export default function ScanScreen({ trustedOrigin }: { trustedOrigin: string })
             onToggleShowAll={() => setShowAllFields(true)}
             // Only for a typed entry. See the prop's own note: after a scan the card is prefilled
             // and the keyboard would cover the fields being checked.
-            autoFocusName={capture.via === 'manual'}
+            autoFocusName={mode === 'type'}
           />
           </fieldset>
           </>}

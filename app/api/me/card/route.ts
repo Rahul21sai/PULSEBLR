@@ -24,9 +24,13 @@ const CARD_FIELDS = {
 
 const NO_STORE = { 'Cache-Control': 'no-store' };
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   const gate = await requireUser();
   if ('response' in gate) return gate.response;
+  const expectedOwner = request.headers.get('X-PulseBLR-Owner');
+  if (expectedOwner !== null && expectedOwner !== gate.userId) {
+    return NextResponse.json({ error: 'Your account changed. Reload to review your card.' }, { status: 412, headers: NO_STORE });
+  }
   try {
     await connectDB();
     const session = await auth();

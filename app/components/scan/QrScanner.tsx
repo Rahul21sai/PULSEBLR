@@ -95,7 +95,7 @@ export default function QrScanner({
 
     async function start() {
       if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
-        setErrorMessage('The camera is unavailable in this browser. Type their details or choose a QR photo.');
+        setErrorMessage('The camera is unavailable in this browser. Type their details or choose a QR image.');
         report('error');
         return;
       }
@@ -140,10 +140,10 @@ export default function QrScanner({
         const name = (error as DOMException)?.name;
         setErrorMessage(
           name === 'NotAllowedError'
-            ? 'Camera access is off. Type their details or choose a QR photo.'
+            ? 'Camera access is off. Type their details or choose a QR image.'
             : name === 'NotFoundError'
-              ? 'No camera found. Type their details or choose a QR photo.'
-              : 'The camera could not start. Type their details or choose a QR photo.'
+              ? 'No camera found. Type their details or choose a QR image.'
+              : 'The camera could not start. Type their details or choose a QR image.'
         );
         report('error');
       }
@@ -288,7 +288,7 @@ export default function QrScanner({
       <div className="pointer-events-none absolute inset-x-0 top-0 p-4 text-center">
         <p className="inline-block rounded-full bg-black/55 px-3 py-1.5 text-[12.5px] font-semibold text-white">
           {status === 'starting' && 'Starting the camera…'}
-          {status === 'scanning' && !paused && 'Point at their QR code'}
+          {status === 'scanning' && !paused && 'Point at their LinkedIn or card QR'}
           {status === 'scanning' && paused && 'Got it'}
           {status === 'paused' && 'Camera paused'}
           {status === 'error' && 'Camera unavailable'}
@@ -309,9 +309,9 @@ export default function QrScanner({
         className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-3 p-5"
         style={{ paddingBottom: 'max(20px, env(safe-area-inset-bottom))' }}
       >
-        <label className="flex cursor-pointer items-center gap-2 rounded-full bg-[var(--surface)]/95 px-4 py-2.5 text-[12.5px] font-semibold text-[var(--ink)] [touch-action:manipulation]">
+        <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-full bg-[var(--surface)]/95 px-4 py-2.5 text-[12.5px] font-semibold text-[var(--ink)] focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-white [touch-action:manipulation]">
           <span aria-hidden="true" className="material-symbols-outlined text-[18px]">photo_camera</span>
-          Photo
+          Choose QR image
           {/**
            * Not a nicety. Three open WebKit bugs have the camera freezing or never starting
            * specifically in an INSTALLED iOS PWA, and this app's manifest is
@@ -321,8 +321,7 @@ export default function QrScanner({
           <input
             type="file"
             accept="image/*"
-            capture="environment"
-            className="hidden"
+            className="sr-only"
             onChange={e => {
               const file = e.target.files?.[0];
               if (file) void decodeFile(file);

@@ -506,7 +506,7 @@ export async function resolvePerson(
 
 let sourceProfileIndexReady: Promise<string> | null = null;
 
-async function ensureSourceProfileIndex() {
+export async function ensureSourceProfileIndex() {
   sourceProfileIndexReady ??= Person.collection.createIndex(PERSON_SOURCE_PROFILE_INDEX.keys, PERSON_SOURCE_PROFILE_INDEX.options);
   try { await sourceProfileIndexReady; }
   catch (error) { sourceProfileIndexReady = null; throw error; }
@@ -521,7 +521,9 @@ function strongContactKeys(contact: ResolvableContact): string[] {
 }
 
 async function canonicalPeople(people: readonly IPerson[]): Promise<IPerson[]> {
-  const resolved = await Promise.all(people.map(person => followTombstone(person)));
+  // Tombstone resolution can query MongoDB. Multi-document exchanges share a single session.
+  const resolved: IPerson[] = [];
+  for (const person of people) resolved.push(await followTombstone(person));
   return [...new Map(resolved.map(person => [String(person._id), person])).values()];
 }
 
@@ -756,12 +758,10 @@ export async function recomputePerson(
   const person = await Person.findOne({ _id: personId, userId });
   if (!person) return null;
 
-  const [contacts, interactions] = await Promise.all([
-    Contact.find({ userId, personId: person._id })
-      .select('name company role headline followUpAt followedUp tags scannedAt cardSnapshot')
-      .lean(),
-    Interaction.find({ userId, personId: person._id }).select('at eventId').lean(),
-  ]);
+  // MongoDB transactions require sequential operations on the same session.
+  const contacts = await Contact.find({ userId, personId: person._id })
+    .select('name company role headline followUpAt followedUp tags scannedAt cardSnapshot').lean();
+  const interactions = await Interaction.find({ userId, personId: person._id }).select('at eventId').lean();
 
   const facts: PersonContactFacts[] = contacts.map(c => ({
     scannedAt: c.scannedAt as Date,

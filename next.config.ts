@@ -117,6 +117,10 @@ const nextConfig: NextConfig = {
       // Next's own matcher and asserts they do NOT reach `/card` or `/folders`, which share
       // the first letter and must stay cacheable for offline use.
       {
+        source: '/exchange/:path*',
+        headers: [{ key: 'Cache-Control', value: 'private, no-store' }, { key: 'Referrer-Policy', value: 'no-referrer' }],
+      },
+      {
         source: '/c/:path*',
         headers: [{ key: 'Cache-Control', value: 'private, no-store' }],
       },

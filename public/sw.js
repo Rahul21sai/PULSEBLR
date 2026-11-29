@@ -325,7 +325,9 @@ function isSensitiveDocument(url) {
     return true;
   }
   while (path.includes('//')) path = path.split('//').join('/');
-  return ['c', 'f', 'card', 'people', 'settings'].includes(path.split('/')[1]);
+  const segment = path.split('/')[1];
+  if (segment === 'login' && url.searchParams.has('callbackUrl')) return true;
+  return ['c', 'f', 'exchange', 'card', 'people', 'settings'].includes(segment);
 }
 
 /**

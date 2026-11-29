@@ -352,10 +352,25 @@ intersect; person-field text OR note matches are then intersected with those con
 is an explicit empty set. It never means dropping a constraint. The public event title join respects
 the existing visibility predicate; deleted event references use the recipient's stored folder name.
 
-Service-worker v5 treats People/card APIs and card/private presentation pages as network-only and
-honours response no-store/private directives on other paths. Activation removes previous dynamic
-caches; it does not touch IndexedDB. No public attendee directory or cross-user mutual-save write is
-introduced.
+Service-worker v5 introduced network-only handling for People/card APIs and private presentation
+pages. Activation removes previous dynamic caches and preserves IndexedDB.
+
+### Mutual card exchange (29 November 2026)
+
+An issuer with a published card creates a single-use invitation, optionally for a public event.
+The recipient reviews the invitation and explicitly shares their own published card. Scanning an
+ordinary LinkedIn or vCard QR still saves a private encounter. Its share-back action starts a
+separate invitation.
+
+Printed-card photos are read on the device. Where a native text reader is unavailable, the scanner
+loads its English recognition worker and model from PulseBLR on the first photo. The scan review
+shows the recognized fields for correction before the user saves the contact.
+
+`CardExchange` stores the invitation token hash, account references, an optional event, and a
+24-hour expiry. Opening the URL only reads the invitation. Acceptance claims it and saves both
+encounters through the existing owner-scoped Contact and Person services in one MongoDB
+transaction. Each participant gets the other person's published fields and their own People entry.
+Notes and reminders remain with each participant. Account deletion removes associated invitations.
 
 ## 10. Events and People presentation
 

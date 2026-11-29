@@ -134,6 +134,7 @@ export interface ContactInput {
 /** The per-user shareable card, as the owner sees it. */
 export interface CardPresentationDTO {
   folderId: string;
+  eventId?: string | null;
   folderName: string;
   archived: boolean;
   enabled: boolean;

@@ -55,7 +55,7 @@ export async function loadPublicCard(token: string, eventToken?: string): Promis
 
 export async function ownerCardDTO(user: IUser, userId: string, fallbackName?: string | null): Promise<MyCardDTO> {
   const card = user.card;
-  const folders = await Folder.find({ userId, implicit: { $ne: true } }).select('name archivedAt cardPresentation').sort({ eventDate: -1, updatedAt: -1 }).lean();
+  const folders = await Folder.find({ userId, implicit: { $ne: true } }).select('name eventId archivedAt cardPresentation').sort({ eventDate: -1, updatedAt: -1 }).lean();
   return {
     profileId: isCardProfileId(card?.profileId) ? card.profileId : null,
     displayName: card?.displayName || fallbackName || user.name || null,
@@ -76,7 +76,7 @@ export async function ownerCardDTO(user: IUser, userId: string, fallbackName?: s
     activeFolderId: card?.activeFolderId?.toString() ?? null,
     url: card?.token ? cardUrl(card.token) : null,
     presentations: folders.map(folder => ({
-      folderId: folder._id.toString(), folderName: folder.name, archived: Boolean(folder.archivedAt),
+      folderId: folder._id.toString(), eventId: folder.eventId?.toString() ?? null, folderName: folder.name, archived: Boolean(folder.archivedAt),
       enabled: folder.cardPresentation?.enabled === true,
       headline: folder.cardPresentation?.headline ?? null,
       photoUrl: folder.cardPresentation?.photoUrl ?? null,

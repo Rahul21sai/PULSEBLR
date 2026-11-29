@@ -1,5 +1,8 @@
 import mongoose from 'mongoose';
 
+// Propagate the session through existing contact and identity helpers inside connection.transaction().
+mongoose.set('transactionAsyncLocalStorage', true);
+
 const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017/pulseblr';
 
 if (!MONGODB_URI) {

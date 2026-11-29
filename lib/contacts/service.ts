@@ -774,7 +774,7 @@ export interface UpsertResult {
  * anything that slipped, and `scripts/diag-people-spine.ts` counts what is unattached.
  * ─────────────────────────────────────────────────────────────────────────────────────────────────
  */
-async function attachToPerson(userId: string, contact: IContact, folder?: IFolder | null) {
+async function attachToPerson(userId: string, contact: IContact, folder?: IFolder | null, strict = false) {
   try {
     const { resolvePerson, recordInteraction, settleContactPerson } = await import('../people/service');
 
@@ -808,8 +808,10 @@ async function attachToPerson(userId: string, contact: IContact, folder?: IFolde
       eventId: folder?.eventId ?? null,
       contactId: contact._id as mongoose.Types.ObjectId,
     }, { recompute: false });
-    await settleContactPerson(userId, contact);
+    const settled = await settleContactPerson(userId, contact);
+    if (strict && !settled) throw new Error('Could not finish linking the exchanged card');
   } catch (err) {
+    if (strict) throw err;
     console.error('[contacts] person spine failed for contact', String(contact._id), err);
   }
 }
@@ -829,7 +831,8 @@ async function attachToPerson(userId: string, contact: IContact, folder?: IFolde
 export async function upsertContact(
   userId: string,
   folderId: mongoose.Types.ObjectId | string,
-  input: ContactInput
+  input: ContactInput,
+  exchangeFolder?: IFolder
 ): Promise<UpsertResult> {
   const existing = await Contact.findOne({ userId, clientId: input.clientId });
   if (existing) {
@@ -842,7 +845,7 @@ export async function upsertContact(
      * then re-posted) gets its retry here rather than waiting for the backfill.
      */
     if (!existing.personId || isCardProfileId(existing.sourceProfileId)) {
-      await attachToPerson(userId, existing, await folderFor(userId, existing.folderId));
+      await attachToPerson(userId, existing, exchangeFolder ?? await folderFor(userId, existing.folderId), Boolean(exchangeFolder));
     }
     return { contact: existing, created: false };
   }
@@ -875,7 +878,7 @@ export async function upsertContact(
 
   // AFTER the save, because `resolvePerson` reads `contactKey`, which the `pre('validate')` hook
   // derives — before the save there is nothing to resolve on.
-  await attachToPerson(userId, contact, await folderFor(userId, folderId));
+  await attachToPerson(userId, contact, exchangeFolder ?? await folderFor(userId, folderId), Boolean(exchangeFolder));
 
   return { contact, created: true };
 }

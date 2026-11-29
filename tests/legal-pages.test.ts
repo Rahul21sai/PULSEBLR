@@ -122,7 +122,8 @@ describe('privacy policy carries the DPDP notice elements', () => {
     expect(t).toMatch(/Withdraw consent/);
     expect(t).toMatch(/Nominate someone/);
     expect(t).toMatch(/Data Protection Board of India/);
-    expect(t).toMatch(/Nothing expires automatically/);
+    expect(t).toMatch(/keep your saved events and contacts while your account exists/i);
+    expect(t).toMatch(/invitation expires after 24 hours/i);
     expect(t).toMatch(/under 18/);
     expect(t).toMatch(/user-agent/);
     expect(t).toMatch(/Event cover images and host photos/);

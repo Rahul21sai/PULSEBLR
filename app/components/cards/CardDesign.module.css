@@ -124,3 +124,15 @@
   .split .identityTop { margin-bottom: 1.8rem; }
   .qr { align-content: center; }
 }
+
+.exchangePanel {
+  display: grid;
+  align-content: start;
+  gap: .875rem;
+  margin-top: .75rem;
+  padding: clamp(1.25rem, 5vw, 2rem);
+  border: 1px solid var(--rule);
+  border-radius: .75rem;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}

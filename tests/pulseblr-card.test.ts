@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cardResolutionPath, parsePulseblrCardUrl } from '../lib/scan/pulseblr-card';
+import { cardResolutionPath, parsePulseblrCardUrl, parsePulseblrExchangePath } from '../lib/scan/pulseblr-card';
 
 const token = 'AbCdEfGhIjKlMnOpQrSt_9';
 const origin = 'https://pulseblr.example';
@@ -62,4 +62,34 @@ describe('parsePulseblrCardUrl', () => {
       expect(parsePulseblrCardUrl(`${origin}/c/${token}`, trusted)).toBeNull();
     },
   );
+});
+
+describe('exchange invite QR', () => {
+  const invite = 'V'.repeat(42) + 'A';
+  const path = `/exchange/${invite}`;
+
+  it('opens only the local review path and keeps an exchange distinct from a normal card', () => {
+    expect(parsePulseblrExchangePath(origin + path, origin)).toBe(path);
+    expect(parsePulseblrExchangePath('http://localhost:3000' + path, 'http://localhost:3000')).toBe(path);
+    expect(parsePulseblrCardUrl(origin + path, origin)).toBeNull();
+    expect(parsePulseblrExchangePath(origin + '/c/' + token, origin)).toBeNull();
+  });
+
+  it.each([
+    `https://pulseblr.example.evil.test${path}`,
+    `https://user@pulseblr.example${path}`,
+    `http://pulseblr.example${path}`,
+    `https://pulseblr.example:443@other.example${path}`,
+    path,
+    origin + path + '?next=/people',
+    origin + path + '#fragment',
+    origin + path + '/',
+    origin + path.slice(0, -1),
+    origin + path + 'A',
+    origin + '/./' + path.slice(1),
+    origin + '/exchange/%41' + invite.slice(1),
+    origin + path + '\n',
+  ])('does not route an ambiguous or foreign exchange link: %s', raw => {
+    expect(parsePulseblrExchangePath(raw, origin)).toBeNull();
+  });
 });

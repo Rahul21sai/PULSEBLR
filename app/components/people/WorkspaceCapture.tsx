@@ -13,13 +13,14 @@ import { readCapturePreparation } from '@/lib/people/capture-preparation';
 export interface WorkspaceCaptureProps {
   eventContext?: { id: string; title: string } | null;
   returnTo: string;
+  folderId?: string;
   mode?: 'qr' | 'type';
   label?: string;
   className?: string;
   tone?: 'primary' | 'quiet';
 }
 
-export default function WorkspaceCapture({ eventContext, returnTo, mode = 'qr', label, className, tone = 'primary' }: WorkspaceCaptureProps) {
+export default function WorkspaceCapture({ eventContext, folderId, returnTo, mode = 'qr', label, className, tone = 'primary' }: WorkspaceCaptureProps) {
   const router = useRouter();
   const { data: session, status } = useSession();
   const [open, setOpen] = useState(false);
@@ -65,7 +66,7 @@ export default function WorkspaceCapture({ eventContext, returnTo, mode = 'qr', 
       if (status !== 'loading') router.push(`/login?callbackUrl=${encodeURIComponent(returnPath())}`);
       return;
     }
-    if (!eventContext) { capture(); return; }
+    if (!eventContext) { capture(folderId); return; }
     pending.current = true;
     const generation = ++epoch.current;
     const controller = new AbortController();

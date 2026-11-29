@@ -4,6 +4,16 @@ Binding on every UI change. Four agents work from this so the app reads as one p
 than four dialects. **Where this document and a component disagree, this document wins; where this
 document and `app/globals.css`'s four settled rules disagree, globals.css wins.**
 
+## People and card exchange, 29 November 2026
+
+On People, **Scan LinkedIn or card** opens capture with the selected event. The person doing
+the scanning reviews the fields before saving. The saved-contact screen offers **Share my card
+back** alongside the option to scan another person.
+
+**Exchange cards** opens a separate flow. Show each participant which details their own card
+publishes before they share. Use the public event title when one was selected. Opening an
+invitation shows the other person's card, and accepting it gives both participants a People entry.
+
 ## Discovery and networking design, 28 November 2026
 
 The shared masthead uses deep evergreen with light navigation on warm ivory pages.
