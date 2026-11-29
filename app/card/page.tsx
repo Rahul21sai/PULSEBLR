@@ -5,6 +5,8 @@ import { useCallback, useEffect, useState } from 'react';
 import QrCode, { downloadQrPng } from '../components/QrCode';
 import { Banner, Button, ButtonLink } from '../components/ui';
 import CardIdentity from '../components/cards/CardIdentity';
+import ExchangeCardsButton from '../components/people/ExchangeCardsButton';
+import { exchangeSettingsHref } from '../components/people/ExchangeConsent';
 import styles from '../components/cards/CardDesign.module.css';
 import { eventTokenFromCardUrl, selectCardShare } from '@/lib/cards/share';
 import { safeCallbackUrl } from '@/lib/auth-callback-url';
@@ -16,6 +18,8 @@ export default function CardPage() {
   const [publishing, setPublishing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [returnTo, setReturnTo] = useState('/people');
+  const [exchangeStart, setExchangeStart] = useState(false);
+  const [exchangeEvent, setExchangeEvent] = useState<string>();
   const [eventToken, setEventToken] = useState<string | undefined>();
   const [notice, setNotice] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
   const selection = card ? selectCardShare(card, eventToken) : null;
@@ -39,6 +43,8 @@ export default function CardPage() {
       const search = new URLSearchParams(window.location.search);
       const target = safeCallbackUrl(search.get('returnTo'));
       setReturnTo(search.has('returnTo') ? target : '/people');
+      setExchangeStart(search.get('startExchange') === '1');
+      setExchangeEvent(search.get('eventId') || undefined);
       const tokens = search.getAll('event');
       setEventToken(tokens.length === 0 ? undefined : tokens.length === 1 ? tokens[0] : '');
       void load();
@@ -81,6 +87,11 @@ export default function CardPage() {
     finally { setPublishing(false); }
   }
 
+  const exchangeEventId = contexts.find(item => item.token === eventToken)?.eventId || exchangeEvent;
+  const settingsHref = exchangeStart
+    ? exchangeSettingsHref('/card?' + new URLSearchParams({startExchange: '1', returnTo, ...(exchangeEventId ? {eventId: exchangeEventId} : {})}))
+    : '/settings#my-card';
+
   return <main className="fixed inset-0 flex flex-col bg-[var(--paper)]" data-pulseblr-route="card">
     <div className="shrink-0 border-b border-[var(--rule)] bg-[var(--surface)] px-3 pb-2" style={{ paddingTop: 'max(8px, env(safe-area-inset-top))' }}>
       <div className="mx-auto flex w-full max-w-[44rem] items-center gap-2">
@@ -88,7 +99,7 @@ export default function CardPage() {
           <span aria-hidden="true" className="material-symbols-outlined text-[20px]">close</span>
         </Link>
         <h1 className="mr-auto font-sans text-[16px] font-bold text-[var(--ink)]">My card</h1>
-        <ButtonLink href="/settings#my-card" tone="quiet" icon="edit" className="min-h-11">Edit card</ButtonLink>
+        <ButtonLink href={settingsHref} tone="quiet" icon="edit" className="min-h-11">Edit card</ButtonLink>
       </div>
     </div>
     <div className="min-h-0 flex-1 overflow-y-auto px-3 py-4 sm:px-6 sm:py-8">
@@ -98,7 +109,7 @@ export default function CardPage() {
         : !card?.enabled ? <section className={`${styles.stock} p-6 sm:p-8`}>
           <h2 className="ty-section">Your card is off</h2>
           <p className="ty-meta mt-3">Turn it on so someone can scan your code and save the details you choose to publish.</p>
-          <div className="mt-5 flex flex-wrap gap-2"><Button onClick={enable} disabled={publishing} className="min-h-11">{publishing ? 'Turning on…' : 'Turn on my card'}</Button><ButtonLink href="/settings#my-card" tone="quiet" className="min-h-11">Fill in my details first</ButtonLink></div>
+          <div className="mt-5 flex flex-wrap gap-2"><Button onClick={enable} disabled={publishing} className="min-h-11">{publishing ? 'Turning on…' : 'Turn on my card'}</Button><ButtonLink href={settingsHref} tone="quiet" className="min-h-11">Fill in my details first</ButtonLink></div>
         </section> : <>
           <label className="mb-3 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5">
             <span className="text-[13px] font-semibold text-[var(--ink)]">Code to share</span>
@@ -115,6 +126,11 @@ export default function CardPage() {
             <CardIdentity card={selection.card} compact />
           </div>
             : <div className="max-w-[360px]"><Banner tone="error">That event code is unavailable. It may have been stopped or archived.</Banner><Button tone="quiet" className="mt-4 min-h-11" onClick={() => choose()}>Show base code</Button></div>}
+          {selection && <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--rule)] pt-4">
+            <div className="min-w-0 flex-1"><h2 className="ty-section">Exchange in person</h2>
+              <p className="ty-meta mt-1">Create a one-use code to save each other in People.</p></div>
+            <ExchangeCardsButton initialOpen={exchangeStart} returnTo={returnTo} eventId={exchangeEventId} />
+          </div>}
         </>}
       </div>
     </div>

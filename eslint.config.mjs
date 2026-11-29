@@ -17,6 +17,7 @@ const eslintConfig = defineConfig([
     ".next/**",
     "out/**",
     "build/**",
+    "public/ocr/**",
     "next-env.d.ts",
     // Throwaway build directories from `PULSEBLR_DIST_DIR` (see the `distDir` note in
     // next.config.ts). `.next/**` does NOT cover these — it is an exact directory name, not a

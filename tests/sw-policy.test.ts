@@ -582,14 +582,18 @@ describe('next.config.ts — response headers', () => {
     expect((await configuredHeadersFor('/sw.js'))['cache-control']).toMatch(/no-store/);
   });
 
-  it('sends private, no-store on the two public token pages', async () => {
+  it('sends private, no-store on public token pages', async () => {
     // A contact card and a folder intake link: another person's details, reachable by a bearer
     // token, and revocable. Neither may outlive a revocation in any cache.
-    for (const p of ['/c/abcdef0123456789', '/f/abcdef0123456789', '/C/abcdef0123456789']) {
+    for (const p of ['/c/abcdef0123456789', '/f/abcdef0123456789', '/C/abcdef0123456789', '/exchange/abcdef0123456789']) {
       const cc = (await configuredHeadersFor(p))['cache-control'] ?? '';
       expect(cc, p).toContain('private');
       expect(cc, p).toContain('no-store');
     }
+  });
+
+  it('omits the exchange token from outgoing referrers', async () => {
+    expect((await configuredHeadersFor('/exchange/abc'))['referrer-policy']).toBe('no-referrer');
   });
 
   it('does NOT reach the signed-in pages that share their first letter', async () => {

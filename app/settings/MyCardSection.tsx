@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { safeCallbackUrl } from '@/lib/auth-callback-url';
 import QrCode, { downloadQrPng } from '../components/QrCode';
 import CardIdentity from '../components/cards/CardIdentity';
 import CardLinks from '../components/cards/CardLinks';
@@ -42,6 +43,7 @@ function BioInput({ label, value, disabled, placeholder, onChange }: {
 
 export default function MyCardSection() {
   const [card, setCard] = useState<MyCardDTO | null>(null);
+  const [exchangeReturn, setExchangeReturn] = useState('');
   const [draft, setDraft] = useState<BaseDraft | null>(null);
   const [links, setLinks] = useState<LinkDraft[]>([]);
   const [loading, setLoading] = useState(true);
@@ -74,7 +76,11 @@ export default function MyCardSection() {
   }, []);
 
   useEffect(() => {
-    const timer = setTimeout(load, 0);
+    const timer = setTimeout(() => {
+      const target = safeCallbackUrl(new URLSearchParams(window.location.search).get('exchangeReturn'));
+      if (/^\/exchange\/[A-Za-z0-9_-]+$/.test(target) || target.startsWith('/card?startExchange=1&')) setExchangeReturn(target);
+      void load();
+    }, 0);
     return () => clearTimeout(timer);
   }, [load]);
 
@@ -184,6 +190,10 @@ export default function MyCardSection() {
             onChange={event => void patch({ enabled: event.target.checked }, event.target.checked ? 'Card published.' : 'Card turned off.')} /><span className="toggle-track" /></span>
         </label>
       </div>
+      {exchangeReturn && <div className="mt-4 flex flex-wrap items-center gap-3">
+        {card.enabled ? <ButtonLink href={exchangeReturn}>Continue card exchange</ButtonLink>
+          : <p className="ty-meta">Turn on your card to continue the exchange.</p>}
+      </div>}
       {status && <div className="mt-4" role="status"><Banner tone={status.tone}>{status.text}</Banner></div>}
       <p className="ty-meta mt-4">{card.enabled ? `Your base QR always shows your base card.${active ? ` Active event: ${active.folderName}. Share its separate code below.` : ''}` : 'Your card link is off. Prepare your details, then turn it on.'}</p>
       {card.url && <div className="mt-4 flex flex-col items-center gap-4 bg-[var(--paper)] p-4 sm:flex-row sm:items-start">

@@ -8,6 +8,7 @@ import { publicCardToContactFields } from '@/lib/cards/to-contact';
 import type { FolderDTO, PublicCardDTO } from '@/lib/contacts/types';
 import ContactFields, { type ContactDraft, useTagVocabulary } from '@/app/components/scan/ContactFields';
 import FolderPicker, { useFolderChoices } from '@/app/components/scan/FolderPicker';
+import ExchangeCardsButton from '@/app/components/people/ExchangeCardsButton';
 import { Banner, Button } from '@/app/components/ui';
 
 export default function SaveToFolder({ card }: { card: PublicCardDTO }) {
@@ -18,7 +19,7 @@ export default function SaveToFolder({ card }: { card: PublicCardDTO }) {
   const [draft, setDraft] = useState<ContactDraft>(() => publicCardToContactFields(card));
   const [showAll, setShowAll] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [savedTo, setSavedTo] = useState<{ name: string; folderId: string | null; queued: boolean; withoutEvent: boolean } | null>(null);
+  const [savedTo, setSavedTo] = useState<{ name: string; folderId: string | null; eventId?: string; queued: boolean; withoutEvent: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const tagVocabulary = useTagVocabulary();
   const attempt = useRef<{ clientId: string; scannedAt: string } | null>(null);
@@ -52,7 +53,7 @@ export default function SaveToFolder({ card }: { card: PublicCardDTO }) {
       }
       completed.current = true;
       const saved = result.contact as { folderId?: string } | undefined;
-      setSavedTo({ name: folder?.name ?? 'Not at an event', folderId: folder?._id ?? saved?.folderId ?? null, queued: result.outcome === 'queued', withoutEvent: !folder || Boolean(folder.implicit) });
+      setSavedTo({ name: folder?.name ?? 'Not at an event', folderId: folder?._id ?? saved?.folderId ?? null, eventId: folder?.eventId ?? undefined, queued: result.outcome === 'queued', withoutEvent: !folder || Boolean(folder.implicit) });
     } catch {
       setError('Could not confirm this save. Your details are still here; try again.');
     } finally {
@@ -67,10 +68,12 @@ export default function SaveToFolder({ card }: { card: PublicCardDTO }) {
         <span aria-hidden="true" className="material-symbols-outlined text-[28px] text-[var(--accent)]">check_circle</span>
         <p className="mt-1.5 break-words text-[14px] font-semibold text-[var(--ink)]">{savedTo.withoutEvent ? savedTo.queued ? 'Queued on this device without an event' : 'Saved without an event' : `${savedTo.queued ? 'Queued on this device for' : 'Saved to'} ${savedTo.name}`}</p>
         {savedTo.queued && <p className="mt-1 text-[12.5px] text-[var(--ink-2)]">It will upload when you reconnect.</p>}
-        <p className="mt-2 text-[12.5px] text-[var(--ink-2)]">Let them scan your code to save your card too.</p>
-        <Link href={`/card?returnTo=${encodeURIComponent(savedTo.withoutEvent || !savedTo.folderId ? '/people' : `/folders/${savedTo.folderId}`)}`} className="mt-4 inline-flex min-h-11 items-center justify-center gap-2 r-touch bg-[var(--accent)] px-6 text-[14px] font-semibold text-[var(--accent-ink)] pressable">
-          <span aria-hidden="true" className="material-symbols-outlined text-[18px]">qr_code_2</span>Show them my code
-        </Link>
+        {savedTo.queued ? (
+          <Link href={`/card?returnTo=${encodeURIComponent(returnPath)}`} className="mt-4 inline-flex min-h-11 items-center justify-center text-[var(--accent)] underline">Show my card</Link>
+        ) : <div className="mt-4">
+          <ExchangeCardsButton label="Share my card back" eventId={savedTo.eventId}
+            returnTo={savedTo.withoutEvent || !savedTo.folderId ? '/people' : `/folders/${savedTo.folderId}`} />
+        </div>}
       </section>
     );
   }

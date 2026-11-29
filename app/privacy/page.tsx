@@ -107,8 +107,8 @@ function sections(supportEmail: string): LegalSection[] {
             </li>
           </Items>
           <p>
-            QR images are decoded in your browser; PulseBLR stores the contact details you choose to
-            save, not a continuous camera recording or the camera image.
+            PulseBLR reads QR codes and processes printed-card text on your device. Card photos stay
+            on that device. You can review and correct the contact details before saving them.
           </p>
           <p>
             If a saved contact includes a LinkedIn URL, PulseBLR stores that URL as part of your
@@ -165,6 +165,18 @@ function sections(supportEmail: string): LegalSection[] {
             Someone who saves your published card gets a copy in their own contacts. Editing your
             card, switching it off, or deleting your account leaves that saved copy in their
             contacts. You can ask the recipient to delete it.
+          </p>
+          <p>
+            When you create an exchange invitation, anyone holding the link can see your published
+            card and the public event you selected. One person can accept within 24 hours. Accepting
+            shares their published card with you and saves each card in the other person&apos;s People
+            tab. If you selected an event, both people can see where they met. Notes and follow-up
+            reminders stay private to the person who wrote them.
+          </p>
+          <p>
+            To make an invitation work once, PulseBLR stores a fingerprint of the link, the
+            issuer&apos;s account, its expiry time, and the selected event if there is one. After
+            acceptance, the invitation also records who accepted and which People entries were saved.
           </p>
           <p>
             Someone who adds themselves through your sign-up link is told that their details go to
@@ -278,9 +290,9 @@ function sections(supportEmail: string): LegalSection[] {
             can switch either off.
           </p>
           <p>
-            We keep your data while your account exists, so your tracker and contacts are there when
-            you come back. Nothing expires automatically. You can delete individual records at any
-            time.
+            We keep your saved events and contacts while your account exists, so they are there when
+            you come back. You can delete individual records at any time. An unused card exchange
+            invitation expires after 24 hours. You can also cancel it before someone accepts.
           </p>
           <p>
             You can delete your account immediately through Settings. The self-service deletion
@@ -353,7 +365,7 @@ export default function PrivacyPage() {
   return (
     <LegalShell
       route="privacy"
-      effective="28 November 2026"
+      effective="29 November 2026"
       title="Privacy policy"
       intro={
         <p>

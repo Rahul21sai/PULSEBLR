@@ -90,6 +90,9 @@ const MUST_REFUSE: Case[] = [
     body: { contacts: [] },
     why: 'bulk-write contacts via the offline outbox drain',
   },
+  { method: 'POST', path: '/api/exchanges', body: {}, why: 'issuing an exchange requires the card owner' },
+  { method: 'POST', path: '/api/exchanges/unknown', body: { accept: true }, why: 'exchanging requires signed-in consent' },
+  { method: 'DELETE', path: '/api/exchanges/unknown', why: 'only the issuer may revoke an exchange' },
   { method: 'GET', path: '/api/me/card', why: 'read a user’s own card, including an unpublished phone number' },
   { method: 'GET', path: '/api/folders/for-event?eventId=not-an-id', why: 'resolve a private capture destination before invalid event validation' },
   { method: 'POST', path: '/api/folders/for-event', body: { eventId: 'not-an-id', confirm: false }, why: 'prepare a contextual capture folder before validation' },
@@ -398,6 +401,7 @@ const MUST_ALLOW: Case[] = [
  * ran and refused on its own terms rather than being gated by a session it does not need.
  */
 const MUST_BE_PUBLIC_404: Case[] = [
+  { method: 'GET', path: '/api/exchanges/unknown', why: 'guests can preview a valid exchange; an unknown link is not found' },
   {
     method: 'GET',
     path: '/api/card/0000000000000000000000',

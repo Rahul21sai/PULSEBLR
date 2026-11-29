@@ -134,7 +134,7 @@ describe('account deletion validation', () => {
 describe('deleteAccountData', () => {
   const kinds = [
     'trackerEntries', 'folders', 'contacts', 'people', 'interactions',
-    'mcpTokens', 'pushSubscriptions', 'reminderLogs', 'digestLogs',
+    'cardExchanges', 'mcpTokens', 'pushSubscriptions', 'reminderLogs', 'digestLogs',
   ] as const;
 
   function fixture(): State {

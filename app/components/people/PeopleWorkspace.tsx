@@ -8,6 +8,7 @@ import FacetRail, { FacetToggle } from '../FacetRail';
 import MergeSheet, { sharedKeyEvidence } from '@/app/people/MergeSheet';
 import PersonPortrait from './PersonPortrait';
 import WorkspaceCapture from './WorkspaceCapture';
+import ExchangeCardsButton from './ExchangeCardsButton';
 import WorkspaceNextAction from './WorkspaceNextAction';
 import Sheet from '../Sheet';
 import { Banner, Button, ButtonLink, Skeleton } from '../ui';
@@ -234,6 +235,11 @@ export default function PeopleWorkspace({ embedded = false, eventContext = null,
   const listAbort = useRef<AbortController | null>(null);
   const people = status === 'authenticated' && userId && loadedFor === requestKey ? storedPeople : [];
   const facets = loadedFor === requestKey ? storedFacets : EMPTY_FACETS;
+  const selectedFolder = facets.folders?.find(item => item.folderId === folderId);
+  const exchangeEventId = effectiveEventId ?? selectedFolder?.eventId ?? undefined;
+  const eventTitle = eventContext?.title ?? facets.events?.find(item => item.eventId === exchangeEventId)?.title ??
+    (selectedFolder?.eventId === exchangeEventId ? selectedFolder?.eventTitle : undefined);
+  const scanContext = effectiveEventId ? { id: effectiveEventId, title: eventTitle ?? 'Selected event' } : null;
   const resultsLoading = status === 'loading' || !ready || loading || loadedFor !== requestKey;
   const viewHref = `/people?${params}`;
   const safeReturnTo = safeCallbackUrl(returnTo ?? viewHref);
@@ -551,7 +557,8 @@ export default function PeopleWorkspace({ embedded = false, eventContext = null,
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
             <ButtonLink href={`/card?returnTo=${encodeURIComponent(closeHref)}`} tone="quiet" size="sm" icon="qr_code_2" className="min-h-11">My card</ButtonLink>
-            <WorkspaceCapture key={`qr:${eventContext?.id ?? 'all'}`} eventContext={eventContext} returnTo={closeHref} label="Scan" className="min-h-11" />
+            <WorkspaceCapture key={`qr:${eventContext?.id ?? 'all'}`} eventContext={eventContext} returnTo={closeHref} label="Scan LinkedIn or card" className="min-h-11" />
+            <ExchangeCardsButton eventId={exchangeEventId} eventLabel={eventTitle ?? undefined} returnTo={closeHref} />
             <WorkspaceCapture key={`type:${eventContext?.id ?? 'all'}`} eventContext={eventContext} returnTo={closeHref} mode="type" label="Add person" tone="quiet" className="min-h-11" />
             <ButtonLink href={viewHref} tone="quiet" size="sm" className="min-h-11">Full People view</ButtonLink>
           </div>
@@ -575,8 +582,7 @@ export default function PeopleWorkspace({ embedded = false, eventContext = null,
                 cards; they are hairline-ruled rows now, and copy that describes the old shape is the
                 cheapest kind of drift. */}
             <p className="mt-[var(--s-2)] ty-body text-[color:var(--ink-2)] max-w-[62ch]">
-              One row per person — where you met them, what you wrote down, and who still needs a
-              reply.
+              Scan a LinkedIn QR or business card to remember who you met. Exchange cards to save each other’s details.
             </p>
           </div>
           <div className="min-w-0">
@@ -601,15 +607,11 @@ export default function PeopleWorkspace({ embedded = false, eventContext = null,
               <ButtonLink href="/folders" size="sm" tone="quiet" icon="folder" className="min-h-11">
                 Folders
               </ButtonLink>
-              <ButtonLink href={`/card?returnTo=${encodeURIComponent(`/people?${params}`)}`} size="sm" tone="quiet" icon="qr_code_2" className="min-h-11">
-                My card
-              </ButtonLink>
-              <ButtonLink href={`/scan?mode=type${folderId ? `&folderId=${folderId}` : ''}&returnTo=${encodeURIComponent(`/people?${params}`)}`} size="sm" tone="quiet" icon="person_add" className="min-h-11">
-                Add person
-              </ButtonLink>
-              <ButtonLink href={`/scan?${folderId ? `folderId=${folderId}&` : ''}returnTo=${encodeURIComponent(`/people?${params}`)}`} size="sm" tone="primary" icon="qr_code_scanner" className="min-h-11">
-                Scan
-              </ButtonLink>
+              <WorkspaceCapture eventContext={scanContext} folderId={folderId ?? undefined} returnTo={closeHref}
+                mode="type" label="Add person" tone="quiet" className="min-h-11" />
+              <ExchangeCardsButton eventId={exchangeEventId} eventLabel={eventTitle ?? undefined} returnTo={closeHref} />
+              <WorkspaceCapture eventContext={scanContext} folderId={folderId ?? undefined} returnTo={closeHref}
+                label="Scan LinkedIn or card" className="min-h-11" />
             </div>
           </div>
         </div>
@@ -1550,9 +1552,7 @@ function NoPeopleYet({ scanHref = '/scan', compact = false }: { scanHref?: strin
     <div className="rule-y py-[var(--s-8)]">
       <h3 className="ty-section text-[var(--ink)]">Nobody here yet</h3>
       <p className="mt-[var(--s-3)] ty-body max-w-[52ch] text-[color:var(--ink-2)]">
-        Scan somebody&apos;s LinkedIn QR at your next event and they land here — one row, with the
-        event, the date and whatever you wrote down about them. Run into them again six months later and
-        it is the same row, not a second one.
+        At your next event, scan a card and add a note about the conversation. You’ll find the person here when it’s time to follow up.
       </p>
       {!compact && <div className="mt-5 flex flex-wrap gap-2">
         <ButtonLink href={scanHref} tone="primary" icon="qr_code_scanner" className="min-h-11">

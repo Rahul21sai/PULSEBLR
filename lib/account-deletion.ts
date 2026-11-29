@@ -2,6 +2,7 @@ import type { ClientSession } from 'mongoose';
 import connectDB from './mongodb';
 import { canonicalOrigin } from './canonical-origin';
 import AuditLog from './models/AuditLog';
+import CardExchange from './models/CardExchange';
 import Contact from './models/Contact';
 import DigestLog from './models/DigestLog';
 import Event from './models/Event';
@@ -20,7 +21,7 @@ export const DELETED_ACTOR_EMAIL = 'deleted-account@redacted.invalid';
 
 export type OwnedDeletionKind =
   | 'trackerEntries' | 'folders' | 'contacts' | 'people' | 'interactions'
-  | 'mcpTokens' | 'pushSubscriptions' | 'reminderLogs' | 'digestLogs';
+  | 'cardExchanges' | 'mcpTokens' | 'pushSubscriptions' | 'reminderLogs' | 'digestLogs';
 
 export type AccountDeletionCounts = Record<OwnedDeletionKind, number> & {
   events: number;
@@ -62,7 +63,7 @@ export function hasExactCanonicalOrigin(origin: string | null, expectedOrigin = 
 
 const ownedKinds: OwnedDeletionKind[] = [
   'trackerEntries', 'folders', 'contacts', 'people', 'interactions',
-  'mcpTokens', 'pushSubscriptions', 'reminderLogs', 'digestLogs',
+  'cardExchanges', 'mcpTokens', 'pushSubscriptions', 'reminderLogs', 'digestLogs',
 ];
 
 export async function deleteAccountData(userId: string, store: AccountDeletionStore = mongooseDeletionStore()) {
@@ -99,6 +100,7 @@ function mongooseTransaction(session: ClientSession): AccountDeletionTransaction
       switch (kind) {
         case 'trackerEntries': return deletionCount(await TrackerEntry.deleteMany({ userId }, { session }));
         case 'folders': return deletionCount(await Folder.deleteMany({ userId }, { session }));
+        case 'cardExchanges': return deletionCount(await CardExchange.deleteMany({ $or: [{ issuerId: userId }, { acceptedBy: userId }] }, { session }));
         case 'contacts': return deletionCount(await Contact.deleteMany({ userId }, { session }));
         case 'people': return deletionCount(await Person.deleteMany({ userId }, { session }));
         case 'interactions': return deletionCount(await Interaction.deleteMany({ userId }, { session }));

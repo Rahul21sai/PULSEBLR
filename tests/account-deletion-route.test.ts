@@ -48,7 +48,7 @@ describe('DELETE /api/me/account', () => {
   it('returns only deletion counts and disables caching after commit', async () => {
     const counts = {
       trackerEntries: 1, folders: 1, contacts: 1, people: 1, interactions: 1,
-      mcpTokens: 1, pushSubscriptions: 1, reminderLogs: 1, digestLogs: 1,
+      cardExchanges: 1, mcpTokens: 1, pushSubscriptions: 1, reminderLogs: 1, digestLogs: 1,
       events: 2, eventAuditSnapshots: 1, actorAuditRowsRedacted: 1, users: 1,
     };
     const handler = createDeleteAccountHandler({
