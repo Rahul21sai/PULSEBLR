@@ -449,7 +449,7 @@ export function istWeekdayName(date: string | Date): string {
 export interface RhythmInput {
   startDateTime: string;
   format: 'online' | 'offline' | 'hybrid';
-  isFree: boolean;
+  isFree: boolean | null;
 }
 
 /**

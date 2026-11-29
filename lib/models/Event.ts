@@ -214,6 +214,8 @@ export interface IEvent extends Document {
   source: string;
   sourceUrl: string;
   sourceEventId?: string;
+  /** Stable review ID retained when a live platform takes over the listing. */
+  reviewedEditionId?: string;
   slug?: string;
   organizer?: string;
   hostAvatarUrl?: string;
@@ -221,7 +223,7 @@ export interface IEvent extends Document {
   tags: string[];
   format: 'online' | 'offline' | 'hybrid';
   hasFood: 'yes' | 'no' | 'unknown';
-  isFree: boolean;
+  isFree: boolean | null;
   price?: number;
   priceMax?: number;
   currency?: string;
@@ -332,6 +334,7 @@ const EventSchema = new Schema<IEvent>(
     source: { type: String, required: true, enum: EVENT_SOURCES },
     sourceUrl: { type: String, required: true },
     sourceEventId: { type: String, trim: true },
+    reviewedEditionId: { type: String, unique: true, sparse: true },
     slug: { type: String, trim: true },
     organizer: { type: String, trim: true },
     hostAvatarUrl: { type: String, trim: true },

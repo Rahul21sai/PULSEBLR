@@ -27,6 +27,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import {
+  acceptsMeetupOccurrence,
   MEETUP_ICS_CAP,
   MEETUP_PAGE_CAP,
   meetupEventsFromGroupPage,
@@ -506,5 +507,24 @@ describe('meetupEventsFromGroupPage — degrading rather than throwing', () => {
       { slug: 'ai-blr', now: NOW }
     );
     expect(parsed.events.map(e => e.title)).toEqual(['Started yesterday']);
+  });
+});
+
+describe('local AICamp listings', () => {
+  const event = {
+    title: 'Enterprise AI Meetup', description: 'Talks about enterprise AI',
+    source: 'meetup', sourceUrl: 'https://www.meetup.com/bangalore-ai-tech-talks/events/317443181/',
+    startDateTime: new Date('2026-12-05T09:30:00+05:30'), rawFormat: 'offline',
+    venue: 'Radisson Blu, Marathahalli, Bengaluru',
+  };
+
+  it('keeps local physical and hybrid meetings and excludes syndicated webinars', () => {
+    const slug = 'bangalore-ai-tech-talks';
+    expect(acceptsMeetupOccurrence(slug, event)).toBe(true);
+    expect(acceptsMeetupOccurrence(slug, { ...event, rawFormat: 'hybrid' })).toBe(true);
+    expect(acceptsMeetupOccurrence(slug, { ...event, rawFormat: 'online' })).toBe(false);
+    expect(acceptsMeetupOccurrence(slug, { ...event, venue: 'Zoom' })).toBe(false);
+    expect(acceptsMeetupOccurrence(slug, { ...event, venue: 'Chennai' })).toBe(false);
+    expect(acceptsMeetupOccurrence('another-group', { ...event, rawFormat: 'online' })).toBe(true);
   });
 });

@@ -17,7 +17,7 @@
  * `--only` exists to verify ONE adapter end-to-end without paying for a full run
  * (~700 upstream requests, 5-10 min). It forces pruning off — see PipelineOptions.
  * Source ids: luma-city, luma-calendars, meetup-city, meetup-groups, bevy, devfolio,
- * unstop, allevents, devevents, hasgeek, fossunited, district, eventbrite, company-pages.
+ * unstop, allevents, devevents, hasgeek, fossunited, district, eventbrite, company-pages, reviewed-events.
  *
  * ── `--render` BELONGS TO THIS SCRIPT AND TO NOWHERE ELSE ────────────────────────────────────
  *

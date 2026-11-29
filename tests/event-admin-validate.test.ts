@@ -129,6 +129,13 @@ describe('validateEventUpdate: rejections that must be 400s and not 500s', () =>
     ).toEqual([]);
   });
 
+  it('preserves unconfirmed admission when an admin edits the event', () => {
+    const result = validateEventUpdate({ title: 'Corrected title', isFree: null });
+    expect(result.issues).toEqual([]);
+    expect(result.update).toEqual({ title: 'Corrected title', isFree: null });
+    expect(issuesFor({ soldOut: null })).toEqual(['soldOut']);
+  });
+
   it('rejects wrong types and out-of-range numbers', () => {
     expect(issuesFor({ isFree: 'yes' })).toEqual(['isFree']);
     expect(issuesFor({ price: -5 })).toEqual(['price']);

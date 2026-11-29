@@ -27,6 +27,7 @@ import { rawEventsFromHtml, extractNextData } from '../core/jsonld';
 import { rawEventsFromIcs, findIcsLink } from '../core/ics';
 import { isBengaluru } from '../core/geo';
 import { absoluteUrl } from '../core/text';
+import { GLOBAL_AI_CHAPTER, scrapeGlobalAiChapter } from './global-ai';
 
 /** Conventional calendar paths worth trying when none is advertised. */
 const ICS_GUESSES = ['/events.ics', '/calendar.ics', '/events/ical/', '/feed.ics'];
@@ -252,7 +253,19 @@ export async function scrapeUrlUniversal(
  * A page that yields nothing is reported as an unhealthy source rather than
  * silently ignored, so this list stays honest over time.
  */
-export const COMPANY_EVENT_PAGES: Array<{ url: string; organizer: string }> = [
+interface CompanyEventPage {
+  url: string;
+  organizer: string;
+  scrape?: () => Promise<ScrapeResult>;
+}
+
+/** Keep the daily sweep and the read-only adapter probe on the same extraction path. */
+export function scrapeCompanyPage(page: CompanyEventPage): Promise<ScrapeResult> {
+  return page.scrape ? page.scrape() : scrapeUrlUniversal(page.url, { organizer: page.organizer });
+}
+
+export const COMPANY_EVENT_PAGES: CompanyEventPage[] = [
+  { url: GLOBAL_AI_CHAPTER, organizer: 'Global AI Bengaluru', scrape: scrapeGlobalAiChapter },
   { url: 'https://www.postman.com/events/', organizer: 'Postman' },
   { url: 'https://hasgeek.com/', organizer: 'Hasgeek' },
   { url: 'https://aws.amazon.com/events/', organizer: 'AWS' },

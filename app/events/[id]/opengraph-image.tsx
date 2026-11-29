@@ -73,7 +73,7 @@ interface CardEvent {
   city?: string | null;
   format: 'online' | 'offline' | 'hybrid';
   organizer?: string | null;
-  isFree: boolean;
+  isFree: boolean | null;
 }
 
 async function loadCardEvent(id: string): Promise<CardEvent | null> {

@@ -17,7 +17,7 @@ export interface FeedEvent {
   tags?: string[];
   format: 'online' | 'offline' | 'hybrid';
   hasFood: 'yes' | 'no' | 'unknown';
-  isFree: boolean;
+  isFree: boolean | null;
   price?: number;
   priceMax?: number;
   currency?: string;

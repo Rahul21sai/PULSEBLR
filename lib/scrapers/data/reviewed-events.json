@@ -1,0 +1,35 @@
+[
+  {
+    "id": "bengaluru-snug-womens-meetup-q4-2026",
+    "title": "Bangalore ServiceNow User Group Women's Meetup",
+    "organizer": "Bengaluru SNUG",
+    "publicEventUrl": "https://www.servicenow.com/community/usergroups/events/details/servicenow-user-groups-bengaluru-snug-presents-bangalore-servicenow-user-group-womens-meetp/",
+    "city": "Bengaluru",
+    "venue": "Icon Grand Hotel by Bhagini, 68 Varthur Main Road",
+    "date": "2026-12-05",
+    "startTime": "11:00",
+    "endTime": "17:00",
+    "description": "Developers, architects, administrators and consultants working with the ServiceNow cloud platform meet to share their experience and learn from other practitioners."
+  },
+  {
+    "id": "cockroach-connect-bengaluru-2026",
+    "title": "Cockroach Connect Bengaluru",
+    "organizer": "Cockroach Labs",
+    "publicEventUrl": "https://www.cockroachlabs.com/events/cockroachconnect-bengaluru/",
+    "city": "Bengaluru",
+    "venue": "The Ritz-Carlton, Residency Road",
+    "date": "2026-12-10",
+    "startTime": "16:30",
+    "description": "Cockroach Labs hosts a technical deep dive and a customer panel on databases for AI workloads. Check-in opens at 16:30 IST, the keynote starts at 17:30, and the networking dinner begins at 20:00."
+  },
+  {
+    "id": "asnt-ndt-network-bengaluru-2026",
+    "title": "NDT Network – Bengaluru Edition",
+    "organizer": "ASNT India",
+    "publicEventUrl": "https://asntindiaevents.zohobackstage.in/NDTNetwork-BengaluruEdition",
+    "city": "Bengaluru",
+    "venue": "Hotel Leroy Grand, Yeshwanthpur",
+    "date": "2026-12-11",
+    "description": "ASNT India hosts a Bengaluru networking event for professionals working in nondestructive testing and inspection."
+  }
+]

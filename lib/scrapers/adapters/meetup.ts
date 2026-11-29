@@ -47,6 +47,15 @@ import { stripHtml, truncate } from '../core/text';
 import { COMPANIES } from '../../companies/registry';
 
 const MEETUP_SOURCE = 'meetup';
+// AICamp cross-posts worldwide webinars to this local chapter. Qualify using the
+// event's physical venue, never the group's name or the webinar's description.
+const AICAMP_BENGALURU = 'bangalore-ai-tech-talks';
+const AICAMP_EVENT_URL = `https://www.meetup.com/${AICAMP_BENGALURU}/events/`;
+
+export function acceptsMeetupOccurrence(slug: string, event: RawEvent): boolean {
+  if (slug !== AICAMP_BENGALURU) return true;
+  return (event.rawFormat === 'offline' || event.rawFormat === 'hybrid') && isBengaluru(event) === true;
+}
 
 /**
  * How many upcoming events `/<group>/events/ical/` will ever return.
@@ -184,6 +193,7 @@ export async function scrapeMeetupCity(
       for (const slug of harvestGroupSlugs(html)) groups.add(slug);
 
       for (const event of rawEventsFromHtml(html, { baseUrl: url, source: MEETUP_SOURCE })) {
+        if (event.sourceUrl.startsWith(AICAMP_EVENT_URL) && !acceptsMeetupOccurrence(AICAMP_BENGALURU, event)) continue;
         // Keyword fan-out returns heavy overlap; collapse on canonical URL here so
         // downstream stages see each event once.
         const key = rawOccurrenceKey(event);
@@ -210,12 +220,13 @@ export async function scrapeMeetupCity(
 }
 
 /** Scrape one Meetup group's ICS feed. */
-export async function scrapeMeetupGroup(slug: string): Promise<ScrapeResult> {
+export async function scrapeMeetupGroup(slug: string): Promise<ScrapeResult & { icsCount: number }> {
   const startedAt = new Date();
   const groupUrl = `https://www.meetup.com/${slug}/`;
-  const result: ScrapeResult = {
+  const result: ScrapeResult & { icsCount: number } = {
     sourceId: `meetup-group:${slug}`,
     label: `Meetup — ${slug}`,
+    icsCount: 0,
     events: [],
     errors: [],
     startedAt,
@@ -265,6 +276,14 @@ export async function scrapeMeetupGroup(slug: string): Promise<ScrapeResult> {
        */
       if (isBengaluru({ text: event.description }) === false) continue;
       result.events.push(event);
+    }
+    // Preserve the raw count so discarding webinars cannot hide a capped ICS feed.
+    result.icsCount = events.length;
+    if (slug === AICAMP_BENGALURU) {
+      // Meetup's ICS omits physical venue fields. The public event pages carry them.
+      const eventPages = result.events.filter(event => event.sourceUrl.startsWith(AICAMP_EVENT_URL));
+      await enrichMeetupEvents(eventPages, MEETUP_ICS_CAP);
+      result.events = eventPages.filter(event => acceptsMeetupOccurrence(slug, event));
     }
   } catch (err) {
     result.errors.push(err instanceof Error ? err.message : String(err));
@@ -771,9 +790,9 @@ export async function scrapeMeetupGroupsSweep(
       slug,
       events,
       errors: one?.errors ?? [],
-      icsCount: events.length,
+      icsCount: one?.icsCount ?? 0,
       gained: 0,
-      truncated: events.length >= MEETUP_ICS_CAP,
+      truncated: (one?.icsCount ?? 0) >= MEETUP_ICS_CAP,
       secondPass: opts.secondPass ? 'not-needed' : 'disabled',
       hasMore: false,
       offCountry: 0,
@@ -806,7 +825,8 @@ export async function scrapeMeetupGroupsSweep(
       outcome.offCountry = page.offCountry;
       if (page.error) outcome.errors.push(`second pass: ${page.error}`);
 
-      const merged = mergeGroupEvents(outcome.events, page.events);
+      const pageEvents = page.events.filter(event => acceptsMeetupOccurrence(outcome.slug, event));
+      const merged = mergeGroupEvents(outcome.events, pageEvents);
       outcome.events = merged.events;
       outcome.gained = merged.gained;
       return null;
@@ -955,10 +975,12 @@ export const SEED_MEETUP_GROUPS = [
   // events -- scripts/verify-attended-seeds.ts prints the counts.
   //
   // Open-source / data-infrastructure groups, which is where the corpus was thinnest:
+  'bangalore-kafka-data-ai',               // Apache Kafka meetups hosted by local engineering teams
   'apache-iceberg-meetups-india',          // Bangalore Iceberg Community Meetup
   'apache-pinot-bengaluru-by-startree',    // Apache Pinot, hosted by StarTree
   'presto-bangalore',                      // Presto/Trino
   // Platform, cloud and AI practitioner groups:
+  AICAMP_BENGALURU,
   'lead-with-tech-meetup-group',           // 10 upcoming at verification time
   'ai-xchange',
   'global-platform-engineers-network-gpen',
