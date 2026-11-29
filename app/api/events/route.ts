@@ -25,7 +25,6 @@ import { connectionScore } from '@/lib/events/connection-score';
  * adds no network call and cannot fail when ICA is down. See the note at the call site.
  */
 import { keywordTagging } from '@/lib/llm/tagger';
-import { getCurrentUserId } from '@/lib/auth-helpers';
 import { duplicateKeyFields, errorLogLine, routeFailure } from '@/lib/http/errors';
 import { toEventDetail } from '@/lib/events/serialize';
 
@@ -42,12 +41,13 @@ import { toEventDetail } from '@/lib/events/serialize';
  *   format     online | offline | hybrid
  *   hasFood    yes | no | unknown
  *   isFree     true | false
+ *   publicOnly true — exclude even the caller’s own private and pending events
  *   techOnly   true
  *   audience   comma-separated (AUDIENCE_NAMES)
  *   perks      comma-separated (PERK_NAMES)
  *   tier       comma-separated (EVENT_TIERS)
  *   followed   true — narrow to companies the SIGNED-IN caller follows. The list is read from
- *              their `User.targetCompanies`, never from the querystring; anonymous callers and
+ *              their `User.targetCompanies`, never from the querystring;
  *              users following nobody get an empty result set, not an unfiltered one.
  *   sort       soonest | newest | popular | relevance | connections | foryou
  *   page,limit pagination (limit capped at 100)
@@ -60,13 +60,9 @@ import { toEventDetail } from '@/lib/events/serialize';
  * Each row carries `tracked` for a signed-in caller — see `attachTracked` below.
  */
 export async function GET(request: NextRequest) {
-  /*
-   * SESSION FIRST, BEFORE ANY PARAM WORK. Not a guard — the feed is public and this route must
-   * keep answering an anonymous caller with 200 — but the ordering is the same discipline the
-   * POST handler documents, and it is what stops `tracked` from being computed off a user id
-   * resolved halfway down the function next to the thing it is scoping.
-   */
-  const userId = await getCurrentUserId();
+  const gate = await requireUser();
+  if ('response' in gate) return gate.response;
+  const { userId } = gate;
 
   try {
     await connectDB();
@@ -83,8 +79,8 @@ export async function GET(request: NextRequest) {
      * first. The querystring carries only the REQUEST (`followed=true`); the answer comes from the
      * caller's own `User` row.
      *
-     * `?? []` IS THE FAIL-CLOSED PATH AND IT IS THE IMPORTANT LINE. Anonymous caller, no `User`
-     * row, a row predating the field, or a user who cleared their list — all four land on an empty
+     * `?? []` IS THE FAIL-CLOSED PATH AND IT IS THE IMPORTANT LINE. No `User`
+     * row, a row predating the field, or a user who cleared their list — all land on an empty
      * array, and `buildEventFilter` turns that into `{ companies: { $in: [] } }`, which matches
      * nothing. The alternative, leaving `followedCompanies` undefined, would drop the clause and
      * answer a request for a personal shelf with the WHOLE feed under a heading claiming every row
@@ -95,8 +91,8 @@ export async function GET(request: NextRequest) {
       params.followedCompanies = await loadFollowedCompanies(userId);
     }
 
-    // Nullable, not `requireUser()`: the feed is public. See the note in the facets route.
-    const filter = buildEventFilter(params, userId);
+    const publicOnly = searchParams.get('publicOnly') === 'true';
+    const filter = buildEventFilter(params, publicOnly ? null : userId);
 
     const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10) || 1);
     const limit = Math.min(100, Math.max(1, parseInt(searchParams.get('limit') || '30', 10) || 30));
@@ -114,8 +110,8 @@ export async function GET(request: NextRequest) {
      * how many events exist — which is the arithmetic half of the promise that a recommender here
      * never hides anything.
      *
-     * `relevanceContext` is null for an anonymous caller and for a signed-in user who has expressed
-     * nothing the ranking can act on. Both then fall through to the ordinary `find()` path, where
+     * `relevanceContext` is null for a user who has expressed nothing the ranking can act on.
+     * Those requests fall through to the ordinary `find()` path, where
      * `buildSort('foryou')` degrades to the corpus-wide ranking. So a user who skipped onboarding
      * gets today's feed exactly, and nobody ever gets an empty one.
      */
@@ -172,7 +168,7 @@ export async function GET(request: NextRequest) {
         pages: Math.ceil(total / limit),
         hasMore: skip + events.length < total,
       },
-    });
+    }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (error) {
     console.error('Error fetching events:', errorLogLine(error));
     const failure = routeFailure(error, 'Failed to fetch events');
@@ -186,19 +182,18 @@ export async function GET(request: NextRequest) {
  * `[]` FOR EVERY "WE DO NOT KNOW" CASE, and never `null`/`undefined`. The distinction matters
  * because the caller assigns the result straight to `params.followedCompanies`, where an absent
  * value drops the clause and an empty array matches nothing — so returning nothing-ish here would
- * turn "you follow nobody" into "show everything". Anonymous, no `User` row, field absent, list
+ * turn "you follow nobody" into "show everything". No `User` row, field absent, list
  * cleared: one answer, and it is the safe one.
  *
  * `findOne` rather than `ensureUser()`, for the same reason `loadRelevanceContext` below does it:
  * a missing row means "follows nothing we know about", which is a true and complete answer, and
- * creating a `User` document as a side effect of reading a public feed would be the worse bug.
+ * creating a `User` document as a side effect of reading the feed would be the worse bug.
  *
  * A THROW MUST NOT COST THE FEED — but note the failure here is not "no shelf", it is a shelf that
  * would show the wrong thing, so the catch also returns `[]`. An empty shelf hides itself; a
  * wrongly-populated one lies.
  */
-async function loadFollowedCompanies(userId: string | null): Promise<string[]> {
-  if (!userId) return [];
+async function loadFollowedCompanies(userId: string): Promise<string[]> {
   try {
     const user = await User.findOne({ googleId: userId })
       .select('targetCompanies')
@@ -213,17 +208,16 @@ async function loadFollowedCompanies(userId: string | null): Promise<string[]> {
 /**
  * Load the preferences the personalised ranking needs, or `null` if there is nothing to rank with.
  *
- * `null` is returned for three distinct situations that all have the same correct outcome — the
+ * `null` is returned for two situations that all have the same correct outcome — the
  * ordinary `connections` ranking:
  *
- *   · an anonymous caller whose URL says `sort=foryou` (a shared "For you" link),
  *   · a signed-in user with no `User` row yet, or none written since this field existed, and
  *   · a signed-in user who skipped onboarding, or who set only a digest cadence.
  *
  * WHY `findOne` AND NOT `ensureUser()`. CLAUDE.md's rule exists because a route that FAILS on a
  * missing `User` row breaks for a valid session — that is how `/api/me/card` came to 404. This
  * route does not fail: a missing row means "no preferences", which is a true and complete answer.
- * Creating a `User` document as a side effect of loading a public feed would be the worse bug, and
+ * Creating a `User` document as a side effect of loading the feed would be the worse bug, and
  * `ensureUser` writes on the paths where a row is absent. So this is the read-only exception, and
  * it is one deliberately.
  *
@@ -231,11 +225,10 @@ async function loadFollowedCompanies(userId: string | null): Promise<string[]> {
  * needs are two small arrays and an object.
  *
  * A FAILURE HERE MUST NOT COST THE FEED, for the same reason `attachTracked` swallows its errors —
- * personalisation is an enhancement over a public list, and a 500 on the whole feed because a
+ * personalisation is an enhancement over the list, and a 500 on the whole feed because a
  * preference lookup hiccuped is a far worse trade than an unpersonalised page.
  */
-async function loadRelevanceContext(userId: string | null): Promise<RelevanceContext | null> {
-  if (!userId) return null;
+async function loadRelevanceContext(userId: string): Promise<RelevanceContext | null> {
   try {
     const user = await User.findOne({ googleId: userId })
       .select('preferences targetCompanies')
@@ -266,19 +259,15 @@ async function loadRelevanceContext(userId: string | null): Promise<RelevanceCon
  * compound unique index `{ userId, eventId }` the model already declares, and returns ids only —
  * so the cost does not grow with what a user has tracked, only with the page size (30).
  *
- * A FAILURE HERE MUST NOT COST THE FEED. `tracked` is an enhancement to a public list; if the
+ * A FAILURE HERE MUST NOT COST THE FEED. `tracked` is an enhancement to the list; if the
  * tracker lookup throws, every row simply comes back without the flag and the button behaves as
  * it did before — a 500 on the whole feed would be a far worse trade.
- *
- * Anonymous callers get the rows untouched: no key, no cost, and nothing per-user in a response
- * that `sw.js` may cache. (`/api/events` is in that file's `PRIVATE_API` list already, because
- * the feed can contain the caller's own private events — this adds no new class of leak.)
  */
 async function attachTracked<T extends { _id: unknown }>(
   events: T[],
-  userId: string | null
+  userId: string
 ): Promise<T[]> {
-  if (!userId || events.length === 0) return events;
+  if (events.length === 0) return events;
   try {
     // Stringified, not the raw `_id`s: `lean()` types them loosely, and Mongoose casts a string to
     // an ObjectId for an ObjectId path anyway — so this keeps the query honestly typed without an

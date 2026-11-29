@@ -102,7 +102,7 @@ async function suppressInstallBanner(page: Page): Promise<void> {
 
 async function findEventRoute(page: Page): Promise<Shot | null> {
   try {
-    const res = await page.request.get(`${BASE}/api/events?limit=1`);
+    const res = await page.request.get(`${BASE}/api/events/preview`);
     if (!res.ok()) return null;
     const body = (await res.json()) as { events?: { _id: string; title: string }[] };
     const first = body.events?.[0];
@@ -247,7 +247,7 @@ async function main(): Promise<void> {
     }
     const eventShot = await findEventRoute(probe);
     if (!eventShot) {
-      console.log('  note  no event id from /api/events — skipping the event-page screenshot');
+      console.log('  note  no event id from /api/events/preview — skipping the event-page screenshot');
     }
     await probe.close();
 

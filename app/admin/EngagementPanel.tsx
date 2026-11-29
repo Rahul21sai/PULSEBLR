@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Banner, EmptyState } from '../components/ui';
 import { BarList, NoRows, Panel, Sparkline, StatCard, StatSkeletons, num } from './AdminUI';
+import type { PreviewEngagement } from '@/lib/guest-preview/metrics';
 import { relativeTime, shortDateIST } from '@/lib/format';
 
 /**
@@ -32,6 +33,7 @@ import { relativeTime, shortDateIST } from '@/lib/format';
 
 interface Engagement {
   window: { days: number };
+  preview: PreviewEngagement;
   activeMeans: string;
   users: {
     total: number;
@@ -133,6 +135,21 @@ export default function EngagementPanel() {
       <Banner tone="info">
         <strong>Active</strong> means {data.activeMeans}
       </Banner>
+
+      <Panel title="Guest preview" subtitle={`Last ${data.window.days} calendar days in Bengaluru. Counts begin when the preview launches.`}>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <StatCard label="Preview loads" value={num(data.preview.loads)} sub="Successful preview requests, including repeats" />
+          <StatCard label="New Google accounts" value={num(data.preview.signups)} sub="Joined using a directory preview" />
+          <StatCard label="With a saved event" value={num(data.preview.saved)} sub="Preview signups who still have an event in Tracker" />
+          <StatCard
+            label="Saved on days 1–7"
+            value={data.preview.eligible ? `${num(data.preview.returned)} / ${num(data.preview.eligible)}` : '—'}
+            sub={data.preview.eligible
+              ? 'Accounts with a retained save on a later day in their first week'
+              : 'Available after a signup has had seven full calendar days'}
+          />
+        </div>
+      </Panel>
 
       <div className="grid lg:grid-cols-2 gap-5">
         <Panel title="Signups" subtitle={`Daily, last ${data.window.days} days, IST`}>

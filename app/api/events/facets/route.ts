@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import Event from '@/lib/models/Event';
 import { parseEventParams, buildEventFilter } from '@/lib/events/query';
-import { getCurrentUserId } from '@/lib/auth-helpers';
+import { requireUser } from '@/lib/api-auth';
 import { errorLogLine, routeFailure } from '@/lib/http/errors';
 
 /**
@@ -19,25 +19,14 @@ import { errorLogLine, routeFailure } from '@/lib/http/errors';
  * trip rather than a query per dimension.
  */
 export async function GET(request: NextRequest) {
+  const gate = await requireUser();
+  if ('response' in gate) return gate.response;
+  const viewerId = gate.userId;
+
   try {
     await connectDB();
 
     const params = parseEventParams(request.nextUrl.searchParams);
-
-    /**
-     * A NULLABLE session read, deliberately NOT `requireUser()`.
-     *
-     * The feed and its counts must stay readable signed-out — that is the product ("browse events
-     * without an account") and `scripts/diag-api-auth.ts` asserts this route answers 200 to an
-     * un-authenticated caller. So the viewer is identified when there is one and the filter simply
-     * falls back to the two public arms when there is not.
-     *
-     * Without this the route could not identify the caller at all, so it could not pass a viewerId
-     * — and the counts beside the filters would have been computed over every user's private
-     * events, disagreeing with the list right next to them. The facet numbers alone would disclose
-     * how many private events exist per category, area, source, format and company.
-     */
-    const viewerId = await getCurrentUserId();
 
     // Each dimension is counted with its OWN selection removed.
     const categoryFilter = buildEventFilter({ ...params, category: undefined }, viewerId);
@@ -155,7 +144,7 @@ export async function GET(request: NextRequest) {
             tech: totals[0].tech,
           }
         : { total: 0, free: 0, withFood: 0, tech: 0 },
-    });
+    }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (error) {
     console.error('Error computing facets:', errorLogLine(error));
     const failure = routeFailure(error, 'Failed to compute facets');

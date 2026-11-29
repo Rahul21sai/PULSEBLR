@@ -129,6 +129,12 @@ function sections(supportEmail: string): LegalSection[] {
             and a private calendar subscription URL.
           </p>
           <p>
+            We count public event preview requests in daily totals. If you create an account from a
+            preview, we record that signup on your account. We use existing Tracker records to see how
+            many of those members save an event and how many save one during the following week.
+            These measurements use no additional cookies or visitor identifiers.
+          </p>
+          <p>
             If push notifications are on, they are used for two things: a reminder before an event you
             saved, and, the morning after an event where you saved people you have not yet followed up
             with, one notification saying how many. That notification names the event or folder and
@@ -267,7 +273,7 @@ function sections(supportEmail: string): LegalSection[] {
       body: (
         <p>
           PulseBLR uses only strictly necessary cookies, to keep you signed in and protect sign-in,
-          and on-device storage that keeps unsent scans safe and helps the app load. There are no
+          and on-device storage to resume an interrupted sign-in or Save, keep unsent scans safe, and help the app load. There are no
           analytics or advertising cookies. The{' '}
           <Link href="/cookies" className={linkClass}>
             cookie and storage list

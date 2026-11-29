@@ -122,7 +122,7 @@ function AgendaEvent({ event, date }: { event: FeedEvent; date: string }) {
 
 function CalendarWorkspace({ date }: { date: string }) {
   const { data: session, status } = useSession();
-  const viewer = status === 'loading' ? undefined : session?.user?.id ?? '';
+  const viewer = status === 'authenticated' ? session?.user?.id : undefined;
   const today = todayKeyIST();
   const month = date.slice(0, 7);
   const monthStart = new Date(`${month}-01T00:00:00Z`);

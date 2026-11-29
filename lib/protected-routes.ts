@@ -35,6 +35,7 @@
  * prefix — a stranger opening a QR code would hit a sign-in wall for an account they do not have.
  */
 export const PROTECTED_PATHS = [
+  '/calendar',
   '/dashboard',
   '/tracker',
   '/add-event',

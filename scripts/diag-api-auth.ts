@@ -35,6 +35,9 @@ interface Case {
 }
 
 const MUST_REFUSE: Case[] = [
+  { method: 'GET', path: '/api/events?limit=1', why: 'full event discovery requires a session' },
+  { method: 'GET', path: '/api/events/facets', why: 'directory filter counts require a session' },
+  { method: 'GET', path: '/api/events/calendar', why: 'monthly directory counts require a session' },
   { method: 'POST', path: '/api/events', body: {}, why: 'create a global event (renders applyLink into an href)' },
   { method: 'PUT', path: `/api/events/${GHOST}`, body: { title: 'x' }, why: 'rewrite any event' },
   { method: 'DELETE', path: `/api/events/${GHOST}`, why: 'delete any event — ids come from the public feed' },
@@ -383,7 +386,7 @@ const CLIENT_GATED = [
  * responses that carry only what the owner chose to publish.
  */
 const MUST_ALLOW: Case[] = [
-  { method: 'GET', path: '/api/events?limit=1', why: 'the feed is public' },
+  { method: 'GET', path: '/api/events/preview', why: 'the two featured event cards are public' },
   /*
    * THE MCP ENDPOINT IS PUBLIC ON PURPOSE, so it belongs in a list rather than in neither.
    *
@@ -394,7 +397,6 @@ const MUST_ALLOW: Case[] = [
    * adds a session read to `lib/mcp/handlers.ts` this line stops being true.
    */
   { method: 'POST', path: '/api/mcp', body: { jsonrpc: '2.0', id: 1, method: 'tools/list' }, why: 'the MCP server is public and read-only by design' },
-  { method: 'GET', path: '/api/events/facets', why: 'filter counts are public' },
   { method: 'GET', path: '/api/companies', why: 'the companies directory is public' },
 ];
 

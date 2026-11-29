@@ -6,6 +6,8 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useSession } from 'next-auth/react';
 import { DesktopNav, MobileBottomNav, MobileHeader } from './components/NavBar';
+import AppShell from './components/AppShell';
+import GuestEventPreview from './components/GuestEventPreview';
 import Sheet from './components/Sheet';
 import { Banner, Button, Skeleton } from './components/ui';
 import { preserveWorkspacePeopleParams, readWorkspacePeopleParams } from '@/lib/people/workspace-query';
@@ -263,10 +265,6 @@ function joinNames(names: string[]): string {
 export default function Home() {
   const router = useRouter();
   const { data: session, status } = useSession();
-  const workspaceOwner = status === 'loading' ? 'loading' : session?.user?.id ?? 'anonymous';
-  const [eventOwner, setEventOwner] = useState<string | null>(null);
-  const requestOwner = useRef<string | null>(null);
-  const eventScopeReady = eventOwner === workspaceOwner && status !== 'loading';
 
   useEffect(() => {
     const people = readWorkspacePeopleParams(new URLSearchParams(window.location.search));
@@ -275,6 +273,29 @@ export default function Home() {
       window.history.replaceState(null, '', window.location.pathname + window.location.search);
     }
   }, [router]);
+
+  if (status === 'loading') {
+    return (
+      <AppShell title="Events">
+        <div className="mx-auto max-w-5xl px-5 py-12" role="status">
+          <span className="sr-only">Loading events</span>
+          <Skeleton className="mb-5 h-10 w-2/3 max-w-96" />
+          <Skeleton className="h-36 w-full" />
+        </div>
+      </AppShell>
+    );
+  }
+
+  if (!session?.user?.id) return <GuestEventPreview />;
+  return <MemberEventDirectory key={session.user.id} />;
+}
+
+function MemberEventDirectory() {
+  const { data: session, status } = useSession();
+  const workspaceOwner = status === 'loading' ? 'loading' : session?.user?.id ?? 'anonymous';
+  const [eventOwner, setEventOwner] = useState<string | null>(null);
+  const requestOwner = useRef<string | null>(null);
+  const eventScopeReady = eventOwner === workspaceOwner && status !== 'loading';
 
   const [events, setEvents] = useState<FeedEvent[]>([]);
   /**
@@ -634,7 +655,7 @@ export default function Home() {
         window.history.replaceState(
           null,
           '',
-          `${window.location.pathname}${qs ? `?${qs}` : ''}`
+          `${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash}`
         );
       }
     }, 0);

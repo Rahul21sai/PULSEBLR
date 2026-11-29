@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import Logo from './Logo';
-import { loginHref } from '@/lib/auth-callback-url';
+import { currentPageTarget, loginHref } from '@/lib/auth-callback-url';
 import type { MouseEvent } from 'react';
 
 function headerActionHref(route: '/scan' | '/card', returnTo: string) {
@@ -133,9 +133,8 @@ function BrandLink() {
 export function DesktopNav() {
   const isActive = useIsActive();
   const { data: session } = useSession();
-  // Path only, never `window.location`: this renders on the server too, and a query read there
-  // would mismatch on hydration. Signing in from a page returns to that page.
   const pathname = usePathname();
+  const router = useRouter();
 
   return (
     <nav aria-label="Main navigation" className="masthead hidden md:flex fixed top-0 w-full h-14 z-50">
@@ -211,6 +210,11 @@ export function DesktopNav() {
           ) : (
             <Link
               href={loginHref(pathname)}
+              onClick={event => {
+                if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+                event.preventDefault();
+                router.push(loginHref(currentPageTarget(window.location) + window.location.hash));
+              }}
               className="masthead-link"
             >
               Sign in
