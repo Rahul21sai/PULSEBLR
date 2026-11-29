@@ -215,6 +215,19 @@
   .contextFilters { grid-template-columns: minmax(0, 1fr); }
 }
 
+@media (max-width: 359px) {
+  .captureActions > button {
+    gap: 5px;
+    padding-inline: 8px;
+    white-space: nowrap;
+  }
+  .toolbar { grid-template-columns: max-content minmax(0, 1fr); }
+  .filtersTrigger { gap: 5px; padding-inline: 9px; }
+  .filtersTrigger:has(.filterCount) > span:first-child,
+  .sort > span:first-child { display: none; }
+  .sort select { padding-inline: 9px 23px; }
+}
+
 @media (pointer: coarse) {
   .search input, .sort select, .contextFilters select { font-size: 16px; }
 }
