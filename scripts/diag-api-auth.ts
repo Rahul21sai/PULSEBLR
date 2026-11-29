@@ -294,6 +294,8 @@ const MUST_REFUSE: Case[] = [
   { method: 'GET', path: '/api/admin/impact', why: 'which users have tracked or scanned a given event' },
   { method: 'GET', path: '/api/admin/engagement', why: 'per-account activity - signups, actives, what each user saved' },
   { method: 'GET', path: '/api/admin/feed-quality', why: 'corpus internals and delete candidates' },
+  { method: 'GET', path: '/api/admin/events', why: 'operator event management list' },
+  { method: 'GET', path: '/api/admin/operations', why: 'scheduled jobs and aggregate digest send outcomes' },
   {
     method: 'PATCH',
     path: `/api/admin/events/${GHOST}`,

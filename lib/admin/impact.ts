@@ -33,6 +33,7 @@
  */
 
 import { TECH_FLAG_CATEGORIES } from '../event-types';
+import { corpusFilter } from './stats-scope';
 
 /* ═══════════════════════════════ 1. What is wrong ═══════════════════════════════ */
 
@@ -377,13 +378,15 @@ export async function fetchEventImpacts(
       import('@/lib/models/Contact'),
     ]);
 
-  const [events, tracked, foldered] = await Promise.all([
-    Event.find(
-      { _id: { $in: ids } },
-      { title: 1, createdByUserId: 1, visibility: 1, spotlightAt: 1, source: 1 }
-    ).lean(),
-    TrackerEntry.find({ eventId: { $in: ids } }, { eventId: 1, userId: 1 }).lean(),
-    Folder.find({ eventId: { $in: ids } }, { eventId: 1, name: 1, userId: 1 }).lean(),
+  const events = await Event.find(
+    corpusFilter({ _id: { $in: ids } }),
+    { title: 1, createdByUserId: 1, visibility: 1, spotlightAt: 1, source: 1 }
+  ).lean();
+  if (!events.length) return out;
+  const visibleIds = events.map(event => event._id);
+  const [tracked, foldered] = await Promise.all([
+    TrackerEntry.find({ eventId: { $in: visibleIds } }, { eventId: 1, userId: 1 }).lean(),
+    Folder.find({ eventId: { $in: visibleIds } }, { eventId: 1, userId: 1 }).lean(),
   ]);
 
   // Contacts per folder, in one aggregate, then folded back onto the event the folder points at.

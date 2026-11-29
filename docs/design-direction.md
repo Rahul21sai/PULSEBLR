@@ -4,6 +4,19 @@ Binding on every UI change. Four agents work from this so the app reads as one p
 than four dialects. **Where this document and a component disagree, this document wins; where this
 document and `app/globals.css`'s four settled rules disagree, globals.css wins.**
 
+## Admin dashboard, 29 November 2026
+
+At `/admin`, lead with the decisions the operator can act on today. Open a pending
+submission, a possible duplicate or a source needing review in its corresponding queue.
+Keep section links bookmarkable and preserve the requested section through sign-in.
+Desktop uses a section rail. Phones use a labeled section selector and an admin-only
+shortcut near the top of Settings.
+
+Label figures with their scope. Show upcoming public tech events separately from recent
+additions. Show the last scheduled scrape and digest runs alongside their times in IST.
+Distinguish the email provider accepting a message from the daily job completing.
+Keep a failed data request visibly distinct from a zero count.
+
 ## People and card exchange, 29 November 2026
 
 On `/people`, put the directory count beside the heading. Keep **Scan a card** and

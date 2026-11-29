@@ -1,8 +1,11 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import Event from '@/lib/models/Event';
 import { requireAdmin } from '@/lib/api-auth';
 import { findDuplicateCandidates } from '@/lib/admin/duplicate-audit';
+import { corpusFilter } from '@/lib/admin/stats-scope';
+import { startTimeKnown } from '@/lib/events/time-known';
+import { usableLink } from '@/lib/events/placeholder';
 import type { MatchSighting } from '@/lib/scrapers/core/event-match';
 import { offCityReason } from '@/lib/scrapers/core/geo';
 import { errorLogLine } from '@/lib/http/errors';
@@ -35,6 +38,7 @@ import {
 
 /** Longest each list gets. A panel showing 400 rows is a file, not a screen. */
 const LIST_CAP = 40;
+const DUPLICATE_PAGE_SIZE = 12;
 
 interface Row {
   _id: unknown;
@@ -94,9 +98,14 @@ const shape = (r: Row, extra: Record<string, unknown> = {}): ShapedRow => ({
 const byScore = (a: { connectionScore: number | null }, b: { connectionScore: number | null }) =>
   (b.connectionScore ?? -1) - (a.connectionScore ?? -1);
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   const gate = await requireAdmin();
   if ('response' in gate) return gate.response;
+
+  const requestedPage = Number(request.nextUrl.searchParams.get('duplicatePage') ?? 1);
+  if (!Number.isSafeInteger(requestedPage) || requestedPage < 1) {
+    return NextResponse.json({ error: 'Duplicate page must be a positive integer.' }, { status: 400 });
+  }
 
   try {
     await connectDB();
@@ -112,7 +121,7 @@ export async function GET() {
      * inconsistency.
      */
     const upcoming = (await Event.find(
-      { $or: [{ startDateTime: { $gte: now } }, { endDateTime: { $gte: now } }] },
+      corpusFilter({ $or: [{ startDateTime: { $gte: now } }, { endDateTime: { $gte: now } }] }),
       {
         title: 1, description: 1, organizer: 1, venue: 1, address: 1, city: 1, lat: 1, lng: 1,
         source: 1, category: 1, isTechEvent: 1, connectionScore: 1, clusterKey: 1,
@@ -184,7 +193,16 @@ export async function GET() {
       (r.visibility === undefined || r.visibility === 'public') &&
       typeof r.title === 'string' && r.startDateTime instanceof Date
     );
-    const duplicatePairs = findDuplicateCandidates(publicScraped);
+    // Stable tie order for simultaneous listings makes consecutive review pages consistent.
+    const duplicatePairs = findDuplicateCandidates(publicScraped.sort((a, b) => String(a._id).localeCompare(String(b._id))));
+    const pageCount = Math.max(1, Math.ceil(duplicatePairs.length / DUPLICATE_PAGE_SIZE));
+    const page = Math.min(requestedPage, pageCount);
+    const offset = (page - 1) * DUPLICATE_PAGE_SIZE;
+    const duplicateRow = (row: Row & MatchSighting) => shape(row, {
+      venue: row.venue || null,
+      sourceUrl: usableLink(row.sourceUrl) ?? null,
+      timeKnown: startTimeKnown(row),
+    });
 
     /* ── 5. Spotlight pins ─────────────────────────────────────────────────────────────────── */
     // `spotlightAt` present AND a real date. A stored null means unpinned — the home page filters on
@@ -225,7 +243,9 @@ export async function GET() {
         pairs: duplicatePairs.length,
         rows: new Set(duplicatePairs.flat()).size,
         withoutClusterKey: publicScraped.filter(r => !r.clusterKey).length,
-        sample: duplicatePairs.slice(0, 12).map(([first, second]) => [shape(first), shape(second)]),
+        page, pageCount,
+        sample: duplicatePairs.slice(offset, offset + DUPLICATE_PAGE_SIZE)
+          .map(([first, second]) => [duplicateRow(first), duplicateRow(second)]),
         auditWith: 'npx tsx scripts/diag-event-duplicates.ts',
         reportOnly: true,
       },

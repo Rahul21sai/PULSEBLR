@@ -28,7 +28,7 @@ export async function GET(request: NextRequest) {
   const type = params.get('type') ?? 'event';
   const ids = (params.get('ids') ?? '')
     .split(',')
-    .map(s => s.trim())
+    .map(s => s.trim().toLowerCase())
     .filter(Boolean);
 
   if (ids.length === 0) {

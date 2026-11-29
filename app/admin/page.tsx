@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { auth } from '@/auth';
-import { isAdminConfigured, isAdminEmail } from '@/lib/admin';
+import { isAdminEmail } from '@/lib/admin';
+import { loginHref } from '@/lib/auth-callback-url';
 import AdminDashboard from './AdminDashboard';
 
 /**
@@ -16,25 +17,28 @@ import AdminDashboard from './AdminDashboard';
  * This page is the "don't show it" layer; the route is the boundary.
  */
 export const metadata = {
-  title: 'Admin · PulseBLR',
-  description: 'Scraper, sources and event administration.',
+  title: 'Admin dashboard · PulseBLR',
+  description: 'Review event submissions, manage the public feed and monitor scheduled jobs.',
 };
 
-export default async function AdminPage() {
+export default async function AdminPage({ searchParams }: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const session = await auth();
 
   // Not signed in at all → the normal login flow, returning here afterwards.
-  if (!session?.user?.email) redirect('/login?callbackUrl=%2Fadmin');
+  if (!session?.user?.email) {
+    const query = new URLSearchParams();
+    for (const [key, value] of Object.entries(await searchParams)) {
+      if (typeof value === 'string') query.append(key, value);
+      else if (Array.isArray(value)) value.forEach(item => query.append(key, item));
+    }
+    redirect(loginHref(query.size ? `/admin?${query}` : '/admin'));
+  }
 
   // Signed in but not an admin → send them to the product, not to a 403 page. A regular
   // user has no reason to know this route exists.
   if (!isAdminEmail(session.user.email)) redirect('/');
 
-  return (
-    <AdminDashboard
-      adminEmail={session.user.email}
-      adminName={session.user.name || session.user.email}
-      configured={isAdminConfigured()}
-    />
-  );
+  return <AdminDashboard />;
 }

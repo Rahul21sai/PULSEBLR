@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useSession, signOut } from 'next-auth/react';
 import { DesktopNav, MobileBottomNav } from '../components/NavBar';
+import { ButtonLink } from '../components/ui';
 import MyCardSection from './MyCardSection';
 import CalendarFeedSection from './CalendarFeedSection';
 import PushSection from './PushSection';
@@ -144,9 +145,14 @@ export default function SettingsPage() {
               class and was still serif: globals.css sets `h1, h2, h3 { font-family: var(--font-display) }`
               unlayered, so a Tailwind `font-*` utility cannot reach it. `.ty-section` can, because it
               is unlayered too and more specific. */}
-          <div className="rule-b pb-[var(--s-4)]">
-            <h1 className="ty-section text-[var(--ink)]">Settings</h1>
-            <p className="ty-meta mt-[var(--s-1)]">Your account, and how events reach you.</p>
+          <div className="rule-b flex flex-wrap items-center justify-between gap-3 pb-[var(--s-4)]">
+            <div>
+              <h1 className="ty-section text-[var(--ink)]">Settings</h1>
+              <p className="ty-meta mt-[var(--s-1)]">Your account, and how events reach you.</p>
+            </div>
+            {isAdmin && <ButtonLink href="/admin" tone="secondary" icon="shield_person">
+              Admin dashboard
+            </ButtonLink>}
           </div>
 
           {/* ── Account ─────────────────────────────────────────────────── */}
@@ -301,7 +307,7 @@ export default function SettingsPage() {
                 icon="sync"
                 granted={isAdmin}
                 title="Run the scraper"
-                detail={isAdmin ? 'Trigger a fast or full run from Admin.' : 'Handled automatically every morning at 8 AM IST.'}
+                detail={isAdmin ? 'Manage scraper runs from the admin dashboard.' : 'New events are collected daily.'}
               />
               <Permission
                 icon="tune"
@@ -311,15 +317,6 @@ export default function SettingsPage() {
               />
             </ul>
 
-            {isAdmin && (
-              <Link
-                href="/admin"
-                className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-[var(--ink)] px-4 py-2 text-[12.5px] font-semibold text-[var(--accent-ink)] hover:bg-[var(--ink)] transition-colors"
-              >
-                <span aria-hidden="true" className="material-symbols-outlined text-[15px]">shield_person</span>
-                Open Admin
-              </Link>
-            )}
           </section>
 
           {/* ── Digest ──────────────────────────────────────────────────── */}

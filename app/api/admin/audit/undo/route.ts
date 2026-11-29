@@ -6,6 +6,8 @@ import Event from '@/lib/models/Event';
 import Source from '@/lib/models/Source';
 import { requireAdmin } from '@/lib/api-auth';
 import { recordAudit, undoKind } from '@/lib/admin/audit';
+import { corpusFilter } from '@/lib/admin/stats-scope';
+import { visibilityClause } from '@/lib/events/query';
 import { duplicateKeyFields, errorLogLine, routeFailure } from '@/lib/http/errors';
 
 /**
@@ -95,6 +97,9 @@ export async function POST(request: NextRequest) {
       }
 
       if (row.targetType === 'event') {
+        if (snapshot.visibility !== undefined && snapshot.visibility !== 'public') {
+          return NextResponse.json({ error: 'This event is outside the public catalogue.' }, { status: 409 });
+        }
         /*
          * UN-DELETE FIRST, RE-CREATE SECOND. The order is the whole correctness argument.
          *
@@ -111,7 +116,7 @@ export async function POST(request: NextRequest) {
          * genuinely gone.
          */
         const undeleted = await Event.updateOne(
-          { _id: snapshot._id as string },
+          { _id: snapshot._id as string, ...visibilityClause(null) },
           { $unset: { deletedAt: '' } }
         );
 
@@ -128,6 +133,11 @@ export async function POST(request: NextRequest) {
             // `already-present` for it would report a restore that did not happen (CLAUDE.md §9).
             const clash = duplicateKeyFields(err);
             if (clash?.includes('dedupHash') || clash?.includes('_id')) {
+              const identities: Record<string, unknown>[] = [{ _id: snapshot._id }];
+              if (typeof snapshot.dedupHash === 'string') identities.push({ dedupHash: snapshot.dedupHash });
+              if (!await Event.exists(corpusFilter({ $or: identities }))) {
+                return NextResponse.json({ error: 'This event cannot be restored to the public catalogue.' }, { status: 409 });
+              }
               outcome = 'already-present';
             } else {
               throw err;
@@ -158,7 +168,7 @@ export async function POST(request: NextRequest) {
       // checking on the one write whose whole job is to put a document back exactly as it was.
       const res =
         row.targetType === 'event'
-          ? await Event.updateOne({ _id: row.targetId }, { $set: patch })
+          ? await Event.updateOne(corpusFilter({ _id: row.targetId }), { $set: patch })
           : await Source.updateOne({ _id: row.targetId }, { $set: patch });
       outcome = res.matchedCount === 0 ? 'target-missing' : 'restored';
     } else {
