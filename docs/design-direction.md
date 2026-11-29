@@ -4,6 +4,19 @@ Binding on every UI change. Four agents work from this so the app reads as one p
 than four dialects. **Where this document and a component disagree, this document wins; where this
 document and `app/globals.css`'s four settled rules disagree, globals.css wins.**
 
+## Guest event discovery, 29 November 2026
+
+Show first-time visitors up to two upcoming Bengaluru tech events. Use admin Spotlight
+picks first, then fill remaining space with ranked events. Give each event its title,
+date, venue, organizer and available price information. Use the live count to explain
+what Google sign-in unlocks. One **Continue with Google** action serves new and returning users.
+
+The full directory, topic listings and the calendar require a signed-in account. Keep
+individual public event links, organizer registration links, topic introductions and
+the published weekly digest shareable. The public read-only MCP tools continue to serve
+existing integrations. After sign-in, preserve the search, selected
+calendar date or event save that brought the visitor there.
+
 ## Admin dashboard, 29 November 2026
 
 At `/admin`, lead with the decisions the operator can act on today. Open a pending

@@ -5,7 +5,7 @@ import type { Metadata } from 'next';
 
 import Event from '@/lib/models/Event';
 import connectDB from '@/lib/mongodb';
-import { buildEventFilter, buildSort, FEED_SELECT } from '@/lib/events/query';
+import { buildEventFilter } from '@/lib/events/query';
 import { publishedTopics } from '@/lib/events/topic-counts';
 import {
   describeRhythm,
@@ -17,12 +17,10 @@ import {
   type RhythmInput,
   type Topic,
 } from '@/lib/events/topics';
-import { toFeedEvents } from '@/lib/events/serialize';
 import { absoluteUrl, canonicalOrigin } from '@/lib/canonical-origin';
-import type { FeedEvent } from '@/lib/event-types';
 
 import AppShell from '../../components/AppShell';
-import ViewerEventRows from '../ViewerEventRows';
+import TopicDirectory from '../TopicDirectory';
 
 /**
  * A topic landing page — `/topics/ai-ml`, `/topics/in-koramangala`.
@@ -53,19 +51,13 @@ import ViewerEventRows from '../ViewerEventRows';
  * becomes a real page on a later revalidation when supply arrives — the correct behaviour for a set
  * that changes daily.
  *
- * NOTHING HERE KNOWS WHO IS READING. The HTML is cached for an hour and served to everyone, so the
- * loader queries as an anonymous viewer (`buildEventFilter(…, null)`) and never reads a session. The
- * one per-reader fact a row shows — whether you already saved it — is filled in by the browser after
- * hydration, for a signed-in reader only (`../ViewerEventRows.tsx`). Putting it in the loader would
- * cache the first visitor's saved events into every other visitor's page.
+ * The cached article contains public topic counts and aggregate rhythm only. The browser
+ * loads individual events through the member directory after the reader signs in.
  * ─────────────────────────────────────────────────────────────────────────────────────────────
  */
 
 /** Hourly ISR. The supply behind these pages changes once a day, when the scrape runs. */
 export const revalidate = 3600;
-
-/** How many rows the page renders. The rhythm sentence still reads the whole matched set. */
-const LIST_LIMIT = 24;
 
 /*
  * ── PURE, AND IT RETURNS NOTHING WHEN THERE IS NO DATABASE TO RENDER AGAINST ─────────────────
@@ -106,7 +98,6 @@ interface LoadedTopic {
   topic: Topic;
   /** Total upcoming events, from the shared floor definition — not `events.length`. */
   count: number;
-  events: FeedEvent[];
   rhythm: string | null;
   siblings: Array<{ topic: Topic; count: number }>;
 }
@@ -154,29 +145,7 @@ const readTopic = async (topic: Topic): Promise<LoadedTopic | null> => {
 
   const filter = buildEventFilter(topicQueryParams(topic), null);
 
-  const [events, rhythmRows] = await Promise.all([
-    Event.find(filter)
-      /*
-       * THE FEED'S OWN PROJECTION, AND THIS LINE IS A LEAK FIX, not tidiness. These rows are handed to
-       * a client component, so every field fetched here is serialised into the page's payload — and
-       * with no `.select()` that was the WHOLE document: `createdByUserId` (an approved submission's
-       * author's Google `sub`), `clusterKey` (the same id again, `user:<ownerId>|…`), `dedupHash`,
-       * `tagConfidence`, `lastSeenAt`, `sourceEventId` and the full 6 KB `description`. That is the
-       * leak `DETAIL_FIELDS` in lib/events/query.ts records closing on the detail paths, still open
-       * here on a page cached for everyone. `FEED_SELECT` is exactly what `EventRow` renders from on
-       * the feed, so the rows read the same.
-       */
-      .select(FEED_SELECT)
-      // The feed's own default ordering, through the feed's own sort builder. A topic page ranked
-      // chronologically would put the online 07:00 webinars first — measured on the default feed as
-      // 15 of the first 20 rows online before the ranking changed.
-      .sort(buildSort('connections', false))
-      .limit(LIST_LIMIT)
-      .lean(),
-    // Minimal projection over the WHOLE matched set, so the rhythm sentence describes the topic
-    // rather than describing the first page of it.
-    Event.find(filter).select('startDateTime format isFree').lean(),
-  ]);
+  const rhythmRows = await Event.find(filter).select('startDateTime format isFree').lean();
 
   const rhythm = describeRhythm(
     rhythmRows.map<RhythmInput>(row => ({
@@ -189,7 +158,6 @@ const readTopic = async (topic: Topic): Promise<LoadedTopic | null> => {
   return {
     topic,
     count: mine.count,
-    events: toFeedEvents(events),
     rhythm,
     siblings: published.filter(entry => entry.topic.kind === topic.kind && entry.topic.slug !== topic.slug).slice(0, 8),
   };
@@ -237,7 +205,7 @@ export default async function TopicPage({ params }: { params: Promise<{ slug: st
   // decided not to publish, and a 404 is the honest answer for both.
   if (!loaded) notFound();
 
-  const { topic, count, events, rhythm, siblings } = loaded;
+  const { topic, count, rhythm, siblings } = loaded;
 
   return (
     <AppShell title="Topics">
@@ -282,27 +250,7 @@ export default async function TopicPage({ params }: { params: Promise<{ slug: st
 
         <section className="mt-[var(--s-16)]">
           <h2 className="ty-section text-[var(--ink)]">Upcoming</h2>
-          <p className="ty-meta mt-[var(--s-2)] mb-[var(--s-4)] max-w-[62ch]">
-            Ranked by how likely you are to leave with a useful contact, not by date — in-person
-            events with a real venue come first.
-          </p>
-          <div className="flex flex-col gap-2">
-            {/* showDate is ON because this list is RANKED and has no day headings: without it the
-                rail shows a clock time and the date appears nowhere on the row. */}
-            <ViewerEventRows events={events} showDate />
-          </div>
-          {count > events.length && (
-            <Link
-              href={
-                topic.kind === 'category'
-                  ? `/?category=${encodeURIComponent(topic.name)}`
-                  : `/?area=${encodeURIComponent(topic.name)}`
-              }
-              className="pressable mt-[var(--s-4)] inline-block r-touch bg-[var(--ink)] px-5 py-2.5 text-[13.5px] font-semibold text-[var(--accent-ink)]"
-            >
-              See all {count} in the feed
-            </Link>
-          )}
+          <TopicDirectory kind={topic.kind} name={topic.name} />
         </section>
 
         {siblings.length > 0 && (

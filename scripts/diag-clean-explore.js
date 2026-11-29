@@ -11,7 +11,7 @@ const BUILT_PREVIEW = process.argv.includes('--built-preview') || MAIN_EVENTS;
 const OUTPUT = MAIN_EVENTS ? path.join(ROOT, 'docs/verification/main-events-2026-10-31/built-preview')
   : path.join(ROOT, 'docs/verification/clean-explore-2026-10-31', ...(BUILT_PREVIEW ? ['built-preview'] : []));
 const HOME_LABEL = MAIN_EVENTS ? 'Events' : 'Explore';
-const MAIN_HEADLINE = 'Bengaluru tech events, ranked by who you’ll meet';
+const MAIN_HEADLINE = 'Bengaluru tech events';
 const DATABASE = 'pulseblr_hobnob_20261027';
 const EMAIL = 'local-review@pulseblr.test';
 const USER_ID = `devlogin:${EMAIL}`;
@@ -20,7 +20,7 @@ const EVENTS = [
   { id: '6addb45ce5b176187cb4b860', query: 'React', expectedPeople: 1 },
 ];
 const CASES = MAIN_EVENTS ? [
-  'Anonymous main Events has the original hero, API-derived count, visible week and desktop filters without a People panel',
+  'Anonymous Events shows the featured picks and a Google sign-in, without directory controls or member API requests',
   'Anonymous Add people sign-in preserves typed mode and the filtered feed return path',
   'Anonymous event-scoped People sign-in preserves event and people search filters',
   'Signed-in main Events preserves the reference layout and header actions without row capture buttons',
@@ -31,7 +31,7 @@ const CASES = MAIN_EVENTS ? [
   'Main Events tablet and touch phone layouts fit while People stays a separate route',
   'Main Events infinite pagination and list/grid switching use the real event feed',
 ] : [
-  'Anonymous Explore renders real events without the inline People panel or People requests',
+  'Anonymous Explore shows the featured picks and a Google sign-in without member API requests',
   'Anonymous Add people sign-in preserves typed mode and the filtered feed return path',
   'Anonymous event-scoped People sign-in preserves event and people search filters',
   'Signed-in Explore uses the full feed width and the header actions are ordered and reachable',
@@ -308,7 +308,7 @@ async function main() {
         height: r.height, right: r.right, bottom: r.bottom }; };
       const links = [...document.querySelectorAll('header a,nav a')].map(a => ({ text: a.getAttribute('aria-label') || a.textContent.trim(), ...rect(a) }))
         .filter(a => a.width > 0 && a.height > 0 && a.y >= 0 && a.bottom <= 57);
-      const section = mainReference ? document.querySelector('main') : document.getElementById('workspace-events');
+      const section = mainReference ? document.querySelector('main') : document.querySelector('#workspace-events, main');
       return { viewport: innerWidth, maxTouchPoints: navigator.maxTouchPoints, scrollWidth: document.documentElement.scrollWidth,
         bodyScrollWidth: document.body.scrollWidth, links, eventSection: section ? rect(section) : null };
     }, MAIN_EVENTS);
@@ -343,7 +343,7 @@ async function main() {
     const week = page.getByRole('group', { name: 'Narrow the feed to one day', exact: true });
     await visible(week);
     assert.equal(await week.evaluate(element => !!element.closest('details')), false, 'Week ahead must not be hidden in a disclosure');
-    const spotlight = page.getByRole('heading', { name: /^(Our pick|Best for you|Best for connections) right now$/ });
+    const spotlight = page.getByRole('heading', { name: /^(Picked by the editors|Top picks for you|Top picks for networking)$/ });
     await visible(spotlight);
     assert.equal(await spotlight.evaluate(element => !!element.closest('details')), false, 'Spotlight must remain exposed');
     assert.equal(await page.locator('main [data-workspace-event]').count(), 0, 'Main uses ordinary event rows and cards');
@@ -428,13 +428,13 @@ async function main() {
       report.previousEvidence = path.relative(OUTPUT, previous).replace(/\\/g, '/');
     }
     warm = await request.newContext({ timeout: 90_000 });
-    for (const route of ['/api/auth/session', '/api/auth/csrf', '/login', '/', '/scan?mode=type', '/people',
-      '/api/events?techOnly=true&limit=1', '/api/events/facets?techOnly=true']) {
+    const directoryRoutes = ['/api/events?techOnly=true&limit=1', '/api/events/facets?techOnly=true', '/api/events/calendar'];
+    for (const route of ['/api/auth/session', '/api/auth/csrf', '/login', '/', '/scan?mode=type', '/people', '/api/events/preview', ...directoryRoutes]) {
       const started = Date.now();
       const response = await warm.get(baseURL + route);
       await response.body();
       report.warmup.push({ actor: 'anonymous', path: route, status: response.status(), durationMs: Date.now() - started });
-      assert(response.ok(), 'Warmup failed: ' + route);
+      assert.equal(response.status(), directoryRoutes.includes(route) ? 401 : 200, 'Anonymous warmup: ' + route);
     }
     await localSession(warm, baseURL, loginBase);
     let chosen;
@@ -449,7 +449,7 @@ async function main() {
     const folder = await db.collection('folders').findOne({ userId: USER_ID, eventId: new ObjectId(chosen.id), archivedAt: null });
     assert(folder, 'An existing owned event folder is required for read-only scan routing');
     report.existingFolderId = String(folder._id);
-    for (const route of [`/api/people?eventId=${chosen.id}`, `/api/people/facets?eventId=${chosen.id}`, '/api/people/merge',
+    for (const route of [...directoryRoutes, `/api/people?eventId=${chosen.id}`, `/api/people/facets?eventId=${chosen.id}`, '/api/people/merge',
       '/api/people?limit=100', '/api/folders', '/api/contacts/tags', '/api/me/preferences',
       `/api/folders/for-event?eventId=${chosen.id}`]) {
       const started = Date.now();
@@ -467,17 +467,33 @@ async function main() {
     await watch(anonymous, 'anonymous');
     page = await anonymous.newPage();
     await runCase(CASES[0], async () => {
-      await openHome('#workspace-people');
-      assert.notEqual(new URL(page.url()).hash, '#workspace-people', 'Remove the obsolete Home People anchor');
+      const filter = new URLSearchParams({ q: chosen.query });
+      const [preview, landing] = await Promise.all([
+        page.waitForResponse(res => new URL(res.url()).pathname === '/api/events/preview'),
+        page.goto(`${baseURL}/?${filter}#workspace-people`, { waitUntil: 'domcontentloaded' }),
+      ]);
+      assert(landing?.ok() && preview.ok(), 'Guest landing and featured API load');
+      const { events, total } = await preview.json();
+      assert(events.length > 0 && events.length <= 2 && total >= events.length, 'Guest fixture has one or two featured events');
+      const featured = page.getByRole('region', { name: 'Featured events', exact: true });
+      await visible(featured);
       await headerGeometry('anonymous1280');
-      if (MAIN_EVENTS) await assertMainLayout('anonymous-main');
-      const peopleRequests = report.requests.filter(entry => entry.actor === 'anonymous' && /^\/api\/(?:people|contacts|folders)(?:\/|\?|$)/.test(entry.path));
-      assert.equal(peopleRequests.length, 0, 'Anonymous Explore must not request private People data');
+      const links = featured.getByRole('heading').getByRole('link');
+      assert.deepEqual(await links.evaluateAll(nodes => nodes.map(a => a.getAttribute('href'))), events.map(e => '/events/' + e._id));
+      await visible(page.getByRole('button', { name: 'Continue with Google', exact: true }));
+      assert.equal(await page.locator('#event-search, #workspace-people').count(), 0);
+      assert.notEqual(new URL(page.url()).hash, '#workspace-people', 'Remove the obsolete Home People anchor');
+      const memberRequests = report.requests.filter(entry => {
+        const path = new URL(entry.path, baseURL).pathname;
+        return entry.actor === 'anonymous' && (directoryRoutes.some(route => route.split('?')[0] === path) ||
+          /^\/api\/(?:people|contacts|folders)(?:\/|$)/.test(path));
+      });
+      assert.equal(memberRequests.length, 0, 'Guest landing must not request the directory or People data');
       await screenshot('anonymous-home-1280');
     });
     await runCase(CASES[1], async () => {
-      await filterForEvent(chosen);
       const home = new URL(page.url());
+      assert.equal(home.searchParams.get('q'), chosen.query, 'Incoming directory filters survive on the guest landing page');
       const expectedReturn = home.pathname + home.search + home.hash;
       await page.getByRole('link', { name: 'Add people', exact: true }).click();
       await visible(page.getByRole('heading', { name: 'Sign in to continue', exact: true }));

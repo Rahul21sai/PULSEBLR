@@ -1,11 +1,15 @@
 'use client';
 
 import Link from 'next/link';
+import { useEffect } from 'react';
+import { clearGoogleLogin } from '@/lib/google-login-retry';
 import { usePathname, useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { currentPageTarget, loginHref } from '@/lib/auth-callback-url';
 import { isAdminOnlyPath, isProtectedPath } from '@/lib/protected-routes';
 import { DesktopNav, MobileBottomNav } from './NavBar';
+import AppShell from './AppShell';
+import DirectoryGoogleButton from './DirectoryGoogleButton';
 
 /**
  * Shown to a signed-in user who is not an admin. Deliberately explains WHY rather than just
@@ -76,7 +80,33 @@ export default function ProtectedRouteGate({ children }: { children: React.React
   const router = useRouter();
   const { data: session, status } = useSession();
 
+  useEffect(() => {
+    if (status === 'authenticated') clearGoogleLogin();
+  }, [status]);
+
   if (!isProtectedPath(pathname)) return <>{children}</>;
+  if (pathname === '/calendar' && (status !== 'authenticated' || !session?.user?.id)) {
+    return (
+      <AppShell title="Calendar">
+        {status === 'loading' ? (
+          <p data-pulseblr-route="calendar" role="status" className="mx-auto max-w-xl px-5 pt-16 text-[var(--ink-2)]">Loading calendar…</p>
+        ) : (
+          <section data-pulseblr-route="calendar" className="mx-auto max-w-xl px-5 py-16 md:py-24">
+            <span aria-hidden="true" className="material-symbols-outlined mb-5 text-[32px] text-[var(--accent)]">calendar_month</span>
+            <h1 className="t-display text-[var(--ink)]">Your event calendar</h1>
+            <p className="mt-4 max-w-[44ch] leading-relaxed text-[var(--ink-2)]">
+              Sign in to explore Bengaluru events by date and plan which ones to attend.
+            </p>
+            <div className="mt-7"><DirectoryGoogleButton source="calendar" /></div>
+            <Link href="/" className="mt-5 inline-flex min-h-11 items-center font-semibold text-[var(--accent)] hover:underline">
+              View featured events
+            </Link>
+          </section>
+        )}
+      </AppShell>
+    );
+  }
+
 
   /*
    * ADMIN-ONLY PAGES: refuse a signed-in NON-admin here rather than at submit time.
@@ -137,12 +167,10 @@ export default function ProtectedRouteGate({ children }: { children: React.React
           Sign in with Google
         </Link>
 
-        {/* The feed, search, filters and company directory are all public, so this is a real
-            alternative rather than a dead end. */}
         <p className="mt-5 text-[13px] text-[var(--ink-2)]">
           or{' '}
           <Link href="/" className="font-semibold text-[var(--accent)] hover:underline">
-            browse events without an account
+            view featured events
           </Link>
         </p>
       </div>

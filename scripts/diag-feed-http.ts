@@ -10,11 +10,12 @@
  * It also asserts the invariant that keeps the default view honest: with `techOnly=true`, every
  * returned event must carry `isTechEvent`, and the facet total must equal the pagination total.
  *
- * Needs a dev server on :3000. Read-only — GETs only.
+ * Set PULSEBLR_DIAG_COOKIE to the Cookie header of a signed-in test session on the configured server.
  *
  * Run: npx tsx scripts/diag-feed-http.ts
  */
 import './load-env';
+import { readMemberDirectory } from './diag-member-directory';
 
 const BASE = process.env.DIAG_BASE_URL ?? 'http://localhost:3000';
 
@@ -25,7 +26,7 @@ function check(label: string, ok: boolean, detail = '') {
 }
 
 async function get<T>(path: string): Promise<T> {
-  const res = await fetch(`${BASE}${path}`, { signal: AbortSignal.timeout(20000) });
+  const res = await readMemberDirectory(new URL(path, BASE));
   if (!res.ok) throw new Error(`${res.status} for ${path}`);
   return (await res.json()) as T;
 }

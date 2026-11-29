@@ -121,16 +121,25 @@ export default function EventRow({
 }
 
 /** Shared by the schedule and poster views so locality, price and availability agree. */
-export function EventFactsLine({ event, className = '' }: { event: FeedEvent; className?: string }) {
+export function EventFactsLine({ event, className = '', showVenue = false }: {
+  event: FeedEvent;
+  className?: string;
+  showVenue?: boolean;
+}) {
   const area = event.area && event.area !== 'Other' ? event.area : null;
-  const place =
-    event.format === 'online' ? 'Online' : (area ?? locationLabel({ ...event, area: undefined }));
+  let place = event.format === 'online' ? 'Online' : (area ?? locationLabel({ ...event, area: undefined }));
+  if (showVenue && event.format !== 'online') {
+    place = event.venue
+      ? locationLabel({ ...event, area })
+      : ['Venue TBA', area].filter(Boolean).join(' · ');
+  }
   const price = event.isFree || (typeof event.price === 'number' && event.price > 0)
     ? priceLabel(event)
     : 'Price unlisted';
   const availability = registrationStatus(event);
   const details: string[] = [];
   if (event.organizer) details.push(displayOrganizer(event.organizer));
+  else if (showVenue) details.push('Organizer unlisted');
   if (typeof event.attendeeCount === 'number' && event.attendeeCount > 0) {
     details.push(`${event.attendeeCount} going`);
   }

@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 
 import AppShell from '../components/AppShell';
 import { Card, PageHeader, Stat } from '../components/ui';
-// Shared with /topics/[slug], the other public list whose HTML must not know its reader.
+// Keep the published digest public and resolve each reader’s saved state on their device.
 import ViewerEventRows from '../topics/ViewerEventRows';
 import RetryButton from './RetryButton';
 import { getPublicDigestWeek, type PublicDigestWeek } from '@/lib/notifications/digest';

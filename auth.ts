@@ -6,6 +6,7 @@ import User from '@/lib/models/User';
 import { isAdminEmail } from '@/lib/admin';
 import { devLoginEnabled, devUserId } from '@/lib/dev-login';
 import { ensureUser } from '@/lib/user-record';
+import { isPreviewSignupCallback } from '@/lib/guest-preview/signup';
 
 /**
  * `trustHost: true` below is only safe when the canonical origin is pinned, so refuse to
@@ -20,7 +21,7 @@ if (process.env.NODE_ENV === 'production' && !process.env.NEXTAUTH_URL && !proce
   );
 }
 
-export const { handlers, signIn, signOut, auth } = NextAuth({
+export const { handlers, signIn, signOut, auth } = NextAuth(request => ({
   providers: [
     Google({
       clientId: process.env.GOOGLE_CLIENT_ID!,
@@ -123,13 +124,19 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         // Upsert user in MongoDB on first sign-in
         try {
           await connectDB();
+          const callback = request?.cookies.get('__Secure-authjs.callback-url') ?? request?.cookies.get('authjs.callback-url');
+          const origin = process.env.AUTH_URL || process.env.NEXTAUTH_URL || request?.nextUrl.origin;
+          const fromPreview = account.provider === 'google' && origin && isPreviewSignupCallback(callback?.value, origin);
           await User.findOneAndUpdate(
             { googleId: token.sub! },
             {
-              name: token.name!,
-              email: token.email!,
-              image: token.picture as string | undefined,
-              googleId: token.sub!,
+              $set: {
+                name: token.name!,
+                email: token.email!,
+                image: token.picture as string | undefined,
+                googleId: token.sub!,
+              },
+              ...(fromPreview ? { $setOnInsert: { previewSignupAt: new Date() } } : {}),
             },
             { upsert: true, new: true }
           );
@@ -164,4 +171,4 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     signIn: '/login',
     error: '/login',
   },
-});
+}));

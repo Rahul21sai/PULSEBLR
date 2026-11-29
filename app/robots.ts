@@ -37,6 +37,7 @@ export default function robots(): MetadataRoute.Robots {
     '/c/',
     '/f/',
     '/login',
+    '/preview-return',
     ...PROTECTED_PATHS,
   ];
 

@@ -102,6 +102,8 @@ export interface IUser extends Document {
   email: string;
   image?: string;
   googleId: string;
+  /** Set only when a new account completes Google sign-in from a directory preview. */
+  previewSignupAt?: Date;
   card?: IUserCard;
   /** The subscription calendar feed. See `IUserCalendarFeed` for why the token is not hashed. */
   calendarFeed?: IUserCalendarFeed;
@@ -263,6 +265,7 @@ const UserSchema = new Schema<IUser>(
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     image: { type: String, trim: true },
     googleId: { type: String, required: true, unique: true, index: true },
+    previewSignupAt: { type: Date, index: { sparse: true } },
     card: { type: UserCardSchema },
     /**
      * ⚠ SAME STALE-SCHEMA TRAP AS `preferences` BELOW, AND IT BIT DURING THIS WORK.

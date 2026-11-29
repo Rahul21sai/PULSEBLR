@@ -32,8 +32,8 @@
  *   · dot < panel — the panel lists an event the square never counted. A wrong number, not a
  *     contradiction, but it means the grid under-reports how busy a day is.
  *
- * Read-only: it makes GET requests and writes nothing. Needs a dev server; no sign-in, because both
- * endpoints are public and the anonymous view is the one nearly every visitor gets.
+ * Read-only. Set PULSEBLR_DIAG_COOKIE to the signed-in test account’s Cookie header for PB_BASE.
+ * Both requests use that same account so visibility and saved private events agree.
  *
  *   npx tsx scripts/diag-calendar-consistency.ts               # current IST month
  *   npx tsx scripts/diag-calendar-consistency.ts 2026-09       # a specific month
@@ -41,6 +41,8 @@
  *
  * Exits non-zero on any mismatch.
  */
+
+import { readMemberDirectory } from './diag-member-directory';
 
 const CAL_BASE = process.env.PB_BASE || 'http://localhost:3000';
 
@@ -79,7 +81,7 @@ async function panelFor(dayKey: string) {
     techOnly: 'true',
     sort: 'soonest',
   });
-  const res = await fetch(`${CAL_BASE}/api/events?${params}`);
+  const res = await readMemberDirectory(new URL(`/api/events?${params}`, CAL_BASE));
   if (!res.ok) throw new Error(`GET /api/events for ${dayKey} → HTTP ${res.status}`);
   const data = await res.json();
   const rows: Array<{ title: string; startDateTime: string }> = data.events ?? [];
@@ -87,7 +89,7 @@ async function panelFor(dayKey: string) {
 }
 
 async function countsFor(monthKey: string) {
-  const res = await fetch(`${CAL_BASE}/api/events/calendar?month=${monthKey}&techOnly=true`);
+  const res = await readMemberDirectory(new URL(`/api/events/calendar?month=${monthKey}&techOnly=true`, CAL_BASE));
   if (!res.ok) throw new Error(`GET /api/events/calendar?month=${monthKey} → HTTP ${res.status}`);
   return res.json() as Promise<{
     days: Record<string, number>;

@@ -1,0 +1,134 @@
+import { NextRequest } from 'next/server';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const { auth, connect, aggregate, count, find, findById, distinct, metric } = vi.hoisted(() => ({
+  auth: vi.fn(), connect: vi.fn(), aggregate: vi.fn(), count: vi.fn(),
+  find: vi.fn(), findById: vi.fn(), distinct: vi.fn(), metric: vi.fn(),
+}));
+vi.mock('@/auth', () => ({ auth }));
+vi.mock('@/lib/mongodb', () => ({ default: connect }));
+vi.mock('@/lib/models/Event', async importOriginal => ({
+  ...await importOriginal<typeof import('@/lib/models/Event')>(),
+  default: { aggregate, find, findById, countDocuments: count },
+}));
+vi.mock('@/lib/models/TrackerEntry', () => ({ default: { distinct } }));
+vi.mock('@/lib/guest-preview/metrics', () => ({ countGuestPreviewLoad: metric }));
+
+import { GET as directory } from '../app/api/events/route';
+import { GET as facets } from '../app/api/events/facets/route';
+import { GET as calendar } from '../app/api/events/calendar/route';
+import { GET as preview } from '../app/api/events/preview/route';
+import { GET as detail } from '../app/api/events/[id]/route';
+import { buildEventFilter, buildSort } from '../lib/events/query';
+
+const now = new Date('2027-02-06T10:00:00Z');
+const event = { _id: 'a', title: 'QA meet', organizer: 'QA community', price: 250, startDateTime: now };
+const request = (path: string) => new NextRequest('https://pulseblr.example/api/events' + path);
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.useFakeTimers();
+  vi.setSystemTime(now);
+});
+afterEach(() => vi.useRealTimers());
+
+describe('guest discovery', () => {
+  it('requires a real session before reading the directory, facets or calendar', async () => {
+    auth.mockResolvedValue(null);
+    for (const route of [directory, facets, calendar]) {
+      expect((await route(request('?publicOnly=true&month=2999-14'))).status).toBe(401);
+    }
+    expect(connect).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true])('serves the shared detail and scopes its recommendations, member=%s', async member => {
+    const id = '000000000000000000000001';
+    auth.mockResolvedValue(member ? { user: { id: 'member' } } : null);
+    const row = { ...event, _id: id, applyLink: 'https://example.org/register', visibility: 'public' };
+    findById.mockReturnValue({ select: vi.fn().mockReturnThis(), lean: vi.fn().mockResolvedValue(row) });
+    find.mockReturnValue({ select: vi.fn().mockReturnThis(), sort: vi.fn().mockReturnThis(),
+      limit: vi.fn().mockReturnThis(), lean: vi.fn().mockResolvedValue([{ ...event, title: 'A member suggestion' }]) });
+    distinct.mockResolvedValue([]);
+    const response = await detail(request('/' + id), { params: Promise.resolve({ id }) });
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.event).toMatchObject({ _id: id, applyLink: row.applyLink });
+    expect(body.related.map((r: { title: string }) => r.title)).toEqual(member ? ['A member suggestion'] : []);
+    expect(find).toHaveBeenCalledTimes(member ? 1 : 0);
+  });
+
+  it('returns member-scoped filter and calendar counts after sign-in', async () => {
+    auth.mockResolvedValue({ user: { id: 'member' } });
+    aggregate.mockResolvedValue([]);
+    count.mockResolvedValue(0);
+    for (const route of [facets, calendar]) {
+      const response = await route(request('?techOnly=true&month=2027-02'));
+      expect(response.status).toBe(200);
+      expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+    }
+    for (const [query] of aggregate.mock.calls) {
+      expect(query[0].$match.$and[0].$or).toContainEqual({ createdByUserId: 'member' });
+    }
+    expect(connect).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps each preview selection public, stable, projected and bounded', async () => {
+    const second = { ...event, _id: 'b', title: 'Robotics Bengaluru' };
+    aggregate.mockResolvedValueOnce([{ event, clusterKey: 'one-occurrence' }]);
+    aggregate.mockResolvedValueOnce([{ event: second }]);
+    count.mockResolvedValue(100);
+    const previewRequest: (req: NextRequest) => ReturnType<typeof preview> = preview;
+    const response = await previewRequest(request('/preview?page=3&limit=99&includePast=true&techOnly=false&q=other'));
+    const body = await response.json();
+    expect(response.status).toBe(200);
+    expect(body.total).toBe(100);
+    expect(body.events.map((row: { _id: string }) => row._id)).toEqual(['a', 'b']);
+    expect(body.events[0]).toMatchObject({ organizer: event.organizer, price: 250, startDateTime: now.toISOString() });
+    expect(body.events[0]).not.toHaveProperty('clusterKey');
+    const filter = buildEventFilter({ techOnly: true, includeOngoing: true }, null);
+    expect(count).toHaveBeenCalledWith(filter);
+    const [firstQuery, secondQuery] = aggregate.mock.calls.map(([pipeline]) => pipeline);
+    expect(firstQuery[0]).toEqual({ $match: filter });
+    expect(secondQuery[0].$match).toEqual({
+      ...filter, $nor: [
+        { _id: event._id }, { title: event.title, startDateTime: now },
+        { clusterKey: 'one-occurrence' },
+      ],
+    });
+    for (const query of [firstQuery, secondQuery]) {
+      expect(query.slice(1, 4)).toEqual([
+        { $set: { pinned: { $eq: [{ $type: '$spotlightAt' }, 'date'] } } },
+        { $sort: { pinned: -1, ...buildSort('connections', false), _id: 1 } },
+        { $limit: 1 },
+      ]);
+      const projection = query[4].$project.event;
+      expect(projection).toMatchObject({ organizer: '$organizer', price: '$price', imageUrl: '$imageUrl' });
+      expect(projection).not.toHaveProperty('createdByUserId');
+      expect(projection).not.toHaveProperty('clusterKey');
+    }
+    expect(auth).not.toHaveBeenCalled();
+    expect(metric).toHaveBeenCalledOnce();
+  });
+
+  it.each([0, 1])('uses the real available count when only %i event(s) qualify', async total => {
+    count.mockResolvedValue(total);
+    aggregate.mockResolvedValueOnce(total ? [{ event }] : []);
+    expect(await (await preview()).json()).toMatchObject({
+      total, events: total ? [expect.objectContaining({ _id: 'a' })] : [],
+    });
+    expect(aggregate).toHaveBeenCalledOnce();
+  });
+
+  it.each([false, true])('uses the member session for saved states with publicOnly=%s', async publicOnly => {
+    auth.mockResolvedValue({ user: { id: 'member' } });
+    const query = { select: vi.fn().mockReturnThis(), sort: vi.fn().mockReturnThis(),
+      skip: vi.fn().mockReturnThis(), limit: vi.fn().mockReturnThis(), lean: vi.fn().mockResolvedValue([event]) };
+    find.mockReturnValue(query);
+    distinct.mockResolvedValue(['a']);
+    count.mockResolvedValue(1);
+    const response = await directory(request('?techOnly=true&publicOnly=' + publicOnly));
+    expect(find).toHaveBeenCalledWith(buildEventFilter({ techOnly: true, includeOngoing: true }, publicOnly ? null : 'member'));
+    expect(distinct).toHaveBeenCalledWith('eventId', { userId: 'member', eventId: { $in: ['a'] } });
+    expect((await response.json()).events[0].tracked).toBe(true);
+    expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+  });
+});

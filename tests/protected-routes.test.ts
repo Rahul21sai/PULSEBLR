@@ -35,6 +35,7 @@ describe('isProtectedPath: the private pages', () => {
 
   it('gates a private path carrying a query string', () => {
     expect(isProtectedPath('/tracker?view=list')).toBe(true);
+    expect(isProtectedPath('/calendar?date=2026-11-30')).toBe(true);
   });
 });
 
@@ -51,7 +52,6 @@ describe('isProtectedPath: PUBLIC pages that must never be gated', () => {
       '/',
       '/login',
       '/companies',
-      '/calendar',
       '/events/6a8c75ac',
       '/delete-account',
       '/delete-account?complete=1',

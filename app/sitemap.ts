@@ -54,7 +54,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const staticEntries: MetadataRoute.Sitemap = [
     { url: absoluteUrl('/'), lastModified: now, changeFrequency: 'hourly', priority: 1 },
-    { url: absoluteUrl('/calendar'), lastModified: now, changeFrequency: 'daily', priority: 0.7 },
     { url: absoluteUrl('/topics'), lastModified: now, changeFrequency: 'daily', priority: 0.8 },
     /*
      * `/mcp` is the MCP server's connect page, and it is worth submitting. It is how a developer

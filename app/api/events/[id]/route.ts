@@ -84,19 +84,16 @@ export async function GET(
       return NextResponse.json(NOT_FOUND, { status: 404 });
     }
 
-    // "Similar events" for the detail page: same categories, still upcoming,
-    // soonest first. Excludes this event and anything already finished.
-    //
-    // THE VISIBILITY CLAUSE HERE IS NOT BELT-AND-BRACES. Without it, other users' private events
-    // appear as suggestions at the bottom of every public event page — a leak that needs no id
-    // guessing at all, just a visit to any event.
+    // A shared event stays readable. Its recommendations belong to the member directory.
     const [related, viewer] = await Promise.all([
-      Event.find(relatedEventsFilter(event, viewerId, new Date()))
-        .select('title source startDateTime dateOnlyStart venue area format imageUrl category isFree price organizer')
-        .sort(RELATED_SORT)
-        .limit(RELATED_FETCH)
-        .lean()
-        .then(rows => onePerSeries(rows)),
+      viewerId
+        ? Event.find(relatedEventsFilter(event, viewerId, new Date()))
+            .select('title source startDateTime dateOnlyStart venue area format imageUrl category isFree price organizer')
+            .sort(RELATED_SORT)
+            .limit(RELATED_FETCH)
+            .lean()
+            .then(rows => onePerSeries(rows))
+        : [],
       loadViewerStates([event], viewerId),
     ]);
 

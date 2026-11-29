@@ -8,6 +8,7 @@ import Event from '@/lib/models/Event';
 import { requireAdmin } from '@/lib/api-auth';
 import { IST } from '@/lib/format';
 import { errorLogLine } from '@/lib/http/errors';
+import { previewEngagement } from '@/lib/guest-preview/metrics';
 
 /**
  * GET /api/admin/engagement — did anyone use this yesterday.
@@ -103,6 +104,7 @@ export async function GET(request: NextRequest) {
       folderActivity,
       manualActivity,
       users,
+      preview,
     ] = await Promise.all([
       User.countDocuments({}),
       User.countDocuments({ createdAt: { $gte: week } }),
@@ -146,6 +148,7 @@ export async function GET(request: NextRequest) {
       // Small on purpose: this deployment has single-digit users, and a per-user table is by far the
       // most informative thing an operator can look at at this scale. Capped so it stays a table.
       User.find({}).select('googleId email name createdAt').sort({ createdAt: -1 }).limit(200).lean(),
+      previewEngagement(windowDays),
     ]);
 
     /** userId → { last write, per-collection counts }. */
@@ -192,9 +195,9 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({
       window: { days: windowDays },
+      preview,
       activeMeans:
-        'a write — saving an event, scanning a person, creating a folder, or adding an event by hand. ' +
-        'There is no page-view telemetry in this app, so this is a higher bar than a visit.',
+        'someone saved an event, scanned a person, created a folder, or added an event by hand.',
       users: {
         total: usersTotal,
         newThisWeek: usersThisWeek,

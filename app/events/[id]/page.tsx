@@ -213,18 +213,14 @@ const loadEvent = cache(async (id: string): Promise<LoadedEvent | null> => {
   const viewerId = await getCurrentUserId();
   if (!canViewEvent(doc, viewerId)) return null;
 
-  /*
-   * "Similar events", same query as the API route.
-   *
-   * THE VISIBILITY CLAUSE HERE IS NOT BELT-AND-BRACES. Without it, other users' private events
-   * appear as suggestions at the bottom of every public event page — a leak needing no id guessing
-   * at all, just a visit to any event.
-   */
-  const related = onePerSeries(await Event.find(relatedEventsFilter(doc, viewerId, new Date()))
-    .select('title source startDateTime dateOnlyStart venue area format imageUrl category isFree price organizer')
-    .sort(RELATED_SORT)
-    .limit(RELATED_FETCH)
-    .lean());
+  // A shared event stays readable. Its recommendations belong to the member directory.
+  const related = viewerId
+    ? onePerSeries(await Event.find(relatedEventsFilter(doc, viewerId, new Date()))
+        .select('title source startDateTime dateOnlyStart venue area format imageUrl category isFree price organizer')
+        .sort(RELATED_SORT)
+        .limit(RELATED_FETCH)
+        .lean())
+    : [];
 
   return {
     event: toEventDetail(doc, null),

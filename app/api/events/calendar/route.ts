@@ -3,7 +3,7 @@ import connectDB from '@/lib/mongodb';
 import Event from '@/lib/models/Event';
 import { IST } from '@/lib/format';
 import { buildEventFilter, SPAN_FLOOR_DAYS } from '@/lib/events/query';
-import { getCurrentUserId } from '@/lib/auth-helpers';
+import { requireUser } from '@/lib/api-auth';
 import { errorLogLine, routeFailure } from '@/lib/http/errors';
 
 /**
@@ -69,12 +69,13 @@ const MAX_SPAN_DAYS = SPAN_FLOOR_DAYS + 1;
  * construction, on every dimension — the arrangement `lib/events/query.ts` already has with
  * `/api/events` and `/api/events/facets`.
  *
- * The session read is NULLABLE (`getCurrentUserId`, not `requireUser`): the calendar is a public
- * page and must keep working signed out, exactly as the facets route does. A signed-out caller gets
- * the two public visibility arms and nothing else.
  * ─────────────────────────────────────────────────────────────────────────────────────────────
  */
 export async function GET(request: NextRequest) {
+  const gate = await requireUser();
+  if ('response' in gate) return gate.response;
+  const viewerId = gate.userId;
+
   try {
     await connectDB();
 
@@ -100,8 +101,6 @@ export async function GET(request: NextRequest) {
     const IST_OFFSET_MS = 5.5 * 3600 * 1000;
     const from = new Date(Date.UTC(year, month - 1, 1) - IST_OFFSET_MS);
     const to = new Date(Date.UTC(month === 12 ? year + 1 : year, month % 12, 1) - IST_OFFSET_MS);
-
-    const viewerId = await getCurrentUserId();
 
     /**
      * `includePast: true` because a calendar shows days that have already gone — without it the
@@ -231,7 +230,7 @@ export async function GET(request: NextRequest) {
       days,
       total,
       daysWithEvents: rows.length,
-    });
+    }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (error) {
     console.error('Calendar counts error:', errorLogLine(error));
     const failure = routeFailure(error, 'Failed to load calendar');
