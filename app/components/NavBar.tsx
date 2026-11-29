@@ -25,13 +25,15 @@ function HeaderActions({ mobile = false }: { mobile?: boolean }) {
 
   return <>
     <Link href={headerActionHref('/scan', pathname || '/')} onClick={event => navigate(event, '/scan')}
-      aria-label="Add people" title="Add people"
-      className={`pressable inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 r-touch border border-[var(--rule)] text-[var(--accent)] font-semibold transition-colors hover:bg-[var(--paper)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${mobile ? 'px-2 text-[12px]' : 'px-2 lg:px-3 text-[13px]'}`}>
+      aria-label="Add people" title="Add people" className="masthead-action masthead-add pressable">
       <span aria-hidden="true" className="material-symbols-outlined text-[18px]">person_add</span>
       <span className={mobile ? '' : 'hidden lg:inline'}>Add people</span>
     </Link>
     <Link href={headerActionHref('/card', pathname || '/')} onClick={event => navigate(event, '/card')}
-      className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center r-touch font-semibold text-[var(--accent)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${mobile ? 'px-1 text-[12px]' : 'px-2 text-[13px]'}`}>My card</Link>
+      className="masthead-action masthead-card pressable">
+      <span aria-hidden="true" className="material-symbols-outlined text-[17px]">badge</span>
+      My card
+    </Link>
   </>;
 }
 
@@ -119,6 +121,15 @@ function useIsActive() {
   return (href: string) => href === '/' ? pathname === '/' : pathname.startsWith(href);
 }
 
+function BrandLink() {
+  return (
+    <Link href="/" aria-label="PulseBLR home" className="masthead-brand">
+      <span className="masthead-mark"><Logo className="size-5" /></span>
+      <span>PulseBLR</span>
+    </Link>
+  );
+}
+
 export function DesktopNav() {
   const isActive = useIsActive();
   const { data: session } = useSession();
@@ -127,19 +138,10 @@ export function DesktopNav() {
   const pathname = usePathname();
 
   return (
-    <nav className="hidden md:flex fixed top-0 w-full h-14 bg-[var(--surface)]/96 glass-nav z-50 border-b border-black/5">
-      <div className="flex justify-between items-center gap-4 w-full max-w-[1240px] mx-auto px-4 lg:px-8">
-        {/* The mark inherits this link's colour, so it goes ink -> blue on hover with the
-            wordmark rather than carrying a brand colour of its own. See app/components/Logo.tsx. */}
-        <Link
-          href="/"
-          className="flex shrink-0 items-center gap-2 text-xl font-bold tracking-[-0.02em] text-[var(--ink)] hover:text-[var(--accent)] transition-colors select-none"
-        >
-          <Logo className="w-[22px] h-[22px] shrink-0" />
-          PulseBLR
-        </Link>
-
-        <div className="flex items-center gap-3 lg:gap-5">
+    <nav aria-label="Main navigation" className="masthead hidden md:flex fixed top-0 w-full h-14 z-50">
+      <div className="flex justify-between items-center gap-3 w-full max-w-[1240px] mx-auto px-4 lg:px-8">
+        <BrandLink />
+        <div className="flex items-center gap-2.5 lg:gap-5">
           {NAV_LINKS.filter(link => !link.adminOnly || session?.user?.isAdmin).map(link => {
             const active = isActive(link.href);
             return (
@@ -147,11 +149,7 @@ export function DesktopNav() {
                 key={link.href}
                 href={link.href}
                 aria-current={active ? 'page' : undefined}
-                className={`inline-flex min-h-11 items-center whitespace-nowrap text-[13px] font-medium transition-colors ${
-                  active
-                    ? 'text-[var(--accent)] font-semibold'
-                    : 'text-[var(--ink-2)] hover:text-[var(--ink)]'
-                }`}
+                className="masthead-link"
               >
                 {link.label}
               </Link>
@@ -166,9 +164,7 @@ export function DesktopNav() {
             <Link
               href="/admin"
               aria-current={isActive('/admin') ? 'page' : undefined}
-              className={`flex min-h-11 items-center gap-1 whitespace-nowrap text-[13px] font-semibold transition-colors ${
-                isActive('/admin') ? 'text-[var(--accent)]' : 'text-[var(--ink)] hover:text-[var(--accent)]'
-              }`}
+              className="masthead-link"
             >
               <span aria-hidden="true" className="material-symbols-outlined text-[16px]">shield_person</span>
               Admin
@@ -176,7 +172,7 @@ export function DesktopNav() {
           )}
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5 lg:gap-2.5">
           <HeaderActions />
           {/**
            * Branch on whether there IS a user, not on whether they have an avatar.
@@ -215,7 +211,7 @@ export function DesktopNav() {
           ) : (
             <Link
               href={loginHref(pathname)}
-              className="inline-flex min-h-11 items-center whitespace-nowrap text-[13px] font-semibold text-[var(--accent)] hover:underline"
+              className="masthead-link"
             >
               Sign in
             </Link>
@@ -228,14 +224,8 @@ export function DesktopNav() {
 
 export function MobileHeader({ title }: { title?: string }) {
   return (
-    <header className="md:hidden fixed top-0 w-full h-14 bg-[var(--surface)]/96 glass-nav z-50 border-b border-black/5 flex items-center justify-between gap-2 px-4">
-      <Link
-        href="/"
-        className="flex min-h-11 shrink-0 items-center gap-1.5 text-lg font-bold tracking-tight text-[var(--ink)]"
-      >
-        <Logo className="w-[19px] h-[19px] shrink-0" />
-        PulseBLR
-      </Link>
+    <header className="masthead md:hidden fixed top-0 w-full h-14 z-50 flex items-center justify-between gap-2 px-3.5">
+      <BrandLink />
       {title && <span className="sr-only">{title}</span>}
       <div className="flex shrink-0 items-center gap-1 sm:gap-2"><HeaderActions mobile /></div>
     </header>
@@ -247,7 +237,8 @@ export function MobileBottomNav() {
 
   return (
     <nav
-      className="fixed bottom-0 w-full md:hidden bg-[var(--surface)]/96 glass-nav border-t border-black/5 flex justify-around items-center px-2 pt-1.5 z-50"
+      aria-label="Main navigation"
+      className="pocket-nav fixed bottom-0 w-full md:hidden flex justify-around items-center px-2 pt-1.5 z-50"
       // Keep the bar clear of the iOS home indicator.
       style={{ paddingBottom: 'max(6px, env(safe-area-inset-bottom))' }}
     >
@@ -258,23 +249,15 @@ export function MobileBottomNav() {
             key={link.href}
             href={link.href}
             aria-current={active ? 'page' : undefined}
-            className={`flex min-w-0 flex-1 flex-col items-center justify-center px-1 py-1 rounded-xl transition-colors active:scale-95 ${
-              active ? 'bg-[var(--accent)]/10' : 'hover:bg-[var(--paper)]'
-            }`}
+            className="pocket-link"
           >
-            <span aria-hidden="true"
-              className={`material-symbols-outlined text-[21px] ${
-                active ? 'text-[var(--accent)]' : 'text-[var(--ink-2)]'
-              }`}
-              style={{ fontVariationSettings: `'FILL' ${active ? 1 : 0}` }}
-            >
-              {link.icon}
+            <span aria-hidden="true" className="pocket-icon">
+              <span className="material-symbols-outlined text-[20px]"
+                style={{ fontVariationSettings: `'FILL' ${active ? 1 : 0}, 'wght' ${active ? 540 : 400}` }}>
+                {link.icon}
+              </span>
             </span>
-            <span
-              className={`text-[10px] font-semibold mt-0.5 ${
-                active ? 'text-[var(--accent)]' : 'text-[var(--ink-2)]'
-              }`}
-            >
+            <span className="pocket-label">
               {link.label}
             </span>
           </Link>

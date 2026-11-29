@@ -44,7 +44,7 @@
  */
 import crypto from 'crypto';
 import { dayHeading, dayKeyIST, locationLabel, timeIST } from '../format';
-import { TRACKER_STATUSES, type TrackerStatus } from '../tracker/validate';
+import { ACTIVE_TRACKER_STATUSES, TRACKER_STATUSES, type TrackerStatus } from '../tracker/validate';
 import { escapeHtml } from './html';
 import { TIME_TBA, startTimeKnown } from '@/lib/events/time-known';
 import { isKnownPushServiceHost } from './push-hosts';
@@ -217,13 +217,7 @@ export function hasBeenAsked(user: UserPreferencesLike | null | undefined): bool
  * remindable — it has to be listed here, and `tests/reminders.test.ts` asserts this stays a
  * subset with the three negatives absent.
  */
-export const REMINDABLE_TRACKER_STATUSES: readonly TrackerStatus[] = [
-  'New',
-  'Interested',
-  'Applied',
-  'Shortlisted',
-  'Confirmed',
-];
+export const REMINDABLE_TRACKER_STATUSES: readonly TrackerStatus[] = ACTIVE_TRACKER_STATUSES;
 
 /** Every status, re-exported so a caller need not import two modules to build the query. */
 export const ALL_TRACKER_STATUSES = TRACKER_STATUSES;

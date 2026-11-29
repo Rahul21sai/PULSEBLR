@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import QrCode, { downloadQrPng } from '../components/QrCode';
 import { Banner, Button, ButtonLink } from '../components/ui';
 import CardIdentity from '../components/cards/CardIdentity';
+import styles from '../components/cards/CardDesign.module.css';
 import { eventTokenFromCardUrl, selectCardShare } from '@/lib/cards/share';
 import { safeCallbackUrl } from '@/lib/auth-callback-url';
 import type { MyCardDTO } from '@/lib/contacts/types';
@@ -12,6 +13,7 @@ import type { MyCardDTO } from '@/lib/contacts/types';
 export default function CardPage() {
   const [card, setCard] = useState<MyCardDTO | null>(null);
   const [loading, setLoading] = useState(true);
+  const [publishing, setPublishing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [returnTo, setReturnTo] = useState('/people');
   const [eventToken, setEventToken] = useState<string | undefined>();
@@ -70,39 +72,59 @@ export default function CardPage() {
   }
 
   async function enable() {
+    setPublishing(true);
     try {
       const response = await fetch('/api/me/card', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled: true }) });
       if (!response.ok) throw new Error();
       await load();
     } catch { setError('Could not turn your card on. Try again.'); }
+    finally { setPublishing(false); }
   }
 
-  return <div className="fixed inset-0 flex flex-col bg-[var(--surface)]" data-pulseblr-route="card">
-    <div className="flex shrink-0 items-center justify-between px-3 pb-1" style={{ paddingTop: 'max(12px, env(safe-area-inset-top))' }}>
-      <Link href={returnTo} aria-label="Close card" className="grid h-11 w-11 place-items-center r-touch bg-[var(--paper)] text-[var(--ink)]"><span aria-hidden="true" className="material-symbols-outlined text-[20px]">close</span></Link>
-      <ButtonLink href="/settings#my-card" tone="quiet" icon="edit" className="min-h-11">Edit</ButtonLink>
+  return <main className="fixed inset-0 flex flex-col bg-[var(--paper)]" data-pulseblr-route="card">
+    <div className="shrink-0 border-b border-[var(--rule)] bg-[var(--surface)] px-3 pb-2" style={{ paddingTop: 'max(8px, env(safe-area-inset-top))' }}>
+      <div className="mx-auto flex w-full max-w-[44rem] items-center gap-2">
+        <Link href={returnTo} aria-label="Close card" className="grid h-11 w-11 place-items-center r-touch text-[var(--ink)] pressable hover:bg-[var(--paper)]">
+          <span aria-hidden="true" className="material-symbols-outlined text-[20px]">close</span>
+        </Link>
+        <h1 className="mr-auto font-sans text-[16px] font-bold text-[var(--ink)]">My card</h1>
+        <ButtonLink href="/settings#my-card" tone="quiet" icon="edit" className="min-h-11">Edit card</ButtonLink>
+      </div>
     </div>
-    <div className="flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-6 py-5 text-center">
-      {loading ? <div className="skeleton h-[280px] w-[280px] shrink-0" />
-        : error ? <div className="w-full max-w-[360px]"><Banner tone="error">{error}</Banner><Button tone="quiet" className="mt-4 min-h-11" onClick={() => void load()}>Try again</Button></div>
-        : !card?.enabled ? <div className="max-w-[360px]"><h1 className="ty-section">Your card is off</h1><p className="ty-meta mt-3">Turn it on so someone can scan your code and save the details you choose to publish.</p><div className="mt-5 flex flex-col gap-3"><Button onClick={enable} className="min-h-11">Turn on my card</Button><ButtonLink href="/settings#my-card" tone="quiet" className="min-h-11">Fill in my details first</ButtonLink></div></div>
-        : <>
-          <label className="mb-5 block w-full max-w-[360px] text-left"><span className="ty-meta">Code to share</span><select value={eventToken ?? '__base__'} onChange={event => choose(event.target.value === '__base__' ? undefined : event.target.value)} className="mt-1.5 min-h-11 w-full r-touch bg-[var(--paper)] px-3 text-[14px] text-[var(--ink)] outline-none focus:shadow-[inset_0_0_0_2px_var(--blue)]">
+    <div className="min-h-0 flex-1 overflow-y-auto px-3 py-4 sm:px-6 sm:py-8">
+      <div className={styles.ownerCard}>
+      {loading ? <div className="skeleton min-h-64 rounded-xl" role="status"><span className="sr-only">Loading your card</span></div>
+        : error ? <div><Banner tone="error">{error}</Banner><Button tone="quiet" className="mt-4 min-h-11" onClick={() => void load()}>Try again</Button></div>
+        : !card?.enabled ? <section className={`${styles.stock} p-6 sm:p-8`}>
+          <h2 className="ty-section">Your card is off</h2>
+          <p className="ty-meta mt-3">Turn it on so someone can scan your code and save the details you choose to publish.</p>
+          <div className="mt-5 flex flex-wrap gap-2"><Button onClick={enable} disabled={publishing} className="min-h-11">{publishing ? 'Turning on…' : 'Turn on my card'}</Button><ButtonLink href="/settings#my-card" tone="quiet" className="min-h-11">Fill in my details first</ButtonLink></div>
+        </section> : <>
+          <label className="mb-3 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5">
+            <span className="text-[13px] font-semibold text-[var(--ink)]">Code to share</span>
+            <select value={eventToken ?? '__base__'} onChange={event => choose(event.target.value === '__base__' ? undefined : event.target.value)} className="min-h-11 min-w-0 max-w-full flex-1 r-touch border border-[var(--rule)] bg-[var(--surface)] px-3 text-base text-[var(--ink)] sm:flex-none">
             <option value="__base__">Base code</option>
             {eventToken !== undefined && !contexts.some(item => item.token === eventToken) && <option value={eventToken} disabled>Event code unavailable</option>}
             {contexts.map(item => <option key={item.token} value={item.token}>{item.folderName}</option>)}
           </select></label>
-          {selection ? <><QrCode value={selection.url} size={288} className="shrink-0" ariaLabel="Your selected PulseBLR card QR code" /><div className="mt-5"><CardIdentity card={selection.card} compact /></div><p className="ty-meta mt-5 max-w-[34ch]">Any phone camera can scan this. Your base code always shows your base card. Each event code shows its own published introduction.</p></>
+          {selection ? <div className={`${styles.stock} ${styles.split}`}>
+            <figure className={styles.qr}>
+              <QrCode value={selection.url} size={264} ariaLabel="Your selected PulseBLR card QR code" />
+              <figcaption className="ty-meta">Scan with your phone camera</figcaption>
+            </figure>
+            <CardIdentity card={selection.card} compact />
+          </div>
             : <div className="max-w-[360px]"><Banner tone="error">That event code is unavailable. It may have been stopped or archived.</Banner><Button tone="quiet" className="mt-4 min-h-11" onClick={() => choose()}>Show base code</Button></div>}
         </>}
+      </div>
     </div>
-    {selection && <div className="shrink-0 p-4" style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>
-      {notice && <div className="mx-auto mb-3 max-w-[360px]"><Banner tone={notice.tone}>{notice.text}</Banner></div>}
-      <div className="flex flex-wrap items-center justify-center gap-2">
-        <Button tone="quiet" className="min-h-11" icon="download" onClick={() => void downloadQrPng(selection.url, 'pulseblr-card.png').catch(() => setNotice({ tone: 'error', text: 'Could not save the image. Try a screenshot.' }))}>Save image</Button>
-        <Button tone="quiet" className="min-h-11" icon="content_copy" onClick={copyLink}>Copy link</Button>
-        <Button tone="quiet" className="min-h-11" icon="share" onClick={share}>Share</Button>
+    {selection && <div className="shrink-0 border-t border-[var(--rule)] bg-[var(--surface)] px-3 pt-3" style={{ paddingBottom: 'max(12px, env(safe-area-inset-bottom))' }}>
+      {notice && <div className="mx-auto mb-3 max-w-[40rem]"><Banner tone={notice.tone}>{notice.text}</Banner></div>}
+      <div className={styles.ownerActions}>
+        <Button icon="share" onClick={share}>Share</Button>
+        <Button tone="secondary" icon="content_copy" onClick={copyLink}>Copy link</Button>
+        <Button tone="quiet" icon="download" onClick={() => void downloadQrPng(selection.url, 'pulseblr-card.png').catch(() => setNotice({ tone: 'error', text: 'Could not save the image. Try a screenshot.' }))}>Save image</Button>
       </div>
     </div>}
-  </div>;
+  </main>;
 }

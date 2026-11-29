@@ -1,0 +1,12 @@
+PulseBLR uses a subset of Material Symbols Outlined, Version 2.983.
+Copyright 2026 Google LLC. Distributed under Apache License 2.0.
+See LICENSE-Material-Symbols.txt.
+
+Source: https://www.npmjs.com/package/material-symbols/v/0.49.0
+Original file: package/material-symbols-outlined.woff2
+Original SHA-256: 35a85f8178042c67bed7c25b254a889ff77aa534462b92eb9e9d038fdd654dfc
+
+PulseBLR's subset includes app and library icon literals, with optical size fixed
+at 24 and neutral grade. Weight and fill remain variable. When adding a symbol,
+run scripts/subset-ui-symbols.py with the unpacked original WOFF2. Next.js
+serves the resulting file from the app's own versioned static assets.

@@ -4,6 +4,24 @@ Binding on every UI change. Four agents work from this so the app reads as one p
 than four dialects. **Where this document and a component disagree, this document wins; where this
 document and `app/globals.css`'s four settled rules disagree, globals.css wins.**
 
+## Discovery and networking design, 28 November 2026
+
+The shared masthead uses deep evergreen with light navigation on warm ivory pages.
+Use Newsreader for the city heading, event titles and the name on a networking card.
+Use Plus Jakarta Sans for times, prices, labels and controls. Serve the icons from the
+app's origin so search, filters and navigation work on networks that block third-party fonts.
+
+Use one filled evergreen button for the primary action in a group. Related actions
+have an outline, and a saved event has a checkmark and a readable saved label. Shared
+action buttons and filter chips have at least a 44 px touch height. Preserve the visible
+keyboard focus ring across the masthead, cards and dialogs.
+
+On a phone, put the featured event's full title, local time, locality, price and Save
+above its poster. On a wide screen, give the city summary and the two event cards a
+shared alignment. Draw imagery from the source event. A missing poster gets a date
+treatment. A networking card gives the person's name and chosen details priority,
+and gives the QR a white quiet zone for scanning.
+
 ## Events release candidate, 28 November 2026
 
 The Events opening pairs the city heading and ranking controls with up to two event picks.

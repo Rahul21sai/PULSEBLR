@@ -159,6 +159,7 @@ export default function WeekAheadStrip({
       <div
         role="group"
         aria-label="Narrow the feed to one day"
+        data-discovery-week=""
         className="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-2 overflow-x-auto overscroll-x-contain px-4 pb-1 no-scrollbar sm:mx-0 sm:grid sm:grid-cols-7 sm:gap-2.5 sm:overflow-visible sm:px-0"
       >
         {days.map(day => {
@@ -177,6 +178,7 @@ export default function WeekAheadStrip({
               onClick={() => onSelectDay(selected ? '' : day.key)}
               disabled={empty}
               aria-pressed={selected}
+              aria-current={day.key === today ? 'date' : undefined}
               /* The visible card is a stack of abbreviations, so the accessible name spells the
                  whole thing out — the full date, the count, and what pressing it does. */
               aria-label={`${fullDateIST(instant)} — ${

@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import './discovery.css';
 import { useRouter } from 'next/navigation';
 
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
@@ -9,6 +10,7 @@ import Sheet from './components/Sheet';
 import { Banner, Button, Skeleton } from './components/ui';
 import { preserveWorkspacePeopleParams, readWorkspacePeopleParams } from '@/lib/people/workspace-query';
 import EventRow from './components/EventRow';
+import rowStyles from './components/EventRow.module.css';
 import SeriesRow from './components/SeriesRow';
 import { startTimeKnown } from '@/lib/events/time-known';
 import { groupSeries } from '@/lib/events/series';
@@ -20,6 +22,7 @@ import FilterRail, {
   type FacetsWithCardMeta,
 } from './components/FilterRail';
 import EventShelf from './components/shelves/EventShelf';
+import FeaturedPicks from './components/shelves/FeaturedPicks';
 import SectionHeading from './components/shelves/SectionHeading';
 import WeekAheadStrip, {
   bucketWeek,
@@ -215,6 +218,8 @@ const WEEK_STRIP_LIMIT = 100;
  */
 const FEED_SECTION =
   'mb-[var(--s-8)] lg:grid lg:grid-cols-[128px_minmax(0,1fr)] lg:gap-x-[var(--s-8)]';
+const FEED_FRAME = 'max-w-[1240px] mx-auto px-4 md:px-8 flex gap-8';
+const FILTER_COLUMN = 'hidden lg:block w-[248px] shrink-0';
 
 /** Same members in the same order. Used to keep `filters` identity stable — see below. */
 function sameList(a: string[], b: string[]): boolean {
@@ -1608,7 +1613,7 @@ export default function Home() {
       {/* Height is pinned to --commandbar-h rather than left to content, so the
           measured offset the rest of the layout depends on stays true. */}
       <div
-        className="fixed top-14 left-0 right-0 z-40 bg-[var(--paper)]/97 glass-nav border-b border-[var(--rule)] overflow-hidden"
+        className="discovery-toolbar fixed top-14 left-0 right-0 z-40 glass-nav border-b border-[var(--rule)] overflow-hidden"
         style={{ height: 'var(--commandbar-h)' }}
       >
         <div className="max-w-[1240px] mx-auto px-4 md:px-8">
@@ -1633,7 +1638,7 @@ export default function Home() {
                 type="search"
                 value={searchInput}
                 onChange={e => setSearchInput(e.target.value)}
-                placeholder="Search"
+                placeholder="Search events"
                 aria-label="Search events by name, host or venue"
                 aria-describedby="search-hint"
                 autoComplete="off"
@@ -1736,7 +1741,7 @@ export default function Home() {
           <div className="flex items-center justify-between gap-2 pb-0 sm:gap-4 sm:pb-1">
             <div
               ref={chipRowRef}
-              className="flex snap-x snap-mandatory gap-1 overflow-x-auto overscroll-x-contain no-scrollbar -mx-1 px-1 scroll-px-1"
+              className="discovery-windows flex snap-x snap-mandatory gap-1 overflow-x-auto overscroll-x-contain no-scrollbar -mx-1 px-1 scroll-px-1"
             >
               {/* `!day` IS PART OF "ACTIVE", AND IT IS NOT COSMETIC. With a day selected from the
                   week strip, `when` is `''` — so without this the "All upcoming" chip would render
@@ -1831,25 +1836,25 @@ export default function Home() {
       {/* `feed-main` supplies padding-top from --feed-offset, the same variable the
           sticky day headings use, so content can never sit under the fixed bars. */}
       <main id="workspace-events" className="feed-main pb-24 md:pb-16">
-        <div className="feed-opening">
-          <header className="feed-intro">
-            <h1 className="ty-h1">Bengaluru tech events</h1>
+        <div className="feed-opening discovery-opening">
+          <header className="feed-intro discovery-intro">
+            <h1 className="ty-h1"><span>Bengaluru</span>{' '}<span>tech events</span></h1>
             <p className="ty-lede mt-2 hidden text-[var(--ink-2)] sm:block">
               Meetups, workshops and conferences for the city’s tech community.
             </p>
-            <div className="ty-meta mt-1 mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 sm:my-3">
+            <div className="discovery-counts ty-meta flex flex-wrap items-center gap-x-4 gap-y-1">
               {eventScopeReady && !loading && !error && (
                 <span><strong className="tnum text-[var(--ink)]">{total.toLocaleString('en-IN')}</strong> upcoming</span>
               )}
               {eventScopeReady && !loading && !error && liveNow.length > 0 && (
-                <span className="font-semibold text-[var(--live)]">{liveNow.length} happening now</span>
+                <span className="discovery-live font-semibold text-[var(--live)]">{liveNow.length} happening now</span>
               )}
             </div>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
               <div
                 role="group"
                 aria-label="Choose how the feed is ranked"
-                className="inline-flex shrink-0 items-center gap-0.5 r-touch bg-[var(--surface)] p-1 shadow-[inset_0_0_0_1px_var(--rule)]"
+                className="discovery-rank inline-flex shrink-0 items-center gap-0.5 p-0.5"
               >
                 {FEED_TABS.map(tab => (
                   <button
@@ -1922,15 +1927,12 @@ export default function Home() {
           </header>
 
           {showPicks && (
-            <section className="feed-picks" aria-labelledby="feed-picks-heading">
-              <h2 className="ty-meta mb-3 font-semibold text-[var(--ink)]" id="feed-picks-heading">
-                {pinnedEvents.length ? 'Picked by the editors' : feed === 'for-you' && personalised ? 'Top picks for you' : 'Top picks for networking'}
-              </h2>
-              <div className="feed-picks-grid">
-                {spotlight.map(event => <EventGridCard key={event._id} event={event} />)}
-              </div>
+            <FeaturedPicks
+              events={spotlight}
+              title={pinnedEvents.length ? 'Picked by the editors' : feed === 'for-you' && personalised ? 'Top picks for you' : 'Top picks for networking'}
+            >
               {feedFollowUp}
-            </section>
+            </FeaturedPicks>
           )}
         </div>
 
@@ -2096,9 +2098,9 @@ export default function Home() {
           highlight={followedList}
         />
 
-        <div className="max-w-[1240px] mx-auto px-4 md:px-8 flex gap-8">
+        <div className={FEED_FRAME}>
           {/* Desktop filter rail */}
-          <aside className="hidden lg:block w-[248px] shrink-0">
+          <aside className={FILTER_COLUMN}>
             <div className="sticky top-[152px] max-h-[calc(100vh-176px)] overflow-y-auto pr-1 pb-8">
               {/* `onRetry` is `load`, the same function the feed's own error card calls: the facet
                   aggregation and the list are one request cycle, so there is one retry. */}
@@ -2507,7 +2509,12 @@ export default function Home() {
             )}
           </div>
         </div>
-        </> : <div className="mx-auto max-w-[1240px] px-4 md:px-8"><FeedSkeleton view={view} /></div>}
+        </> : (
+          <div className={FEED_FRAME}>
+            <div className={FILTER_COLUMN} aria-hidden="true" />
+            <div className="flex-1 min-w-0"><FeedSkeleton view={view} /></div>
+          </div>
+        )}
       </main>
 
       {/* ── Mobile filter sheet ────────────────────────────────────────────
@@ -2558,13 +2565,7 @@ export default function Home() {
   );
 }
 
-/**
- * The feed's loading state, in the shape of the feed.
- *
- * `rows` so the same component serves both jobs: a full first page, and the two-row placeholder the
- * infinite scroll shows while page N+1 is in flight. `bare` drops the outer `.rail`, for the caller
- * that supplies its own so the spine runs unbroken through the placeholder.
- */
+/** The first page includes a section heading. Pagination continues the existing list. */
 function FeedSkeleton({
   view,
   rows = 6,
@@ -2590,31 +2591,29 @@ function FeedSkeleton({
       </div>
     );
   }
-  /*
-   * IN THE SHAPE OF THE ROW IT IS RESERVING SPACE FOR, which is the only thing a skeleton is for.
-   * The old one drew a card with a 76px thumbnail and a rounded pill, none of which exists now — a
-   * placeholder that promises a different layout than the one that arrives makes the page jump at
-   * exactly the moment it was meant to stop jumping. Two lines of title at `.ty-row-title`'s
-   * measure, one of facts, in a `rule-b` row on the 54px gutter.
-   *
-   * `bare` no longer differs from the wrapped form, since there is no `.rail` spine to continue
-   * through; the prop stays because the infinite-scroll call site passes it and its meaning ("the
-   * caller owns the container") is still true.
-   */
-  const railRows = Array.from({ length: rows }, (_, i) => (
-    <div key={i} className="rule-b">
-      <div className="flex items-start gap-[var(--s-3)] py-[var(--s-4)] md:gap-[var(--s-4)]">
-        <div className="w-[54px] shrink-0 md:w-[68px]">
-          <div className="skeleton h-3.5 w-10" />
-        </div>
-        <div className="flex flex-1 flex-col gap-[var(--s-2)]">
-          <div className="skeleton h-5 w-4/5" />
-          <div className="skeleton h-3.5 w-1/2" />
-        </div>
+  return (
+    <div className={FEED_SECTION} aria-hidden="true">
+      {!bare && <div className="skeleton my-3 h-3.5 w-24" />}
+      <div className="min-w-0 lg:col-start-2">
+        {Array.from({ length: rows }, (_, i) => (
+          <div key={i} className={`rule-b ${rowStyles.row}`}>
+            <div className={rowStyles.clock}>
+              <div className="skeleton h-3.5 w-10" />
+            </div>
+            <div className={rowStyles.art}>
+              <div className="skeleton h-full w-full" />
+            </div>
+            <div className={`${rowStyles.details} flex flex-col gap-2`}>
+              <div className="skeleton h-5 w-4/5" />
+              <div className="skeleton h-3.5 w-1/2" />
+              <div className="skeleton h-3.5 w-2/3" />
+            </div>
+            <div className={`${rowStyles.save} skeleton r-touch size-11`} />
+          </div>
+        ))}
       </div>
     </div>
-  ));
-  return bare ? <>{railRows}</> : <div>{railRows}</div>;
+  );
 }
 
 /**

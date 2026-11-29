@@ -1,7 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { categoryAccent, dateBlockIST, monogram } from '@/lib/format';
+
+// Only public Luma asset paths are eligible. Signed URLs and other publishers stay unchanged.
+const LUMA_ASSET = /^https:\/\/images\.lumacdn\.com\/((?:uploads|api-uploads|gallery-images)\/[\w-]+\/[\w-]+(?:\.\w+)?)$/;
+const LUMA_THUMBNAIL = 'https://images.lumacdn.com/cdn-cgi/image/format=auto,fit=cover,anim=false,quality=75,width=128,height=128/$1';
 
 /**
  * Event cover image, and the thing shown when there isn't one.
@@ -39,6 +43,7 @@ export default function EventCover({
   className = '',
   monogramSize = 'text-lg',
   date,
+  thumbnail = false,
 }: {
   src?: string;
   title: string;
@@ -47,8 +52,16 @@ export default function EventCover({
   monogramSize?: string;
   /** When given, a coverless event shows this date instead of a monogram. */
   date?: string | Date;
+  /** Request small artwork for compact list tiles. A failed thumbnail retries the publisher's original. */
+  thumbnail?: boolean;
 }) {
   const [failedSrc, setFailedSrc] = useState<string>();
+  const small = thumbnail ? src?.replace(LUMA_ASSET, LUMA_THUMBNAIL) : undefined;
+  const imageSrc = small && small !== failedSrc ? small : src;
+  // A server-rendered image can fail before React attaches its error listener.
+  const checkInitialImage = useCallback((image: HTMLImageElement | null) => {
+    if (image?.complete && image.naturalWidth === 0) setFailedSrc(imageSrc);
+  }, [imageSrc]);
   const accent = categoryAccent(category);
 
   if (!src || src === failedSrc) {
@@ -113,11 +126,13 @@ export default function EventCover({
   return (
     // eslint-disable-next-line @next/next/no-img-element -- third-party CDNs, see file header
     <img
-      src={src}
+      key={imageSrc}
+      ref={checkInitialImage}
+      src={imageSrc}
       alt=""
       loading="lazy"
       decoding="async"
-      onError={() => setFailedSrc(src)}
+      onError={() => setFailedSrc(imageSrc)}
       className={`cover ${className}`}
     />
   );

@@ -3,17 +3,15 @@
 /* ─── Design Tokens ──────────────────────────────────────────────────────── */
 :root {
   /* ══════════════════════════════════════════════════════════════════════════════════════════
-     THE PALETTE. NINE VALUES, AND THEY ARE THE WHOLE PALETTE.
+     EDITORIAL PALETTE AND CONTROL STATES.
      ══════════════════════════════════════════════════════════════════════════════════════════
 
      Editorial-technical, light. Near-monochrome ink on warm white, one accent, hairlines instead
      of shadows. It should read as a precise instrument made for engineers — closer to a well-set
      newspaper listings page than to a SaaS dashboard.
 
-     Every ratio below is measured against the ground the value is actually used on, not against
-     pure white. There is no tenth value: if a surface needs to feel lighter, it gets whitespace or
-     a hairline, never a new grey. `color-mix()` is banned in component code for the same reason —
-     it is how a nine-value palette quietly becomes a thirty-value one.
+     The masthead, selected controls and hover states share the evergreen family. Use the
+     control border for actionable edges and the lighter rule for content dividers.
 
      WHAT THIS REPLACED, AND THE TWO RULES IT DELIBERATELY OVERTURNS. The previous palette was
      Apple's system greys with a #0071E3 blue, and its docblock carried four settled rules. Two do
@@ -43,11 +41,16 @@
   --rule:       #E4E2DC;   /* every 1px hairline */
   --accent:     #12513C;   /* deep canopy green — links, primary action, active — 8.8:1 paper */
   --accent-ink: #FFFFFF;   /* on accent — 9.3:1 */
+  --accent-hover: #0B402F;
+  --accent-soft: #E4F0E9;
+  --control-border: #84938A;
+  --masthead: #103B30;
+  --masthead-muted: #D8E7DE;
   --live:       #B4381A;   /* 5.7:1 — URGENT OR DESTRUCTIVE. Both, deliberately: see below. */
 
   /* ── Aliases, so ~250 existing call sites keep working while surfaces migrate ──────────────
      These are a MIGRATION DEVICE, not part of the palette. Every one maps an old name onto one of
-     the nine above, which is what makes the new palette visible everywhere at once instead of
+     the colors above, which is what makes the new palette visible everywhere at once instead of
      surface by surface. Delete an alias when its last caller is gone; do not add one.
 
      `--card` maps to --surface deliberately: under the old system a card was white ON grey, which
@@ -102,9 +105,9 @@
   --s-6: 24px; --s-8: 32px; --s-12: 48px; --s-16: 64px; --s-24: 96px;
 
   /* ── Radius encodes ONE fact: roundness means you can touch it ─────────────────────────────
-     4px on interactive elements, 0 on structural containers and list rows. That replaces uniform
+     7px on interactive elements, 0 on structural containers and list rows. That replaces uniform
      card radii, which said nothing. A reader learns the rule without being told it. */
-  --r-touch: 4px;
+  --r-touch: 7px;
   --r-flat: 0px;
 
   /* ── Feed chrome heights: ONE source of truth ──────────────────────────────────────────────
@@ -198,12 +201,140 @@ body {
   background-color: color-mix(in srgb, var(--paper) 97%, transparent);
 }
 
-/* ─── Material Symbols variation defaults ────────────────────────────────── */
+/* Local icon ligatures reserve their final width while the font downloads. */
+@layer base {
+  .material-symbols-outlined { font-size: 24px; }
+}
 .material-symbols-outlined {
-  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  flex-shrink: 0;
+  overflow: hidden;
+  font-family: var(--font-symbols);
+  font-weight: 400;
+  font-style: normal;
+  font-variation-settings: 'FILL' 0, 'wght' 400;
+  font-feature-settings: 'rlig' 1;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: nowrap;
+  direction: ltr;
   user-select: none;
   vertical-align: middle;
 }
+
+.masthead {
+  background: var(--masthead);
+  color: white;
+  box-shadow: inset 0 -1px 0 rgb(0 0 0 / 12%);
+}
+
+.masthead-brand {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: white;
+  font-size: clamp(18px, 2vw, 21px);
+  font-weight: 750;
+  letter-spacing: -.045em;
+}
+
+.masthead-mark {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid rgb(255 255 255 / 45%);
+  border-radius: 7px;
+  color: var(--masthead-muted);
+}
+.masthead-link, .masthead-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 600;
+}
+.masthead-link {
+  position: relative;
+  color: var(--masthead-muted);
+}
+.masthead-link:hover, .masthead-link[aria-current="page"] { color: white; }
+.masthead-link[aria-current="page"]::after {
+  position: absolute;
+  right: 0;
+  bottom: 3px;
+  left: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+  content: '';
+}
+.masthead-action {
+  position: relative;
+  isolation: isolate;
+  min-width: 44px;
+  padding-inline: 10px;
+  border-radius: var(--r-touch);
+  font-size: 12px;
+}
+.masthead-action::before {
+  position: absolute;
+  z-index: -1;
+  inset: 4px 0;
+  border: 1px solid transparent;
+  border-radius: inherit;
+  content: '';
+}
+.masthead-add { color: white; }
+.masthead-add::before { border-color: rgb(255 255 255 / 48%); }
+.masthead-add:hover::before { background: rgb(255 255 255 / 12%); }
+.masthead-card { color: var(--masthead); }
+.masthead-card::before { background: var(--accent-soft); }
+.masthead-card:hover::before { background: white; }
+.masthead :focus-visible {
+  outline: 2px solid white;
+  outline-offset: 2px;
+}
+@media (max-width: 359px) {
+  .masthead-brand { gap: 6px; }
+  .masthead-action { gap: 4px; padding-inline: 7px; }
+}
+
+.pocket-nav {
+  border-top: 1px solid var(--rule);
+  background: var(--surface);
+}
+.pocket-link {
+  display: flex;
+  min-width: 0;
+  min-height: 49px;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border-radius: var(--r-touch);
+  color: var(--ink-2);
+}
+.pocket-link[aria-current="page"] { color: var(--accent); }
+.pocket-icon {
+  display: grid;
+  width: 42px;
+  height: 25px;
+  place-items: center;
+  border-radius: 999px;
+}
+.pocket-link[aria-current="page"] .pocket-icon { background: var(--accent-soft); }
+.pocket-link:active .pocket-icon { background: var(--accent-soft); }
+.pocket-label { font-size: 10.5px; line-height: 1.25; font-weight: 650; }
 
 /* ─── Type scale ───────────────────────────────────────────────────────────
    TRACKING IS A FUNCTION OF SIZE. That is the mechanic behind Apple typography and

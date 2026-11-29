@@ -125,7 +125,8 @@ describe('privacy policy carries the DPDP notice elements', () => {
     expect(t).toMatch(/Nothing expires automatically/);
     expect(t).toMatch(/under 18/);
     expect(t).toMatch(/user-agent/);
-    expect(t).toMatch(/fonts\.googleapis\.com/);
+    expect(t).toMatch(/Event cover images and host photos/);
+    expect(t).not.toMatch(/fonts\.(googleapis|gstatic)\.com/);
     expect(t).toMatch(/does not copy them to its servers/);
     expect(t).toMatch(/Anthropic/);
   });

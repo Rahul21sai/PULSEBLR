@@ -51,6 +51,7 @@ function stored(overrides: Record<string, unknown> = {}) {
     _id: 'e1',
     title: 'Rust Bangalore #42',
     startDateTime: new Date('2026-10-04T13:30:00Z'),
+    endDateTime: new Date('2026-10-04T15:30:00Z'),
     venue: 'Thoughtworks',
     area: 'Koramangala',
     city: 'Bengaluru',
@@ -105,6 +106,8 @@ describe('toTrackerEvent', () => {
     const conference = toTrackerEvent(stored({ startDateTime, source: 'devevents' }), ME);
     expect(conference?.timeTba).toBe(true);
     expect(conference).not.toHaveProperty('source');
+    const explicit = toTrackerEvent(stored({ startDateTime, dateOnlyStart: true }), ME);
+    expect(explicit?.timeTba).toBe(true);
     const meetup = toTrackerEvent(stored({ startDateTime, source: 'meetup' }), ME);
     expect(meetup?.timeTba).toBeUndefined();
   });

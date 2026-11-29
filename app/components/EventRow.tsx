@@ -6,78 +6,20 @@ import { FeedEvent } from '@/lib/event-types';
 import {
   timeIST,
   shortDateIST,
+  dayKeyIST,
   istDaysSpanned,
   locationLabel,
   priceLabel,
   isHappeningNow,
 } from '@/lib/format';
+import EventCover from './EventCover';
 import SaveButton from './SaveButton';
+import styles from './EventRow.module.css';
 import { registrationStatus } from '@/lib/events/registration';
 import { displayOrganizer } from '@/lib/events/organizer-display';
 import { TIME_TBA, startTimeKnown } from '@/lib/events/time-known';
 
-/**
- * One row of the feed — an EDITORIAL LIST ROW, not a card.
- *
- * ```
- *  19:30    Kubernetes Bengaluru Meetup #42          [save]
- *           Indiranagar · CNCF Bangalore · 180 going
- *  ───────────────────────────────────────────────────────
- * ```
- *
- * ═════════════════════════════════════════════════════════════════════════════════════════════
- * WHAT CAME OFF, AND WHY EACH REMOVAL IS THE POINT RATHER THAN A SIDE EFFECT.
- *
- * This row was a white `rounded-[18px] card-shadow` panel holding a 76px cover thumbnail, a
- * 15.5px sans title, an organiser line with an avatar, a venue line, a hairline band, three
- * connection bars, a reason clause and a pill row — thirty of them stacked down the page. Since
- * `--lift-1` was neutralised to `none`, the shadow composited to nothing, so what a reader
- * actually met was thirty white rectangles floating on the paper ground with no defined edge.
- * A list of cards is the one shape that reads as a template no matter what is in it.
- *
- *  · **THE CARD.** `--r-flat` on containers and list rows is the geometry rule, and hairlines do
- *    all separating. So the row is a `rule-b` and nothing else: no surface, no radius, no ring.
- *    The paper is the ground for the whole feed, which is what lets the day headings and the
- *    rows read as one document instead of as a stack of objects.
- *
- *  · **THE `.meter`.** Three bars derived from `connectionScore`. The direction is explicit that
- *    the score may never be a number, bar, meter, star or percentage — it is a ranking signal,
- *    and "83" (or three bars) implies a resolution it does not have. CLAUDE.md §7 calls the meter
- *    "the signature element"; that is now history, and `/events/[id]` lost it in the same pass.
- *    **ROW ORDER IS HOW THE SCORE EXPRESSES ITSELF HERE.** Nothing replaces the bars — no badge,
- *    no dot scale, no word like "high". The full rationale is one tap away on the event page,
- *    which is where an argument belongs.
- *
- *  · **THE COVER THUMBNAIL.** The hardest removal to argue and the one with the best evidence:
- *    `EventCover`'s own header measures **40% of the first twenty ranked rows with no
- *    `imageUrl`** (29% corpus-wide), and its fallback for those is the event's DATE in the
- *    category tint — sitting 12px from a gutter printing the same date. Two rows in five spent
- *    76px square repeating their own neighbour. Removing it also returns ~90px of measure to the
- *    title at 390px, which is what lets a 20px serif set as a headline rather than as a caption.
- *    Covers are still the only colour this design system permits — they lead the Spotlight, the
- *    curated shelf and grid view, all of which are one tap or one toggle away.
- *
- *  · **THE RAIL SPINE AND ITS NODE.** `.rail::before` drew a 1px vertical line at 58px and
- *    `.rail-node` a dot where each card met it. That is a second separator system running at
- *    right angles to the hairlines that now do the separating, and the node existed to mark the
- *    join between a spine and a card — neither of which is left. Its 9px column is gone too.
- *
- *  · **THE PILL ROW, AND `EventPills.tsx` WITH IT — THE FILE IS DELETED.** Five `rounded-full`
- *    capsules per row is the one geometry this system does not have: radius here means "you can
- *    touch this", and nothing in a pill row is touchable. Dropping it from the row alone would have
- *    left the component alive for `EventGridCard`, i.e. two vocabularies for the same four facts
- *    across two views of one list — so `EventFactsLine` below serves both and the pills are gone.
- *    That also closes a live violation of a recorded refusal: the price pill was `Free` on 88.5% of
- *    rows. What each pill carried is accounted for in `EventFactsLine`'s header.
- *
- * WHAT THE TWO FACES ARE DOING, because it is the whole design in two lines of type. The title
- * is `.ty-row-title` — 20px Newsreader, the same class the event page gives a venue name —
- * because an event is a thing in the world. Everything else on the row is the app talking about
- * it, so the clock, the date, the area, the host and the count are all tabular Jakarta at 13px.
- * A reader can tell the two apart before reading a word, which is the only reason the row needs
- * no labels, no icons and no chips to be scannable.
- * ═════════════════════════════════════════════════════════════════════════════════════════════
- */
+/** A schedule row with a compact poster, an independent Save action, and an optional series disclosure. */
 export default function EventRow({
   event,
   showDate = false,
@@ -108,110 +50,72 @@ export default function EventRow({
   const timeKnown = startTimeKnown(event);
   const live = timeKnown && isHappeningNow(event.startDateTime, event.endDateTime);
   const href = `/events/${event._id}`;
-  const spanDays = event.endDateTime
-    ? istDaysSpanned(event.startDateTime, event.endDateTime)
-    : 0;
+  const end = event.endDateTime && Date.parse(event.endDateTime) > Date.parse(event.startDateTime)
+    ? event.endDateTime
+    : undefined;
+  const spanDays = end ? istDaysSpanned(event.startDateTime, end) : 0;
 
   return (
-    /*
-     * `rule-b` on every row, including the last of a group. The day heading below it opens with
-     * its own rule, so a group boundary reads as one line rather than two — and the final row of
-     * the final group wants a rule anyway: it is what tells the reader the list has ended rather
-     * than been cut off.
-     */
-    <article className="rule-b">
-      <div className="flex items-start gap-[var(--s-3)] py-[var(--s-4)] md:gap-[var(--s-4)]">
-        {/*
-         * THE CLOCK GUTTER — a schedule column read vertically, which is the one thing a card
-         * cannot give you. `tnum` (from `.ty-meta`) is what makes it a column: proportional
-         * figures put "11:00" and "19:30" at different widths and the edge stops being straight.
-         *
-         * 54px holds `26 Sept` at 13px with 2px to spare; 68px from `md`. The date is above the
-         * time and quieter than it, because under a ranked sort the date is context and the time
-         * is what is being scanned.
-         */}
-        {/*
-         * `.ty-meta` IS ON THIS CONTAINER AND NOT ON THE THREE SPANS INSIDE IT, AND THAT IS A HARD
-         * CONSTRAINT OF THE SUBSTRATE RATHER THAN A STYLE CHOICE.
-         *
-         * `.ty-meta` is written UNLAYERED in globals.css while every Tailwind utility is emitted into
-         * `@layer utilities`, and an unlayered declaration beats every layered one whatever its
-         * specificity. So `ty-meta font-semibold text-[var(--ink)]` on one element silently computes
-         * **weight 500 in --ink-2** — measured in Chromium, on this very row, before this comment
-         * existed: the clock rendered grey and unbolded and nothing in the source said so.
-         *
-         * Putting the class on the PARENT gives the children the size, the face and `tabular-nums` by
-         * inheritance, and leaves each free to set its own weight and ink with an ordinary utility —
-         * because those children carry no unlayered rule of their own. It is the only fix that keeps
-         * the scale in one place; the alternative is hand-setting `text-[13px] leading-[1.4]` per
-         * element, which is the drift the scale exists to prevent.
-         */}
-        <div className="ty-meta w-[54px] shrink-0 md:w-[68px]">
-          {showDate && (
-            <span className="block whitespace-nowrap">{shortDateIST(event.startDateTime)}</span>
-          )}
-          <span
-            /* `--live` on the clock is the ONE place a row spends the second hue, and it replaces
-               `.rail-node[data-live]`'s dot. The time is the right carrier: what is urgent about a
-               live event is its clock, and the ranked feed already groups live rows under their own
-               heading, so a per-row badge would say it twice. */
-            className={`block font-semibold ${live ? 'text-[var(--live)]' : 'text-[var(--ink)]'}`}
-          >
-            {timeKnown ? (
-              <span className="whitespace-nowrap">
-                {timeIST(event.startDateTime)} <abbr title="India Standard Time" className="text-[10px] no-underline">IST</abbr>
-              </span>
-            ) : TIME_TBA}
-          </span>
-          {event.endDateTime && (spanDays > 0 || timeKnown) && (
-            /*
-             * A multi-day event shows how many days it RUNS, not a bare end time.
-             *
-             * Printing the end time unconditionally made every multi-day event read as ending
-             * before it started: 15 of the first 100 tech events cross an IST day boundary, and the
-             * conference sources are worst because their dates are date-only — `Great International
-             * Developer Summit` (3 days) rendered "05:30 / 05:30". Identical start and end reads as
-             * a data bug, so the reader distrusts the row rather than understanding it.
-             *
-             * `+3d` rather than the end date, because the exact end is on the event page and this
-             * gutter is 54px. `--ink-2`, not `--ink-3`: the ink ramp forbids the lightest grey for
-             * text at any size, and this is 13px.
-             */
-            <span
-              /* No `text-[…]` here: `--ink-2` is what `.ty-meta` on the parent already gives, and a
-                 utility restating it would look like it was doing work it cannot do — see the note
-                 above. `--ink-3` would be wrong anyway; the ink ramp forbids it for text. */
-              className="block"
-              title={
-                spanDays > 0
-                  ? `Runs until ${shortDateIST(event.endDateTime)}`
-                  : `Ends ${timeIST(event.endDateTime)}`
-              }
-            >
-              {spanDays > 0 ? `+${spanDays}d` : timeIST(event.endDateTime)}
+    <article className={`discovery-row rule-b ${styles.row}`}>
+      <div className={`discovery-row-clock ty-meta ${styles.clock}`}>
+        {showDate && (
+          <time className="discovery-row-date block whitespace-nowrap" dateTime={dayKeyIST(event.startDateTime)}>
+            {shortDateIST(event.startDateTime)}
+          </time>
+        )}
+        <span
+          className={`block font-semibold ${live ? 'text-[var(--live)]' : 'text-[var(--ink)]'}`}
+        >
+          {timeKnown ? (
+            <span className="whitespace-nowrap">
+              {timeIST(event.startDateTime)} <abbr title="India Standard Time" className="text-[10px] no-underline">IST</abbr>
             </span>
-          )}
-        </div>
+          ) : TIME_TBA}
+        </span>
+        {end && (spanDays > 0 || timeKnown) && (
+          <span
+            className={styles.end}
+            title={
+              spanDays > 0
+                ? `Runs until ${shortDateIST(end)}`
+                : `Ends ${timeIST(end)}`
+            }
+          >
+            {spanDays > 0 ? `+${spanDays}d` : (
+              <>
+                <span className="sr-only">Ends </span>
+                <span aria-hidden="true" className={styles.separator}>– </span>
+                {timeIST(end)}
+              </>
+            )}
+          </span>
+        )}
+      </div>
 
-        <div className="min-w-0 flex-1">
-          <h3 className="ty-row-title text-[var(--ink)]">
-            <Link href={href} className="block break-words hover:text-[var(--accent)] transition-colors sm:line-clamp-2">
-              {event.title}
-            </Link>
-          </h3>
-          <EventFactsLine event={event} className="mt-[var(--s-1)]" />
-        </div>
+      <Link href={href} className={styles.art} aria-hidden="true" tabIndex={-1}>
+        <EventCover
+          src={event.imageUrl}
+          thumbnail
+          title={event.title}
+          category={event.category?.[0]}
+          className="h-full w-full"
+          monogramSize="text-base"
+        />
+      </Link>
 
-        {/* Already `r-touch` with a 44px `::after` overlay of its own. It stands 12px clear of the
-            title link, which is more than the 8px two overhangs would need to stop contesting each
-            other's band — the failure the scan sheet records. */}
+      <div className={styles.details}>
+        <h3 className="ty-row-title text-[var(--ink)]">
+          <Link href={href} className="block break-words hover:text-[var(--accent)] transition-colors sm:line-clamp-2">
+            {event.title}
+          </Link>
+        </h3>
+        <EventFactsLine event={event} className="mt-[var(--s-1)]" />
+      </div>
+
+      <div className={styles.save}>
         <SaveButton eventId={event._id} initiallySaved={event.tracked} />
       </div>
-      {footer && (
-        <div className="-mt-[var(--s-2)] pb-[var(--s-3)] pl-[calc(54px+var(--s-3))] md:pl-[calc(68px+var(--s-4))]">
-          {footer}
-        </div>
-      )}
+      {footer && <div className={styles.footer}>{footer}</div>}
     </article>
   );
 }

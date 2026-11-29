@@ -1,0 +1,138 @@
+.control {
+  display: inline-flex;
+  min-width: 44px;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: .375rem;
+  border: 1px solid var(--control-border);
+  border-radius: var(--r-touch);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: .8125rem;
+  font-weight: 650;
+  line-height: 1.25;
+  text-align: center;
+}
+
+.control:focus-visible,
+.venueAction:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.control .glyph {
+  flex: none;
+  width: 1em;
+  height: 1em;
+  overflow: hidden;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.save[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.save[data-retry='true'] {
+  border-color: var(--live);
+  color: var(--live);
+}
+
+.save:disabled {
+  cursor: wait;
+  opacity: .7;
+}
+
+.save[aria-disabled='true'] {
+  cursor: default;
+}
+
+.iconOnly {
+  width: 44px;
+  flex: none;
+}
+
+.labelled,
+.signIn {
+  flex: 1 1 auto;
+  padding: .5rem .375rem;
+}
+
+.signIn {
+  color: var(--accent);
+}
+
+.primary {
+  min-height: 48px;
+  flex: 1.5 1 0;
+  gap: .625rem;
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: .9375rem;
+}
+
+.primary .glyph {
+  font-size: 17px;
+}
+
+.utility {
+  flex: 1 1 0;
+  padding: .625rem .375rem;
+}
+
+.statusLine {
+  display: flex;
+  min-height: 48px;
+  flex: 1.5 1 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 .75rem;
+  font-size: .8125rem;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.statusLine a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+
+.venuePanel {
+  margin-top: 1.5rem;
+  padding: 1rem;
+  border: 1px solid var(--rule);
+  background: var(--surface);
+}
+
+.venueAction {
+  min-width: 0;
+  min-height: 58px;
+  flex-direction: column;
+  gap: .25rem;
+  padding: .375rem .25rem;
+  font-size: .8125rem;
+}
+
+.venuePanel .captureAction {
+  color: var(--accent);
+}
+
+@media (hover: hover) {
+  .control:where(:not(.primary, :disabled, [aria-disabled='true'])):hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .control.primary:hover {
+    background: var(--accent-hover);
+    color: var(--accent-ink);
+  }
+}
