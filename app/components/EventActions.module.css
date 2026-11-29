@@ -46,17 +46,13 @@
   opacity: .7;
 }
 
-.save[aria-disabled='true'] {
-  cursor: default;
-}
-
 .iconOnly {
   width: 44px;
   flex: none;
 }
 
 .labelled,
-.signIn {
+.signIn:not(.iconOnly) {
   flex: 1 1 auto;
   padding: .5rem .375rem;
 }

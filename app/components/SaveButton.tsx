@@ -5,11 +5,12 @@ import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { useEffect, useRef, useState } from 'react';
 import { currentPageTarget, LOGIN_PATH, loginHref } from '@/lib/auth-callback-url';
-import { beginSave, saveToTracker } from '@/lib/tracker/save-intent';
-import { announceTrackerSave, TRACKER_SAVED_EVENT } from './TrackerSaveNotice';
+import { beginSave, saveToTracker, unsaveFromTracker } from '@/lib/tracker/save-intent';
+import { announceTrackerRemoval, announceTrackerSave, TRACKER_REMOVED_EVENT, TRACKER_SAVED_EVENT } from './TrackerSaveNotice';
 import styles from './EventActions.module.css';
 
-type State = 'idle' | 'saving' | 'saved' | 'unauthorized' | 'error';
+type State = 'idle' | 'saving' | 'saved' | 'unauthorized' | 'error'
+  | 'removing' | 'removed' | 'remove-error' | 'remove-unauthorized' | 'manage-tracker';
 interface Props {
   eventId: string;
   initiallySaved?: boolean;
@@ -31,17 +32,25 @@ function SaveControl({
   const [state, setState] = useState<State>('idle');
   const [signInHref, setSignInHref] = useState(LOGIN_PATH);
   const busy = useRef(false);
-  const saved = state === 'saved' || (owner !== null && initiallySaved && state === 'idle');
+  const saved = state === 'saved' || state === 'removing' || state === 'remove-error'
+    || state === 'remove-unauthorized' || state === 'manage-tracker'
+    || (owner !== null && initiallySaved && state === 'idle');
 
   // The same event can appear in the curated shelf and feed, or both detail layouts.
   useEffect(() => {
     if (!owner) return;
-    function onSave(event: Event) {
+    function onTrackerChange(event: Event) {
       const detail = (event as CustomEvent).detail;
-      if (detail?.owner === owner && detail.eventId === eventId) setState('saved');
+      if (detail?.owner === owner && detail.eventId === eventId) {
+        setState(event.type === TRACKER_SAVED_EVENT ? 'saved' : 'removed');
+      }
     }
-    window.addEventListener(TRACKER_SAVED_EVENT, onSave);
-    return () => window.removeEventListener(TRACKER_SAVED_EVENT, onSave);
+    window.addEventListener(TRACKER_SAVED_EVENT, onTrackerChange);
+    window.addEventListener(TRACKER_REMOVED_EVENT, onTrackerChange);
+    return () => {
+      window.removeEventListener(TRACKER_SAVED_EVENT, onTrackerChange);
+      window.removeEventListener(TRACKER_REMOVED_EVENT, onTrackerChange);
+    };
   }, [eventId, owner]);
 
   function goToLogin() {
@@ -59,15 +68,29 @@ function SaveControl({
     }
   }
 
-  async function save(event: React.MouseEvent) {
+  async function toggle(event: React.MouseEvent) {
     event.preventDefault();
     event.stopPropagation();
-    if (saved || busy.current || sessionLoading) return;
+    if (busy.current || sessionLoading) return;
     if (!owner) { goToLogin(); return; }
 
     busy.current = true;
-    setState('saving');
+    setState(saved ? 'removing' : 'saving');
     try {
+      if (saved) {
+        const outcome = await unsaveFromTracker(eventId, owner);
+        if (outcome === 'manage-tracker') { setState('manage-tracker'); return; }
+        if (outcome === 'unauthorized' || outcome === 'changed-account') {
+          setSignInHref(loginHref(currentPageTarget(window.location) + window.location.hash));
+          setState('remove-unauthorized');
+          return;
+        }
+        if (outcome !== 'removed') { setState('remove-error'); return; }
+        setState('removed');
+        announceTrackerRemoval(owner, eventId);
+        if (window.location.pathname.startsWith('/events/')) router.refresh();
+        return;
+      }
       const outcome = await saveToTracker(eventId, owner);
       if (outcome === 'unauthorized') { goToLogin(); return; }
       if (outcome !== 'saved') { setState('error'); return; }
@@ -76,39 +99,56 @@ function SaveControl({
       if (window.location.pathname.startsWith('/events/')) router.refresh();
       onSaved?.();
     } catch {
-      setState('error');
+      setState(saved ? 'remove-error' : 'error');
     } finally {
       busy.current = false;
     }
   }
 
-  if (state === 'unauthorized') {
+  if (state === 'manage-tracker') {
+    const hint = 'This event has Tracker details. Open Tracker to manage them.';
     return (
-      <Link
-        href={signInHref}
-        onClick={event => event.stopPropagation()}
-        className={`pressable ${styles.control} ${styles.signIn}`}
-      >
-        Sign in, then tap Save
+      <Link href="/tracker" onClick={event => event.stopPropagation()}
+        title={hint} aria-label="Open Tracker to manage saved details"
+        className={`pressable ${styles.control} ${styles.signIn} ${variant === 'icon' ? styles.iconOnly : styles.labelled}`}>
+        <span aria-hidden="true" className={`material-symbols-outlined ${styles.glyph}`}>bookmark</span>
+        {variant === 'full' && <span>Open Tracker</span>}
       </Link>
     );
   }
 
-  const saving = state === 'saving';
-  const retry = state === 'error';
-  const text = saved ? 'Saved' : saving ? 'Saving…' : retry ? 'Try again' : 'Save';
-  const label = saved ? 'Saved to Tracker' : state === 'idle' ? 'Save to Tracker' : text;
-  const icon = saved ? 'check' : saving ? 'more_horiz' : retry ? 'refresh' : 'bookmark';
+  if (state === 'unauthorized' || state === 'remove-unauthorized') {
+    return (
+      <Link
+        href={signInHref}
+        onClick={event => event.stopPropagation()}
+        className={`pressable ${styles.control} ${styles.signIn} ${variant === 'icon' ? styles.iconOnly : styles.labelled}`}
+      >
+        <span aria-hidden="true" className={`material-symbols-outlined ${styles.glyph}`}>bookmark</span>
+        <span className={variant === 'icon' ? 'sr-only' : undefined}>
+          {state === 'remove-unauthorized' ? 'Sign in, then retry removal' : 'Sign in, then tap Save'}
+        </span>
+      </Link>
+    );
+  }
+
+  const changing = state === 'saving' || state === 'removing';
+  const retry = state === 'error' || state === 'remove-error';
+  const text = state === 'removing' ? 'Removing…' : state === 'saving' ? 'Saving…'
+    : retry ? 'Try again' : saved ? 'Unsave' : 'Save';
+  const label = state === 'remove-error' ? 'Could not remove from Tracker. Try again'
+    : state === 'error' ? 'Could not save to Tracker. Try again'
+    : changing ? text : saved ? 'Unsave from Tracker' : 'Save to Tracker';
+  const icon = changing ? 'more_horiz' : retry ? 'refresh' : saved ? 'check' : 'bookmark';
   return (
     <button
       type="button"
-      onClick={save}
+      onClick={toggle}
       title={label}
       aria-label={label}
       aria-pressed={saved}
-      aria-disabled={saved || undefined}
-      aria-busy={saving || undefined}
-      disabled={sessionLoading || saving}
+      aria-busy={changing || undefined}
+      disabled={sessionLoading || changing}
       data-retry={retry || undefined}
       className={`pressable ${styles.control} ${styles.save} ${variant === 'icon' ? styles.iconOnly : styles.labelled}`}
     >

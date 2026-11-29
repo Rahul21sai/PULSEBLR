@@ -541,13 +541,10 @@ describe('the push-service body is sanitised where it ENTERS and where it is PRI
     expect(source).not.toMatch(/webpush\.sendNotification\(|sendPushRequest\(/);
   });
 
-  it('sanitises again at print time in scripts/send-push-reminders.ts', () => {
-    // Defence in depth: `row.error` is only as clean as every path that ever writes it, and this is
-    // the last stop before a terminal, or before Actions parses the log for workflow commands.
+  it('prints only aggregate outcomes in the push CLI', () => {
     const source = read('scripts/send-push-reminders.ts');
-    expect(source).toMatch(/toLogLine\(row\.error, \d+\)/);
-    expect(source).toMatch(/toLogLine\(row\.email, \d+\)/);
-    expect(source).not.toMatch(/\$\{row\.(error|email)\b/);
+    expect(source).toContain('reminderOutcomeLines(report.perUser)');
+    expect(source).not.toMatch(/row\.(email|error|userId)|console\.error\(error\)/);
   });
 });
 

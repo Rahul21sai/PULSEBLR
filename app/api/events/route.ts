@@ -8,6 +8,7 @@ import {
   buildEventFilter,
   buildSort,
   buildForYouPipeline,
+  buildConnectionsPipeline,
   FEED_SELECT,
   SortKey,
 } from '@/lib/events/query';
@@ -111,8 +112,7 @@ export async function GET(request: NextRequest) {
      * never hides anything.
      *
      * `relevanceContext` is null for a user who has expressed nothing the ranking can act on.
-     * Those requests fall through to the ordinary `find()` path, where
-     * `buildSort('foryou')` degrades to the corpus-wide ranking. So a user who skipped onboarding
+     * Those requests fall back to the shared connections ranking. So a user who skipped onboarding
      * gets today's feed exactly, and nobody ever gets an empty one.
      */
     const relevanceContext = sort === 'foryou' ? await loadRelevanceContext(userId) : null;
@@ -133,6 +133,11 @@ export async function GET(request: NextRequest) {
          */
         return Event.aggregate<{ _id: unknown }>(
           buildForYouPipeline(filter, relevanceContext, { skip, limit }) as unknown as PipelineStage[]
+        );
+      }
+      if (!params.q && (sort === 'connections' || sort === 'foryou')) {
+        return Event.aggregate<{ _id: unknown }>(
+          buildConnectionsPipeline(filter, { skip, limit }) as unknown as PipelineStage[]
         );
       }
       let query = Event.find(filter)

@@ -609,8 +609,8 @@ describe('structure', () => {
     const followUps = source.indexOf('await followUpPass()');
     expect(reminders).toBeGreaterThan(-1);
     expect(followUps).toBeGreaterThan(reminders);
-    // A user-typed folder name is sanitised before it reaches a terminal or the Actions log.
-    expect(source).toMatch(/toLogLine\(nudge\.title, \d+\)/);
+    // User-entered folder names are not sent to the terminal or the Actions log.
+    expect(source).not.toMatch(/nudge\.title|row\.nudges/);
   });
 
   it('keeps the route files to HTTP methods only — `next build` rejects anything else', () => {

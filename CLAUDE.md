@@ -1479,6 +1479,13 @@ and exposes no page↔worker channel.
 
 `generateDailyDigest()` assembles new events (24 h), upcoming deadlines, tracker updates, follow-up reminders, and **unhealthy sources** — a source that silently stops producing events is reported rather than quietly shrinking the feed.
 
+Scheduled subscriber email uses a GitHub Actions `EMAIL_FROM` secret on a Resend-verified
+domain. A blank or shared `resend.dev` sender is blocked before a subscriber run claims a send.
+Use the masked `DIGEST_TEST_EMAIL` secret and the test-recipient checkbox for a single-account
+workflow check; a dry run does not prove delivery. Email, push and morning-after reminder CLI
+summaries show totals and fixed outcome labels only. Addresses, private folder titles,
+provider errors and raw exception objects do not belong in public Actions logs.
+
 ### 11. People — everyone you have met (`app/people/`, `lib/contacts/query.ts`)
 
 Capture worked and recall did not. `/folders` answers "who did I meet at this event", which is the

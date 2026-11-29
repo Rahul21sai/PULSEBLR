@@ -518,6 +518,12 @@ const OTHER_CITIES: Array<{ city: string; aliases: string[]; strength: 'distinct
   { city: 'Andalusia', aliases: ['andalusia'], strength: 'ambiguous' },
 ];
 
+/** Conservative read-time check on a structured city value, not a venue or title. */
+export const NON_BENGALURU_CITY_VALUE = new RegExp(
+  String.raw`^\s*(?:${OTHER_CITIES.flatMap(entry => entry.aliases).join('|')})(?:\s*,.*)?\s*$`,
+  'i'
+);
+
 /**
  * Phrases where a city name is part of something that is not a location, stripped before
  * matching. Every entry is a real class of event this corpus carries.

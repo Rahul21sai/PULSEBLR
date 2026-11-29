@@ -8,6 +8,8 @@
 // `relevance` is pure — no mongoose, no models — so importing it here does not change what this
 // module drags into a client bundle. See its header for why the personalised score is a separate
 // object from `connectionScore` rather than a replacement for it.
+import { NON_BENGALURU_CITY_VALUE } from '../scrapers/core/geo';
+import { discoveryRankExpr, discoverySort } from './discovery-order';
 import { relevanceRankExpr, type RelevanceContext } from './relevance';
 
 /**
@@ -387,7 +389,22 @@ export function buildEventFilter(
   if (params.format) filter.format = params.format;
   if (params.hasFood) filter.hasFood = params.hasFood;
   if (params.isFree !== undefined) filter.isFree = params.isFree;
-  if (params.techOnly) filter.isTechEvent = true;
+  if (params.techOnly) {
+    filter.isTechEvent = true;
+    // Keep the reader's own drafts/private plans available, but never surface confirmed
+    // cancellations or explicit other-city records from the shared directory.
+    and.push({
+      $nor: [{
+        $and: [
+          visibilityClause(null),
+          { $or: [
+            { tags: { $in: ['__cancelled', '__postponed'] } },
+            { city: NON_BENGALURU_CITY_VALUE },
+          ] },
+        ],
+      }],
+    });
+  }
   // `$type: 'date'` rather than `$exists` or `$ne: null`: it matches the partial index on
   // `spotlightAt` exactly, so the query can use it, and it cannot be satisfied by a stray
   // explicit null left behind by some future write path.
@@ -643,6 +660,21 @@ export function feedProjection(): Record<string, 1> {
   return Object.fromEntries(FEED_FIELDS.map(field => [field, 1])) as Record<string, 1>;
 }
 
+/** Rank the whole matched member directory before paging; keep ranking internals server-side. */
+export function buildConnectionsPipeline(
+  filter: EventFilter,
+  page: { skip: number; limit: number }
+): Array<Record<string, unknown>> {
+  return [
+    { $match: filter },
+    { $set: { discoveryRank: discoveryRankExpr() } },
+    { $sort: discoverySort },
+    { $skip: page.skip },
+    { $limit: page.limit },
+    { $project: feedProjection() },
+  ];
+}
+
 /**
  * The aggregation that ranks the feed by `connectionScore × relevanceScore`.
  *
@@ -668,10 +700,9 @@ export function buildForYouPipeline(
 ): Array<Record<string, unknown>> {
   return [
     { $match: filter },
-    { $addFields: { relevanceRank: relevanceRankExpr(context) } },
-    // Ties break by soonest, exactly as `buildSort('connections')` does, so the list still reads
-    // as a schedule once the ranking has had its say.
-    { $sort: { relevanceRank: -1, startDateTime: 1 } },
+    { $addFields: { relevanceRank: relevanceRankExpr(context), discoveryRank: discoveryRankExpr() } },
+    // Provenance only breaks ties; personal relevance remains the primary order.
+    { $sort: { relevanceRank: -1, ...discoverySort } },
     { $skip: page.skip },
     { $limit: page.limit },
     { $project: feedProjection() },

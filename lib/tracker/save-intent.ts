@@ -90,3 +90,15 @@ export async function saveToTracker(eventId: string, owner: string) {
   if (response.status === 404) return 'unavailable';
   return 'error';
 }
+
+export async function unsaveFromTracker(eventId: string, owner: string) {
+  const response = await fetch('/api/tracker?' + new URLSearchParams({ eventId }), {
+    method: 'DELETE',
+    headers: { 'X-PulseBLR-Tracker-Owner': owner },
+  });
+  if (response.ok) return 'removed';
+  if (response.status === 409) return 'manage-tracker';
+  if (response.status === 401) return 'unauthorized';
+  if (response.status === 412) return 'changed-account';
+  return 'error';
+}

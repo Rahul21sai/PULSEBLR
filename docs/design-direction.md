@@ -17,6 +17,29 @@ the published weekly digest shareable. The public read-only MCP tools continue t
 existing integrations. After sign-in, preserve the search, selected
 calendar date or event save that brought the visitor there.
 
+## Quick Tracker removal, 29 November 2026
+
+The Save control toggles an ordinary bookmark on discovery, calendar and event
+detail. A checked control offers **Unsave**, and an unsuccessful request keeps the
+event saved. If a Tracker entry contains notes, connections or a later status,
+keep that record and offer **Open Tracker** instead of deleting it from the feed.
+
+## Curated member discovery, 29 November 2026
+
+Put **Add event** in the signed-in Events heading, above the fold on a phone. It
+opens the existing form: private events stay private, community submissions go
+to review, and admins can publish directly. Place the public **Added by hand**
+shelf above the week navigator; retain editorial Spotlight and the two-card
+public preview. Hide curated shelves when the reader searches, sets content
+filters or explicitly sorts by newest or soonest.
+
+On the default connections ranking, give a small boost to published manual
+listings and to organizer sources with recorded review evidence. A company
+name in a title does not qualify. Keep personal relevance primary in **For you**.
+Exclude marked cancelled/postponed or explicitly off-city public tech listings;
+do not guess from ambiguous venue/title text. Suppress only confident copies in
+the ranked landing layout, not distinct occurrences or the event detail URLs.
+
 ## Admin dashboard, 29 November 2026
 
 At `/admin`, lead with the decisions the operator can act on today. Open a pending
@@ -56,7 +79,7 @@ Use Plus Jakarta Sans for times, prices, labels and controls. Serve the icons fr
 app's origin so search, filters and navigation work on networks that block third-party fonts.
 
 Use one filled evergreen button for the primary action in a group. Related actions
-have an outline, and a saved event has a checkmark and a readable saved label. Shared
+have an outline, and a saved event has a checkmark and a visible Unsave action where labels fit. Shared
 action buttons and filter chips have at least a 44 px touch height. Preserve the visible
 keyboard focus ring across the masthead, cards and dialogs.
 
