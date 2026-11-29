@@ -3,6 +3,9 @@ import mongoose from 'mongoose';
 import connectDB from '@/lib/mongodb';
 import Event from '@/lib/models/Event';
 import { requireAdmin } from '@/lib/api-auth';
+import { corpusFilter } from '@/lib/admin/stats-scope';
+import { visibilityClause } from '@/lib/events/query';
+import AuditLog from '@/lib/models/AuditLog';
 import { validateEventUpdate, eventValidationError } from '@/lib/events/admin-validate';
 import { diffFields, recordAudit, redactSnapshot, type AuditAction } from '@/lib/admin/audit';
 import { fetchEventImpacts } from '@/lib/admin/impact';
@@ -99,10 +102,11 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     // never went near.
     const projection: Record<string, 1> = { title: 1 };
     for (const key of Object.keys(update)) projection[key] = 1;
-    const before = await Event.findById(id, projection).lean();
+    const target = corpusFilter({ _id: id });
+    const before = await Event.findOne(target, projection).lean();
     if (!before) return NextResponse.json({ error: 'Event not found' }, { status: 404 });
 
-    const updated = await Event.findByIdAndUpdate(id, { $set: update }, { new: true, runValidators: true });
+    const updated = await Event.findOneAndUpdate(target, { $set: update }, { new: true, runValidators: true });
     if (!updated) return NextResponse.json({ error: 'Event not found' }, { status: 404 });
 
     const changes = diffFields(before as unknown as Record<string, unknown>, update);
@@ -155,15 +159,17 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
   try {
     await connectDB();
 
-    const doc = await Event.findById(id).lean();
-    if (!doc) return NextResponse.json({ error: 'Event not found' }, { status: 404 });
+    const target = corpusFilter({ _id: id });
+    const doc = await Event.findOne(target).lean();
+    if (!doc) return await previousDeletion(id);
 
     // The impact gate. `fetchEventImpacts` runs the referrer queries `cleanup-non-bengaluru.ts`
     // established — tracked by a user, or a scan folder built for it — and a blocking verdict needs
     // an explicit override. Refusing here rather than only in the dialog is the difference between
     // an impact preview and a decoration.
-    const impact = (await fetchEventImpacts([id])).get(id);
-    if (impact && impact.severity === 'blocked' && !force) {
+    const impact = (await fetchEventImpacts([id])).get(id.toLowerCase());
+    if (!impact) return await previousDeletion(id);
+    if (impact.severity === 'blocked' && !force) {
       return NextResponse.json(
         {
           error: 'A user has acted on this event',
@@ -194,14 +200,15 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
      * plain non-audited route — still hard-deletes, so a restore path that only knew how to
      * un-delete would have nothing to work from for rows removed that way.
      */
-    await Event.updateOne({ _id: id }, { $set: { deletedAt: new Date() } });
+    const removed = await Event.updateOne(target, { $set: { deletedAt: new Date() } });
+    if (!removed.matchedCount) return await previousDeletion(id);
 
     const auditId = await recordAudit({
       actorId: gate.userId,
       actorEmail: gate.email,
       action: 'event.delete',
       targetType: 'event',
-      targetId: id,
+      targetId: id.toLowerCase(),
       targetLabel: (doc as { title?: string }).title,
       before: snapshot.doc,
       snapshotTruncated: snapshot.truncated,
@@ -221,4 +228,14 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
     const failure = routeFailure(error, 'Failed to delete event');
     return NextResponse.json(failure.body, { status: failure.status });
   }
+}
+
+/** Retries of a completed public deletion can reuse its undo record without logging a second removal. */
+async function previousDeletion(id: string) {
+  const removed = await Event.exists({ _id: id, ...visibilityClause(null), deletedAt: { $type: 'date' } });
+  if (!removed) return NextResponse.json({ error: 'Event not found' }, { status: 404 });
+  const audit = await AuditLog.findOne({
+    targetType: 'event', targetId: { $in: [id, id.toLowerCase()] }, action: 'event.delete', undoneAt: null,
+  }).sort({ createdAt: -1 }).select('_id undoable').lean();
+  return NextResponse.json({ deleted: id, alreadyDeleted: true, auditId: audit ? String(audit._id) : null, undoable: Boolean(audit?.undoable) });
 }

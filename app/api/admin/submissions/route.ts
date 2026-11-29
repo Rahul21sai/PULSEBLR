@@ -7,6 +7,7 @@ import { requireAdmin } from '@/lib/api-auth';
 // The one derivation of `isTechEvent` from `category`. Both write paths in this file change the
 // category or publish the row, and neither used to re-derive the flag — see its note.
 import { isTechFromCategories } from '@/lib/event-types';
+import { corpusFilter, userEventsFilter } from '@/lib/admin/stats-scope';
 import { notDeletedClause } from '@/lib/events/query';
 import {
   validateSubmissionEdit,
@@ -86,37 +87,19 @@ export async function GET(request: NextRequest) {
     await connectDB();
     const includeDecided = request.nextUrl.searchParams.get('includeDecided') === 'true';
 
-    /*
-     * ── THE `includeDecided` FILTER, AND THE BUG IT USED TO HAVE ────────────────────────────
-     *
-     * It selected `createdByUserId: { $exists: true }`. Every submission a PERSON makes has an
-     * owner, so that read as "everything that was ever submitted" — and it is not. A microsite
-     * candidate has no owner by design, so once it was decided it matched neither view: not the
-     * pending one (it is no longer pending) and not this one (it has no owner). The row is fine and
-     * the decision is on it; it simply vanished from the only screen that would show it, which
-     * reads as the queue losing work.
-     *
-     * "Was this ever a submission" therefore needs both markers, because the two kinds of
-     * submission are provenanced differently and nothing else distinguishes a decided one from the
-     * ~1500 scraped documents. An approved microsite row has no `visibility` key and no owner —
-     * exactly like a scraped row — so `sourceEventId` is the only thing left that says where it
-     * came from.
-     */
-    // Typed as a plain record, the idiom `lib/events/query.ts` establishes and explains: Mongoose 9's
-    // strict `FilterQuery<IEvent>` rejects a runtime-built filter whose branches have different key
-    // sets, which is exactly what a two-view queue produces.
-    const filter: Record<string, unknown> = includeDecided
-      ? {
-          $or: [
-            { createdByUserId: { $exists: true } },
-            { sourceEventId: { $regex: `^${EXTRACTED_MARKER}` } },
-          ],
-          // `{ deletedAt: null }`, never `$exists` — the predicate has to match a null field AND an
-          // absent one, and ~1500 documents predate the field. Imported rather than written out for
-          // exactly that reason: the two candidate predicates look alike and one empties the list.
-          ...notDeletedClause(),
-        }
-      : { visibility: 'pending', ...notDeletedClause() };
+    const pending = userEventsFilter('pending');
+    // Keep the public candidates and the pending queue accessible. Personal events that
+    // were kept private can be edited by their owner after review. Their decision history
+    // belongs in the audit log, separate from their current title and notes.
+    const filter = includeDecided
+      ? { $or: [
+          pending,
+          corpusFilter({ createdByUserId: { $type: 'string' } }),
+          // A candidate extracted from a public company page has no owner and retains its
+          // review evidence after either decision. The marker alone cannot identify a private draft.
+          { sourceEventId: { $regex: `^${EXTRACTED_MARKER}` }, createdByUserId: null, ...notDeletedClause() },
+        ] }
+      : pending;
 
     const events = await Event.find(filter)
       .select(SUBMISSION_FIELDS)
@@ -155,7 +138,7 @@ export async function GET(request: NextRequest) {
             // /api/me/card 404), so a missing submitter is reported rather than hiding the event.
             null,
       })),
-    });
+    }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (error) {
     console.error('Error listing submissions:', errorLogLine(error));
     const failure = routeFailure(error, 'Failed to list submissions');
@@ -235,11 +218,14 @@ export async function PATCH(request: NextRequest) {
      * live public event behind the events panel's audit trail. A miss is a 404 with no distinction
      * between "already handled" and "never existed".
      */
-    const event = await Event.findOne({ _id: body.id, visibility: 'pending' });
+    const pending = userEventsFilter('pending');
+    const event = await Event.findOne({ _id: body.id, ...pending });
     if (!event) {
       return NextResponse.json({ error: 'No submission waiting on that id.' }, { status: 404 });
     }
 
+    // Apply the review predicate to the eventual save, even if another operator acts first.
+    event.$where = pending;
     if (wantsEdit) return await applyEdit(event, body.edit, gate);
 
     if (body.decision === 'approve') {
@@ -307,6 +293,9 @@ export async function PATCH(request: NextRequest) {
 
     return NextResponse.json({ id: String(event._id), decision: body.decision, auditId });
   } catch (error) {
+    if (error instanceof mongoose.Error.DocumentNotFoundError) {
+      return NextResponse.json({ error: 'Another reviewer already handled this submission.' }, { status: 409 });
+    }
     console.error('Submission update failed:', errorLogLine(error));
     // A schema rejection is a 400, because it is not a server fault and retrying cannot help: a 5xx
     // would tell the panel "retry" for something that will never succeed, and would hide a real

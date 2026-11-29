@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { fullDateIST } from '@/lib/format';
 import { EVENT_CATEGORIES } from '@/lib/event-types';
 import { toISTInputValue, fromISTInputValue } from '@/lib/ist-datetime-input';
@@ -117,7 +117,7 @@ function statusOf(row: Submission): { label: string; className: string } {
   return { label: 'In the feed', className: 'bg-[var(--paper)] text-[var(--accent)]' };
 }
 
-export default function SubmissionsPanel() {
+export default function SubmissionsPanel({ onChanged }: { onChanged: () => void }) {
   const [rows, setRows] = useState<Submission[]>([]);
   const [view, setView] = useState<'pending' | 'all'>('pending');
   const [loading, setLoading] = useState(true);
@@ -128,31 +128,34 @@ export default function SubmissionsPanel() {
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      // `includeDecided` lists everything ever submitted, decided or not — which is why the tab says
-      // "All submissions" rather than "Decided".
-      const res = await fetch(
-        view === 'all' ? '/api/admin/submissions?includeDecided=true' : '/api/admin/submissions'
-      );
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      setRows(data.submissions ?? []);
-      setError(null);
-    } catch {
-      setError('Could not load submissions.');
-    } finally {
-      setLoading(false);
-    }
-  }, [view]);
+  const [attempt, setAttempt] = useState(0);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   useEffect(() => {
-    // Deferred a tick so the effect does not setState synchronously — the pattern the rest of the
-    // app uses.
-    const timer = setTimeout(() => void load(), 0);
-    return () => clearTimeout(timer);
-  }, [load]);
+    const controller = new AbortController();
+    async function load() {
+      try {
+        const path = view === 'all' ? '/api/admin/submissions?includeDecided=true' : '/api/admin/submissions';
+        const response = await fetch(path, { signal: controller.signal, cache: 'no-store' });
+        if (!response.ok) throw new Error();
+        const data = await response.json();
+        if (controller.signal.aborted) return;
+        setRows(data.submissions ?? []);
+        setLoadFailed(false);
+      } catch {
+        if (!controller.signal.aborted) setLoadFailed(true);
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    }
+    void load();
+    return () => controller.abort();
+  }, [view, attempt]);
+
+  function reload() {
+    setLoading(true);
+    setAttempt(current => current + 1);
+  }
 
   function openEditor(row: Submission) {
     setEditing(row._id);
@@ -262,23 +265,26 @@ export default function SubmissionsPanel() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id, decision }),
       });
+      if (res.status === 404 || res.status === 409) {
+        setError('This submission is no longer waiting for review.');
+        reload();
+        onChanged();
+        return;
+      }
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      setRows(current =>
-        view === 'pending'
-          ? // Removed rather than reloaded: the row is no longer pending either way, and a reviewer
-            // working through a queue should not have it jump under them.
-            current.filter(r => r._id !== id)
-          : // In the "all" view the row stays and takes its new status, so the decision is visible.
-            current.map(r =>
-              r._id === id
-                ? { ...r, visibility: decision === 'approve' ? undefined : 'private' }
-                : r
-            )
-      );
+      setRows(current => {
+        const submitted = current.find(row => row._id === id);
+        const removeFromView = view === 'pending' || (decision === 'reject' && submitted?.origin !== 'extracted');
+        if (removeFromView) return current.filter(row => row._id !== id);
+        return current.map(row => row._id === id
+          ? { ...row, visibility: decision === 'approve' ? undefined : 'private' }
+          : row);
+      });
+      onChanged();
       setNote(
         decision === 'approve'
           ? 'Approved — it is in the shared feed now.'
-          : 'Kept private — it stays the submitter’s own event.'
+          : 'Kept out of the public feed. You can find the decision in the audit log.'
       );
       setTimeout(() => setNote(null), 4000);
     } catch {
@@ -302,6 +308,13 @@ export default function SubmissionsPanel() {
     );
   }
 
+  if (loadFailed) {
+    return <div role="alert">
+      <p className="ty-body">Could not load submissions.</p>
+      <button type="button" onClick={reload} className="min-h-11 font-semibold text-[var(--accent)]">Try again</button>
+    </div>;
+  }
+
   return (
     <div className="space-y-3">
       {error && (
@@ -319,12 +332,12 @@ export default function SubmissionsPanel() {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="text-label-md font-semibold text-[var(--ink)]">
-              {view === 'pending' ? 'Waiting for review' : 'All submissions'}
+              {view === 'pending' ? 'Waiting for review' : 'Submission history'}
             </h2>
             <p className="mt-1 text-label-sm text-[var(--ink-2)]">
               {view === 'pending'
-                ? 'Events asked into everyone’s feed, and candidates read off company pages. Approving publishes the link to every visitor — read it, or correct it, before you do.'
-                : 'Everything ever submitted, with the decision that was made. Anything still waiting can be corrected or decided here.'}
+                ? 'Review submitted events and listings found on company sites. Approving an event publishes it to the shared feed.'
+                : 'Review submitted listings and company-page candidates. Decisions about personal events kept private appear in the audit log.'}
             </p>
           </div>
           <div className="flex shrink-0 gap-1 rounded-full bg-[var(--paper)] p-1">
@@ -333,11 +346,15 @@ export default function SubmissionsPanel() {
                 key={key}
                 type="button"
                 onClick={() => {
+                  if (key === view) return;
                   closeEditor();
+                  setError(null);
+                  setLoading(true);
                   setView(key);
                 }}
+                disabled={busy !== null}
                 aria-pressed={view === key}
-                className={`h-8 rounded-full px-3.5 text-[12.5px] font-semibold transition-colors ${
+                className={`min-h-11 rounded-full px-3.5 text-[12.5px] font-semibold transition-colors ${
                   view === key
                     ? 'bg-[var(--surface)] text-[var(--ink)] shadow-[inset_0_0_0_1px_var(--hairline)]'
                     : 'text-[var(--ink-2)] hover:text-[var(--ink)]'

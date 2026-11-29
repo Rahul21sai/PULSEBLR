@@ -10,6 +10,7 @@ import { requireAdmin } from '@/lib/api-auth';
 // why "Next up" must never list a user's private event, even to an admin.
 import { corpusFilter, userEventsFilter } from '@/lib/admin/stats-scope';
 import { errorLogLine } from '@/lib/http/errors';
+import { startTimeKnown } from '@/lib/events/time-known';
 
 /**
  * GET /api/admin/stats — everything the admin dashboard needs, in one round trip.
@@ -88,7 +89,7 @@ export async function GET() {
       // PUBLIC ONLY. This list carries title, venue and organiser; unscoped, it showed an admin
       // the details of whichever user's private event happened to be soonest.
       Event.find(corpusFilter(upcomingOnly, techOnly))
-        .select('title startDateTime venue organizer connectionScore category')
+        .select('title startDateTime dateOnlyStart source venue organizer connectionScore category')
         .sort({ startDateTime: 1 })
         .limit(5)
         .lean(),
@@ -195,6 +196,7 @@ export async function GET() {
         id: String(e._id),
         title: e.title,
         startDateTime: e.startDateTime,
+        startTimeKnown: startTimeKnown(e),
         venue: e.venue ?? null,
         organizer: e.organizer ?? null,
         connectionScore: e.connectionScore ?? null,

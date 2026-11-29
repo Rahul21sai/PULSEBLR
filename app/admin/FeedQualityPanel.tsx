@@ -1,11 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { Banner, Button, Card, Chip, EmptyState, Well } from '../components/ui';
 import { NoRows, Panel, StatCard, StatSkeletons, num } from './AdminUI';
 import ImpactDialog from './ImpactDialog';
-import { shortDateIST } from '@/lib/format';
+import { dayLabelIST, shortDateIST, timeIST } from '@/lib/format';
+import { TIME_TBA } from '@/lib/events/time-known';
 
 /**
  * Feed quality — the corpus problems the diag scripts already find, with the numbers on screen and
@@ -62,11 +64,39 @@ interface FeedQuality {
     pairs: number;
     rows: number;
     withoutClusterKey: number;
-    sample: Array<[QRow, QRow]>;
+    page: number;
+    pageCount: number;
+    sample: Array<[DuplicateRow, DuplicateRow]>;
     auditWith: string;
     reportOnly: boolean;
   };
   spotlight: { pinned: number; shown: number; rows: QRow[] };
+}
+
+interface DuplicateRow extends QRow {
+  venue: string | null;
+  timeKnown: boolean;
+  sourceUrl: string | null;
+}
+
+function ComparedListing({ row }: { row: DuplicateRow }) {
+  return <div className="flex min-w-0 flex-col gap-2 p-3 sm:p-4">
+    <Link href={`/events/${row.id}`} className="ty-row-title break-words text-[var(--ink)] hover:underline">{row.title}</Link>
+    <div className="space-y-1 break-words text-sm leading-relaxed text-[var(--ink-2)]">
+      <p>{row.startDateTime ? `${dayLabelIST(row.startDateTime)} · ${row.timeKnown ? timeIST(row.startDateTime) + ' IST' : TIME_TBA}` : 'Date unavailable'}</p>
+      <p>{row.venue || 'Venue unavailable'}</p>
+      {row.organizer && <p>{row.organizer}</p>}
+      <p>Source · {row.source || 'Unspecified'}</p>
+    </div>
+    <div className="mt-auto flex flex-wrap items-center gap-x-4 text-[13px] font-semibold text-[var(--accent)]">
+      {row.sourceUrl && <a href={row.sourceUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1 hover:underline">
+        Open source <span className="sr-only">for {row.title} (opens in a new tab)</span><span aria-hidden="true">↗</span>
+      </a>}
+      <Link href={`/admin?tab=events&eventId=${row.id}`} className="inline-flex min-h-11 items-center hover:underline">
+        Manage listing<span className="sr-only"> for {row.title}</span>
+      </Link>
+    </div>
+  </div>;
 }
 
 /**
@@ -136,57 +166,51 @@ function Row({ row, actions }: { row: QRow; actions?: ReactNode }) {
 type Section = 'tech' | 'adverts' | 'offcity' | 'duplicates' | 'spotlight';
 
 export default function FeedQualityPanel({ onChanged }: { onChanged: () => void }) {
-  const [data, setData] = useState<FeedQuality | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [section, setSection] = useState<Section>('tech');
+  const query = useSearchParams();
+  const sectionParam = query.get('section');
+  const section = sectionParam === 'adverts' || sectionParam === 'offcity' || sectionParam === 'duplicates' || sectionParam === 'spotlight' ? sectionParam : 'tech';
+  const pageParam = Number(query.get('duplicatePage'));
+  const duplicatePage = section === 'duplicates' && Number.isSafeInteger(pageParam) && pageParam > 0 ? pageParam : 1;
+  const [revision, setRevision] = useState(0);
+  const requestKey = `${duplicatePage}/${revision}`;
+  const [scan, setScan] = useState<{ key: string; data?: FeedQuality; error?: string }>();
+  const data = scan?.data;
+  const error = scan?.key === requestKey ? scan.error : null;
+  const loading = scan?.key !== requestKey;
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<{ ok: boolean; text: string; auditId?: string | null } | null>(null);
   const [confirming, setConfirming] = useState<QRow | null>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetch('/api/admin/feed-quality');
-      if (!res.ok) {
-        setError(`Could not scan the corpus (HTTP ${res.status}).`);
-        return;
-      }
-      setData((await res.json()) as FeedQuality);
-    } catch {
-      setError('Could not reach the server.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  function load() { setRevision(current => current + 1); }
+
+  function navigateSection(next: Section, page = 1) {
+    const params = new URLSearchParams(window.location.search);
+    params.set('tab', 'quality');
+    params.set('section', next);
+    if (next === 'duplicates' && page > 1) params.set('duplicatePage', String(page));
+    else params.delete('duplicatePage');
+    const search = '?' + params.toString();
+    if (search !== window.location.search) window.history.pushState(null, '', '/admin' + search);
+  }
 
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
     (async () => {
       try {
-        const res = await fetch('/api/admin/feed-quality');
-        if (!active) return;
+        const url = '/api/admin/feed-quality' + (duplicatePage === 1 ? '' : `?duplicatePage=${duplicatePage}`);
+        const res = await fetch(url, { signal: controller.signal, cache: 'no-store' });
         if (!res.ok) {
-          setError(`Could not scan the corpus (HTTP ${res.status}).`);
-          setLoading(false);
+          if (!controller.signal.aborted) setScan({ key: requestKey, error: `Could not scan the corpus (HTTP ${res.status}).` });
           return;
         }
         const json = (await res.json()) as FeedQuality;
-        if (!active) return;
-        setData(json);
-        setLoading(false);
+        if (!controller.signal.aborted) setScan({ key: requestKey, data: json });
       } catch {
-        if (active) {
-          setError('Could not reach the server.');
-          setLoading(false);
-        }
+        if (!controller.signal.aborted) setScan({ key: requestKey, error: 'Could not load the feed scan.' });
       }
     })();
-    return () => {
-      active = false;
-    };
-  }, []);
+    return () => controller.abort();
+  }, [requestKey, duplicatePage]);
 
   /** Every mutation goes through the AUDITED admin route, so the change log is complete. */
   async function patch(row: QRow, body: Record<string, unknown>, what: string) {
@@ -201,7 +225,7 @@ export default function FeedQualityPanel({ onChanged }: { onChanged: () => void 
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error((json as { error?: string }).error ?? `HTTP ${res.status}`);
       setNote({ ok: true, text: `${what} — “${row.title}”.`, auditId: (json as { auditId?: string }).auditId });
-      await load();
+      load();
       onChanged();
     } catch (err) {
       setNote({ ok: false, text: `Could not update “${row.title}” (${err instanceof Error ? err.message : 'failed'}).` });
@@ -225,7 +249,7 @@ export default function FeedQualityPanel({ onChanged }: { onChanged: () => void 
         text: `Deleted “${row.title}”. It is restorable from the audit log.`,
         auditId: (json as { auditId?: string }).auditId,
       });
-      await load();
+      load();
       onChanged();
     } catch (err) {
       setNote({ ok: false, text: `Could not delete (${err instanceof Error ? err.message : 'failed'}).` });
@@ -245,7 +269,7 @@ export default function FeedQualityPanel({ onChanged }: { onChanged: () => void 
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error((json as { error?: string }).error ?? `HTTP ${res.status}`);
       setNote({ ok: true, text: 'Undone.' });
-      await load();
+      load();
       onChanged();
     } catch (err) {
       setNote({ ok: false, text: `Could not undo (${err instanceof Error ? err.message : 'failed'}).` });
@@ -255,7 +279,7 @@ export default function FeedQualityPanel({ onChanged }: { onChanged: () => void 
   }
 
   if (loading && !data) return <StatSkeletons count={4} />;
-  if (error) return <Banner tone="error">{error}</Banner>;
+  if (error) return <div className="space-y-3"><Banner tone="error">{error}</Banner><Button tone="quiet" onClick={load}>Retry feed scan</Button></div>;
   if (!data) return <Banner tone="error">The corpus scan returned nothing.</Banner>;
 
   const problems =
@@ -284,7 +308,7 @@ export default function FeedQualityPanel({ onChanged }: { onChanged: () => void 
 
   return (
     <div className="space-y-5">
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      {section !== 'duplicates' && <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <StatCard
           label="Upcoming in the feed"
           value={num(data.corpus.tech)}
@@ -307,7 +331,7 @@ export default function FeedQualityPanel({ onChanged }: { onChanged: () => void 
           value={num(data.spotlight.pinned)}
           sub={data.spotlight.pinned > 2 ? `only ${data.spotlight.shown} render` : 'on the home page'}
         />
-      </div>
+      </div>}
 
       <div className="flex flex-wrap gap-1.5">
         {(
@@ -319,7 +343,7 @@ export default function FeedQualityPanel({ onChanged }: { onChanged: () => void 
             ['spotlight', 'Spotlight', data.spotlight.pinned],
           ] as Array<[Section, string, number]>
         ).map(([id, label, count]) => (
-          <Chip key={id} pressed={section === id} count={count} onClick={() => setSection(id)}>
+          <Chip key={id} pressed={section === id} count={count} onClick={() => navigateSection(id)}>
             {label}
           </Chip>
         ))}
@@ -460,29 +484,32 @@ export default function FeedQualityPanel({ onChanged }: { onChanged: () => void 
       {section === 'duplicates' && (
         <Panel
           title={`Possible duplicate pairs (${data.duplicates.pairs})`}
-          subtitle={`${data.duplicates.rows} distinct public listings share a possible occurrence. Check each pair against the organizer’s schedule.`}
+          subtitle={data.duplicates.pairs > 0 ? `Compare the schedule and venue across ${data.duplicates.rows} public listings. Open a source to verify a match.` : 'Upcoming and ongoing public listings from the scraper.'}
         >
           {data.duplicates.withoutClusterKey > 0 && (
             <Banner tone="warn">
               {data.duplicates.withoutClusterKey} public listings lack an exact-match key.
             </Banner>
           )}
-          {data.duplicates.sample.length === 0 ? (
+          {loading ? <p role="status" className="py-4 ty-meta">Loading comparisons…</p> : data.duplicates.sample.length === 0 ? (
             <NoRows>No matching pairs found in the current public listings.</NoRows>
           ) : (
             <div className="space-y-3">
-              {data.duplicates.sample.map(([first, second]) => (
-                <ul key={`${first.id}-${second.id}`} className="divide-y divide-[var(--rule)] rounded-xl bg-[var(--paper)] px-3">
-                  <Row row={first} />
-                  <Row row={second} />
-                </ul>
-              ))}
-              <Well>
-                Review all {data.duplicates.pairs} pairs with{' '}
-                <code className="font-mono">{data.duplicates.auditWith}</code>.
-              </Well>
+              <ul aria-label="Duplicate comparisons" className="space-y-4">
+                {data.duplicates.sample.map(([first, second]) => (
+                  <li key={`${first.id}-${second.id}`} className="grid min-w-0 divide-y divide-[var(--rule)] border border-[var(--rule)] bg-[var(--surface)] sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+                    <ComparedListing row={first} />
+                    <ComparedListing row={second} />
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
+          {data.duplicates.pageCount > 1 && <nav aria-label="Duplicate pages" className="mt-4 flex flex-wrap items-center gap-2">
+            <Button size="sm" tone="quiet" disabled={loading || data.duplicates.page <= 1} onClick={() => navigateSection('duplicates', data.duplicates.page - 1)}>Previous</Button>
+            <span role="status" className="ty-meta">Page {data.duplicates.page} of {data.duplicates.pageCount}</span>
+            <Button size="sm" tone="quiet" disabled={loading || data.duplicates.page >= data.duplicates.pageCount} onClick={() => navigateSection('duplicates', data.duplicates.page + 1)}>Next</Button>
+          </nav>}
         </Panel>
       )}
 

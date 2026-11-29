@@ -1,44 +1,23 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentProps } from 'react';
 import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { scheduledJobs } from '@/lib/admin/operations';
+import AppShell from '@/app/components/AppShell';
+import { Banner, Button, Field } from '@/app/components/ui';
+import { relativeTime, dayLabelIST, timeIST } from '@/lib/format';
 import SubmissionsPanel from './SubmissionsPanel';
 import EngagementPanel from './EngagementPanel';
 import FeedQualityPanel from './FeedQualityPanel';
 import AuditPanel from './AuditPanel';
-import SourcesPanel, { type SourcesData } from './SourcesPanel';
+import SourcesPanel, { needsSourceReview, type SourcesData } from './SourcesPanel';
 import ImpactDialog from './ImpactDialog';
 import EditEventModal from './EditEventModal';
-import { DesktopNav } from '@/app/components/NavBar';
-import { Banner, Button, Card, EmptyState, Field } from '@/app/components/ui';
-import { BarList, NoRows, Panel, StatCard, StatSkeletons, num } from './AdminUI';
-import { relativeTime, dayLabelIST, timeIST } from '@/lib/format';
-
-/**
- * The operator console: corpus health, engagement, feed quality, sources, the scraper, event
- * administration, submissions, and the change log.
- *
- * Deliberately NOT in /settings. Settings is a user surface (their digest, their account) and any
- * signed-in user can open it; the scraper and source controls used to live there, which meant every
- * user saw machinery they could not use and must not control.
- *
- * ── THE PRIMITIVES COME FROM `app/components/ui.tsx` ─────────────────────────────────────────
- *
- * This file used to hand-roll its own `Card`, `Stat`, `Banner`, `Empty` and `Field` while `ui.tsx`
- * exported all five, and they had already drifted: the local `Stat` grew `accent`/`plain` props where
- * `ui.tsx` has `tone`, and the local `Banner` baked in a `mt-3` so spacing depended on which copy you
- * imported. Two sets of primitives is precisely why the console did not feel like the same product as
- * the feed. All five are now imported; `AdminUI.tsx` holds COMPOSITIONS of them (`Panel` = Card +
- * SectionTitle, `StatCard` = Card + Stat) plus the two data-display components `ui.tsx` has no
- * opinion about.
- *
- * ── WHY THERE ARE EIGHT TABS ────────────────────────────────────────────────────────────────
- *
- * Because the control plane it replaces is ~60 scripts. The tabs are grouped by the QUESTION being
- * asked, not by the collection being read: is it healthy (Overview), is anyone using it (Users), is
- * the feed good (Feed quality), is supply working (Sources, Scraper), is a specific row wrong
- * (Events), is somebody waiting on me (Submissions), what did I change (Audit).
- */
+import { MAX_EVENT_SEARCH_LENGTH, MIN_SEARCH_CHARS, type EventScope } from '@/lib/admin/event-list';
+import OperationsHealth from './OperationsHealth';
+import { BarList, NoRows, Panel, StatSkeletons, num } from './AdminUI';
+import styles from './admin-dashboard.module.css';
 
 interface Stats {
   events: {
@@ -53,353 +32,212 @@ interface Stats {
   categories: Array<{ name: string; count: number }>;
   sources: SourcesData & { bySource: Array<{ name: string; count: number }> };
   users: { total: number; trackerEntries: number };
+  userEvents: { private: number; pending: number };
   nextUp: Array<{
     id: string;
     title: string;
     startDateTime: string;
+    startTimeKnown: boolean;
     venue: string | null;
     organizer: string | null;
     connectionScore: number | null;
     category: string[];
   }>;
-  admin: { email: string };
 }
 
-type Tab = 'overview' | 'users' | 'quality' | 'sources' | 'scraper' | 'events' | 'submissions' | 'audit';
-
-const TABS: Array<[Tab, string, string]> = [
+const SECTIONS = [
   ['overview', 'Overview', 'dashboard'],
-  ['users', 'Users', 'group'],
+  ['submissions', 'Submissions', 'how_to_reg'],
+  ['events', 'Events', 'event'],
   ['quality', 'Feed quality', 'rule'],
   ['sources', 'Sources', 'rss_feed'],
   ['scraper', 'Scraper', 'sync'],
-  ['events', 'Events', 'event'],
-  ['submissions', 'Submissions', 'how_to_reg'],
+  ['users', 'Users', 'group'],
   ['audit', 'Audit log', 'history'],
-];
+] as const;
 
-export default function AdminDashboard({
-  adminEmail,
-  adminName,
-  configured,
-}: {
-  adminEmail: string;
-  adminName: string;
-  configured: boolean;
-}) {
+type Tab = (typeof SECTIONS)[number][0];
+
+function sectionUrl(tab: Tab) {
+  return tab === 'overview' ? '/admin' : '/admin?tab=' + tab;
+}
+
+// Native history keeps open-in-new-tab and browser Back while switching the local panels.
+function SectionLink({ href, children, ...props }: Omit<ComponentProps<'a'>, 'href'> & { href: string }) {
+  return <a {...props} href={href} onClick={event => {
+    if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (window.location.pathname + window.location.search !== href) window.history.pushState(null, '', href);
+  }}>{children}</a>;
+}
+
+function SectionNav({ active }: { active: Tab }) {
+  const router = useRouter();
+  return <nav className={styles.nav} aria-label="Admin sections">
+    <div className={styles.navList}>
+      {SECTIONS.map(([id, label, icon]) => <SectionLink key={id} href={sectionUrl(id)}
+        className={styles.navLink} aria-current={active === id ? 'page' : undefined}>
+        <span className="material-symbols-outlined" aria-hidden="true">{icon}</span>{label}
+      </SectionLink>)}
+      <Link href="/companies" className={styles.companies}>
+        <span className="material-symbols-outlined" aria-hidden="true">domain</span>Companies
+      </Link>
+    </div>
+    <label className={styles.mobileNav}>Admin section
+      <select value={active} onChange={event => {
+        if (event.target.value === 'companies') { router.push('/companies'); return; }
+        window.history.pushState(null, '', sectionUrl(event.target.value as Tab));
+      }}>
+        {SECTIONS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+        <option value="companies">Companies directory</option>
+      </select>
+    </label>
+  </nav>;
+}
+
+export default function AdminDashboard() {
+  const search = useSearchParams();
+  const [tab, label] = SECTIONS.find(([id]) => id === search.get('tab')) ?? SECTIONS[0];
+  const previousTab = useRef(tab);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const request = useRef<AbortController | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<Tab>('overview');
+  const [error, setError] = useState('');
+  const [accessDenied, setAccessDenied] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
 
-  // Pure fetch, no setState — so both the mount effect and the Refresh button can share it without
-  // either calling setState synchronously inside an effect body (which Next 16's
-  // react-hooks/set-state-in-effect rule correctly rejects).
+  useEffect(() => {
+    if (previousTab.current === tab) return;
+    previousTab.current = tab;
+    heading.current?.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }, [tab]);
+
   const load = useCallback(async () => {
-    const apply = (next: { stats?: Stats; error?: string }) => {
-      if (next.error) setError(next.error);
-      if (next.stats) setStats(next.stats);
-      setLoading(false);
-    };
-    setError(null);
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    setLoading(true);
+    setError('');
     try {
-      const res = await fetch('/api/admin/stats');
-      if (!res.ok) {
-        // A 403 here means the allowlist changed under us — say so plainly rather than rendering an
-        // empty dashboard that just looks like "no data".
-        apply({
-          error:
-            res.status === 403
-              ? 'Your account is no longer in ADMIN_EMAILS.'
-              : `Could not load admin stats (HTTP ${res.status}).`,
-        });
+      const response = await fetch('/api/admin/stats', { cache: 'no-store', signal: controller.signal });
+      if (!response.ok) {
+        if (controller.signal.aborted) return;
+        setStats(null);
+        const signInRequired = response.status === 401 || response.status === 403;
+        setAccessDenied(signInRequired || response.status === 503);
+        setError(signInRequired ? 'Sign in with an admin account to use this dashboard.'
+          : response.status === 503 ? 'Admin access is unavailable. Check the server allowlist.'
+            : 'Dashboard totals are unavailable. Try refreshing.');
         return;
       }
-      apply({ stats: (await res.json()) as Stats });
+      const nextStats = await response.json() as Stats;
+      if (!controller.signal.aborted) {
+        setStats(nextStats);
+        setAccessDenied(false);
+      }
     } catch {
-      apply({ error: 'Could not reach the server.' });
+      if (!controller.signal.aborted) {
+        setStats(null);
+        setError('Dashboard totals are unavailable. Try refreshing.');
+      }
+    } finally {
+      if (!controller.signal.aborted) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    let active = true;
-    (async () => {
-      const res = await fetch('/api/admin/stats').catch(() => null);
-      if (!active) return;
-      if (!res || !res.ok) {
-        setError(
-          res?.status === 403
-            ? 'Your account is no longer in ADMIN_EMAILS.'
-            : res
-              ? `Could not load admin stats (HTTP ${res.status}).`
-              : 'Could not reach the server.'
-        );
-        setLoading(false);
-        return;
-      }
-      const data = (await res.json()) as Stats;
-      if (!active) return;
-      setStats(data);
-      setLoading(false);
-    })();
-    return () => {
-      active = false;
-    };
-  }, []);
+    const timer = window.setTimeout(() => void load(), 0);
+    return () => { window.clearTimeout(timer); request.current?.abort(); };
+  }, [load]);
 
-  return (
-    <div className="min-h-screen bg-[var(--paper)]">
-      <DesktopNav />
+  const refresh = () => { setRefreshKey(value => value + 1); void load(); };
+  const showStats = tab === 'overview' || tab === 'sources' || tab === 'scraper';
 
-      <header className="md:hidden fixed top-0 w-full h-14 bg-[var(--surface)]/96 glass-nav z-50 border-b border-[var(--rule)] flex items-center justify-between px-5">
-        <Link href="/" className="text-lg font-bold tracking-tight text-[var(--ink)]">
-          PulseBLR
-        </Link>
-        <span className="text-[var(--ink-2)] text-label-md font-semibold">Admin</span>
+  return <AppShell title="Admin">
+    <div className={styles.workspace}>
+      <header className={styles.heading}>
+        <h1 tabIndex={-1} ref={heading}>{tab === 'overview' ? 'Admin dashboard' : label}</h1>
+        {showStats && !accessDenied && <Button tone="quiet" icon="refresh" aria-label={loading ? 'Refreshing' : 'Refresh'} disabled={loading} onClick={refresh}><span className={styles.refreshLabel}>{loading ? 'Refreshing…' : 'Refresh'}</span></Button>}
       </header>
-
-      <main className="pt-14 pb-24 md:pb-10">
-        <div className="max-w-[1100px] mx-auto px-4 md:px-8 pt-6 space-y-5">
-          {/*
-            The console's own ruled header, matching every other surface.
-
-            `Admin` was `.t-title`, which is 24px in `--font-display` — and `--font-display` now
-            resolves to the SERIF. So the operator console announced itself in the same editorial face
-            the feed uses for event titles, which is the wrong side of the split: an event is a thing
-            in the world, "Admin" is the app naming its own screen. Sans, with the rule under it.
-          */}
-          <div className="rule-b flex flex-wrap items-start justify-between gap-3 pb-[var(--s-4)]">
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="ty-section text-[var(--ink)]">Admin</h1>
-                <span className="rounded-[var(--r-flat)] bg-[var(--ink)] px-2.5 py-1 text-[10.5px] font-bold uppercase tracking-wider text-[var(--accent-ink)]">
-                  Operator
-                </span>
-              </div>
-              <p className="text-[13.5px] text-[var(--ink-2)] mt-0.5">
-                {adminName} · <span className="font-mono text-[12.5px]">{adminEmail}</span> — every
-                action here is re-checked on the server against{' '}
-                <code className="font-mono text-[12px]">ADMIN_EMAILS</code>, and every change is
-                recorded in the audit log.
-              </p>
-            </div>
-            <div className="flex shrink-0 gap-2">
-              {/*
-                The companies directory, which used to be a top-level public tab. It shows companies
-                with nothing scheduled and hosts the registry does not recognise — a coverage-gap
-                view, which is an operator's question rather than a reader's. A LINK, not a tab: it is
-                a separate page, and the tabs below switch panels within this one.
-              */}
-              <Link
-                href="/companies"
-                className="pressable inline-flex items-center gap-1.5 rounded-full bg-[var(--surface)] px-4 py-2 text-[12.5px] font-semibold text-[var(--ink)] shadow-[inset_0_0_0_1px_var(--hairline-strong)] hover:bg-[var(--paper)]"
-              >
-                <span aria-hidden="true" className="material-symbols-outlined text-[15px]">
-                  domain
-                </span>
-                Companies
-              </Link>
-              <Button tone="quiet" icon="refresh" onClick={load}>
-                Refresh
-              </Button>
-            </div>
-          </div>
-
-          {!configured && (
-            <Banner tone="warn">
-              <code className="font-mono">ADMIN_EMAILS</code> is not set, so admin endpoints are
-              refusing requests with 503. Set it in your environment to enable them.
-            </Banner>
-          )}
-
-          {error && <Banner tone="error">{error}</Banner>}
-
-          {stats && stats.events.withoutClusterKey > 0 && (
-            <Banner tone="warn">
-              <strong>{stats.events.withoutClusterKey}</strong> event
-              {stats.events.withoutClusterKey === 1 ? '' : 's'} stored without a{' '}
-              <code className="font-mono">clusterKey</code>. Review possible duplicate listings in
-              the Feed quality tab or run <code className="font-mono">npx tsx scripts/diag-event-duplicates.ts</code>.
-            </Banner>
-          )}
-
-          <div className="flex gap-1.5 overflow-x-auto pb-1">
-            {TABS.map(([id, label, icon]) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setTab(id)}
-                aria-pressed={tab === id}
-                className={`pressable flex shrink-0 items-center gap-1.5 rounded-full px-4 h-9 text-[13px] font-semibold transition-colors ${
-                  tab === id
-                    ? 'bg-[var(--ink)] text-[var(--accent-ink)]'
-                    : 'bg-[var(--surface)] text-[var(--ink)] shadow-[inset_0_0_0_1px_var(--hairline)] hover:bg-[var(--paper)]'
-                }`}
-              >
-                <span aria-hidden="true" className="material-symbols-outlined text-[16px]">
-                  {icon}
-                </span>
-                {label}
-              </button>
-            ))}
-          </div>
-
-          {loading && !stats ? (
-            <StatSkeletons />
-          ) : (
-            <>
-              {tab === 'overview' && stats && <Overview stats={stats} onGo={setTab} />}
-              {tab === 'users' && <EngagementPanel />}
-              {tab === 'quality' && <FeedQualityPanel onChanged={load} />}
-              {tab === 'sources' && stats && <SourcesPanel sources={stats.sources} onChanged={load} />}
-              {tab === 'scraper' && <ScraperPanel stats={stats} onDone={load} />}
-              {tab === 'events' && <EventsPanel onChanged={load} />}
-              {tab === 'submissions' && <SubmissionsPanel />}
-              {tab === 'audit' && <AuditPanel onChanged={load} />}
-            </>
-          )}
-        </div>
-      </main>
+      <SectionNav active={tab} />
+      <div className={styles.content}>
+        {error && (showStats || accessDenied) && <div className={styles.error}>
+          <Banner tone="error">{error}</Banner>
+          {accessDenied && <Button tone="quiet" disabled={loading} onClick={load}>Try again</Button>}
+          {accessDenied && error.startsWith('Sign in') && <Link href={'/login?callbackUrl=' + encodeURIComponent('/admin' + (search.size ? '?' + search : ''))}>Sign in</Link>}
+        </div>}
+        {!accessDenied && <>
+          {tab === 'overview' && <Overview stats={stats} loading={loading} refreshKey={refreshKey} />}
+          {tab === 'submissions' && <SubmissionsPanel onChanged={load} />}
+          {tab === 'events' && <EventsPanel onChanged={load} />}
+          {tab === 'quality' && <FeedQualityPanel onChanged={load} />}
+          {tab === 'sources' && (stats ? <SourcesPanel sources={stats.sources} onChanged={load} /> : loading && <StatSkeletons />)}
+          {tab === 'scraper' && <ScraperPanel stats={stats} onDone={load} />}
+          {tab === 'users' && <EngagementPanel />}
+          {tab === 'audit' && <AuditPanel onChanged={load} />}
+        </>}
+      </div>
     </div>
-  );
+  </AppShell>;
 }
 
-/* ────────────────────────────── Overview ────────────────────────────── */
-
-function Overview({ stats, onGo }: { stats: Stats; onGo: (tab: Tab) => void }) {
-  const techShare = stats.events.upcoming
-    ? Math.round((stats.events.tech / stats.events.upcoming) * 100)
-    : 0;
-
-  return (
-    <div className="space-y-5">
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <StatCard
-          label="Upcoming events"
-          value={num(stats.events.upcoming)}
-          sub={`${num(stats.events.total)} all time`}
-        />
-        <StatCard label="Tech events" value={num(stats.events.tech)} sub={`${techShare}% of upcoming`} tone="accent" />
-        <StatCard label="Added in 24h" value={num(stats.events.addedToday)} sub="by the last scrape" />
-        <StatCard
-          label="Sources producing"
-          value={num(stats.sources.producing)}
-          sub={`of ${num(stats.sources.total)} tracked`}
-          tone={stats.sources.dead > 0 ? 'warn' : undefined}
-        />
-      </div>
-
-      {/*
-        The overview's job is to route, not to restate. Each of these is a real problem with a tab
-        that can act on it — so the count is a link rather than a number the operator then has to go
-        looking for.
-      */}
-      <div className="grid gap-3 sm:grid-cols-3">
-        {[
-          ['Dead sources', stats.sources.dead, 'sources' as Tab, 'still fetched every run'],
-          ['Spotlight pins', stats.events.spotlit, 'quality' as Tab, 'two render on the home page'],
-          ['Could be backed off', stats.sources.backoffCandidates, 'sources' as Tab, '5+ empty runs'],
-        ].map(([label, count, target, sub]) => (
-          <Card key={String(label)} padding="tight">
-            <button type="button" onClick={() => onGo(target as Tab)} className="w-full text-left">
-              <p className="t-label text-[var(--ink-2)]">{String(label)}</p>
-              <p className="tnum mt-1 text-[22px] font-bold leading-none text-[var(--ink)]">
-                {num(Number(count))}
-              </p>
-              <p className="mt-1 text-[12px] text-[var(--accent)]">{String(sub)} →</p>
-            </button>
-          </Card>
-        ))}
-      </div>
-
-      <div className="grid lg:grid-cols-2 gap-5">
-        <Panel title="Tech categories" subtitle="Upcoming, tech only">
-          {stats.categories.length === 0 ? (
-            <NoRows>No categorised tech events yet.</NoRows>
-          ) : (
-            <BarList items={stats.categories} />
-          )}
-        </Panel>
-
-        <Panel title="Where events come from" subtitle="Upcoming, by adapter">
-          <BarList items={stats.sources.bySource} />
-        </Panel>
-      </div>
-
-      <Panel
-        title="Next up"
-        subtitle="The soonest tech events a user will see"
-        action={
-          <Link href="/" className="text-[12.5px] font-semibold text-[var(--accent)] hover:underline">
-            Open feed
-          </Link>
-        }
-      >
-        {stats.nextUp.length === 0 ? (
-          <EmptyState
-            icon="event_busy"
-            title="Nothing scheduled"
-            body="The corpus has no upcoming tech events. Run the scraper, or check whether the sources went quiet."
-          />
-        ) : (
-          <ul className="divide-y divide-[var(--rule)]">
-            {stats.nextUp.map(e => (
-              <li key={e.id} className="flex items-center gap-3 py-2.5">
-                <div className="w-[62px] shrink-0 text-center">
-                  <p className="t-label text-[var(--ink-2)]">{dayLabelIST(e.startDateTime)}</p>
-                  <p className="tnum text-[12.5px] font-bold text-[var(--ink)]">{timeIST(e.startDateTime)}</p>
-                </div>
-                <div className="min-w-0 flex-1">
-                  <Link
-                    href={`/events/${e.id}`}
-                    className="block truncate text-[13.5px] font-semibold text-[var(--ink)] hover:text-[var(--accent)]"
-                  >
-                    {e.title}
-                  </Link>
-                  <p className="truncate text-[12px] text-[var(--ink-2)]">
-                    {[e.organizer, e.venue].filter(Boolean).join(' · ') || 'Venue not set'}
-                  </p>
-                </div>
-                {typeof e.connectionScore === 'number' && (
-                  <span
-                    title="Connection score — how likely you are to leave with useful contacts"
-                    className={`tnum shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${
-                      e.connectionScore >= 70
-                        ? 'bg-[var(--paper)] text-[var(--accent)]'
-                        : e.connectionScore >= 50
-                          ? 'bg-[var(--paper)] text-[var(--ink-2)]'
-                          : 'bg-[var(--paper)] text-[var(--ink-2)]'
-                    }`}
-                  >
-                    {e.connectionScore}
-                  </span>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </Panel>
-
-      <Panel
-        title="Who is using it"
-        subtitle="Headline only — the Users tab has signups over time, weekly actives and day-1 return"
-        action={
-          <button
-            type="button"
-            onClick={() => onGo('users')}
-            className="text-[12.5px] font-semibold text-[var(--accent)] hover:underline"
-          >
-            Open Users
-          </button>
-        }
-      >
-        <dl className="grid grid-cols-2 gap-3">
-          <Field label="Signed-up users">{num(stats.users.total)}</Field>
-          <Field label="Tracked events">{num(stats.users.trackerEntries)}</Field>
-        </dl>
-      </Panel>
+function Overview({ stats, loading, refreshKey }: { stats: Stats | null; loading: boolean; refreshKey: number }) {
+  const quietSources = stats?.sources.rows.filter(needsSourceReview).length;
+  const queues = [
+    { title: 'Pending submissions', detail: 'Events awaiting a publishing decision', href: sectionUrl('submissions'), count: stats?.userEvents.pending },
+    { title: 'Duplicate events', detail: 'Compare possible matches in the public feed', href: '/admin?tab=quality&section=duplicates' },
+    { title: 'Quiet sources', detail: 'Enabled sources with six or more empty runs', href: '/admin?tab=sources&health=needsReview', count: quietSources },
+  ];
+  return <div className={styles.overview}>
+    <div className={styles.workList}>
+      <section className={styles.queue} aria-labelledby="review-queue">
+        <h2 id="review-queue">Review queue</h2>
+        <ul>{queues.map(item => <li key={item.href}>
+          <SectionLink className={styles.queueLink} href={item.href}>
+            <span><strong>{item.title}</strong><small>{item.detail}</small></span>
+            {'count' in item && <span className={styles.queueCount} aria-label={typeof item.count === 'number' ? undefined : 'Count unavailable'}>{num(item.count)}</span>}
+            <span className="material-symbols-outlined" aria-hidden="true">chevron_right</span>
+          </SectionLink>
+        </li>)}</ul>
+      </section>
+      <OperationsHealth refreshKey={refreshKey} />
     </div>
-  );
+    {stats ? <>
+      <section className={styles.activity} aria-labelledby="app-activity">
+        <h2 id="app-activity">App activity</h2>
+        <dl className={styles.metrics}>
+          <div><dt>Upcoming tech events</dt><dd>{num(stats.events.tech)}</dd></div>
+          <div><dt>Public events added in 24h</dt><dd>{num(stats.events.addedToday)}</dd></div>
+          <div><dt>Registered users</dt><dd>{num(stats.users.total)}</dd></div>
+          <div><dt>Tracker entries</dt><dd>{num(stats.users.trackerEntries)}</dd></div>
+        </dl>
+      </section>
+      <section className={styles.upcoming} aria-labelledby="upcoming-events">
+        <div className={styles.sectionTitle}><h2 id="upcoming-events">Next public tech events</h2>
+          <SectionLink href={sectionUrl('events')}>Manage events</SectionLink></div>
+        {stats.nextUp.length === 0 ? <NoRows>No upcoming public tech events.</NoRows> :
+          <ul>{stats.nextUp.map(event => <li key={event.id}>
+            <Link href={'/events/' + event.id}>
+              <time dateTime={event.startDateTime}><strong>{dayLabelIST(event.startDateTime)}</strong><span>{event.startTimeKnown === false ? 'Time TBA' : timeIST(event.startDateTime) + ' IST'}</span></time>
+              <span className={styles.eventInfo}><strong>{event.title}</strong>
+                {(event.organizer || event.venue) && <small>{[event.organizer, event.venue].filter(Boolean).join(' · ')}</small>}
+              </span>
+            </Link>
+          </li>)}</ul>}
+      </section>
+      <details className={styles.breakdown}>
+        <summary>Feed breakdown</summary>
+        <p>{num(stats.events.upcoming)} upcoming public events · {num(stats.events.total)} public events overall · {num(stats.events.spotlit)} upcoming spotlight pins</p>
+        {stats.events.withoutClusterKey > 0 && <p>{num(stats.events.withoutClusterKey)} public listings are missing their duplicate-matching key.</p>}
+        <div className={styles.charts}>
+          <Panel title="Upcoming tech categories">{stats.categories.length ? <BarList items={stats.categories} /> : <NoRows>No categorised tech events.</NoRows>}</Panel>
+          <Panel title="Upcoming events by source">{stats.sources.bySource.length ? <BarList items={stats.sources.bySource} /> : <NoRows>No sources with upcoming events.</NoRows>}</Panel>
+        </div>
+      </details>
+    </> : loading && <StatSkeletons />}
+  </div>;
 }
 
 /* ────────────────────────────── Scraper ────────────────────────────── */
@@ -430,11 +268,11 @@ function ScraperPanel({ stats, onDone }: { stats: Stats | null; onDone: () => vo
         });
         return;
       }
-      const r = (data as { result?: Record<string, number> }).result;
+      const { summary, errorCount } = data;
       setResult({
         ok: true,
-        text: r
-          ? `Done — ${r.inserted ?? 0} inserted, ${r.updated ?? 0} updated, ${r.duplicates ?? 0} duplicates, ${r.errors ?? 0} errors.`
+        text: summary
+          ? `Scrape finished. ${num(summary.inserted)} inserted, ${num(summary.updated)} updated, ${num(summary.duplicates)} duplicates, ${num(errorCount)} errors.`
           : 'Scrape finished.',
       });
       onDone();
@@ -450,7 +288,7 @@ function ScraperPanel({ stats, onDone }: { stats: Stats | null; onDone: () => vo
 
   return (
     <div className="space-y-5">
-      <Panel title="Run the scraper" subtitle="Only you can trigger this — the endpoint is admin-gated">
+      <Panel title="Run the scraper">
         <div className="flex flex-wrap gap-2.5">
           <Button tone="secondary" icon="bolt" disabled={running !== null} onClick={() => run('fast')}>
             {running === 'fast' ? 'Running…' : 'Fast scrape'}
@@ -461,11 +299,8 @@ function ScraperPanel({ stats, onDone }: { stats: Stats | null; onDone: () => vo
         </div>
 
         <p className="mt-3 text-[12.5px] leading-relaxed text-[var(--ink-2)]">
-          <strong>Fast</strong> skips Eventbrite and the company-page sweep and shrinks the enrichment
-          budgets — about a minute. <strong>Full</strong> fans out to roughly 700 upstream requests
-          with LLM tagging and takes 15–30 minutes, which is longer than a serverless request is
-          allowed to live: run it as <code className="font-mono">npm run scrape</code> instead, or let
-          the daily 8&nbsp;AM&nbsp;IST GitHub Action do it.
+          A fast scrape skips Eventbrite and the company-page sweep. The full scrape includes all adapters
+          and can exceed the web request time limit. Its daily GitHub run is scheduled for {scheduledJobs.scrape.schedule}.
         </p>
 
         {result && (
@@ -478,7 +313,7 @@ function ScraperPanel({ stats, onDone }: { stats: Stats | null; onDone: () => vo
       <Panel title="Last activity" subtitle="From per-source health records">
         <dl className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <Field label="Last scrape">
-            {stats?.sources.lastScrapedAt ? relativeTime(stats.sources.lastScrapedAt) : 'never'}
+            {stats?.sources.lastScrapedAt ? relativeTime(stats.sources.lastScrapedAt) : stats ? 'No activity recorded' : '—'}
           </Field>
           <Field label="Producing">{num(stats?.sources.producing)}</Field>
           <Field label="Quiet">{num(stats?.sources.quiet)}</Field>
@@ -489,9 +324,7 @@ function ScraperPanel({ stats, onDone }: { stats: Stats | null; onDone: () => vo
           </Field>
         </dl>
         <p className="mt-3 text-[12.5px] text-[var(--ink-2)]">
-          A source counts as dead after six consecutive empty scrapes. Nothing retires them
-          automatically yet, so they are still requested every run — the Sources tab can disable them
-          in bulk, and that is reversible.
+          Review enabled sources with six or more empty runs in the <SectionLink className="font-semibold text-[var(--accent)] underline" href="/admin?tab=sources&health=needsReview">quiet sources queue</SectionLink>.
         </p>
       </Panel>
     </div>
@@ -514,333 +347,159 @@ interface AdminEvent {
   spotlightAt?: string | null;
 }
 
-/**
- * What the events panel is currently listing.
- *
- * DEFAULTS TO 'tech'. The panel listed everything, and "everything" is ~1200 rows of which roughly
- * 80% is concerts, treks, comedy and book clubs — so the first screen was Karigar Bazaar and TELUGU
- * TASHAN NIGHT FRIDAY, and finding a real tech event to correct meant scrolling past all of it.
- *
- * 'other' is kept and is not an afterthought: this panel's other stated job is "remove junk", and
- * non-tech IS where the junk lives. 'all' stays available because a mis-tag is invisible from either
- * side alone.
- */
-type EventScope = 'tech' | 'other' | 'all';
+interface EventResult {
+  events: AdminEvent[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
 
 function EventsPanel({ onChanged }: { onChanged: () => void }) {
+  const selectedId = useSearchParams().get('eventId');
   const [q, setQ] = useState('');
   const [scope, setScope] = useState<EventScope>('tech');
-  const [events, setEvents] = useState<AdminEvent[]>([]);
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [note, setNote] = useState<{ ok: boolean; text: string; auditId?: string | null } | null>(null);
+  const [page, setPage] = useState(1);
+  const [revision, setRevision] = useState(0);
+  const [result, setResult] = useState<{ key: string; data?: EventResult; error?: string } | null>(null);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<{ ok: boolean; text: string; auditId?: string } | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<AdminEvent | null>(null);
-
-  const search = useCallback(async (term: string, view: EventScope) => {
-    setLoading(true);
-    try {
-      const params = new URLSearchParams({ limit: '40', sort: 'soonest' });
-      if (term.trim()) params.set('q', term.trim());
-      /**
-       * `techOnly` is the feed's own parameter, so this panel narrows exactly the way the feed does
-       * rather than by a second definition of "tech". There is no `techOnly=false` inverse — the flag
-       * only ever ADDS `isTechEvent: true` — so 'other' is filtered client-side on the page that
-       * comes back.
-       *
-       * The honest consequence, stated rather than hidden: 'other' filters ONE PAGE of 40, so its
-       * count is "how many of the 40 fetched are non-tech", not how many exist.
-       */
-      if (view === 'tech') params.set('techOnly', 'true');
-      const res = await fetch(`/api/events?${params}`);
-      const data = await res.json();
-      setEvents(data.events || []);
-      setTotal(data.pagination?.total ?? 0);
-    } catch {
-      setNote({ ok: false, text: 'Could not load events.' });
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const term = q.trim();
+  const tooShort = selectedId === null && term.length > 0 && term.length < MIN_SEARCH_CHARS;
+  const query = selectedId !== null
+    ? new URLSearchParams({ eventId: selectedId }).toString()
+    : new URLSearchParams({ scope, q: term, page: String(page) }).toString();
+  const key = revision + ':' + query;
+  const current = result?.key === key ? result : null;
+  const data = current?.data;
 
   useEffect(() => {
-    const t = setTimeout(() => search(q, scope), 250);
-    return () => clearTimeout(t);
-  }, [q, scope, search]);
+    if (tooShort) return;
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch('/api/admin/events?' + query, { cache: 'no-store', signal: controller.signal });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data: EventResult = await res.json();
+        if (!controller.signal.aborted) setResult({ key, data });
+      } catch {
+        if (!controller.signal.aborted) setResult({ key, error: 'Could not load events. Please try again.' });
+      }
+    }, term && selectedId === null ? 200 : 0);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [query, key, term, tooShort, selectedId]);
 
-  /** Every write goes to the AUDITED admin route, so nothing changes without a log entry. */
-  async function patch(e: AdminEvent, body: Record<string, unknown>, what: string, local: Partial<AdminEvent>) {
-    setBusy(e._id);
+  function refresh() {
+    setRevision(value => value + 1);
+    onChanged();
+  }
+
+  async function mutate(url: string, method: string, body: Record<string, unknown> | null, message: string) {
+    if (busy) return;
+    setBusy(true);
     setNote(null);
     try {
-      const res = await fetch(`/api/admin/events/${e._id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
+      const response = await fetch(url, {
+        method,
+        ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}),
       });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error((json as { error?: string }).error ?? `HTTP ${res.status}`);
-      setEvents(prev => prev.map(x => (x._id === e._id ? { ...x, ...local } : x)));
-      setNote({ ok: true, text: `${what} — “${e.title}”.`, auditId: (json as { auditId?: string }).auditId });
-      onChanged();
+      const json = await response.json();
+      if (!response.ok) throw new Error(typeof json.error === 'string' ? json.error : 'The change could not be saved.');
+      setNote({ ok: true, text: message, auditId: method === 'POST' ? undefined : json.auditId });
+      refresh();
     } catch (err) {
-      setNote({ ok: false, text: `Could not update (${err instanceof Error ? err.message : 'failed'}).` });
+      setNote({ ok: false, text: err instanceof Error ? err.message : 'Could not save the change.' });
     } finally {
-      setBusy(null);
+      setBusy(false);
     }
   }
-
-  async function destroy(e: AdminEvent, force: boolean) {
-    setConfirming(null);
-    setBusy(e._id);
-    setNote(null);
-    try {
-      const res = await fetch(`/api/admin/events/${e._id}${force ? '?force=true' : ''}`, { method: 'DELETE' });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error((json as { error?: string }).error ?? `HTTP ${res.status}`);
-      setEvents(prev => prev.filter(x => x._id !== e._id));
-      setNote({
-        ok: true,
-        text: `Deleted “${e.title}”. Restorable from the audit log.`,
-        auditId: (json as { auditId?: string }).auditId,
-      });
-      onChanged();
-    } catch (err) {
-      setNote({ ok: false, text: `Could not delete (${err instanceof Error ? err.message : 'failed'}).` });
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  async function undo(auditId: string) {
-    setBusy(auditId);
-    try {
-      const res = await fetch('/api/admin/audit/undo', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: auditId }),
-      });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error((json as { error?: string }).error ?? `HTTP ${res.status}`);
-      setNote({ ok: true, text: 'Undone.' });
-      search(q, scope);
-      onChanged();
-    } catch (err) {
-      setNote({ ok: false, text: `Could not undo (${err instanceof Error ? err.message : 'failed'}).` });
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  const visible = scope === 'other' ? events.filter(e => !e.isTechEvent) : events;
 
   return (
-    <Panel
-      title="Events"
-      subtitle={
-        scope === 'tech'
-          ? `${total} tech event${total === 1 ? '' : 's'} · fix a mis-tagged event or remove junk`
-          : scope === 'other'
-            ? `${visible.length} non-tech of the ${events.length} fetched · this is where junk lives`
-            : `${total} matches · fix a mis-tagged event or remove junk`
-      }
-      action={
-        <Link href="/add-event" className="text-[12.5px] font-semibold text-[var(--accent)] hover:underline">
-          Add manually
-        </Link>
-      }
-    >
-      <div className="flex flex-wrap gap-1.5 pb-3">
-        {(
-          [
-            ['tech', 'Tech only'],
-            ['other', 'Non-tech'],
-            ['all', 'All'],
-          ] as Array<[EventScope, string]>
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => setScope(id)}
-            aria-pressed={scope === id}
-            className={`pressable h-8 rounded-full px-3.5 text-[12.5px] font-semibold transition-colors ${
-              scope === id
-                ? 'bg-[var(--ink)] text-[var(--accent-ink)]'
-                : 'bg-[var(--surface)] text-[var(--ink)] shadow-[inset_0_0_0_1px_var(--hairline)] hover:bg-[var(--paper)]'
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-
-      <label className="relative block pb-3">
-        <span className="sr-only">Search events</span>
-        <span
-          aria-hidden="true"
-          className="material-symbols-outlined absolute left-3 top-[18px] -translate-y-1/2 text-[18px] text-[var(--ink-3)]"
-        >
-          search
-        </span>
-        <input
-          value={q}
-          onChange={e => setQ(e.target.value)}
-          placeholder="Search by title, organiser or venue"
-          className="h-10 w-full rounded-full bg-[var(--surface)] pl-10 pr-4 text-[13px] text-[var(--ink)] shadow-[inset_0_0_0_1px_var(--hairline-strong)] focus:outline-none focus:shadow-[inset_0_0_0_2px_var(--accent)]"
-        />
-      </label>
-
-      {note && (
-        <Banner tone={note.ok ? 'ok' : 'error'}>
-          <span className="flex flex-wrap items-center gap-2">
-            {note.text}
-            {note.ok && note.auditId && (
-              <Button size="sm" tone="quiet" disabled={busy === note.auditId} onClick={() => undo(note.auditId!)}>
-                Undo
-              </Button>
-            )}
-          </span>
-        </Banner>
-      )}
-
-      {loading ? (
-        <NoRows>Loading…</NoRows>
-      ) : visible.length === 0 ? (
-        <NoRows>
-          {/* Distinguish "your search found nothing" from "this filter found nothing", or a full page
-              of tech events reads as a broken search box. */}
-          {q.trim()
-            ? `No ${scope === 'tech' ? 'tech ' : scope === 'other' ? 'non-tech ' : ''}events match “${q}”.`
-            : scope === 'other'
-              ? 'None of the events on this page are non-tech. Search, or switch to All.'
-              : 'No events found.'}
-        </NoRows>
-      ) : (
-        <div className="max-h-[560px] overflow-y-auto">
-          <ul className="divide-y divide-[var(--rule)]">
-            {visible.map(e => (
-              <li key={e._id} className="flex items-center gap-3 py-2.5">
-                <div className="w-[58px] shrink-0 text-center">
-                  <p className="t-label text-[var(--ink-2)]">{dayLabelIST(e.startDateTime)}</p>
-                </div>
-                <div className="min-w-0 flex-1">
-                  <Link
-                    href={`/events/${e._id}`}
-                    className="block truncate text-[13.5px] font-semibold text-[var(--ink)] hover:text-[var(--accent)]"
-                  >
-                    {e.title}
-                  </Link>
-                  <p className="truncate text-[12px] text-[var(--ink-2)]">
-                    {[e.source, e.organizer, (e.category || []).join(', ')].filter(Boolean).join(' · ')}
-                  </p>
-                </div>
-                {/* Star, not the word "Spotlight": the row already carries a date, a title, a source
-                    line and three other controls. `aria-pressed` is what makes an icon toggle legible
-                    to a screen reader — it says the state, which the glyph alone cannot. */}
-                <button
-                  type="button"
-                  onClick={() =>
-                    patch(
-                      e,
-                      // An explicit null when unpinning: `$set` cannot express `$unset`, and the home
-                      // page matches `{ $type: 'date' }` so a stored null reads correctly as unpinned.
-                      { spotlightAt: e.spotlightAt ? null : new Date().toISOString() },
-                      e.spotlightAt ? 'Removed from the Spotlight' : 'Pinned to the Spotlight',
-                      { spotlightAt: e.spotlightAt ? null : new Date().toISOString() }
-                    )
-                  }
-                  disabled={busy === e._id}
-                  aria-pressed={Boolean(e.spotlightAt)}
-                  aria-label={
-                    e.spotlightAt ? `Remove ${e.title} from the Spotlight` : `Pin ${e.title} to the Spotlight`
-                  }
-                  title={
-                    e.spotlightAt
-                      ? 'Pinned to the home page Spotlight — click to remove'
-                      : 'Pin to the home page Spotlight (shows the two most recently pinned)'
-                  }
-                  className={`pressable shrink-0 rounded-full px-2.5 py-1.5 text-[12px] font-semibold disabled:opacity-45 ${
-                    e.spotlightAt
-                      ? 'bg-[var(--ink)] text-[var(--accent-ink)] hover:bg-[var(--ink)]'
-                      : 'bg-[var(--surface)] text-[var(--ink-2)] shadow-[inset_0_0_0_1px_var(--hairline-strong)] hover:bg-[var(--paper)]'
-                  }`}
-                >
-                  <span aria-hidden="true" className="material-symbols-outlined text-[15px] leading-none align-[-2px]">
-                    {e.spotlightAt ? 'star' : 'star_outline'}
-                  </span>
-                </button>
-                <Button
-                  size="sm"
-                  tone={e.isTechEvent ? 'secondary' : 'quiet'}
-                  disabled={busy === e._id}
-                  title="Toggle whether this counts as a software/hardware tech event"
-                  onClick={() =>
-                    patch(
-                      e,
-                      { isTechEvent: !e.isTechEvent },
-                      e.isTechEvent ? 'Removed from tech' : 'Marked as tech',
-                      { isTechEvent: !e.isTechEvent }
-                    )
-                  }
-                >
-                  {e.isTechEvent ? 'Tech' : 'Not tech'}
-                </Button>
-                <Button
-                  size="sm"
-                  tone="quiet"
-                  disabled={busy === e._id}
-                  aria-label={`Edit ${e.title}`}
-                  title="Edit this event's title, time, venue, categories and cover image"
-                  icon="edit"
-                  onClick={() => setEditingId(e._id)}
-                >
-                  <span className="sr-only">Edit</span>
-                </Button>
-                <Button
-                  size="sm"
-                  tone="danger"
-                  disabled={busy === e._id}
-                  aria-label={`Delete ${e.title}`}
-                  onClick={() => setConfirming(e)}
-                >
-                  Delete
-                </Button>
-              </li>
-            ))}
-          </ul>
+    <Panel title="Events" subtitle={selectedId !== null ? 'Selected public event' : 'Upcoming and ongoing public events'}
+      action={<Link href="/add-event" className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--accent)] hover:underline">Add manually</Link>}>
+      {selectedId !== null ? (
+        <Link href="/admin?tab=events" className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--accent)] hover:underline">Browse events</Link>
+      ) : <>
+        <label className="relative mb-2 block">
+          <span className="sr-only">Search events</span>
+          <span aria-hidden="true" className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-[18px] text-[var(--ink-2)]">search</span>
+          <input type="search" value={q} maxLength={MAX_EVENT_SEARCH_LENGTH}
+            onChange={e => { setQ(e.target.value); setPage(1); }}
+            placeholder="Search by title, organiser or venue"
+            className="h-11 w-full r-touch bg-[var(--surface)] pl-9 pr-3 text-base shadow-[inset_0_0_0_1px_var(--rule)] focus:outline-2 focus:outline-[var(--accent)]" />
+        </label>
+        <div className="mb-2 flex flex-wrap items-center gap-1" role="group" aria-label="Event type">
+          {([['tech', 'Tech only'], ['other', 'Non-tech'], ['all', 'All']] as const).map(([id, label]) => (
+            <Button key={id} size="sm" tone={scope === id ? 'primary' : 'quiet'} className="min-h-11"
+              aria-pressed={scope === id} onClick={() => { setScope(id); setPage(1); }}>{label}</Button>
+          ))}
         </div>
-      )}
-
-      {/* Re-runs the search on save rather than patching the row in place: an edit can change the
-          title, the date or the categories, all of which the row displays and the query orders by, so
-          a local patch could leave a row under the wrong date heading. */}
-      {editingId && (
-        <EditEventModal
-          eventId={editingId}
-          onClose={() => setEditingId(null)}
-          onSaved={title => {
-            setEditingId(null);
-            setNote({ ok: true, text: `Saved “${title}”.` });
-            // Re-search in the CURRENT scope. Passing only `q` would silently reset the panel and drop
-            // the operator's filter after every save.
-            search(q, scope);
-            onChanged();
-          }}
-        />
-      )}
-
-      {confirming && (
-        <ImpactDialog
-          open
-          type="event"
-          ids={[confirming._id]}
-          title={`Delete “${confirming.title}”?`}
-          actionLabel="Delete event"
-          onCancel={() => setConfirming(null)}
-          onConfirm={force => destroy(confirming, force)}
-        />
-      )}
+      </>}
+      {note && <Banner tone={note.ok ? 'ok' : 'error'}>
+        <span className="flex flex-wrap items-center gap-2">{note.text}
+          {note.ok && note.auditId && <Button size="sm" tone="quiet" disabled={busy}
+            onClick={() => void mutate('/api/admin/audit/undo', 'POST', { id: note.auditId }, 'Change undone.')}>Undo</Button>}
+        </span>
+      </Banner>}
+      {tooShort ? <NoRows>Enter at least {MIN_SEARCH_CHARS} characters to search.</NoRows>
+        : current?.error ? <div className="space-y-2"><Banner tone="error">{current.error}</Banner>
+          <Button size="sm" tone="quiet" onClick={() => setRevision(value => value + 1)}>Retry events</Button></div>
+        : !data ? <p role="status" className="py-4 ty-meta">Loading events…</p>
+        : data.total === 0 ? <NoRows>{selectedId !== null ? 'This event is unavailable.' : term ? 'No events match this search.' : 'No events in this view.'}</NoRows>
+        : <>
+          {selectedId === null && <p role="status" className="ty-meta my-3">
+            {(data.page - 1) * data.pageSize + 1}–{(data.page - 1) * data.pageSize + data.events.length} of {data.total.toLocaleString()} {data.total === 1 ? 'event' : 'events'}
+          </p>}
+          <ul aria-label="Managed events" className="divide-y divide-[var(--rule)] border-y border-[var(--rule)]">
+            {data.events.map(event => {
+              const open = selectedId !== null || event._id === expandedId;
+              const endpoint = '/api/admin/events/' + event._id;
+              return <li key={event._id} className="py-3">
+                <div className="flex min-w-0 items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <Link href={'/events/' + event._id} className="ty-row-title block break-words leading-tight text-[var(--ink)] hover:underline">
+                      {event.title}
+                    </Link>
+                    <p className="ty-meta mt-1 break-words">
+                      {[dayLabelIST(event.startDateTime), event.source, event.organizer, event.spotlightAt && 'Spotlight'].filter(Boolean).join(' · ')}
+                    </p>
+                  </div>
+                  {selectedId === null && <Button size="sm" tone="quiet" className="min-h-11 shrink-0" aria-expanded={open}
+                    aria-label={'Manage ' + event.title}
+                    onClick={() => setExpandedId(open ? null : event._id)}>Manage</Button>}
+                </div>
+                {open && <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <Button size="sm" tone="secondary" icon="edit" className="min-h-11" disabled={busy} aria-label={'Edit ' + event.title}
+                    onClick={() => setEditingId(event._id)}>Edit</Button>
+                  <Button size="sm" tone="quiet" className="min-h-11" disabled={busy} aria-pressed={!!event.spotlightAt}
+                    aria-label={event.spotlightAt ? 'Remove ' + event.title + ' from the Spotlight' : 'Pin ' + event.title + ' to the Spotlight'}
+                    onClick={() => void mutate(endpoint, 'PATCH', { spotlightAt: event.spotlightAt ? null : new Date().toISOString() },
+                      event.spotlightAt ? 'Removed from Spotlight.' : 'Pinned to Spotlight.')}>{event.spotlightAt ? 'Unpin' : 'Pin to Spotlight'}</Button>
+                  <Button size="sm" tone="quiet" className="min-h-11" disabled={busy}
+                    onClick={() => void mutate(endpoint, 'PATCH', { isTechEvent: !event.isTechEvent },
+                      event.isTechEvent ? 'Marked as non-tech.' : 'Marked as tech.')}>{event.isTechEvent ? 'Mark non-tech' : 'Mark tech'}</Button>
+                  <Button size="sm" tone="danger" className="min-h-11" disabled={busy} aria-label={'Delete ' + event.title}
+                    onClick={() => setConfirming(event)}>Delete</Button>
+                </div>}
+              </li>;
+            })}
+          </ul>
+          {data.total > data.pageSize && <nav aria-label="Event list pages" className="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <Button size="sm" tone="quiet" className="min-h-11" disabled={data.page <= 1} onClick={() => setPage(data.page - 1)}>Previous</Button>
+            <span className="ty-meta">Page {data.page} of {Math.ceil(data.total / data.pageSize)}</span>
+            <Button size="sm" tone="quiet" className="min-h-11" disabled={data.page * data.pageSize >= data.total} onClick={() => setPage(data.page + 1)}>Next</Button>
+          </nav>}
+        </>}
+      {editingId && <EditEventModal eventId={editingId} onClose={() => setEditingId(null)}
+        onSaved={title => { setEditingId(null); setNote({ ok: true, text: 'Saved “' + title + '”.' }); refresh(); }} />}
+      {confirming && <ImpactDialog open type="event" ids={[confirming._id]} title={'Delete “' + confirming.title + '”?'}
+        actionLabel="Delete event" onCancel={() => setConfirming(null)} onConfirm={force => {
+          setConfirming(null);
+          void mutate('/api/admin/events/' + confirming._id + (force ? '?force=true' : ''), 'DELETE', null,
+            'Removed “' + confirming.title + '”. You can restore it from the audit log.');
+        }} />}
     </Panel>
   );
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { Banner, Button, Chip, Well } from '../components/ui';
 import { NoRows, Panel, StatCard, num } from './AdminUI';
 import ImpactDialog from './ImpactDialog';
@@ -171,7 +172,16 @@ function NewSourceForm({ onCreated }: { onCreated: (name: string) => void }) {
   );
 }
 
-type Health = 'all' | 'producing' | 'quiet' | 'never' | 'dead' | 'disabled';
+const HEALTH_FILTERS = [
+  ['all', 'All'], ['needsReview', 'Needs review'], ['producing', 'Producing'],
+  ['quiet', 'Quiet'], ['never', 'Never scraped'], ['dead', 'Six empty runs'], ['disabled', 'Off'],
+] as const;
+
+type Health = (typeof HEALTH_FILTERS)[number][0];
+
+export function needsSourceReview(row: SourceRow) {
+  return row.enabled && row.consecutiveEmptyScrapes >= 6;
+}
 
 export default function SourcesPanel({
   sources,
@@ -185,7 +195,16 @@ export default function SourcesPanel({
   const [adding, setAdding] = useState(false);
   const [filter, setFilter] = useState('');
   const [kind, setKind] = useState<string>('all');
-  const [health, setHealth] = useState<Health>('all');
+  const search = useSearchParams();
+  const health = HEALTH_FILTERS.find(([id]) => id === search.get('health'))?.[0] ?? 'all';
+  function setHealth(next: Health) {
+    if (next === health) return;
+    const params = new URLSearchParams(window.location.search);
+    if (next === 'all') params.delete('health');
+    else params.set('health', next);
+    window.history.pushState(null, '', '/admin?' + params);
+    setSelected(new Set());
+  }
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [confirmingDelete, setConfirmingDelete] = useState<SourceRow | null>(null);
 
@@ -193,6 +212,7 @@ export default function SourcesPanel({
     const q = filter.trim().toLowerCase();
     return sources.rows.filter(r => {
       if (kind !== 'all' && (r.kind ?? 'built-in') !== kind) return false;
+      if (health === 'needsReview' && !needsSourceReview(r)) return false;
       if (health === 'producing' && r.lastEventCount <= 0) return false;
       if (health === 'quiet' && !(r.lastScrapedAt && r.lastEventCount === 0)) return false;
       if (health === 'never' && r.lastScrapedAt) return false;
@@ -202,6 +222,10 @@ export default function SourcesPanel({
       return `${r.name} ${r.handle ?? ''} ${r.kind ?? ''}`.toLowerCase().includes(q);
     });
   }, [sources.rows, filter, kind, health]);
+
+  // A restored URL or a narrower search can hide an earlier selection.
+  // The bulk count and payload both describe the rows currently visible.
+  const visibleSelection = rows.filter(row => selected.has(row.id));
 
   const toggleSelected = (id: string) =>
     setSelected(prev => {
@@ -236,7 +260,7 @@ export default function SourcesPanel({
   }
 
   async function bulk(enabled: boolean) {
-    const ids = [...selected];
+    const ids = visibleSelection.map(row => row.id);
     if (ids.length === 0) return;
     setBusy('bulk');
     setNote(null);
@@ -319,6 +343,7 @@ export default function SourcesPanel({
 
   return (
     <div className="space-y-5">
+      {health !== 'needsReview' && <>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <StatCard label="Sources tracked" value={num(sources.total)} sub={`${sources.producing} producing`} />
         <StatCard
@@ -330,7 +355,7 @@ export default function SourcesPanel({
         <StatCard
           label="Dead (6+ empty runs)"
           value={num(sources.dead)}
-          sub="still fetched every night"
+          sub="includes disabled sources"
           tone={sources.dead > 0 ? 'warn' : undefined}
         />
         <StatCard
@@ -384,14 +409,14 @@ export default function SourcesPanel({
           </table>
         </div>
         <p className="mt-3 text-[12px] leading-relaxed text-[var(--ink-2)]">
-          Nothing retires a dead source automatically yet, so all of them are still requested on every
-          run. Disabling one is reversible and frees requests — which is what pays for a second pass
-          over the sources that do produce.
+          Needs review shows enabled sources with six or more consecutive empty scrapes. You can disable or re-enable a source here.
         </p>
       </Panel>
 
+      </>}
+
       <Panel
-        title={`Sources (${rows.length} of ${sources.total})`}
+        title={health === 'needsReview' ? 'Quiet sources (' + rows.length + ')' : `Sources (${rows.length} of ${sources.total})`}
         subtitle={kind === 'all' ? undefined : `Filtered to ${kind}`}
         action={
           <Button size="sm" tone={adding ? 'quiet' : 'secondary'} onClick={() => setAdding(v => !v)}>
@@ -415,16 +440,7 @@ export default function SourcesPanel({
               className="h-10 w-full rounded-full bg-[var(--surface)] pl-10 pr-4 text-[13px] text-[var(--ink)] shadow-[inset_0_0_0_1px_var(--hairline-strong)] focus:outline-none focus:shadow-[inset_0_0_0_2px_var(--accent)]"
             />
           </label>
-          {(
-            [
-              ['all', 'All'],
-              ['producing', 'Producing'],
-              ['quiet', 'Quiet'],
-              ['never', 'Never scraped'],
-              ['dead', 'Dead'],
-              ['disabled', 'Off'],
-            ] as Array<[Health, string]>
-          ).map(([id, label]) => (
+          {HEALTH_FILTERS.map(([id, label]) => (
             <Chip key={id} pressed={health === id} onClick={() => setHealth(id)}>
               {label}
             </Chip>
@@ -459,15 +475,15 @@ export default function SourcesPanel({
           "Disable 138 sources" is a sentence somebody can refuse; a rule that quietly picks them is
           not.
         */}
-        {selected.size > 0 && (
+        {visibleSelection.length > 0 && (
           <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-[var(--ink)] px-4 py-3">
-            <span className="text-[12.5px] font-semibold text-[var(--accent-ink)]">{selected.size} selected</span>
+            <span className="text-[12.5px] font-semibold text-[var(--accent-ink)]">{visibleSelection.length} selected</span>
             <span className="flex-1" />
             <Button size="sm" tone="quiet" disabled={busy === 'bulk'} onClick={() => bulk(false)}>
-              Disable {selected.size}
+              Disable {visibleSelection.length}
             </Button>
             <Button size="sm" tone="quiet" disabled={busy === 'bulk'} onClick={() => bulk(true)}>
-              Enable {selected.size}
+              Enable {visibleSelection.length}
             </Button>
             <Button size="sm" tone="quiet" onClick={() => setSelected(new Set())}>
               Clear
