@@ -258,6 +258,7 @@ async function main() {
   }
   const eventFrames = () => MAIN_EVENTS ? page.locator('main a[href^="/events/"]').filter({ visible: true })
     : page.locator('#workspace-events [data-workspace-event]');
+  const personRows = () => page.getByRole('list', { name: 'People', exact: true }).locator(':scope > li');
   async function homeReady(label) {
     const started = Date.now();
     try {
@@ -272,11 +273,19 @@ async function main() {
   async function peopleReady(label, minimum = 1) {
     const started = Date.now();
     try {
-      await page.getByRole('heading', { name: "Everyone you've met", exact: true }).waitFor({ state: 'visible' });
-      await until(async () => await page.locator('main ul.rule-t > li').count() >= minimum &&
+      await page.getByRole('heading', { level: 1, name: 'People', exact: true }).waitFor({ state: 'visible' });
+      await until(async () => await personRows().count() >= minimum &&
         await page.locator('main .skeleton').count() === 0, 'Private People rows finish loading');
     } finally { report.readiness.push({ label, durationMs: Date.now() - started,
-      personRows: await page.locator('main ul.rule-t > li').count() }); }
+      personRows: await personRows().count() }); }
+  }
+  async function checkPeopleFilters(eventId = '') {
+    await page.getByRole('button', { name: /^Filters/ }).click();
+    const filters = page.getByRole('dialog', { name: 'Filter people', exact: true });
+    assert.equal(await filters.getByRole('combobox', { name: 'Where you met', exact: true }).inputValue(), '');
+    assert.equal(await filters.getByRole('combobox', { name: 'Linked event', exact: true }).inputValue(), eventId);
+    await filters.getByRole('button', { name: 'Show people', exact: true }).click();
+    await filters.waitFor({ state: 'hidden' });
   }
   async function visible(locator) {
     await locator.waitFor({ state: 'visible' });
@@ -540,7 +549,8 @@ async function main() {
       await until(() => new URL(page.url()).pathname === '/people', 'People navigation commits its route');
       assert.equal(new URL(page.url()).pathname, '/people');
       await peopleReady('All retained People', 3);
-      assert.equal(await page.locator('main ul.rule-t > li').count(), 3);
+      assert.equal(await personRows().count(), 3);
+      await checkPeopleFilters();
       await visible(page.getByText('Preview Alex', { exact: true }));
       await visible(page.getByText('Preview Sam', { exact: true }));
       await visible(page.getByText('Preview Coffee Guest', { exact: true }));
@@ -559,7 +569,8 @@ async function main() {
       await until(() => new URL(page.url()).pathname === '/people', 'Event People link opens People');
       assert.equal(new URL(page.url()).searchParams.get('eventId'), chosen.id);
       await peopleReady('Event-scoped People', chosen.expectedPeople);
-      assert.equal(await page.locator('main ul.rule-t > li').count(), chosen.expectedPeople);
+      assert.equal(await personRows().count(), chosen.expectedPeople);
+      await checkPeopleFilters(chosen.id);
       await visible(page.getByText('Preview Alex', { exact: true }));
       await screenshot('event-people-1280');
       await page.getByRole('link', { name: HOME_LABEL, exact: true }).click();
@@ -642,6 +653,9 @@ async function main() {
       await page.getByRole('link', { name: 'People', exact: true }).tap();
       await peopleReady('Mobile separate People', 3);
       assert.equal(new URL(page.url()).pathname, '/people');
+      const firstRow = await personRows().first().boundingBox();
+      assert(firstRow && firstRow.y >= 0 && firstRow.y + firstRow.height <= page.viewportSize().height,
+        'The first complete contact should be visible on arrival');
       const dimensions = await page.evaluate(() => ({ viewport: innerWidth, scrollWidth: document.documentElement.scrollWidth }));
       report.layouts.push({ label: 'people390', ...dimensions });
       assert(dimensions.scrollWidth <= dimensions.viewport + 1, 'Separate mobile People page must fit');

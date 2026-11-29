@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import Link from 'next/link';
@@ -17,10 +17,13 @@ export interface WorkspaceCaptureProps {
   mode?: 'qr' | 'type';
   label?: string;
   className?: string;
+  ariaLabel?: string;
+  /** A custom trigger can open the same preparation flow from outside this component. */
+  actionRef?: Ref<{ start: () => void }>;
   tone?: 'primary' | 'quiet';
 }
 
-export default function WorkspaceCapture({ eventContext, folderId, returnTo, mode = 'qr', label, className, tone = 'primary' }: WorkspaceCaptureProps) {
+export default function WorkspaceCapture({ eventContext, folderId, returnTo, mode = 'qr', label, className, ariaLabel, actionRef, tone = 'primary' }: WorkspaceCaptureProps) {
   const router = useRouter();
   const { data: session, status } = useSession();
   const [open, setOpen] = useState(false);
@@ -102,10 +105,13 @@ export default function WorkspaceCapture({ eventContext, folderId, returnTo, mod
     }
   }
 
+  useImperativeHandle(actionRef, () => ({ start: () => void prepare() }));
+
   return <>
-    <Button className={className} tone={tone} onClick={() => void prepare()} disabled={status === 'loading'} icon={mode === 'type' ? 'person_add' : 'qr_code_scanner'}>
+    {!actionRef && <Button className={className} aria-label={ariaLabel} tone={tone} onClick={() => void prepare()}
+      disabled={status === 'loading'} icon={mode === 'type' ? 'person_add' : 'qr_code_scanner'}>
       {label ?? (mode === 'type' ? 'Add person' : 'Scan')}
-    </Button>
+    </Button>}
     <Sheet open={open} onClose={close} title={eventContext?.title ?? 'Capture a person'} subtitle="Keep the encounter connected to this event."
       footer={<div className="flex flex-wrap gap-2"><Button tone="quiet" onClick={close}>Cancel</Button>{!busy && <Button onClick={() => void prepare(needsFolder)}>{needsFolder ? 'Create event folder and continue' : 'Retry'}</Button>}</div>}>
       {busy ? <div role="status" aria-label="Preparing capture"><Skeleton className="h-5 w-3/4" /><p className="ty-meta mt-3">Preparing your capture…</p></div> : <>

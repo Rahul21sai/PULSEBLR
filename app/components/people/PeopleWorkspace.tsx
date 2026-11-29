@@ -7,7 +7,10 @@ import AppShell from '../AppShell';
 import FacetRail, { FacetToggle } from '../FacetRail';
 import MergeSheet, { sharedKeyEvidence } from '@/app/people/MergeSheet';
 import PersonPortrait from './PersonPortrait';
+import rowStyles from './PeopleDirectoryRow.module.css';
 import WorkspaceCapture from './WorkspaceCapture';
+import DirectoryActions from './DirectoryActions';
+import styles from './directory.module.css';
 import ExchangeCardsButton from './ExchangeCardsButton';
 import WorkspaceNextAction from './WorkspaceNextAction';
 import Sheet from '../Sheet';
@@ -15,7 +18,7 @@ import { Banner, Button, ButtonLink, Skeleton } from '../ui';
 import { safeCallbackUrl } from '@/lib/auth-callback-url';
 import { mergeWorkspacePeopleParams, readWorkspacePeopleParams } from '@/lib/people/workspace-query';
 import { selectedEventEncounter } from '@/lib/people/workspace-context';
-import { dayHeading, monogram, relativeTime, shortDateIST } from '@/lib/format';
+import { dayHeading, relativeTime, shortDateIST } from '@/lib/format';
 import {
   INTERACTION_ICON,
   INTERACTION_LABEL,
@@ -113,6 +116,8 @@ export default function PeopleWorkspace({ embedded = false, eventContext = null,
   const [error, setError] = useState<string | null>(null);
   const [facetError, setFacetError] = useState<string | null>(null);
   const [advancedOpen, setAdvancedOpen] = useState(false);
+  const filtersButton = useRef<HTMLButtonElement>(null);
+  const manualCapture = useRef<{ start: () => void }>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   // Filters — every one of these is mirrored into the URL below.
@@ -234,7 +239,9 @@ export default function PeopleWorkspace({ embedded = false, eventContext = null,
   const requestKey = `${userId ?? ''}:${params.toString()}`;
   const listAbort = useRef<AbortController | null>(null);
   const people = status === 'authenticated' && userId && loadedFor === requestKey ? storedPeople : [];
-  const facets = loadedFor === requestKey ? storedFacets : EMPTY_FACETS;
+  // Keep filter choices mounted while their counts refresh, scoped to the signed-in owner.
+  const haveDirectoryFacets = !embedded && status === 'authenticated' && !!userId && !!loadedFor?.startsWith(userId + ':');
+  const facets = haveDirectoryFacets || loadedFor === requestKey ? storedFacets : EMPTY_FACETS;
   const selectedFolder = facets.folders?.find(item => item.folderId === folderId);
   const exchangeEventId = effectiveEventId ?? selectedFolder?.eventId ?? undefined;
   const eventTitle = eventContext?.title ?? facets.events?.find(item => item.eventId === exchangeEventId)?.title ??
@@ -350,7 +357,7 @@ export default function PeopleWorkspace({ embedded = false, eventContext = null,
   useEffect(() => {
     if (!selecting) return;
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key !== 'Escape') return;
+      if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector('[aria-modal="true"]')) return;
       setSelecting(false);
       setSelected(new Set());
     }
@@ -362,8 +369,7 @@ export default function PeopleWorkspace({ embedded = false, eventContext = null,
     debouncedQ || company || tag || folderId || effectiveEventId || targetOnly || followUpDue || repeatOnly
   );
 
-  function clearAll() {
-    setQ('');
+  function clearFacetFilters() {
     setCompany(null);
     setTag(null);
     setFolderId(null);
@@ -371,6 +377,11 @@ export default function PeopleWorkspace({ embedded = false, eventContext = null,
     setTargetOnly(false);
     setFollowUpDue(false);
     setRepeatOnly(false);
+  }
+
+  function clearAll() {
+    setQ('');
+    clearFacetFilters();
   }
 
   /**
@@ -517,7 +528,7 @@ export default function PeopleWorkspace({ embedded = false, eventContext = null,
   const companyTagControls = <>
     <FacetRail
       title="Company"
-      hint="Employers we recognised from what people told you"
+      hint={embedded ? 'Employers we recognised from what people told you' : undefined}
       buckets={facets.companies}
       selected={company}
       onSelect={setCompany}
@@ -525,13 +536,22 @@ export default function PeopleWorkspace({ embedded = false, eventContext = null,
     <FacetRail
       title="Your tags"
       kind="own"
-      hint="Your own labels, for everything the registry can't know"
+      hint={embedded ? "Your own labels, for everything the registry can't know" : undefined}
       buckets={facets.tags}
       extra={facets.tagVocabulary.filter(value => !facets.tags.some(bucket => bucket.value === value)).map(value => ({ value, count: 0 }))}
       selected={tag}
       onSelect={setTag}
     />
   </>;
+
+  const filterChips: { key: string; label: string; remove: () => void }[] = [];
+  if (company) filterChips.push({ key: 'company', label: company, remove: () => setCompany(null) });
+  if (tag) filterChips.push({ key: 'tag', label: '#' + tag, remove: () => setTag(null) });
+  if (folderId) filterChips.push({ key: 'folder', label: selectedFolder?.name ?? 'Selected folder', remove: () => setFolderId(null) });
+  if (eventId) filterChips.push({ key: 'event', label: eventTitle ?? 'Selected event', remove: () => setEventId(null) });
+  if (targetOnly) filterChips.push({ key: 'target', label: 'Target companies', remove: () => setTargetOnly(false) });
+  if (followUpDue) filterChips.push({ key: 'follow-up', label: 'Follow-ups', remove: () => setFollowUpDue(false) });
+  if (repeatOnly) filterChips.push({ key: 'repeat', label: 'Met more than once', remove: () => setRepeatOnly(false) });
 
   if (status === 'unauthenticated' || (status === 'authenticated' && !userId)) {
     return <PeopleFrame embedded={embedded}>
@@ -545,7 +565,7 @@ export default function PeopleWorkspace({ embedded = false, eventContext = null,
 
   return (
     <PeopleFrame embedded={embedded}>
-      <div className={embedded ? 'min-w-0' : 'mx-auto max-w-[1100px] px-4 pt-4 md:px-8'}>
+      <div className={embedded ? 'min-w-0' : styles.directory}>
         {embedded ? <div className="mb-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="ty-section text-[var(--ink)]">People you&apos;ve met</h2>
@@ -562,61 +582,28 @@ export default function PeopleWorkspace({ embedded = false, eventContext = null,
             <WorkspaceCapture key={`type:${eventContext?.id ?? 'all'}`} eventContext={eventContext} returnTo={closeHref} mode="type" label="Add person" tone="quiet" className="min-h-11" />
             <ButtonLink href={viewHref} tone="quiet" size="sm" className="min-h-11">Full People view</ButtonLink>
           </div>
-        </div> : <>
-        {/*
-          THE HEADING IS SANS, AND THAT IS THE SEMANTIC RULE RATHER THAN A PREFERENCE. "Everyone
-          you've met" is the PRODUCT naming one of its own surfaces, so it takes `.ty-section`;
-          the serif is reserved for things that exist in the city, which on this page means the
-          people's names in the rows below. A serif page title would put the app's voice and the
-          city's content in the same face and spend the distinction the whole system rests on.
-        */}
-        <div className="mb-[var(--s-6)] flex flex-wrap items-start justify-between gap-[var(--s-4)]">
-          {/* `max-w-[62ch]` on the text and NO `shrink-0` on the actions, measured rather than
-              guessed: with `shrink-0` the three buttons in selection mode kept their max-content
-              width and pushed the document to 419px in a 390px viewport — a sideways scroll on the
-              page's own header. Without it the group shrinks, its inner row wraps, and the cap keeps
-              the two halves on one line from 768 up so the actions still sit top-right. */}
-          <div className="min-w-0 basis-full md:max-w-[62ch] md:basis-auto">
-            <h1 className="ty-section text-[var(--ink)]">Everyone you&apos;ve met</h1>
-            {/* Names the three things a ROW now actually carries. It said "card" while the rows were
-                cards; they are hairline-ruled rows now, and copy that describes the old shape is the
-                cheapest kind of drift. */}
-            <p className="mt-[var(--s-2)] ty-body text-[color:var(--ink-2)] max-w-[62ch]">
-              Scan a LinkedIn QR or business card to remember who you met. Exchange cards to save each other’s details.
-            </p>
+        </div> : <header className={styles.header}>
+          <div className={styles.heading}>
+            <h1 className={styles.title}>People</h1>
+            <span className={styles.count} role="status" aria-atomic="true">
+              {resultsLoading ? <span className="sr-only">Loading people</span> : !error && <>
+                <span className="sr-only">{activeFilters ? 'Matching people: ' : 'Saved people: '}</span>
+                {total.toLocaleString()}
+              </>}
+            </span>
           </div>
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              {/*
-                THE MODE SWITCH. Only offered when there is something to select — a "Select" button
-                over an empty list is a control that cannot do anything, and the empty state already
-                says what to do instead.
-              */}
-              {people.length > 0 && (
-                <Button
-                  tone="quiet"
-                  icon={selecting ? 'close' : 'checklist'}
-                  size="sm"
-                  className="min-h-11"
-                  onClick={() => (selecting ? leaveSelection() : setSelecting(true))}
-                  aria-pressed={selecting}
-                >
-                  {selecting ? 'Done selecting' : 'Select'}
-                </Button>
-              )}
-              <ButtonLink href="/folders" size="sm" tone="quiet" icon="folder" className="min-h-11">
-                Folders
-              </ButtonLink>
-              <WorkspaceCapture eventContext={scanContext} folderId={folderId ?? undefined} returnTo={closeHref}
-                mode="type" label="Add person" tone="quiet" className="min-h-11" />
-              <ExchangeCardsButton eventId={exchangeEventId} eventLabel={eventTitle ?? undefined} returnTo={closeHref} />
-              <WorkspaceCapture eventContext={scanContext} folderId={folderId ?? undefined} returnTo={closeHref}
-                label="Scan LinkedIn or card" className="min-h-11" />
-            </div>
+          <div className={styles.captureActions}>
+            <WorkspaceCapture eventContext={scanContext} folderId={folderId ?? undefined} returnTo={closeHref}
+              label="Scan a card" ariaLabel="Scan a card — LinkedIn QR or business card" className="min-h-11 px-4" />
+            <ExchangeCardsButton eventId={exchangeEventId} eventLabel={eventTitle ?? undefined} returnTo={closeHref} />
           </div>
-        </div>
-
-        </>}
+          <DirectoryActions key={userId} onAdd={() => manualCapture.current?.start()} addDisabled={status === 'loading'}
+            canSelect={!resultsLoading && people.length > 0} selecting={selecting}
+            onSelect={() => selecting ? leaveSelection() : setSelecting(true)}
+            exporting={exporting} onExport={() => void exportCsv()} />
+          <WorkspaceCapture eventContext={scanContext} folderId={folderId ?? undefined} returnTo={closeHref}
+            mode="type" actionRef={manualCapture} />
+        </header>}
 
         {embedded && <WorkspaceNextAction eventContext={eventContext} returnTo={closeHref} />}
 
@@ -632,77 +619,43 @@ export default function PeopleWorkspace({ embedded = false, eventContext = null,
           </div>
         )}
 
-        {/*
-          THE DUPLICATE BANNER. Detection existed long before this — `contactKey` has always found
-          these — and there was no route, no UI and no service call to act on it, so the same human
-          stayed three rows. Nothing is merged automatically: a wrong merge destroys the distinction
-          between two real people and is hard to unwind, while an un-merged duplicate is untidy.
-
-          A TONE IS THE INK PLUS A LEFT RULE ON THE PAPER GROUND — `Banner` in `ui.tsx`, copied
-          rather than approximated, because there is no tint layer in nine values. It cannot BE a
-          `Banner`: this one carries an action, and `Banner` takes only text children.
-        */}
-        {!embedded && pairsFor === userId && pairs.length > 0 && (
-          <div className="mb-[var(--s-4)] border-l-2 border-[var(--accent)] bg-[var(--paper)] px-[var(--s-4)] py-[var(--s-3)]">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-[13.5px] font-semibold text-[color:var(--ink)]">
-                    {pairs.length === 1
-                      ? 'Are two of these the same person?'
-                      : `Are ${pairs.length} of these the same people?`}
-                  </p>
-                  {/*
-                    A QUESTION, AND IT NAMES WHAT MATCHED. The spine deliberately refuses to auto-join,
-                    so the only honest framing is a question — and "they share an identity key" is
-                    evidence a reader cannot weigh, which is the whole decision being asked of them. A
-                    shared LinkedIn slug is near-proof; a shared NAME is the exact failure `contactKey`
-                    was invented to stop (two people called Rahul at one event), so the banner leads with
-                    the strongest match it has and `sharedKeyEvidence` grades it in the sheet.
-                  */}
-                  <p className="mt-0.5 text-[12.5px] leading-relaxed text-[color:var(--ink-2)]">
-                    {pairs.length === 1
-                      ? `Two records carry ${sharedKeyEvidence(pairs[0].contactKey).what}.`
-                      : 'Some records point at the same person.'}{' '}
-                    Nothing was merged — a wrong merge is far harder to undo than a duplicate.
-                  </p>
-                </div>
-                <Button size="sm" tone="primary" icon="merge" onClick={() => setMergeOpen(true)}>
-                  Have a look
-                </Button>
-              </div>
-          </div>
-        )}
-
-        {/* ── Search + sort ─────────────────────────────────────────────── */}
-        <div className="mb-3 flex flex-wrap items-center gap-2">
-          <div className="relative min-w-[220px] flex-1">
-            <span
-              aria-hidden="true"
-              className="material-symbols-outlined pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[18px] text-[color:var(--ink-3)]"
-            >
-              search
-            </span>
-            <input
-              value={q}
-              onChange={e => setQ(e.target.value)}
-              placeholder="Name, company, role, or something you discussed"
+        <div className={embedded ? 'mb-3 flex flex-wrap items-center gap-2' : styles.toolbar}>
+          <div className={embedded ? 'relative min-w-[220px] flex-1' : styles.search}>
+            <span aria-hidden="true" className="material-symbols-outlined pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[18px] text-[color:var(--ink-2)]">search</span>
+            <input type={embedded ? 'text' : 'search'} value={q} onChange={e => setQ(e.target.value)}
+              placeholder={embedded ? 'Name, company, role, or something you discussed' : 'Search by name, company or note'}
               aria-label="Search people"
-              className="h-11 w-full r-touch bg-[var(--surface)] pl-10 pr-3 text-[14.5px] text-[color:var(--ink)] shadow-[inset_0_0_0_1px_var(--rule)] outline-none focus:shadow-[inset_0_0_0_2px_var(--accent)]"
-            />
+              className="h-11 w-full r-touch bg-[var(--surface)] pl-10 pr-3 text-[14.5px] text-[color:var(--ink)] shadow-[inset_0_0_0_1px_var(--rule)] outline-none focus:shadow-[inset_0_0_0_2px_var(--accent)]" />
           </div>
-          {!embedded && <select
-            value={sort}
-            onChange={e => pickSort(e.target.value as Sort)}
-            aria-label="Sort people"
-            className="h-11 r-touch bg-[var(--surface)] px-3 text-[13.5px] font-semibold text-[color:var(--ink)] shadow-[inset_0_0_0_1px_var(--rule)] outline-none focus:shadow-[inset_0_0_0_2px_var(--accent)]"
-          >
-            {SORT_OPTIONS.map(option => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>}
+          {!embedded && <>
+            <button ref={filtersButton} type="button" className={styles.filtersTrigger}
+              aria-haspopup="dialog" aria-expanded={advancedOpen} aria-controls={advancedOpen ? 'directory-filters' : undefined}
+              onClick={() => setAdvancedOpen(true)}>
+              <span className="material-symbols-outlined" aria-hidden="true">tune</span>
+              Filters{filterChips.length > 0 && <span className={styles.filterCount}>{filterChips.length}</span>}
+            </button>
+            <div className={styles.sort}>
+              <span className="material-symbols-outlined" aria-hidden="true">swap_vert</span>
+              <select value={sort} onChange={e => pickSort(e.target.value as Sort)} aria-label="Sort people">
+                {SORT_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+              </select>
+              <span className="material-symbols-outlined" aria-hidden="true">expand_more</span>
+            </div>
+          </>}
         </div>
+
+        {!embedded && filterChips.length > 0 && <div className={styles.applied} role="group" aria-label="Active filters">
+          {filterChips.map(chip => <button key={chip.key} type="button"
+            aria-label={`Remove ${chip.label} filter`} onClick={() => { chip.remove(); filtersButton.current?.focus(); }}>
+            {chip.label}<span className="material-symbols-outlined" aria-hidden="true">close</span>
+          </button>)}
+          <button type="button" className={styles.clearFilters} onClick={() => { clearFacetFilters(); filtersButton.current?.focus(); }}>Clear filters</button>
+        </div>}
+
+        {!embedded && pairsFor === userId && pairs.length > 0 && <div className={styles.duplicates}>
+          <span>{pairs.length === 1 ? `Two records share ${sharedKeyEvidence(pairs[0].contactKey).what}.` : `${pairs.length} possible duplicate pairs.`}</span>
+          <button type="button" onClick={() => setMergeOpen(true)}>Review duplicates</button>
+        </div>}
 
         {embedded && <div className="mb-4 flex flex-wrap gap-2" aria-label="People presets">
           <Button tone={sort === 'recent' && !followUpDue && !repeatOnly ? 'primary' : 'quiet'} size="sm" className="min-h-11" aria-pressed={sort === 'recent' && !followUpDue && !repeatOnly} onClick={() => { setSort('recent'); setFollowUpDue(false); setRepeatOnly(false); }}>Recent</Button>
@@ -711,58 +664,6 @@ export default function PeopleWorkspace({ embedded = false, eventContext = null,
           <Button tone="quiet" size="sm" icon="filter_alt" className="min-h-11" aria-haspopup="dialog" onClick={() => setAdvancedOpen(true)}>Filters</Button>
           {(debouncedQ || company || tag || folderId || targetOnly || followUpDue || repeatOnly) && <Button tone="quiet" size="sm" className="min-h-11" onClick={clearAll}>Clear filters</Button>}
         </div>}
-
-        {!embedded && (resultsLoading ? <Skeleton className="mb-4 h-11 w-full" /> : facetError || error ? <div className="mb-4"><Banner tone="error">{facetError ?? error!}</Banner><Button tone="quiet" size="sm" className="mt-2 min-h-11" onClick={() => void load()}>Try filters again</Button></div> : <>
-        {/* ── Toggles ───────────────────────────────────────────────────── */}
-        <div className="mb-3 flex flex-wrap items-center gap-x-1.5 gap-y-2">
-          {targetToggle}
-          <FacetToggle
-            label="Follow-ups"
-            count={facets.followUpCount}
-            active={followUpDue}
-            onClick={() => setFollowUpDue(v => !v)}
-          />
-          <FacetToggle
-            label="Met more than once"
-            count={facets.repeatCount}
-            active={repeatOnly}
-            onClick={() => setRepeatOnly(v => !v)}
-          />
-          {activeFilters && (
-            <button
-              type="button"
-              onClick={clearAll}
-              className="relative h-9 r-touch px-3 ty-meta font-semibold text-[color:var(--accent)] hover:underline [touch-action:manipulation] after:absolute after:inset-x-0 after:top-1/2 after:h-11 after:-translate-y-1/2 after:content-['']"
-            >
-              Clear filters
-            </button>
-          )}
-        </div>
-
-        {/*
-          TWO RAILS, DELIBERATELY NOT MERGED — and now visually distinguishable without reading the
-          titles. `kind` picks the chip treatment: a registry employer is BOUNDED (an edge, because it
-          came from a defined list), a tag the user typed is FILLED and prefixed with `#`. One rail would
-          be less code and would destroy exactly the distinction this feature was built to keep.
-        */}
-        <div className="mb-[var(--s-4)] flex flex-wrap gap-3">
-          <label className="min-w-0 flex-1 basis-[220px]">
-            <span className="ty-meta mb-1 block">Where you met</span>
-            <select aria-label="Where you met" value={folderId ?? ''} onChange={e => setFolderId(e.target.value || null)} className="h-11 w-full min-w-0 r-touch border border-[var(--rule)] bg-[var(--paper)] px-3 text-[14px] text-[var(--ink)]">
-              <option value="">All your event folders</option>
-              {(facets.folders ?? []).map(folder => <option key={folder.folderId} value={folder.folderId}>{folder.name} ({folder.count})</option>)}
-            </select>
-          </label>
-          <label className="min-w-0 flex-1 basis-[220px]">
-            <span className="ty-meta mb-1 block">Linked event</span>
-            <select aria-label="Linked event" value={eventId ?? ''} onChange={e => setEventId(e.target.value || null)} className="h-11 w-full min-w-0 r-touch border border-[var(--rule)] bg-[var(--paper)] px-3 text-[14px] text-[var(--ink)]">
-              <option value="">All linked events</option>
-              {(facets.events ?? []).map(event => <option key={event.eventId} value={event.eventId}>{event.title} ({event.count})</option>)}
-            </select>
-          </label>
-        </div>
-        {companyTagControls}
-        </>)}
 
         {/* ── Bulk bar — only in selection mode, and only with a selection ─ */}
         {!embedded && selecting && selected.size > 0 && (
@@ -821,45 +722,14 @@ export default function PeopleWorkspace({ embedded = false, eventContext = null,
           </div>
         )}
 
-        {/* ── Results ───────────────────────────────────────────────────── */}
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <p className="ty-meta">
-            {resultsLoading ? (
-              'Loading…'
-            ) : error && loadedFor === requestKey ? (
-              'People could not be loaded'
-            ) : selecting ? (
-              <>
-                <strong className="tnum text-[color:var(--ink)]">{selected.size}</strong> of{' '}
-                <span className="tnum">{people.length}</span> selected — tap a row to pick it,
-                Escape to stop
-              </>
-            ) : (
-              <>
-                <strong className="tnum text-[color:var(--ink)]">{total}</strong>{' '}
-                {total === 1 ? 'person' : 'people'}
-                {activeFilters ? ' match' : ''}
-              </>
-            )}
-          </p>
-          {/*
-            EXPORTS WHAT IS ON SCREEN, because `/api/people/export` is driven by the same `params`
-            object and the same `buildPersonFilter` as the list above it. The old link pointed at
-            `/api/contacts/export`, which filters CAPTURES — a different result set, one row per scan
-            rather than per human, handed over with every appearance of having worked.
-          */}
-          {!embedded && people.length > 0 && (
-            <Button
-              size="sm"
-              tone="quiet"
-              icon="download"
-              onClick={() => void exportCsv()}
-              disabled={exporting}
-            >
-              {exporting ? 'Preparing…' : 'Export CSV'}
-            </Button>
-          )}
-        </div>
+        {!embedded && selecting && selected.size === 0 && <div className={styles.selection} role="group" aria-label="People selection">
+          <span>{selected.size} selected</span>
+          <Button tone="quiet" size="sm" onClick={leaveSelection}>Done selecting</Button>
+        </div>}
+        {embedded && <p className="ty-meta mb-2">
+          {resultsLoading ? 'Loading…' : error && loadedFor === requestKey ? 'People could not be loaded'
+            : <><strong className="tnum text-[color:var(--ink)]">{total}</strong>{' '}{total === 1 ? 'person' : 'people'}{activeFilters ? ' match' : ''}</>}
+        </p>}
 
         {resultsLoading ? (
           /* Skeletons, never a spinner — and shaped like the real card (identity tile, name, meta)
@@ -896,7 +766,7 @@ export default function PeopleWorkspace({ embedded = false, eventContext = null,
               </div>
             </div>
           ) : (
-            <NoPeopleYet scanHref={`/scan?returnTo=${encodeURIComponent(closeHref)}`} compact={embedded} />
+            <NoPeopleYet />
           )
         ) : (
           <>
@@ -909,12 +779,16 @@ export default function PeopleWorkspace({ embedded = false, eventContext = null,
             {/* THE RULED LIST. `rule-t` on the container plus `rule-b` on each row draws one
                 hairline between neighbours and closes the list at both ends; a gap and a card per row
                 is what this replaces. */}
-            <ul className="rule-t">
+            <ul aria-label="People" className="rule-t">
               {people.map(person => (
                 <li key={person._id} className="rule-b">
                   <PersonRow
+                    embedded={embedded}
                     person={person}
-                    eventContext={embedded ? eventContext : null}
+                    eventContext={embedded || !eventId ? eventContext : {
+                      id: eventId,
+                      title: eventTitle || person.recent?.find(item => item.eventId === eventId && item.eventTitle)?.eventTitle || 'the selected event',
+                    }}
                     selecting={selecting}
                     selected={selected.has(person._id)}
                     onSelect={() =>
@@ -950,26 +824,41 @@ export default function PeopleWorkspace({ embedded = false, eventContext = null,
           </>
         )}
 
-        {/*
-          THE EXPLAINER IS CONDITIONAL NOW, and the condition is the point. It used to sit at the foot
-          of the page on every visit, explaining a distinction the two rails above it already make —
-          decoration, by the fourth visit. It earns its place only while the user has no tags at all,
-          which is exactly when the "why are there two of these" question is live and the tag rail is
-          absent (`FacetRail` renders nothing for an empty dimension, so there is nothing else on
-          screen to answer it).
-        */}
-        {!embedded && !resultsLoading && people.length > 0 && facets.tags.length === 0 && facets.tagVocabulary.length === 0 && (
-          <div className="mt-[var(--s-12)] mb-[var(--s-4)] rule-t pt-[var(--s-4)]">
-              <p className="ty-body max-w-[68ch] text-[13px] leading-relaxed text-[color:var(--ink-2)]">
-                <strong className="text-[color:var(--ink)]">You can add your own tags.</strong> The company rail
-                only knows the 375 Bengaluru employers in our registry. When somebody works somewhere it
-                has never heard of — or you want to find &ldquo;the hardware people&rdquo; later — tag
-                them on their own page, or select several here and tag them together. Your tags stay
-                yours: they are never read back as employer evidence.
-              </p>
-          </div>
-        )}
       </div>
+
+      {!embedded && <Sheet open={advancedOpen} onClose={() => setAdvancedOpen(false)} id="directory-filters" labelledBy="directory-filters-title" title="Filter people"
+        footer={<div className="flex items-center justify-between gap-3">
+          <Button tone="quiet" size="sm" disabled={!filterChips.length} onClick={clearFacetFilters}>Clear filters</Button>
+          <Button size="sm" onClick={() => setAdvancedOpen(false)}>Show people</Button>
+        </div>}>
+        {!haveDirectoryFacets && resultsLoading ? <div role="status" aria-label="Loading filters"><Skeleton className="h-11 w-full" /></div> : <>
+          {(facetError || error) && loadedFor === requestKey && <div className="mb-4"><Banner tone="error">{facetError ?? error!}</Banner><Button tone="quiet" size="sm" className="mt-2" onClick={() => void load()}>Try again</Button></div>}
+          <fieldset className={styles.statusFilters}>
+            <legend>Connections</legend>
+            <div>{targetToggle}
+              <FacetToggle label="Follow-ups" count={facets.followUpCount} active={followUpDue} onClick={() => setFollowUpDue(value => !value)} />
+              <FacetToggle label="Met more than once" count={facets.repeatCount} active={repeatOnly} onClick={() => setRepeatOnly(value => !value)} />
+            </div>
+          </fieldset>
+          <div className={styles.contextFilters}>
+            <label>Where you met
+              <select aria-label="Where you met" value={folderId ?? ''} onChange={e => setFolderId(e.target.value || null)}>
+                <option value="">All event folders</option>
+                {folderId && !selectedFolder && <option value={folderId}>Selected folder</option>}
+                {(facets.folders ?? []).map(folder => <option key={folder.folderId} value={folder.folderId}>{folder.name} ({folder.count})</option>)}
+              </select>
+            </label>
+            <label>Linked event
+              <select aria-label="Linked event" value={eventId ?? ''} onChange={e => setEventId(e.target.value || null)}>
+                <option value="">All linked events</option>
+                {eventId && !facets.events?.some(event => event.eventId === eventId) && <option value={eventId}>{eventTitle ?? 'Selected event'}</option>}
+                {(facets.events ?? []).map(event => <option key={event.eventId} value={event.eventId}>{event.title} ({event.count})</option>)}
+              </select>
+            </label>
+          </div>
+          {companyTagControls}
+        </>}
+      </Sheet>}
 
       {embedded && <Sheet open={advancedOpen} onClose={() => setAdvancedOpen(false)} title="Filter your people" subtitle={eventContext ? `Within ${eventContext.title}` : 'Across all your events'} labelledBy="workspace-people-filter-title"
         footer={<div className="flex flex-wrap gap-2"><Button tone="quiet" className="min-h-11" onClick={clearAll}>Clear filters</Button><Button className="min-h-11" onClick={() => setAdvancedOpen(false)}>Show people</Button></div>}>
@@ -1003,54 +892,9 @@ function PeopleFrame({ embedded, children }: { embedded: boolean; children: Reac
   return embedded ? <>{children}</> : <AppShell title="People">{children}</AppShell>;
 }
 
-/* ══════════════════════════════════════════════════════════════════════════════════════════════
-   THE ROW, AND THE ONE QUESTION IT IS DESIGNED TO ANSWER
-   ══════════════════════════════════════════════════════════════════════════════════════════════
-
-   Not "display a contact record" — the question is: WHAT DOES A READER NEED TO RECALL SOMEBODY THEY
-   MET ONCE, SIX WEEKS AGO, AT AN EVENT THEY HALF-REMEMBER? Three things, in this order:
-
-     1. WHERE AND WHEN YOU MET THEM. This is the memory hook. It used to be hidden behind a disclosure
-        labelled "History — met at 2 events", so the single most recall-bearing fact on the row cost a
-        tap and the visible line was a label describing content nobody could see.
-
-   IT IS A HAIRLINE-RULED ROW, NOT A CARD, and that is the Phase 3 change. Forty rounded surfaces
-   floating on the page ground made the list read as forty objects; one hairline between neighbours
-   reads as one list. The radius went with the shell: `--r-touch` (4px) now means "this responds",
-   which is a claim a whole row-shaped container was making forty times over falsely.
-     2. WHAT YOU WROTE DOWN. `person.recent` has carried the notes all along and the card rendered none
-        of them. This is also the thing no competitor has at any price: aggregated Luma and Meetup
-        listings are free, and nobody else holds your note about the person you met at them.
-     3. WHO THEY ARE — name, role, employer. Necessary, and third, because a name alone does not place
-        a stranger.
-
-   Everything else recedes to a quiet tier. `docs/design-direction.md`: two levels of emphasis per
-   card, not four. Level 1 is the name; level 2 is the encounter and the note; the rest is 12px grey.
-
-   TWO STRUCTURAL TARGETS, NOT AN OVERLAY. The summary is one target and the disclosure is a sibling,
-   because nesting a control inside an anchor is invalid HTML and the alternative — an absolutely
-   positioned link with `pointer-events` juggling — wrecks focus order.
-
-   WHAT THE SUMMARY TARGET *IS* DEPENDS ON THE MODE. Normally a `Link` to the person; in selection mode
-   a checkbox-shaped `button`, with the LinkedIn shortcut withdrawn, because a second competing target
-   in a row whose whole job has become "pick me" is how somebody selecting forty people lands on
-   linkedin.com. Built out of `<span>`s throughout: a `<button>` takes phrasing content only, so the
-   `<h2>` and `<p>` this used to nest inside one were invalid in the mode nobody inspects.
-*/
-
-/**
- * The identity tile: initials, in the display face, on the well grey.
- *
- * WHY A MONOGRAM IS INFORMATION HERE AND IS NOT ON AN EVENT CARD. `docs/design-direction.md` replaces
- * the event cover's monogram with the DATE, on the reasoning that "a letter carries no information" —
- * true of "R" for "React Meetup". A person's initials are not a letter standing in for a fact, they
- * ARE the fact: they are how a forty-row list becomes scannable by first letter, which is why every
- * address book ever built uses them. Flat wash, never a gradient, same discipline as `EventCover`.
- *
- * IN SELECTION MODE IT BECOMES THE CHECKBOX, and keeps the initials while unselected. Adding a
- * checkbox column beside it would put three columns in a 390px row; more importantly, a list of
- * anonymous checkboxes is a list you cannot check accurately.
- */
+// The directory leads with identity and encounter context. The profile link and the
+// details toggle are siblings so both work independently with a keyboard. Selection
+// replaces the profile link with a toggle and uses the same portrait as its checkmark.
 function IdentityTile({
   name,
   photoUrl,
@@ -1072,71 +916,13 @@ function IdentityTile({
       </span>
     );
   }
-  if (!selecting && photoUrl) return <PersonPortrait name={name} photoUrl={photoUrl} />;
-  return (
-    <span
-      aria-hidden="true"
-      /* FLAT, because radius is the signal that says "this responds" and the tile is not the
-         target — the whole row is. `--font-serif` rather than the retired `--font-display` alias:
-         initials are a person's name, which is the serif's own side of the split. */
-      className={`grid h-10 w-10 shrink-0 place-items-center text-[15px] font-medium tracking-[-0.01em] ${
-        selecting
-          ? 'bg-[var(--surface)] text-[color:var(--ink-2)] shadow-[inset_0_0_0_1px_var(--rule)]'
-          : 'bg-[var(--paper)] text-[color:var(--ink-2)]'
-      }`}
-      style={{ fontFamily: 'var(--font-serif)' }}
-    >
-      {monogram(name)}
-    </span>
-  );
+  return <PersonPortrait name={name} photoUrl={selecting ? undefined : photoUrl}
+    className={selecting ? rowStyles.unselectedPortrait : rowStyles.portrait} />;
 }
 
-/**
- * The pill vocabulary, and the rule behind it: A FILL MEANS ACT NOW, AN OUTLINE MEANS A FACT.
- *
- * The card used to draw `met 3×` and `target` as two IDENTICAL green pills — the same loud treatment
- * for a count and for a state — plus an amber pill for a scheduled follow-up, which is a fourth hue
- * the token set does not have. `globals.css` already records why that fails: "five tinted blocks under
- * every title turned each card into a swatch board and made the title compete with its own metadata."
- *
- * EXACTLY ONE FILL IS POSSIBLE ON A CARD NOW, and it is the overdue follow-up. `target` started this
- * pass as a green fill and lost it for two reasons, one measured and one structural:
- *
- *   · MEASURED. `--good` on `--good-wash` is **4.00:1** in the harness, which fails WCAG AA at 11px.
- *     Both are `globals.css` tokens owned by another surface, so forking the pair here would put a
- *     fifth green in the app; removing the failing pair from this card does not.
- *   · STRUCTURAL. `--live` already means "happening now" and `--good` already means "free" on an event
- *     pill. A third meaning for green spends a rationed hue on a fact that is simply true.
- *
- * So target is bounded and carries the SAME `●` marker in `--good` that `FacetRail` already puts on a
- * target-company chip — one glyph, one colour, one meaning, in the rail and on the card. `--good` on
- * white measures **4.40:1**, which is under the 4.5:1 text threshold and comfortably over the 3:1 one
- * for a non-text graphic (WCAG 1.4.11) — which is what the dot is: `aria-hidden`, carrying no meaning
- * of its own, with the word "target" beside it in `--ink-2` at 6.65:1 doing the actual telling.
- */
-/*
- * PHASE 3: these are `globals.css`'s OWN pill classes now, not a third local definition of them.
- * `.pill` + `.pill-quiet` is the bounded fact (transparent, one hairline, secondary ink) and
- * `.pill-live` is the single alarm state (transparent, a `--live` ring, `--live` text). The local
- * pair reimplemented both a shade off, which is how a product ends up with four greys for one idea.
- * `shrink-0` is kept because `.pill` does not set it and these sit in a wrapping flex row.
- */
-const PILL_BOUND = 'pill pill-quiet shrink-0';
-const PILL_URGENT = 'pill pill-live shrink-0';
-
-function PersonRow({
-  person,
-  selecting,
-  selected,
-  onSelect,
-  open,
-  onToggle,
-  onPickCompany,
-  onPickTag,
-  eventContext,
-  preview = false,
-}: {
+function PersonRow({ person, embedded, selecting, selected, onSelect, open, onToggle, onPickCompany, onPickTag, eventContext }: {
   person: PersonDTO;
+  embedded: boolean;
   selecting: boolean;
   selected: boolean;
   onSelect: () => void;
@@ -1145,338 +931,111 @@ function PersonRow({
   onPickCompany: (value: string) => void;
   onPickTag: (value: string) => void;
   eventContext?: { id: string; title: string } | null;
-  /**
-   * Render as an inert EXAMPLE — no link, no chip buttons, no disclosure.
-   *
-   * Used by the empty state, and reusing this component rather than hand-building a mock-up is the
-   * whole point: a preview of the real thing that has drifted from the real thing is worse than no
-   * preview, because it promises something the product does not do. Built this way it cannot drift.
-   */
-  preview?: boolean;
 }) {
-  const followUpAt = person.nextActionAt;
-  const overdue = Boolean(followUpAt) && new Date(followUpAt as string) <= new Date();
   const history = person.recent ?? [];
-  // The employer is dropped from the prose when a registry chip below already carries it — see
-  // `personIdentityLine`. Two instances of "Razorpay" in one card is the same word twice, not detail.
-  const identity = personIdentityLine(person, person.companies);
   const encounter = eventContext ? selectedEventEncounter(eventContext, history) : encounterLine(person);
-  const note = latestNote(history);
+  const identity = personIdentityLine(person, embedded ? person.companies : undefined);
+  const note = embedded ? latestNote(history) : undefined;
+  const followUp = person.nextActionAt;
+  const overdue = Boolean(followUp && new Date(followUp) <= new Date());
+  const recency = person.lastInteractionAt ? `Last contact ${relativeTime(person.lastInteractionAt)}` : null;
+  const panelId = `${embedded ? 'workspace' : 'directory'}-details-${person._id}`;
+  const hasFacets = person.companies.length > 0 || person.tags.length > 0;
+  const repeat = person.eventCount > 1;
+  const detailRecency = encounter.lead ? recency : null;
+  const showTargetInDetails = person.isTargetCompany && Boolean(followUp);
+  const showRepeatInDetails = repeat && Boolean(followUp || person.isTargetCompany);
+  const hasDetails = Boolean(history.length || hasFacets || person.linkedin || detailRecency || showTargetInDetails || showRepeatInDetails);
+  const showDetails = embedded ? open && history.length > 0 : open && !selecting && hasDetails;
 
-  /* Extracted so all three wrappers render the IDENTICAL summary. Copies drift, and the copy that
-     drifts is always the mode you look at least often. */
-  const summary = (
-    <>
-      <IdentityTile name={person.displayName} photoUrl={person.photoUrl} selecting={selecting} selected={selected} />
-      <span className="min-w-0 flex-1">
-        <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-          {/* SERIF. A person is a thing in the world — the same class the event page gives a venue
-              name. Everything else in this row is the app talking, and stays sans. */}
-          <span className="ty-row-title truncate text-[var(--ink)]">{person.displayName}</span>
-          {/* Bounded, with the rail's own target marker. See `PILL_BOUND` for why it is not a fill. */}
-          {person.isTargetCompany && (
-            <span className={PILL_BOUND}>
-              <span aria-hidden="true" className="text-[color:var(--good)]">
-                ●
-              </span>
-              target
-            </span>
-          )}
-          {followUpAt && (
-            <span
-              className={
-                overdue
-                  ? /* The app's single alarm state, and the only place this row spends `--live`. An
-                       amber "scheduled" pill used to sit here too — a fourth hue the token set does
-                       not have, for a fact that is not urgent. */
-                    PILL_URGENT
-                  : PILL_BOUND
-              }
-            >
-              {overdue ? 'follow up now' : `follow up ${shortDateIST(followUpAt)}`}
-            </span>
-          )}
-        </span>
-        {identity && (
-          <span className="ty-meta mt-[var(--s-1)] block truncate">{identity}</span>
-        )}
+  const followUpStatus = followUp && <span className={`pill ${overdue ? 'pill-live' : 'pill-quiet'}`}>
+    {overdue ? 'Follow up now' : `Follow up ${shortDateIST(followUp)}`}
+  </span>;
+  const targetStatus = person.isTargetCompany && <span className="pill pill-quiet">Target company</span>;
+  const repeatStatus = repeat && <span className="pill pill-quiet">Met at {person.eventCount} events</span>;
+  const status = followUpStatus || targetStatus || (encounter.when && repeatStatus);
+
+  const portrait = <IdentityTile name={person.displayName} photoUrl={person.photoUrl} selecting={selecting} selected={selected} />;
+  const title = <span className={rowStyles.identity}>
+    <span className="ty-row-title" title={person.displayName}>{person.displayName}</span>
+    {identity && <span className={rowStyles.subtitle} id={`${panelId}-identity`} title={identity}>{identity}</span>}
+  </span>;
+  const summary = embedded ? <>{portrait}{title}</> : <>
+    {portrait}{title}
+    <span className={rowStyles.context} id={`${panelId}-context`}>
+      <span className={rowStyles.encounter} title={encounter.lead ?? undefined}>{encounter.lead ?? recency ?? 'No encounter recorded yet'}</span>
+      {(encounter.when || status) && <span className={rowStyles.contextMeta}>
+        {encounter.when && <span className={rowStyles.date}>{encounter.when}</span>}
+        {status}
+      </span>}
+    </span>
+  </>;
+  const personTargetClass = embedded ? 'flex min-h-11 min-w-0 flex-1 items-center gap-3 r-touch text-left' : rowStyles.summary;
+  const personTarget = selecting
+    ? <button type="button" className={personTargetClass} aria-pressed={selected} aria-label={`Select ${person.displayName}`} onClick={onSelect}>{summary}</button>
+    : <Link className={personTargetClass} href={`/people/${person._id}`} aria-label={`Open ${person.displayName}`}
+        aria-describedby={[identity && `${panelId}-identity`, !embedded && `${panelId}-context`].filter(Boolean).join(' ') || undefined}>{summary}</Link>;
+  const linkedIn = person.linkedin && <a href={person.linkedin} target="_blank" rel="noopener noreferrer"
+    className={rowStyles.linkedin} aria-label={`Open ${person.displayName} on LinkedIn`}>
+    LinkedIn <span aria-hidden="true" className="material-symbols-outlined">open_in_new</span>
+  </a>;
+  const chips = hasFacets && <div className={rowStyles.chips}>
+    {person.companies.map(name => <button key={name} type="button" aria-label={`Show everyone at ${name}`} onClick={() => onPickCompany(name)}>{name}</button>)}
+    {person.tags.map(tag => <button key={`tag:${tag}`} type="button" aria-label={`Show everyone you tagged ${tag}`} onClick={() => onPickTag(tag)}>#{tag}</button>)}
+  </div>;
+  const activity = history.length > 0 && <ul className={rowStyles.activity} aria-label="Recent history">
+    {history.map(item => <li key={item._id}>
+      <span aria-hidden="true" className="material-symbols-outlined">{INTERACTION_ICON[item.kind]}</span>
+      <span>
+        <strong>{INTERACTION_LABEL[item.kind]}</strong>
+        {item.eventId && <> at {item.eventTitle ?? item.context?.label ?? 'an event we no longer have'}</>}
+        {item.note && <> — {item.note}</>}
+        {' · '}{shortDateIST(item.at)}
       </span>
-    </>
-  );
+    </li>)}
+  </ul>;
 
-  /**
-   * `min-h-11` IS THE 44px FLOOR, PAINTED RATHER THAN OVERLAID, and the hit test is why it is here.
-   *
-   * A thin row — a LinkedIn QR with no role and no employer, which is the COMMON capture — collapses to
-   * the 40px tile, and 40 is under the floor. An `::after` band would be the wrong instrument: this
-   * element is 100% of the card's width, so a 44px overlay would overhang into the encounter row above
-   * and below and contest whatever sits there. Painting the height instead costs 4px on the thinnest
-   * card, cannot overhang anything, and the only neighbour is the LinkedIn button beside it —
-   * horizontally adjacent, itself painted 44, so there is no band to contest.
-   */
-  const summaryClass =
-    'flex min-h-11 min-w-0 flex-1 items-start gap-3 r-touch text-left outline-none [touch-action:manipulation] focus-visible:shadow-[0_0_0_2px_var(--accent)]';
-
-  return (
-    /*
-      SELECTION IS A LEFT RULE, RESERVED AT ALL TIMES. It was a 2px inset ring on a rounded card;
-      with the shell gone there is nothing to ring, and the tone treatment this system already uses
-      for emphasis is `Banner`'s left rule on the paper ground. The border is present but
-      TRANSPARENT when unselected, so selecting a row cannot shift its text sideways — a 2px reflow
-      per tap is exactly the jitter a 40-row selection pass would show.
-    */
-    <div
-      className={`border-l-2 py-[var(--s-4)] pl-[var(--s-3)] ${
-        selected ? 'border-[var(--accent)]' : 'border-transparent'
-      }${preview ? ' opacity-70' : ''}`}
-    >
-      <div className="flex items-start gap-3">
-        {preview ? (
-          <span className={summaryClass}>{summary}</span>
-        ) : selecting ? (
-          <button
-            type="button"
-            // `aria-pressed`, not a hidden `<input type="checkbox">`: the row IS the control, and a
-            // real checkbox would be a second focus stop inside it saying the same thing.
-            aria-pressed={selected}
-            onClick={onSelect}
-            className={summaryClass}
-          >
-            {summary}
-          </button>
-        ) : (
-          // The whole summary is the link, so the tap target is the card's full width.
-          <Link href={`/people/${person._id}`} className={summaryClass}>
-            {summary}
-          </Link>
-        )}
-
-        {person.linkedin && !selecting && !preview && (
-          <a
-            href={person.linkedin}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={`Open ${person.displayName} on LinkedIn`}
-            className="grid h-11 w-11 shrink-0 place-items-center r-touch bg-[var(--paper)] text-[color:var(--accent)] shadow-[inset_0_0_0_1px_var(--rule)] hover:bg-[var(--surface)] [touch-action:manipulation]"
-          >
-            <span aria-hidden="true" className="material-symbols-outlined text-[18px]">
-              open_in_new
-            </span>
-          </a>
-        )}
-      </div>
-
-      {/*
-        THE ENCOUNTER — the card's one middle-dot string, and it earns the exception because place and
-        date are two facts of the same rank about the same event. Set in full ink at 13px, one step ABOVE
-        the role-and-employer line, which is a deliberate inversion: "where we met" places a stranger and
-        "what they do" does not.
-
-        LEFT-GROUPED, NOT `justify-between`. On a 1036px desktop card, pushing the `met N×` pill to the far
-        edge left roughly 800px of white between two facts about the same encounter — a table row rather
-        than a sentence. Measured in the harness at 1440; at 390 the two treatments look identical, which
-        is exactly why it only shows up when you look at the wide case.
-      */}
-      <div className="mt-2.5 flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-        <p className="ty-meta min-w-0 truncate text-[var(--ink)]">
-          {encounter.lead}
-          {/*
-            THE TOKEN, NOT A HEX — and the reason is a measurement that went stale inside this comment
-            while it was being written. It first named a light grey the harness put at **3.26:1** on
-            white: a WCAG AA failure at 12–13px. The fix was a darker grey at 5.07:1. Then the owner of
-            `globals.css` darkened the whole ramp underneath, so BOTH hexes were suddenly lighter than
-            the app around them. The ramp has since moved a THIRD time, and this comment's original
-            figures had gone stale again by then — including its claim that `--ink-3` passes, which the
-            current palette explicitly denies (3.15:1, decorative only). Naming the token is what makes
-            this line track the ramp instead of freezing one moment of it. Re-measure rather than
-            trusting any figure written here.
-          */}
-          {encounter.when && <span className="text-[color:var(--ink-2)]"> · {encounter.when}</span>}
-        </p>
-        {/*
-          `met N×` MEANS N DISTINCT EVENTS — not N captures and not N folders.
-          `detectRepeatConnections` carries that bug's scar: it keyed on the folder, so two folders for
-          one event counted as two events. A badge that flatters is worse than none. Bounded rather than
-          filled, and beside the encounter rather than beside the name, because it is a count of
-          encounters — not a state needing attention.
-        */}
-        {person.eventCount > 1 && (
-          /* ONE span, so `PILL_BASE`'s `gap-1` cannot land between the word, the figure and the ×.
-             As three flex children it rendered "met 2 ×" — again caught in the harness, not in review. */
-          <span className={PILL_BOUND}>
-            <span>
-              met <span className="tnum">{person.eventCount}</span>×
-            </span>
-          </span>
-        )}
-      </div>
-
-      {/*
-        WHAT YOU WROTE DOWN. The list has always had this on hand — `person.recent` carries `note` —
-        and rendered none of it, so the one thing on this screen no competitor can show was invisible.
-        A left rule rather than quote marks: it survives the two-line clamp, where a closing curly
-        quote cut mid-sentence would just look broken.
-      */}
-      {/* `max-w-[72ch]` is the measure, not decoration: at 1036px this ran to roughly 160 characters a
-          line, twice the under-80 limit `docs/design-direction.md` sets. It changes nothing at 390. */}
-      {note && (
-        <p className="mt-[var(--s-2)] line-clamp-2 max-w-[72ch] border-l-2 border-[color:var(--rule)] pl-2.5 text-[13px] leading-[1.5] text-[color:var(--ink-2)]">
-          {note}
-        </p>
-      )}
-
-      {(person.companies.length > 0 || person.tags.length > 0) && (
-        /* `gap-y-3` is measured against the chips' 44px tap band — see `CHIP_BASE_STYLE`. */
-        <div className="mt-2.5 flex flex-wrap gap-x-1.5 gap-y-3">
-          {/*
-            TWO KINDS OF FACT, DISTINGUISHED BY STRUCTURE RATHER THAN HUE.
-            · Company — BOUNDED, full ink. The registry recognised this employer, `strength`-gated, so
-              it has an edge: a defined thing from a defined list.
-            · Tag — FILLED grey, secondary ink, prefixed `#`. Free text the user typed.
-            These were previously blue-washed vs grey-filled. The distinction was right and the axis was
-            wrong: `--blue` means "you can act on this" and is rationed, so six blue chips per card spent
-            the app's only accent on the word "employer". The filled-grey tag also now matches how
-            own-tags are already drawn in the person edit sheet and in the tag rail, so three surfaces
-            agree instead of offering three looks.
-          */}
-          {person.companies.map(name =>
-            preview ? (
-              <span key={`c:${name}`} className={`${CHIP_COMPANY} pointer-events-none`}>
-                <span className="min-w-0 truncate" title={name}>{name}</span>
-              </span>
-            ) : (
-              <button
-                key={`c:${name}`}
-                type="button"
-                onClick={() => onPickCompany(name)}
-                aria-label={`Show everyone at ${name}`}
-                className={`${CHIP_COMPANY} ${CHIP_TAP} hover:bg-[var(--paper)]`}
-              >
-                <span className="min-w-0 truncate" title={name}>{name}</span>
-              </button>
-            )
-          )}
-          {person.tags.map(t =>
-            preview ? (
-              <span key={`t:${t}`} className={`${CHIP_TAG} pointer-events-none`}>
-                <span aria-hidden="true" className="shrink-0 text-[color:var(--ink-3)]">
-                  #
-                </span>
-                <span className="min-w-0 truncate" title={t}>{t}</span>
-              </span>
-            ) : (
-              <button
-                key={`t:${t}`}
-                type="button"
-                onClick={() => onPickTag(t)}
-                aria-label={`Show everyone you tagged ${t}`}
-                className={`${CHIP_TAG} ${CHIP_TAP} hover:bg-[var(--paper)]`}
-              >
-                <span aria-hidden="true" className="shrink-0 text-[color:var(--ink-3)]">
-                  #
-                </span>
-                <span className="min-w-0 truncate" title={t}>{t}</span>
-              </button>
-            )
-          )}
-        </div>
-      )}
-
-      {/*
-        THE FOOTER CARRIES RECENCY AND OPENS THE HISTORY.
-        It used to read "History — met at 2 events", which is a label describing content the reader
-        cannot see, and it left the default sort ("Last contacted") unexplained on every row. Recency
-        now sits here in words, and the disclosure names what is behind it instead of summarising it.
-        Collapsed IN PLACE, never a navigation: three cards for one human is the defect the spine
-        removed, and sending somebody to another page to learn they met a person twice would move that
-        problem rather than solve it.
-      */}
-      {/* Left-grouped for the same measured reason as the encounter row: "Last spoke 5d ago" and the
-          disclosure are two halves of one thought, and `justify-between` put a screen's width between
-          them on desktop. */}
-      <div className="rule-t mt-[var(--s-3)] flex flex-wrap items-center gap-x-3 gap-y-1 pt-1.5">
-        <span
-          /* `--ink-2` for the reason spelled out on the encounter date above — and because this line is
-             what explains the default "Last contacted" ordering on every row, so it is a fact, not a
-             caption. Currently 6.65:1; re-measure rather than trusting that. */
-          className="min-w-0 truncate text-[12px] text-[color:var(--ink-2)]"
-          title={person.lastInteractionAt ? dayHeading(person.lastInteractionAt) : undefined}
-        >
-          {person.lastInteractionAt
-            ? // `max(Interaction.at)`, not capture time — a note or a completed follow-up is contact
-              // too. This field did not exist in the schema before the spine.
-              `Last spoke ${relativeTime(person.lastInteractionAt)}`
-            : 'No contact recorded yet'}
-        </span>
-        {history.length > 0 && !preview && (
-          <button
-            type="button"
-            aria-expanded={open}
-            aria-label={`${open ? 'Hide' : 'Show'} the history with ${person.displayName}`}
-            onClick={onToggle}
-            className="relative flex h-9 shrink-0 items-center gap-1 r-touch pl-2 text-[12px] font-semibold text-[color:var(--accent)] [touch-action:manipulation] after:absolute after:inset-x-0 after:top-1/2 after:h-11 after:-translate-y-1/2 after:content-['']"
-          >
-            {open ? 'Hide history' : eventContext ? 'History across events' : 'History'}
-            <span
-              aria-hidden="true"
-              className={`material-symbols-outlined text-[16px] transition-transform ${
-                open ? 'rotate-180' : ''
-              }`}
-            >
-              expand_more
-            </span>
-          </button>
-        )}
-      </div>
-
-      {open && !preview && history.length > 0 && (
-        <ul className="mt-2 flex flex-col gap-1.5">
-          {history.map(item => (
-            <li key={item._id} className="flex items-start gap-2 text-[12px] text-[color:var(--ink-2)]">
-              <span
-                aria-hidden="true"
-                className="material-symbols-outlined mt-[1px] text-[14px] text-[color:var(--ink-3)]"
-              >
-                {INTERACTION_ICON[item.kind]}
-              </span>
-              <span className="min-w-0 break-words [overflow-wrap:anywhere]">
-                <span className="font-semibold text-[color:var(--ink)]">{INTERACTION_LABEL[item.kind]}</span>
-                {item.eventId && (
-                  // Nullable on purpose: `pruneStale()` deletes events 7 days past without touching
-                  // their references, so a dangling id is normal rather than corruption.
-                  <> at {item.eventTitle ?? 'an event we no longer have'}</>
-                )}
-                {item.note && <> — {item.note}</>}
-                <span> · {shortDateIST(item.at)}</span>
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
+  if (embedded) return <div className="border-l-2 border-transparent py-4 pl-3">
+    <div className="flex items-center gap-3">{personTarget}{!selecting && linkedIn}</div>
+    <div className="mt-2 flex flex-wrap items-center gap-2 ty-meta">
+      <span>{encounter.lead ?? 'No encounter recorded yet'}{encounter.when && <> · {encounter.when}</>}</span>
+      {repeatStatus}{targetStatus}{followUpStatus}
     </div>
-  );
-}
+    {note && <p className="mt-2 line-clamp-2 max-w-[72ch] border-l-2 border-[var(--rule)] pl-2.5 text-[13px] text-[color:var(--ink-2)]">{note}</p>}
+    {hasFacets && <div className="mt-2">{chips}</div>}
+    <div className="rule-t mt-3 flex flex-wrap items-center gap-x-3 pt-1.5 ty-meta">
+      <span title={person.lastInteractionAt ? dayHeading(person.lastInteractionAt) : undefined}>{recency ?? 'No contact recorded yet'}</span>
+      {history.length > 0 && <button type="button" className={rowStyles.disclosure} aria-controls={panelId}
+        aria-expanded={open} aria-label={`${open ? 'Hide' : 'Show'} the history with ${person.displayName}`} onClick={onToggle}>
+        {open ? 'Hide history' : eventContext ? 'History across events' : 'History'}
+        <span aria-hidden="true" className="material-symbols-outlined">expand_more</span>
+      </button>}
+    </div>
+    {history.length > 0 && <div id={panelId} hidden={!showDetails}>{showDetails && activity}</div>}
+  </div>;
 
-/**
- * Bounded = a fact from a defined list. Filled = a label somebody typed. See the card's chip note.
- *
- * `h-8` IS MEASURED AGAINST `gap-y-3`, AND THAT PAIR IS THE WHOLE POINT — change one, change the other.
- * A 44px `::after` band on a shorter control overhangs `(44 − h) / 2` per side, so two chip ROWS need
- * `44 − h` between them or the later row in the DOM wins taps aimed at the earlier one. Hit-tested in a
- * static harness, not calculated: these chips were `py-1` with no height, which measured **25.3px** —
- * 9.4px of overhang per side against `gap-y-2`'s 8px, so the two rows genuinely contested the band. At
- * 32px the overhang is 6px per side and `gap-y-3` gives 12px, which clears it exactly, the same
- * arithmetic `FacetRail`'s 36 + 8 = 44 records for the rails.
- */
-/* NO `gap` HERE. The tag chip's `#` is a sibling flex child of its word, so any gap renders it as
-   "# hiring" — a stray glyph rather than a tag. Caught in the harness screenshot, not in review. */
-const CHIP_BASE_STYLE =
-  'inline-flex h-8 min-w-0 max-w-full items-center r-touch px-2.5 text-[11.5px] font-semibold';
-const CHIP_COMPANY = `${CHIP_BASE_STYLE} bg-[var(--surface)] text-[color:var(--ink)] shadow-[inset_0_0_0_1px_var(--rule)]`;
-const CHIP_TAG = `${CHIP_BASE_STYLE} bg-[var(--paper)] text-[color:var(--ink-2)]`;
-/** The 44px band, grown with `::after` so the painted chip stays small. `gap-y-3` above matches it. */
-const CHIP_TAP =
-  "relative [touch-action:manipulation] after:absolute after:inset-x-0 after:top-1/2 after:h-11 after:-translate-y-1/2 after:content-['']";
+  return <div className={rowStyles.row} data-selected={selected && selecting ? true : undefined}>
+    <div className={rowStyles.summaryBar}>
+      {personTarget}
+      {hasDetails && !selecting && <button type="button" className={rowStyles.disclosure} onClick={onToggle}
+        aria-label={`${open ? 'Hide' : 'Show'} details for ${person.displayName}`} aria-controls={panelId} aria-expanded={open}>
+        <span className={rowStyles.disclosureLabel}>Details</span>
+        <span aria-hidden="true" className="material-symbols-outlined">expand_more</span>
+      </button>}
+    </div>
+    {hasDetails && !selecting && <div id={panelId} className={rowStyles.details} hidden={!showDetails}>
+      {showDetails && <>
+      <div className={rowStyles.detailMeta}>
+        {detailRecency && <span title={person.lastInteractionAt ? dayHeading(person.lastInteractionAt) : undefined}>{detailRecency}</span>}
+        {showTargetInDetails && targetStatus}
+        {showRepeatInDetails && repeatStatus}
+        {linkedIn}
+      </div>
+      {chips}{activity}
+      </>}
+    </div>}
+  </div>;
+}
 
 /**
  * WHERE AND WHEN YOU MET THEM — the card's headline fact, and the reason it is a function.
@@ -1493,7 +1052,7 @@ const CHIP_TAP =
  *   · Nothing at all               → a Contact captured before the spine has no `met` row until the
  *                                    backfill runs. "No encounter recorded yet" is the truth.
  */
-function encounterLine(person: PersonDTO): { lead: string; when: string | null } {
+function encounterLine(person: PersonDTO): { lead: string | null; when: string | null } {
   const history = person.recent ?? [];
   const met = history.find(item => item.kind === 'met' && (item.eventId || item.context))
     ?? history.find(item => item.eventId) ?? history.find(item => item.kind === 'met');
@@ -1516,7 +1075,7 @@ function encounterLine(person: PersonDTO): { lead: string; when: string | null }
       when: null,
     };
   }
-  return { lead: 'No encounter recorded yet', when: null };
+  return { lead: null, when: null };
 }
 
 /** The most recent thing the user actually wrote. Undefined is the common case, and renders nothing. */
@@ -1528,50 +1087,13 @@ function latestNote(history: InteractionDTO[]): string | undefined {
   return undefined;
 }
 
-/**
- * THE EMPTY STATE IS THE FIRST IMPRESSION OF THE DIFFERENTIATOR, so it shows the thing rather than
- * describing it.
- *
- * A brand-new account lands here. Aggregated Luma and Meetup listings are given away free by the
- * competition; "who did I meet there" is the half nobody else has — so an apologetic grey circle
- * reading "No people yet" spends the one screen that could explain that on a shrug.
- *
- * Three deliberate choices:
- *
- *   · LEFT-ALIGNED, not centred. A centred icon-over-two-lines block is the generated default for
- *     every empty state in every app; this reads as a screen with something to say.
- *   · IT RENDERS A REAL `PersonRow` in `preview` mode. Describing a row in prose and drawing one are
- *     not the same promise, and a hand-built mock-up would drift from the component the moment either
- *     changed. This cannot: it IS the component.
- *   · THE EXAMPLE IS LABELLED AND INERT — dimmed, `aria-hidden`, no links, and captioned as an example
- *     above it. A plausible fabricated person in a list of real people would be indefensible; the point
- *     is to show the shape, and the caption is what keeps it honest.
- */
-function NoPeopleYet({ scanHref = '/scan', compact = false }: { scanHref?: string; compact?: boolean }) {
+function NoPeopleYet() {
   return (
     <div className="rule-y py-[var(--s-8)]">
       <h3 className="ty-section text-[var(--ink)]">Nobody here yet</h3>
-      <p className="mt-[var(--s-3)] ty-body max-w-[52ch] text-[color:var(--ink-2)]">
-        At your next event, scan a card and add a note about the conversation. You’ll find the person here when it’s time to follow up.
+      <p className="mt-2 max-w-[52ch] ty-body text-[color:var(--ink-2)]">
+        Scan a LinkedIn QR code or business card at your next event to save the person here.
       </p>
-      {!compact && <div className="mt-5 flex flex-wrap gap-2">
-        <ButtonLink href={scanHref} tone="primary" icon="qr_code_scanner" className="min-h-11">
-          Open the scanner
-        </ButtonLink>
-        <ButtonLink href="/folders" tone="quiet" icon="folder">
-          See your folders
-        </ButtonLink>
-      </div>}
-
-      {/* WHAT A ROW HOLDS, IN WORDS. This used to render a real `PersonRow` for a fabricated
-          "Asha Rao · Razorpay". It was dimmed and `aria-hidden`, and it still read as the first row
-          of somebody's actual list — a fabricated person at a real company is the one kind of
-          invented content that cannot be told apart from data. Saying it instead costs one sentence
-          and invents nobody. */}
-      {!compact && <p className="rule-t mt-[var(--s-8)] pt-[var(--s-4)] ty-meta max-w-[62ch]">
-        Each person becomes one row: their name, where they work, every event you met them at, and
-        whatever you typed at the time.
-      </p>}
     </div>
   );
 }

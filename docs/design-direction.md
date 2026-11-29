@@ -6,9 +6,17 @@ document and `app/globals.css`'s four settled rules disagree, globals.css wins.*
 
 ## People and card exchange, 29 November 2026
 
-On People, **Scan LinkedIn or card** opens capture with the selected event. The person doing
-the scanning reviews the fields before saving. The saved-contact screen offers **Share my card
-back** alongside the option to scan another person.
+On `/people`, put the directory count beside the heading. Keep **Scan a card** and
+**Exchange cards** in reach at the top. **More actions** holds manual entry, folder
+management, selection and CSV export. Keep search and sort visible. Group event, folder,
+company, tag and relationship filters under **Filters**, and show active filters with the results.
+
+A contact row shows the person's name, their role or company when known, and where you met.
+Open the name to visit their profile or expand the row to recall notes and recent interactions.
+
+**Scan a card** opens LinkedIn QR and business-card capture with the selected event. The person
+doing the scanning reviews the fields before saving. The saved-contact screen offers **Share my
+card back** alongside the option to scan another person.
 
 **Exchange cards** opens a separate flow. Show each participant which details their own card
 publishes before they share. Use the public event title when one was selected. Opening an
