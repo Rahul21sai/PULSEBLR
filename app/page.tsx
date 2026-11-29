@@ -263,6 +263,14 @@ function joinNames(names: string[]): string {
 }
 
 export default function Home() {
+  return (
+    <div className="contents" data-pulseblr-route="home">
+      <HomeContent />
+    </div>
+  );
+}
+
+function HomeContent() {
   const router = useRouter();
   const { data: session, status } = useSession();
 
@@ -1620,7 +1628,7 @@ function MemberEventDirectory() {
   );
 
   return (
-    <div className="min-h-screen bg-[var(--paper)]" data-pulseblr-route="home">
+    <div className="min-h-screen bg-[var(--paper)]">
       <DesktopNav />
 
       {/* `border-[var(--rule)]`, three times on this page (here, the command bar, and both edges of

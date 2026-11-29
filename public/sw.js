@@ -1,5 +1,7 @@
 // PulseBLR Service Worker
 //
+// Offline page revision 2: reconnect guidance for private pages and queued scans.
+// Changing this worker triggers install, which reloads /offline.html into the existing cache.
 // CURRENT: v7. Card, intake, settings and people documents are network-only.
 // The version change clears documents already cached on an older install.
 // Every /api/ request is NETWORK-ONLY with no list of exceptions, and the one
