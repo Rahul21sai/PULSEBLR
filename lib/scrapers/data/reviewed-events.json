@@ -31,5 +31,41 @@
     "venue": "Hotel Leroy Grand, Yeshwanthpur",
     "date": "2026-12-11",
     "description": "ASNT India hosts a Bengaluru networking event for professionals working in nondestructive testing and inspection."
+  },
+  {
+    "id": "bengaluru-first-ai-agent-2026-12-05",
+    "title": "Build Your First AI Agent: Hands-on Workshop for Beginners (HSR Layout)",
+    "organizer": "Shivam Gupta",
+    "publicEventUrl": "https://luma.com/u0pyhl35",
+    "city": "Bengaluru",
+    "venue": "HSR Layout",
+    "date": "2026-12-05",
+    "startTime": "14:00",
+    "endTime": "16:00",
+    "description": "A beginner workshop on building an AI agent. Participants use a laptop to connect a model with instructions, memory and tools."
+  },
+  {
+    "id": "lovable-builders-bengaluru-2026-12-12",
+    "title": "Lovable Builders",
+    "organizer": "Vinay Singh and Prasoon Nigam",
+    "publicEventUrl": "https://luma.com/1mjcegf0",
+    "city": "Bengaluru",
+    "venue": "WeWork, Prestige Atlanta, Koramangala",
+    "date": "2026-12-12",
+    "startTime": "11:00",
+    "endTime": "18:00",
+    "description": "Developers, designers and founders meet at WeWork to discuss building products and exchange ideas with other Bengaluru builders."
+  },
+  {
+    "id": "magicball-hack-summit-kira-2026-12-12",
+    "title": "Find the zero-day exploitable vulnerabilities hiding in your tech stack | Hack Hour by Kira",
+    "organizer": "Magicball",
+    "publicEventUrl": "https://luma.com/MBsummit-kira",
+    "city": "Bengaluru",
+    "venue": "HSR Layout",
+    "date": "2026-12-12",
+    "startTime": "15:00",
+    "endTime": "16:00",
+    "description": "A Hack Summit session with Offgrid Security on reviewing an application’s security findings and prioritizing issues in a codebase."
   }
 ]
