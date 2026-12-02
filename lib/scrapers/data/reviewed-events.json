@@ -101,5 +101,41 @@
     "venue": "BIECC, 10th Mile Tumkur Road, Madavara",
     "date": "2027-02-15",
     "description": "Microsoft hosts a one-day, in-person event for teams implementing AI across their organizations. Attendees can request a place through the Bengaluru event page."
+  },
+  {
+    "id": "cedat-founder-pitches-bengaluru-2026-12-07",
+    "title": "Founder Pitches by CEDAT",
+    "organizer": "CEDAT",
+    "publicEventUrl": "https://www.meetup.com/startups-entrepreneurs-network-senex-by-cedat/events/317310530/",
+    "city": "Bengaluru",
+    "venue": "Samagata Foundation",
+    "date": "2026-12-07",
+    "startTime": "18:00",
+    "endTime": "20:00",
+    "description": "Startup founders present their products at Samagata Foundation and discuss their pitches with other founders, mentors and industry professionals."
+  },
+  {
+    "id": "mug-bengaluru-level-up-with-mongodb-2026-12-12",
+    "title": "MUG Bengaluru DEC 2026 - Level Up with MongoDB",
+    "organizer": "MUG Bengaluru - MongoDB User Group",
+    "publicEventUrl": "https://luma.com/kwdbjs3r",
+    "city": "Bengaluru",
+    "venue": "Alliance University, Quantum AI School for Advanced Research, Electronic City",
+    "date": "2026-12-12",
+    "startTime": "09:30",
+    "endTime": "14:00",
+    "description": "The Bengaluru MongoDB User Group meets at Alliance University to explore database tools and AI skill badges, with time for developers and database practitioners to exchange ideas."
+  },
+  {
+    "id": "the-gen-academy-ai-builder-summit-bengaluru-2027-01-08",
+    "title": "AI Builder Summit Bengaluru",
+    "organizer": "The Gen Academy",
+    "publicEventUrl": "https://ai-builder-summit.thegenacademy.com/",
+    "city": "Bengaluru",
+    "venue": "BIEC",
+    "date": "2027-01-08",
+    "startTime": "09:30",
+    "endTime": "19:00",
+    "description": "The Gen Academy brings AI builders together at BIEC for keynotes, fireside chats and evening networking. An all-access pass includes the hands-on workshops."
   }
 ]
