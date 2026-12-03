@@ -57,18 +57,6 @@
     "description": "Developers, designers and founders meet at WeWork to discuss building products and exchange ideas with other Bengaluru builders."
   },
   {
-    "id": "magicball-hack-summit-kira-2026-12-12",
-    "title": "Find the zero-day exploitable vulnerabilities hiding in your tech stack | Hack Hour by Kira",
-    "organizer": "Magicball",
-    "publicEventUrl": "https://luma.com/MBsummit-kira",
-    "city": "Bengaluru",
-    "venue": "HSR Layout",
-    "date": "2026-12-12",
-    "startTime": "15:00",
-    "endTime": "16:00",
-    "description": "A Hack Summit session with Offgrid Security on reviewing an application’s security findings and prioritizing issues in a codebase."
-  },
-  {
     "id": "bangalore-apache-kafka-2026-12",
     "title": "IN PERSON! Apache Kafka® Meetup Bangalore- Dec 2026",
     "organizer": "Bangalore Apache Kafka®, Data & AI",
@@ -137,5 +125,77 @@
     "startTime": "09:30",
     "endTime": "19:00",
     "description": "The Gen Academy brings AI builders together at BIEC for keynotes, fireside chats and evening networking. An all-access pass includes the hands-on workshops."
+  },
+  {
+    "id": "clickhouse-observability-bengaluru-2026-12-10",
+    "title": "Logs, Metrics & Traces at Scale, Without the Bill Shock (Bengaluru)",
+    "organizer": "ClickHouse",
+    "publicEventUrl": "https://clickhouse.com/company/events/202612-APJ-Bengaluru-Logs-Metrics-Traces-at-Scale",
+    "venue": "Aloft by Marriott Bengaluru Outer Ring Road",
+    "date": "2026-12-10",
+    "startTime": "18:00",
+    "endTime": "21:00",
+    "description": "This free workshop covers tracing errors with OpenTelemetry and querying telemetry in ClickHouse. Participants can request a seat for the hands-on session.",
+    "city": "Bengaluru"
+  },
+  {
+    "id": "data-ai-forum-workflows-that-survive-failure-2026-12-19",
+    "title": "Workflows That Survive Failure | Bengaluru Community Meetup",
+    "organizer": "Data + AI Academy by Platformatory",
+    "publicEventUrl": "https://www.meetup.com/data-ai-forum/events/317669016/",
+    "venue": "43 Workspace, Kalyan Nagar",
+    "date": "2026-12-19",
+    "startTime": "11:00",
+    "endTime": "13:30",
+    "description": "Engineers examine how Temporal recovers interrupted work and how a LangGraph agent resumes after human review. An architecture clinic gives participants time to discuss their own workflows.",
+    "city": "Bengaluru"
+  },
+  {
+    "id": "cedat-startup-pitches-bengaluru-2027-01-05",
+    "title": "Startup Pitches by CEDAT",
+    "organizer": "CEDAT",
+    "publicEventUrl": "https://www.meetup.com/startups-entrepreneurs-network-senex-by-cedat/events/317669621/",
+    "venue": "Zieers Systems Pvt Ltd",
+    "date": "2027-01-05",
+    "startTime": "18:00",
+    "endTime": "20:00",
+    "description": "Founders present their startups, discuss their products with other entrepreneurs and get feedback on their pitches.",
+    "city": "Bengaluru"
+  },
+  {
+    "id": "cedat-startup-stories-bengaluru-2027-01-06",
+    "title": "The Startup Stories by Bengaluru Founders",
+    "organizer": "CEDAT",
+    "publicEventUrl": "https://www.meetup.com/startups-entrepreneurs-network-senex-by-cedat/events/317669678/",
+    "venue": "Institute of Product Leadership, S.G. Palya",
+    "date": "2027-01-06",
+    "startTime": "18:00",
+    "endTime": "20:00",
+    "description": "Bengaluru founders share decisions and setbacks from building their companies, then discuss those experiences with other entrepreneurs.",
+    "city": "Bengaluru"
+  },
+  {
+    "id": "cedat-north-bengaluru-startups-meetup-2027-01-08",
+    "title": "North Bengaluru Startups Meetup by CEDAT",
+    "organizer": "CEDAT",
+    "publicEventUrl": "https://www.meetup.com/startups-entrepreneurs-network-senex-by-cedat/events/317669732/",
+    "venue": "Cortis Medtech, Sahakar Nagar",
+    "date": "2027-01-08",
+    "startTime": "18:00",
+    "endTime": "20:00",
+    "description": "Startup founders and business owners meet in Sahakar Nagar to trade feedback and find potential collaborators.",
+    "city": "Bengaluru"
+  },
+  {
+    "id": "cedat-founders-investors-xplore-bengaluru-2027-01-09",
+    "title": "Founders & Investors Xplore by CEDAT",
+    "organizer": "CEDAT",
+    "publicEventUrl": "https://www.meetup.com/startups-entrepreneurs-network-senex-by-cedat/events/317669763/",
+    "venue": "Kaarya Shared Workspaces, J P Nagar",
+    "date": "2027-01-09",
+    "startTime": "15:00",
+    "endTime": "18:00",
+    "description": "Founders and investors discuss funding and meet for free networking. Separately, startups selected to pitch pay ₹5,000 to present.",
+    "city": "Bengaluru"
   }
 ]
