@@ -127,18 +127,6 @@
     "description": "The Gen Academy brings AI builders together at BIEC for keynotes, fireside chats and evening networking. An all-access pass includes the hands-on workshops."
   },
   {
-    "id": "clickhouse-observability-bengaluru-2026-12-10",
-    "title": "Logs, Metrics & Traces at Scale, Without the Bill Shock (Bengaluru)",
-    "organizer": "ClickHouse",
-    "publicEventUrl": "https://clickhouse.com/company/events/202612-APJ-Bengaluru-Logs-Metrics-Traces-at-Scale",
-    "venue": "Aloft by Marriott Bengaluru Outer Ring Road",
-    "date": "2026-12-10",
-    "startTime": "18:00",
-    "endTime": "21:00",
-    "description": "This free workshop covers tracing errors with OpenTelemetry and querying telemetry in ClickHouse. Participants can request a seat for the hands-on session.",
-    "city": "Bengaluru"
-  },
-  {
     "id": "data-ai-forum-workflows-that-survive-failure-2026-12-19",
     "title": "Workflows That Survive Failure | Bengaluru Community Meetup",
     "organizer": "Data + AI Academy by Platformatory",
