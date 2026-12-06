@@ -33,18 +33,6 @@
     "description": "ASNT India hosts a Bengaluru networking event for professionals working in nondestructive testing and inspection."
   },
   {
-    "id": "bengaluru-first-ai-agent-2026-12-05",
-    "title": "Build Your First AI Agent: Hands-on Workshop for Beginners (HSR Layout)",
-    "organizer": "Shivam Gupta",
-    "publicEventUrl": "https://luma.com/u0pyhl35",
-    "city": "Bengaluru",
-    "venue": "HSR Layout",
-    "date": "2026-12-05",
-    "startTime": "14:00",
-    "endTime": "16:00",
-    "description": "A beginner workshop on building an AI agent. Participants use a laptop to connect a model with instructions, memory and tools."
-  },
-  {
     "id": "lovable-builders-bengaluru-2026-12-12",
     "title": "Lovable Builders",
     "organizer": "Vinay Singh and Prasoon Nigam",
@@ -185,5 +173,29 @@
     "endTime": "18:00",
     "description": "Founders and investors discuss funding and meet for free networking. Separately, startups selected to pitch pay ₹5,000 to present.",
     "city": "Bengaluru"
+  },
+  {
+    "id": "cedat-south-bengaluru-startups-meetup-2026-12-11",
+    "title": "South Bengaluru Startups Meetup by CEDAT",
+    "organizer": "CEDAT",
+    "publicEventUrl": "https://www.meetup.com/startups-entrepreneurs-network-senex-by-cedat/events/317310592/",
+    "city": "Bengaluru",
+    "venue": "Kaarya Shared Workspaces, 2nd Floor, 1st Phase, J P Nagar",
+    "date": "2026-12-11",
+    "startTime": "18:00",
+    "endTime": "20:00",
+    "description": "Founders and business owners discuss what they are building, get feedback from peers and meet potential collaborators."
+  },
+  {
+    "id": "cedat-startup-pitches-bengaluru-2026-12-15",
+    "title": "Startup Pitches by CEDAT",
+    "organizer": "CEDAT",
+    "publicEventUrl": "https://www.meetup.com/startups-entrepreneurs-network-senex-by-cedat/events/317351694/",
+    "city": "Bengaluru",
+    "venue": "IKP EDEN, S.G. Palya",
+    "date": "2026-12-15",
+    "startTime": "18:00",
+    "endTime": "20:00",
+    "description": "Founders pitch ideas and early products, answer questions and compare notes with other entrepreneurs on validating and growing a business."
   }
 ]
