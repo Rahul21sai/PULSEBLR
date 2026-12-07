@@ -45,18 +45,6 @@
     "description": "Developers, designers and founders meet at WeWork to discuss building products and exchange ideas with other Bengaluru builders."
   },
   {
-    "id": "bangalore-apache-kafka-2026-12",
-    "title": "IN PERSON! Apache Kafka® Meetup Bangalore- Dec 2026",
-    "organizer": "Bangalore Apache Kafka®, Data & AI",
-    "publicEventUrl": "https://www.meetup.com/bangalore-kafka-data-ai/events/317603085/",
-    "city": "Bengaluru",
-    "venue": "Zeliot Connected Services, Industrial Town",
-    "date": "2026-12-12",
-    "startTime": "11:00",
-    "endTime": "14:30",
-    "description": "Zeliot hosts the Bangalore Kafka community for talks by speakers from Confluent, Lululemon and Zeliot, followed by lunch."
-  },
-  {
     "id": "aicamp-bengaluru-enterprise-ai-showcase-2026-12",
     "title": "[Bangalore] Enterprise AI Showcase (December)",
     "organizer": "AICamp",
