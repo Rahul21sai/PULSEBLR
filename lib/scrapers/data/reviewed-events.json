@@ -197,5 +197,41 @@
     "startTime": "18:00",
     "endTime": "20:00",
     "description": "Startup founders discuss challenges they have faced building a business and look for collaborators among other entrepreneurs."
+  },
+  {
+    "id": "rubrik-risk-to-readiness-bengaluru-2026-12-18",
+    "title": "Risk to Readiness: Resilience in the AI Age",
+    "organizer": "Rubrik",
+    "publicEventUrl": "https://www.rubrik.com/community/h4r-events/risk-readiness-resilience-ai-age",
+    "city": "Bengaluru",
+    "venue": "Rubrik Bengaluru Office",
+    "date": "2026-12-18",
+    "startTime": "16:00",
+    "endTime": "18:00",
+    "description": "A practitioner meetup on securing and recovering critical applications. Attendees explore recovery priorities and work through a minimum viable business planning exercise."
+  },
+  {
+    "id": "staaake-side-quest-bengaluru-2027-01-08",
+    "title": "Side Quest: Bengaluru's Top Founders & Builders — Reverse Network Meet",
+    "organizer": "staaake",
+    "publicEventUrl": "https://www.meetup.com/staaake/events/317601560/",
+    "city": "Bengaluru",
+    "venue": "Loco Lane, Residency Road",
+    "date": "2027-01-08",
+    "startTime": "19:00",
+    "endTime": "20:00",
+    "description": "A founder networking session built around topics and problems participants bring to the table. Meet other builders and discuss what they are working on."
+  },
+  {
+    "id": "azure-sql-bangalore-user-group-2026-12-19",
+    "title": "Azure SQL Bangalore User Group Meeting - Dec 2026",
+    "organizer": "Azure SQL Bangalore User Group",
+    "publicEventUrl": "https://www.meetup.com/azure-sql-bangalore-user-group-meetup/events/317510607/",
+    "city": "Bengaluru",
+    "venue": "Microsoft office, Prestige Ferns Galaxy, Bellandur",
+    "date": "2026-12-19",
+    "startTime": "09:00",
+    "endTime": "16:00",
+    "description": "SQL and data practitioners discuss Azure SQL modernization, database performance and application development, with time for networking."
   }
 ]
