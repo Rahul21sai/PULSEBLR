@@ -173,5 +173,29 @@
     "startTime": "18:00",
     "endTime": "20:00",
     "description": "Founders pitch ideas and early products, answer questions and compare notes with other entrepreneurs on validating and growing a business."
+  },
+  {
+    "id": "cedat-startup-founders-meetup-bengaluru-2026-12-18",
+    "title": "Startup Founders Meetup by CEDAT",
+    "organizer": "CEDAT",
+    "publicEventUrl": "https://www.eventbrite.com/e/startup-founders-meetup-by-cedat-tickets-2004570024906",
+    "city": "Bengaluru",
+    "venue": "IKP EDEN",
+    "date": "2026-12-18",
+    "startTime": "18:00",
+    "endTime": "20:00",
+    "description": "Founders and small-business owners exchange feedback on their ventures and meet potential partners in an informal discussion."
+  },
+  {
+    "id": "cedat-startup-founders-meetup-bengaluru-2027-01-07",
+    "title": "Startup Founders Meetup by CEDAT",
+    "organizer": "CEDAT",
+    "publicEventUrl": "https://www.eventbrite.com/e/startup-founders-meetup-by-cedat-tickets-2006112512528",
+    "city": "Bengaluru",
+    "venue": "Adda space",
+    "date": "2027-01-07",
+    "startTime": "18:00",
+    "endTime": "20:00",
+    "description": "Startup founders discuss challenges they have faced building a business and look for collaborators among other entrepreneurs."
   }
 ]
