@@ -33,18 +33,6 @@
     "description": "ASNT India hosts a Bengaluru networking event for professionals working in nondestructive testing and inspection."
   },
   {
-    "id": "lovable-builders-bengaluru-2026-12-12",
-    "title": "Lovable Builders",
-    "organizer": "Vinay Singh and Prasoon Nigam",
-    "publicEventUrl": "https://luma.com/1mjcegf0",
-    "city": "Bengaluru",
-    "venue": "WeWork, Prestige Atlanta, Koramangala",
-    "date": "2026-12-12",
-    "startTime": "11:00",
-    "endTime": "18:00",
-    "description": "Developers, designers and founders meet at WeWork to discuss building products and exchange ideas with other Bengaluru builders."
-  },
-  {
     "id": "aicamp-bengaluru-enterprise-ai-showcase-2026-12",
     "title": "[Bangalore] Enterprise AI Showcase (December)",
     "organizer": "AICamp",
@@ -67,18 +55,6 @@
     "description": "Microsoft hosts a one-day, in-person event for teams implementing AI across their organizations. Attendees can request a place through the Bengaluru event page."
   },
   {
-    "id": "cedat-startup-talks-bengaluru-2026-12-09",
-    "title": "Startup Talks by CEDAT",
-    "organizer": "CEDAT",
-    "publicEventUrl": "https://www.meetup.com/startups-entrepreneurs-network-senex-by-cedat/events/317310559/",
-    "city": "Bengaluru",
-    "venue": "Institute of Product Leadership, S.G. Palya",
-    "date": "2026-12-09",
-    "startTime": "18:00",
-    "endTime": "20:00",
-    "description": "Founders share decisions and setbacks from starting a business, followed by discussion with other Bengaluru entrepreneurs."
-  },
-  {
     "id": "the-gen-academy-ai-builder-summit-bengaluru-2027-01-08",
     "title": "AI Builder Summit Bengaluru",
     "organizer": "The Gen Academy",
@@ -92,7 +68,7 @@
   },
   {
     "id": "data-ai-forum-workflows-that-survive-failure-2026-12-19",
-    "title": "Workflows That Survive Failure | Bengaluru Community Meetup",
+    "title": "Inflight Continuum 1.0",
     "organizer": "Data + AI Academy by Platformatory",
     "publicEventUrl": "https://www.meetup.com/data-ai-forum/events/317669016/",
     "venue": "43 Workspace, Kalyan Nagar",
@@ -233,5 +209,113 @@
     "startTime": "09:00",
     "endTime": "16:00",
     "description": "SQL and data practitioners discuss Azure SQL modernization, database performance and application development, with time for networking."
+  },
+  {
+    "id": "namma-bengaluru-startups-meetup-by-cedat-2026-12-16",
+    "title": "Namma Bengaluru Startups Meetup by CEDAT",
+    "organizer": "CEDAT",
+    "publicEventUrl": "https://www.meetup.com/startups-entrepreneurs-network-senex-by-cedat/events/317351757/",
+    "city": "Bengaluru",
+    "venue": "Karnataka Digital Economy Mission (KDEM)",
+    "date": "2026-12-16",
+    "startTime": "16:00",
+    "endTime": "18:00",
+    "description": "Startup founders meet at KDEM to discuss their businesses and exchange feedback with peers."
+  },
+  {
+    "id": "north-bengaluru-startups-meetup-by-cedat-2026-12-17",
+    "title": "North Bengaluru Startups Meetup by CEDAT",
+    "organizer": "CEDAT",
+    "publicEventUrl": "https://www.meetup.com/startups-entrepreneurs-network-senex-by-cedat/events/317407461/",
+    "city": "Bengaluru",
+    "venue": "Cortis Medtech",
+    "date": "2026-12-17",
+    "startTime": "18:00",
+    "endTime": "20:00",
+    "description": "Entrepreneurs meet in north Bengaluru to discuss their ventures and find potential collaborators."
+  },
+  {
+    "id": "founders-investors-xplore-by-cedat-2026-12-19",
+    "title": "Founders & Investors Xplore by CEDAT",
+    "organizer": "CEDAT",
+    "publicEventUrl": "https://www.meetup.com/startups-entrepreneurs-network-senex-by-cedat/events/317602982/",
+    "city": "Bengaluru",
+    "venue": "Bangalore Bioinnovation Centre, Electronic City",
+    "date": "2026-12-19",
+    "startTime": "15:00",
+    "endTime": "18:00",
+    "description": "Founders and investors meet for talks, startup pitches and networking. Presentation slots are selected separately."
+  },
+  {
+    "id": "the-startup-stories-by-bengaluru-founders-2026-12-21",
+    "title": "The Startup Stories by Bengaluru Founders",
+    "organizer": "CEDAT",
+    "publicEventUrl": "https://www.meetup.com/startups-entrepreneurs-network-senex-by-cedat/events/317352227/",
+    "city": "Bengaluru",
+    "venue": "Institute of Product Leadership",
+    "date": "2026-12-21",
+    "startTime": "18:00",
+    "endTime": "20:00",
+    "description": "Bengaluru founders share their experiences and compare lessons from starting and growing their businesses."
+  },
+  {
+    "id": "namma-bengaluru-startups-meetup-by-cedat-2026-12-22",
+    "title": "Namma Bengaluru Startups Meetup by CEDAT",
+    "organizer": "CEDAT",
+    "publicEventUrl": "https://www.meetup.com/startups-entrepreneurs-network-senex-by-cedat/events/317352674/",
+    "city": "Bengaluru",
+    "venue": "Kaarya Shared Workspaces",
+    "date": "2026-12-22",
+    "startTime": "18:00",
+    "endTime": "20:00",
+    "description": "An evening for entrepreneurs to discuss what they are building and meet other founders at Kaarya Shared Workspaces."
+  },
+  {
+    "id": "startup-ecosystem-meetup-by-cedat-2026-12-23",
+    "title": "Startup Ecosystem Meetup by CEDAT",
+    "organizer": "CEDAT",
+    "publicEventUrl": "https://www.meetup.com/startups-entrepreneurs-network-senex-by-cedat/events/317352787/",
+    "city": "Bengaluru",
+    "venue": "Zieers Systems Pvt Ltd",
+    "date": "2026-12-23",
+    "startTime": "18:00",
+    "endTime": "20:00",
+    "description": "Founders, business owners and startup community members meet to share ideas and build professional relationships."
+  },
+  {
+    "id": "founders-investors-xplore-by-cedat-2026-12-26",
+    "title": "Founders & Investors Xplore by CEDAT",
+    "organizer": "CEDAT",
+    "publicEventUrl": "https://www.meetup.com/startups-entrepreneurs-network-senex-by-cedat/events/317617325/",
+    "city": "Bengaluru",
+    "venue": "Kaarya Shared Workspaces, J P Nagar",
+    "date": "2026-12-26",
+    "startTime": "15:00",
+    "endTime": "18:00",
+    "description": "A networking session for founders, investors and startup professionals, with a separate selection process for pitches."
+  },
+  {
+    "id": "logitech-mx-roadshow-2-ai-ides-agentic-workflows-blr-edition-2026-12-12",
+    "title": "Logitech MX Roadshow 2: AI IDEs & Agentic Workflows | BLR Edition",
+    "organizer": "HackCulture and Logitech",
+    "publicEventUrl": "https://luma.com/n4l7riv7",
+    "city": "Bengaluru",
+    "venue": "Paytm office, Primeco The Hub, Bellandur",
+    "date": "2026-12-12",
+    "startTime": "11:00",
+    "endTime": "15:30",
+    "description": "A hands-on developer workshop on AI-assisted refactoring and agent workflows, followed by networking."
+  },
+  {
+    "id": "voice-ai-mixer-2026-12-19",
+    "title": "Voice AI Mixer",
+    "organizer": "WeMakeDevs and Bolna AI",
+    "publicEventUrl": "https://luma.com/voice-mixer",
+    "city": "Bengaluru",
+    "venue": "Bolna AI office, Mantri Commercio, Bellandur",
+    "date": "2026-12-19",
+    "startTime": "10:00",
+    "endTime": "16:00",
+    "description": "Participants build and test voice agents in teams, compare how they handle unexpected calls and discuss improvements with other developers."
   }
 ]
