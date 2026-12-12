@@ -75,7 +75,7 @@
     "date": "2026-12-19",
     "startTime": "11:00",
     "endTime": "13:30",
-    "description": "Engineers examine how Temporal recovers interrupted work and how a LangGraph agent resumes after human review. An architecture clinic gives participants time to discuss their own workflows.",
+    "description": "Engineers and architects discuss how distributed workflows recover after an interruption and compare recovery strategies with other practitioners.",
     "city": "Bengaluru"
   },
   {
@@ -125,18 +125,6 @@
     "endTime": "18:00",
     "description": "Founders and investors discuss funding and meet for free networking. Separately, startups selected to pitch pay ₹5,000 to present.",
     "city": "Bengaluru"
-  },
-  {
-    "id": "cedat-south-bengaluru-startups-meetup-2026-12-11",
-    "title": "South Bengaluru Startups Meetup by CEDAT",
-    "organizer": "CEDAT",
-    "publicEventUrl": "https://www.meetup.com/startups-entrepreneurs-network-senex-by-cedat/events/317310592/",
-    "city": "Bengaluru",
-    "venue": "Kaarya Shared Workspaces, 2nd Floor, 1st Phase, J P Nagar",
-    "date": "2026-12-11",
-    "startTime": "18:00",
-    "endTime": "20:00",
-    "description": "Founders and business owners discuss what they are building, get feedback from peers and meet potential collaborators."
   },
   {
     "id": "cedat-startup-pitches-bengaluru-2026-12-15",
@@ -317,5 +305,17 @@
     "startTime": "10:00",
     "endTime": "16:00",
     "description": "Participants build and test voice agents in teams, compare how they handle unexpected calls and discuss improvements with other developers."
+  },
+  {
+    "id": "grace-hopper-celebration-india-2027",
+    "title": "Grace Hopper Celebration India 2027",
+    "organizer": "AnitaB.org India",
+    "publicEventUrl": "https://ghci.anitabindia.org/",
+    "city": "Bengaluru",
+    "venue": "Karnataka Trade Promotion Organisation (KTPO), Whitefield",
+    "date": "2027-01-20",
+    "startTime": "09:00",
+    "endDate": "2027-01-22",
+    "description": "Women and allies in technology meet for three days of workshops, technical sessions and professional networking. The opening day includes a programme for students and early-career technologists."
   }
 ]
