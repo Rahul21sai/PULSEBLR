@@ -305,5 +305,17 @@
     "startTime": "09:00",
     "endDate": "2027-01-22",
     "description": "Women and allies in technology meet for three days of workshops, technical sessions and professional networking. The opening day includes a programme for students and early-career technologists."
+  },
+  {
+    "id": "namma-bengaluru-startups-meetup-by-cedat-2027-01-12",
+    "title": "Namma Bengaluru Startups Meetup by CEDAT",
+    "organizer": "CEDAT",
+    "publicEventUrl": "https://www.meetup.com/startups-entrepreneurs-network-senex-by-cedat/events/317798973/",
+    "city": "Bengaluru",
+    "venue": "Adda space, Jayanagar",
+    "date": "2027-01-12",
+    "startTime": "18:00",
+    "endTime": "20:00",
+    "description": "Startup founders, co-founders and small-business owners meet in Jayanagar to exchange ideas and make local business connections."
   }
 ]
