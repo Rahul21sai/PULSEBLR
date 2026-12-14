@@ -340,5 +340,83 @@
     "endDate": "2027-02-27",
     "endTime": "17:30",
     "description": "Developers build apps, AI agents and workflow integrations with guidance from Atlassian engineers, then demo their projects on the final day. In-person passes are paid and require a work email address."
+  },
+  {
+    "id": "vvdn-ni-intelligent-engineering-bengaluru-2026",
+    "title": "NI Intelligent Engineering – Smarter Testing",
+    "organizer": "VVDN Technologies and National Instruments",
+    "publicEventUrl": "https://www.vvdntools.com/events/intelligent-engineering-for-smarter-testing",
+    "city": "Bengaluru",
+    "venue": "Hotel Radha Regent, Electronic City Phase I",
+    "date": "2026-12-16",
+    "startTime": "09:00",
+    "endTime": "17:00",
+    "description": "Check-in opens at 9 am ahead of a 9:30 keynote. Embedded and test engineers can work with LabVIEW, data acquisition hardware and FPGA-based control in practical sessions."
+  },
+  {
+    "id": "3d-printxpo-india-bengaluru-2027",
+    "title": "3D PrintXpo India 2027",
+    "organizer": "Indian Exhibition Services",
+    "publicEventUrl": "https://3dprintxpo.com/",
+    "city": "Bengaluru",
+    "venue": "KTPO Trade Centre, Whitefield",
+    "date": "2027-01-11",
+    "endDate": "2027-01-13",
+    "description": "An additive manufacturing exhibition where engineers can compare 3D printing equipment, meet suppliers and explore production applications in workshops."
+  },
+  {
+    "id": "first-technical-colloquium-bengaluru-2027",
+    "title": "Bangalore 2027 FIRST Technical Colloquium",
+    "organizer": "FIRST",
+    "publicEventUrl": "https://www.first.org/events/colloquia/bangalore2027/",
+    "city": "Bengaluru",
+    "venue": "Cisco Campus, Building 13, Cessna Business Park, Kadubeesanahalli",
+    "date": "2027-02-08",
+    "endDate": "2027-02-10",
+    "description": "Security teams and researchers share incident response case studies and applied research. Hands-on training precedes two days of talks. Training sessions require advance selection."
+  },
+  {
+    "id": "ai-devcon-india-bengaluru-2027",
+    "title": "AI Developers’ Conference India 2027 (AI DevCon)",
+    "organizer": "EFY Group",
+    "publicEventUrl": "https://www.aidevcon.in/",
+    "city": "Bengaluru",
+    "venue": "NIMHANS Convention Centre",
+    "date": "2027-03-04",
+    "endDate": "2027-03-05",
+    "description": "Developers building AI applications can attend technical seminars, take part in hands-on workshops and explore development tools on the exhibition floor."
+  },
+  {
+    "id": "mlds-bengaluru-2027",
+    "title": "Machine Learning Developers Summit (MLDS) Bengaluru 2027",
+    "organizer": "AIM",
+    "publicEventUrl": "https://mlds.analyticsindiamag.com/ai-conference-bangalore-2027",
+    "city": "Bengaluru",
+    "venue": "NIMHANS Convention Centre, Hosur Road, Lakkasandra",
+    "date": "2027-03-16",
+    "endDate": "2027-03-17",
+    "description": "The Bengaluru edition brings machine learning developers together for talks on AI agents and forward-deployed engineering. Learning passes include hands-on workshops."
+  },
+  {
+    "id": "data-engineering-summit-bengaluru-2027",
+    "title": "Data Engineering Summit 2027",
+    "organizer": "AIM Media House",
+    "publicEventUrl": "https://des.analyticsindiamag.com/",
+    "city": "Bengaluru",
+    "venue": "NIMHANS Convention Centre",
+    "date": "2027-05-13",
+    "endDate": "2027-05-14",
+    "description": "The sixth edition explores how AI agents fit into data engineering workflows through technical talks and practical workshops for data teams."
+  },
+  {
+    "id": "india-invents-i2-expo-bengaluru-2027",
+    "title": "India Invents i2 Expo 2027",
+    "organizer": "Indian Exhibition Services",
+    "publicEventUrl": "https://indiainventsexpo.com/",
+    "city": "Bengaluru",
+    "venue": "KTPO Trade Centre, Whitefield",
+    "date": "2027-01-11",
+    "endDate": "2027-01-13",
+    "description": "Researchers and engineering teams showcase Indian inventions and explore commercial applications for software, cloud infrastructure and data technology."
   }
 ]
