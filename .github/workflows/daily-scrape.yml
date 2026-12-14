@@ -15,6 +15,14 @@ on:
         description: 'Check IBM ICA with one sample only (skip ingestion)'
         type: boolean
         default: false
+      dry_run:
+        description: 'Audit public sources without MongoDB or model calls'
+        type: boolean
+        default: false
+      communities_only:
+        description: 'Only verified community calendars and local groups (no pruning)'
+        type: boolean
+        default: false
       company:
         description: 'Optional company name or alias for a focused search'
         type: string
@@ -23,7 +31,7 @@ on:
         type: string
 
 concurrency:
-  group: ${{ inputs.verify_ica && 'pulseblr-ica-verification' || 'pulseblr-event-ingestion' }}
+  group: ${{ (inputs.verify_ica || inputs.dry_run) && 'pulseblr-scraper-checks' || 'pulseblr-event-ingestion' }}
   cancel-in-progress: false
 
 permissions:
@@ -77,7 +85,7 @@ jobs:
       # failed browser install must degrade the run, not fail it. `lib/scrapers/core/render.ts`
       # remembers a launch failure once and returns no events rather than throwing.
       - name: Cache Playwright browsers
-        if: github.event_name != 'push' && !inputs.verify_ica
+        if: github.event_name != 'push' && !inputs.verify_ica && !inputs.dry_run && !inputs.company && !inputs.venue
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
@@ -85,7 +93,7 @@ jobs:
           restore-keys: ${{ runner.os }}-playwright-
 
       - name: Install Chromium for the render fallback
-        if: github.event_name != 'push' && !inputs.verify_ica
+        if: github.event_name != 'push' && !inputs.verify_ica && !inputs.dry_run && !inputs.company && !inputs.venue
         continue-on-error: true
         run: npx playwright install chromium
 
@@ -93,7 +101,7 @@ jobs:
       # the scraper falls back to mongodb://localhost:27017 (no server in CI) and
       # dies with a confusing ~30s connection timeout deep in the run.
       - name: Verify MONGODB_URI secret is set
-        if: ${{ !inputs.verify_ica }}
+        if: ${{ !inputs.verify_ica && !inputs.dry_run }}
         env:
           MONGODB_URI: ${{ secrets.MONGODB_URI }}
         run: |
@@ -104,8 +112,23 @@ jobs:
           fi
           echo "MONGODB_URI is set ✓"
 
+      # Keep the audit step separate so it never receives MongoDB or tagging credentials.
+      - name: Audit public sources
+        if: inputs.dry_run && !inputs.verify_ica
+        env:
+          BRAVE_SEARCH_API_KEY: ${{ secrets.BRAVE_SEARCH_API_KEY }}
+          COMMUNITIES_ONLY: ${{ inputs.communities_only }}
+          SEARCH_COMPANY: ${{ inputs.company }}
+          SEARCH_VENUE: ${{ inputs.venue }}
+        run: |
+          args=(--dry-run)
+          if [ "$COMMUNITIES_ONLY" = "true" ]; then args+=(--only=communities); fi
+          if [ -n "$SEARCH_COMPANY" ]; then args+=("--company=$SEARCH_COMPANY"); fi
+          if [ -n "$SEARCH_VENUE" ]; then args+=("--venue=$SEARCH_VENUE"); fi
+          npm run scrape -- "${args[@]}"
+
       - name: Run scrapers
-        if: ${{ !inputs.verify_ica }}
+        if: ${{ !inputs.verify_ica && !inputs.dry_run }}
         env:
           MONGODB_URI: ${{ secrets.MONGODB_URI }}
           # Optional LLM tagging — the tagger cascades ICA → NVIDIA → Anthropic →
@@ -118,6 +141,7 @@ jobs:
           ICA_MODEL: ${{ secrets.ICA_MODEL }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           BRAVE_SEARCH_API_KEY: ${{ secrets.BRAVE_SEARCH_API_KEY }}
+          COMMUNITIES_ONLY: ${{ inputs.communities_only }}
           SEARCH_COMPANY: ${{ inputs.company }}
           SEARCH_VENUE: ${{ inputs.venue }}
         # `--render` arms the browser fallback described above. The Meetup second pass itself is on
@@ -125,6 +149,12 @@ jobs:
         run: |
           if [ "$GITHUB_EVENT_NAME" = "push" ]; then
             npm run scrape -- --only=reviewed-events --no-prune
+          elif [ "$COMMUNITIES_ONLY" = "true" ]; then
+            if [ -n "$SEARCH_COMPANY$SEARCH_VENUE" ]; then
+              echo "Choose community calendars or a focused search"
+              exit 1
+            fi
+            npm run scrape -- --only=communities --no-prune --render
           elif [ -n "$SEARCH_COMPANY" ] && [ -n "$SEARCH_VENUE" ]; then
             echo "Choose one company or one venue"
             exit 1

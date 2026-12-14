@@ -32,7 +32,10 @@
  * declared scope (`vitest.config.mts`) is that it touches neither a database nor the network.
  */
 
-/** A past event is stale once no source has reported it for this long. Unchanged: seven days. */
+import { publicEventScope } from '../events/query';
+import { dayKeyIST } from '../format';
+
+/** Grace after both the event and the last sighting. */
 export const PRUNE_GRACE_MS = 7 * 24 * 3600 * 1000;
 
 /**
@@ -49,21 +52,31 @@ export const PRUNE_REFERRERS = ['TrackerEntry', 'Folder', 'Interaction'] as cons
 export type PruneReferrer = (typeof PRUNE_REFERRERS)[number];
 
 /**
- * The stale-event predicate — the one `pruneStale()` has always used, moved here unchanged so the
- * pruner, the diagnostic and the tests read one definition.
+ * A conference can disappear from an upstream list as soon as it starts. Keep it
+ * through its last scheduled day, then allow seven full IST days before pruning.
+ * Some publishers give a date with no clock and legacy rows have no date-only flag.
+ * Rounding the event cutoff down protects both without guessing an end time.
  *
  * `createdByUserId: { $exists: false }` is what keeps every HAND-ENTERED event out of it, and
  * `$exists: false` rather than `null` because the ~1500 scraped documents predate the field and are
  * exactly the rows this is for. See the note on `pruneStale()` for why an owned event would
- * otherwise be deleted the moment it ends. The reference check below is a second, independent
- * filter on top of this one; it narrows what is deleted and never widens it.
+ * otherwise be deleted the moment it ends. Also preserve older manual entries without
+ * an owner, unreviewed microsite candidates and soft deletes awaiting possible undo.
+ * Keep visibility and end-date alternatives in separate clauses so neither can
+ * overwrite the other's `$or`.
  */
 export function staleEventFilter(now: Date) {
   const cutoff = new Date(now.getTime() - PRUNE_GRACE_MS);
+  const eventCutoff = new Date(`${dayKeyIST(cutoff)}T00:00:00+05:30`);
   return {
-    startDateTime: { $lt: cutoff },
+    startDateTime: { $lt: eventCutoff },
     lastSeenAt: { $lt: cutoff },
     createdByUserId: { $exists: false },
+    source: { $exists: true, $nin: [null, '', 'manual'] },
+    $and: [
+      publicEventScope(null),
+      { $or: [{ endDateTime: null }, { endDateTime: { $lt: eventCutoff } }] },
+    ],
   };
 }
 
