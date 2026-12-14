@@ -3,9 +3,9 @@
  * READ-ONLY ICA tagging test. Isolates the ICA provider (unsets NVIDIA/Anthropic
  * for this process only) and runs a sample event through the REAL tagEventsWithReport
  * cascade, so it exercises the same request shape as the scraper.
- * No DB writes. Proves whether the ICA_MODEL in the environment actually tags events.
+ * No DB writes. Distinguishes the configured model from a same-tier replacement.
  *
- * Usage: npx tsx scripts/test-ica.ts
+ * Usage: npx tsx scripts/test-ica.ts [--batch]
  */
 import './load-env';
 import { checkIcaCatalogue } from '../lib/llm/ica-catalogue';
@@ -42,15 +42,24 @@ async function main() {
   delete process.env.ANTHROPIC_API_KEY;
 
   const { tagEventsWithReport } = await import('../lib/llm/tagger');
-  const { llmTagged, summary } = await tagEventsWithReport([{
-    title: 'GenAI Builders Meetup Bangalore',
-    description: 'Hands-on LLM and RAG workshop with networking afterwards.',
-    venue: 'Indiranagar, Bengaluru',
-  }]);
+  const { readReviewedEvents } = await import('../lib/scrapers/adapters/reviewed-events');
+  // The fixture comes from reviewed public entries only. A fixed lower date
+  // keeps a batch check meaningful after the last listed edition ends.
+  const inputs = process.argv.includes('--batch')
+    ? readReviewedEvents(undefined, new Date(0)).events.slice(0, 15)
+        .map(({ title, description, venue }) => ({ title, description, venue }))
+    : [{
+      title: 'GenAI Builders Meetup Bangalore',
+      description: 'Hands-on LLM and RAG workshop with networking afterwards.',
+      venue: 'Indiranagar, Bengaluru',
+    }];
+  if (!inputs.length) throw new Error('No reviewed events available');
+  const { llmTagged, summary } = await tagEventsWithReport(inputs);
+  report(`${llmTagged}/${inputs.length} events tagged by IBM ICA. ${summary.keywords} by keywords. No database access.`);
 
-  if (llmTagged !== 1 || summary.providers['IBM ICA'] !== 1) {
-    const reason = summary.errors['IBM ICA'] || 'no usable classification';
-    report('ICA failed to classify the sample. Reason — ' + reason + '.');
+  if (llmTagged !== inputs.length || summary.providers['IBM ICA'] !== inputs.length) {
+    const reason = summary.errors['IBM ICA'] || 'incomplete classification';
+    report('ICA did not classify every sample. Reason — ' + reason + '.');
     if (endpoint.hostname === 'api.nextgen-beta.ica.ibm.com') {
       report('The legacy beta endpoint is configured. Confirm the key and base URL belong to the same environment.');
     }
@@ -68,8 +77,8 @@ async function main() {
     return;
   }
   report(summary.icaFallback
-    ? 'ICA verified with one sample on a same-tier fallback. Update ICA_MODEL to a listed model.'
-    : 'ICA verified with one sample on the configured model. No database access.');
+    ? 'ICA verified on a same-tier fallback. Update ICA_MODEL to a listed model.'
+    : 'ICA verified on the configured model.');
 }
 
 main().catch(() => {

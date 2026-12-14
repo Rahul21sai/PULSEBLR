@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       verify_ica:
-        description: 'Check IBM ICA with one sample only (skip ingestion)'
+        description: 'Verify IBM ICA on one batch of up to 15 public events (no ingestion)'
         type: boolean
         default: false
       dry_run:
@@ -31,7 +31,7 @@ on:
         type: string
 
 concurrency:
-  group: ${{ (inputs.verify_ica || inputs.dry_run) && 'pulseblr-scraper-checks' || 'pulseblr-event-ingestion' }}
+  group: ${{ inputs.verify_ica && 'pulseblr-ica-check' || inputs.dry_run && 'pulseblr-scraper-audit' || 'pulseblr-event-ingestion' }}
   cancel-in-progress: false
 
 permissions:
@@ -58,13 +58,13 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Verify IBM ICA with one sample
+      - name: Verify IBM ICA with a public sample batch
         if: inputs.verify_ica
         env:
           ICA_API_KEY: ${{ secrets.ICA_API_KEY }}
           ICA_BASE_URL: ${{ secrets.ICA_BASE_URL }}
           ICA_MODEL: ${{ secrets.ICA_MODEL }}
-        run: node --import=tsx scripts/test-ica.ts
+        run: node --import=tsx scripts/test-ica.ts --batch
 
       # ── The headless-browser FALLBACK for Meetup's 10-event ICS cap ──────────────────────────
       #
