@@ -64,28 +64,32 @@ export interface UnhealthySource {
  *  - consecutiveEmptyScrapes  rises only on a successful empty fetch, resets on a yield
  *  - lastError / lastErrorAt  most recent failure, cleared on a clean scrape
  *
- * Fail-open: a DB hiccup here is logged, never fatal to the scrape.
+ * The caller aggregates failed writes, skips pruning and marks the run failed.
  */
 export async function updateSource(
   name: string,
   type: string,
   url: string,
   health?: SourceHealth
-): Promise<void> {
+): Promise<boolean> {
   try {
     await connectDB();
 
-    // A Meetup group may have a human name supplied by an admin. Its slug
-    // identifies the same feed even on a focused run without discovery.
+    // Match the discovery upsert's unique index. Older unkeyed health
+    // records can share a URL, and an admin can change the display name.
     const meetup = /^https:\/\/www\.meetup\.com\/([\w-]+)\/$/.exec(url);
-    const identity = meetup ? { url } : { name, url };
+    const luma = /^https:\/\/luma\.com\/calendar\/([\w-]+)$/.exec(url);
+    const identity = meetup && meetup[1] !== 'find'
+      ? { kind: 'meetup-group', handle: meetup[1] }
+      : luma ? { kind: 'luma-calendar', handle: luma[1] } : { name, url };
     const update: Record<string, unknown> = {
       type,
       url,
-      lastScrapedAt: new Date(),
+      // lastErrorAt records failed attempts. Advancing lastScrapedAt on a
+      // 503 would restart a quiet calendar's entire 7- or 30-day wait.
+      ...(!health?.fetchFailed ? { lastScrapedAt: new Date() } : {}),
       $setOnInsert: {
         name, enabled: true, scrapeFrequency: 'daily',
-        ...(meetup && meetup[1] !== 'find' ? { kind: 'meetup-group', handle: meetup[1] } : {}),
       },
     };
 
@@ -110,10 +114,10 @@ export async function updateSource(
       upsert: true,
       returnDocument: 'after',
     });
-  } catch (error) {
-    console.warn(
-      `Could not record source health for ${name}: ${error instanceof Error ? error.message : String(error)}`
-    );
+    return true;
+  } catch {
+    // The pipeline reports a count without logging database error bodies.
+    return false;
   }
 }
 

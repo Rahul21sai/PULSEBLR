@@ -275,13 +275,11 @@ describe('verified community calendars', () => {
 
   it('tracks the same Meetup source after an admin renames it and clears resolved failures', async () => {
     const group = 'https://www.meetup.com/data-ai-forum/';
-    const select = vi.fn().mockReturnValue({ lean: async () => ({ consecutiveEmptyScrapes: 5 }) });
-    vi.spyOn(Source, 'findOne').mockReturnValue({ select } as unknown as ReturnType<typeof Source.findOne>);
     const write = vi.spyOn(Source, 'findOneAndUpdate').mockResolvedValue(null);
     await updateSource('data ai forum', 'ical', group, { eventCount: 1 });
-    expect(write.mock.calls[0][0]).toEqual({ url: group });
-    expect(write.mock.calls[0][1]).toMatchObject({ consecutiveEmptyScrapes: 0,
-      $setOnInsert: { kind: 'meetup-group', handle: 'data-ai-forum' }, $unset: { lastError: 1, lastErrorAt: 1 } });
+    expect(write.mock.calls[0][0]).toEqual({ kind: 'meetup-group', handle: 'data-ai-forum' });
+    expect(write.mock.calls[0][1]).toMatchObject({ url: group, consecutiveEmptyScrapes: 0,
+      $setOnInsert: { name: 'data ai forum' }, $unset: { lastError: 1, lastErrorAt: 1 } });
     expect(write.mock.calls[0][1]).not.toHaveProperty('name');
   });
 });

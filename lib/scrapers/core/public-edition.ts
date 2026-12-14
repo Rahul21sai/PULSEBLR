@@ -15,7 +15,7 @@ export function linksToUnavailable(event: RawEvent, unavailable: ReadonlySet<str
     const key = cleanSearchUrl(url)?.replace(/\/$/, '');
     return !!key && unavailable.has(key);
   };
-  if (blocked(event.sourceUrl) || (event.applyLink && blocked(event.applyLink))) return true;
+  if ((event.sourceUrl && blocked(event.sourceUrl)) || (event.applyLink && blocked(event.applyLink))) return true;
   const references = (event.description || '').matchAll(/\b(?:rsvp|register|registration)(?: here| link)?[:*\s\[(]*(https:\/\/[^\s<>)\]]+)/gi);
   for (const match of references) {
     if (blocked(match[1])) return true;

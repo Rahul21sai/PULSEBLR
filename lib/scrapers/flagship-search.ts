@@ -142,7 +142,9 @@ async function searchPage(query: string, key: string | undefined): Promise<strin
 
   // Fixed API hosts only. Never forward a subscription header on redirect,
   // and stop on throttling instead of applying the scraper's usual retries.
-  const res = await fetch(url, { headers, redirect: 'error', signal: AbortSignal.timeout(8000) });
+  // GDELT full-text searches can exceed 8s. Keep the existing request cap
+  // and stop after two consecutive failures, even with the longer deadline.
+  const res = await fetch(url, { headers, redirect: 'error', signal: AbortSignal.timeout(key ? 8000 : 15000) });
   if (!res.ok) {
     await res.body?.cancel().catch(() => {});
     return httpFailure(res);

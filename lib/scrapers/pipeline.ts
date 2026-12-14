@@ -275,10 +275,13 @@ export interface PipelineResult {
   tagging: TaggingSummary;
   pruneAttempted: boolean;
   pruneFailed: boolean;
+  sourceStorageErrors: number;
+  unavailableEditions: number;
   flagship?: FlagshipReport;
   totalScraped: number;
   uniqueRaw: number;
   totalNormalized: number;
+  liveRows: number;
   ingestion: IngestionResult;
   sources: SourceReport[];
   discovered: { lumaCalendars: number; meetupGroups: number };
@@ -460,7 +463,7 @@ export const DEFAULTS: Required<PipelineOptions> = {
   ignoreBackoff: false,
 };
 
-/** URLs the user has switched off in Settings. Fail-open: unknown ⇒ enabled. */
+/** An unreadable disable list must never re-enable every disabled source. */
 async function disabledUrls(): Promise<Set<string>> {
   try {
     await connectDB();
@@ -471,16 +474,13 @@ async function disabledUrls(): Promise<Set<string>> {
       if (row.handle) set.add(row.handle);
     }
     return set;
-  } catch (error) {
-    console.warn(
-      `Could not load disabled sources (scraping all): ${error instanceof Error ? error.message : String(error)}`
-    );
-    return new Set();
+  } catch {
+    throw new Error('Could not read source controls. No sources were fetched.');
   }
 }
 
 /** Persist newly discovered sources so later runs scrape them directly. */
-async function persistDiscovered(discovered: DiscoveredSource[]): Promise<number> {
+async function persistDiscovered(discovered: DiscoveredSource[], errors: string[]): Promise<number> {
   if (discovered.length === 0) return 0;
   await connectDB();
 
@@ -509,8 +509,9 @@ async function persistDiscovered(discovered: DiscoveredSource[]): Promise<number
         { upsert: true }
       );
       if (outcome.upsertedCount > 0) added++;
-    } catch {
+    } catch (error) {
       // A racing upsert on the unique (kind,handle) index is harmless.
+      if ((error as { code?: number })?.code !== 11000) errors.push('Could not save a discovered source');
     }
   }
   return added;
@@ -555,24 +556,25 @@ interface DiscoveredLoad {
 
 async function loadDiscovered(
   kind: string,
-  options: { ignoreBackoff?: boolean; now?: Date } = {}
+  options: { ignoreBackoff?: boolean; now?: Date; errors: string[] }
 ): Promise<DiscoveredLoad> {
   try {
     await connectDB();
     const rows = await Source.find({ kind, enabled: true })
-      .select('name handle lastScrapedAt lastEventCount consecutiveEmptyScrapes')
+      .select('name handle lastScrapedAt lastErrorAt lastEventCount consecutiveEmptyScrapes')
       .lean();
 
     type Row = {
       name?: string;
       handle?: string;
       lastScrapedAt?: Date;
+      lastErrorAt?: Date;
       lastEventCount?: number;
       consecutiveEmptyScrapes?: number;
     };
 
     const rank = (row: Row): number => {
-      if (!row.lastScrapedAt) return 0; // never scraped
+      if (!row.lastScrapedAt && !row.lastErrorAt) return 0; // never attempted
       if ((row.lastEventCount ?? 0) > 0) return 1; // productive
       return 2; // empty last time
     };
@@ -607,6 +609,7 @@ async function loadDiscovered(
     }
     return { due, skipped };
   } catch {
+    options.errors.push('Could not read discovered sources for ' + kind);
     return { due: [], skipped: [] };
   }
 }
@@ -1296,8 +1299,8 @@ async function runSource(
  * Concurrency 8 because there can be hundreds of per-source updates in one run. The
  * serial version added ~20s to every run.
  */
-async function flushHealth(collector: Collector, ledger: GateLedger): Promise<void> {
-  await mapPool(collector.health, 8, async pending => {
+async function flushHealth(collector: Collector, ledger: GateLedger, errors: string[]): Promise<void> {
+  const saved = await mapPool(collector.health, 8, async pending => {
     const kept = Math.max(0, pending.scraped - ledger.countableLoss(pending.key));
     // Only record an error when the source contributed NOTHING. A source that returned 40 events
     // and logged one bad record is healthy, and flagging it would train the reader to ignore the
@@ -1306,11 +1309,11 @@ async function flushHealth(collector: Collector, ledger: GateLedger): Promise<vo
       kept === 0
         ? pending.firstError ?? gateSummary(ledger.byHealthKey.get(pending.key), pending.scraped)
         : undefined;
-    await updateSource(pending.name, pending.type, pending.url, {
+    return updateSource(pending.name, pending.type, pending.url, {
       eventCount: kept, error, fetchFailed: pending.scraped === 0 && !!pending.firstError,
     });
-    return null;
   });
+  for (const ok of saved) if (!ok) errors.push('Could not record source health');
 }
 
 /**
@@ -1407,6 +1410,7 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
   const unavailable = new Set<string>();
   const backoffSkipped: SkippedSource[] = [];
 
+  const storageErrors: string[] = [];
   const disabled = opts.dryRun ? new Set<string>() : await disabledUrls();
   const isEnabled = (...keys: string[]) => !keys.some(key => disabled.has(key));
 
@@ -1444,11 +1448,11 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
   // and get scraped even when they have nothing in the current city window.
   const seedsLuma = wants('luma-calendars')
     ? LUMA_SEED_CALENDARS.map(c => ({ kind: 'luma-calendar', ...c })) : [];
-  if (!opts.dryRun) await persistDiscovered(seedsLuma);
-  const newlyDiscovered = opts.dryRun ? 0 : await persistDiscovered(collector.discovered);
+  if (!opts.dryRun) await persistDiscovered(seedsLuma, storageErrors);
+  const newlyDiscovered = opts.dryRun ? 0 : await persistDiscovered(collector.discovered, storageErrors);
   async function loadFeeds(id: string, kind: string): Promise<DiscoveredLoad> {
     if (!wants(id)) return { due: [], skipped: [] };
-    if (!opts.dryRun) return loadDiscovered(kind, { ignoreBackoff: opts.ignoreBackoff, now: timestamp });
+    if (!opts.dryRun) return loadDiscovered(kind, { ignoreBackoff: opts.ignoreBackoff, now: timestamp, errors: storageErrors });
     const handles = [...seedsLuma, ...collector.discovered].filter(row => row.kind === kind);
     return { due: [...new Map(handles.map(row => [row.handle, row])).values()], skipped: [] };
   }
@@ -1456,7 +1460,7 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
   const meetupLoad = await loadFeeds('meetup-groups', 'meetup-group');
 
   const lumaCalendars = applyCap(
-    lumaLoad.due,
+    lumaLoad.due.filter(row => isEnabled(row.handle, `https://luma.com/calendar/${row.handle}`)),
     opts.maxLumaCalendars,
     'Luma calendars',
     collector.errors
@@ -1838,7 +1842,7 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
       if (outcome.discovered.length > 0) {
         // A platform handle is permanent supply for one request a night, which is worth far more
         // than any extraction — see the cascade note in the adapter.
-        if (!opts.dryRun) await persistDiscovered(outcome.discovered);
+        if (!opts.dryRun) await persistDiscovered(outcome.discovered, storageErrors);
       }
 
       if (!opts.dryRun) await landMicrositeCandidates(outcome.candidates, microsite);
@@ -1856,7 +1860,10 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       collector.errors.push(`microsites: ${message}`);
-      console.warn(`  ! microsite pass failed entirely: ${message}`);
+      collector.reports.push({
+        sourceId: 'microsites', label: 'Microsites', events: 0, errors: 1, firstError: message, durationMs: 0,
+      });
+      console.warn(`  ! microsite pass failed entirely: ${toLogLine(message, 120)}`);
     } finally {
       await renderer.close();
       const note = renderer.describe();
@@ -2006,7 +2013,8 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
   // what the adapter returned. Before, so a failure in the LLM or ingest stages cannot leave the
   // run with no health recorded at all — which is what deferring the write past stage 8 would
   // risk, and it would be strictly worse than the immediate write this replaced.
-  if (!opts.dryRun) await flushHealth(collector, ledger);
+  if (!opts.dryRun) await flushHealth(collector, ledger, storageErrors);
+  collector.errors.push(...storageErrors);
 
   const gateLoss = GATE_REASONS.reduce((sum, r) => sum + (ledger.totals[r]?.count ?? 0), 0);
   if (gateLoss > 0) {
@@ -2031,7 +2039,10 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
   // ── 9. Prune ──────────────────────────────────────────────────────────────
   let pruned = 0;
   let pruneFailed = false;
-  const pruneAttempted = shouldPrune(opts, normalized.length, ingestion.errors);
+  // The checked-in reviewed file can still yield dozens of rows during a
+  // total network outage. It alone is never evidence of a live scrape.
+  const liveRows = normalized.filter(row => !row.sourceEventId?.startsWith('reviewed:')).length;
+  const pruneAttempted = !storageErrors.length && shouldPrune(opts, liveRows, ingestion.errors);
   if (pruneAttempted) {
     try {
       pruned = await pruneStale();
@@ -2045,6 +2056,8 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
 
   const result: PipelineResult = {
     dryRun: opts.dryRun,
+    sourceStorageErrors: storageErrors.length,
+    unavailableEditions: unavailable.size,
     tagging,
     pruneAttempted,
     pruneFailed,
@@ -2052,6 +2065,7 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
     totalScraped,
     uniqueRaw: uniqueRaw.length,
     totalNormalized: normalized.length,
+    liveRows,
     ingestion,
     sources: collector.reports
       .map(report => {
@@ -2159,7 +2173,7 @@ function printReport(result: PipelineResult): void {
     );
     if (micro.platformsFound > 0) {
       console.log(
-        `                 ${micro.platformsFound} page(s) front a known platform — register the handle, do not extract`
+        `                 ${micro.platformsFound} page(s) link to a known platform. Only validated feeds qualify for discovery.`
       );
     }
     if (micro.created > 0) {

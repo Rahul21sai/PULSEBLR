@@ -11,6 +11,10 @@ export function scrapeReport(result: PipelineResult, options: PipelineOptions) {
   const failures: string[] = [];
   const issues = sources.filter(s => s.errors > 0);
   if (ingestion.errors) failures.push(ingestion.errors + ' database ingestion errors.');
+  if (result.sourceStorageErrors) failures.push('Failed source database operations — ' + result.sourceStorageErrors + '.');
+  if (!options.onlySources?.length && result.totalNormalized && !result.liveRows) {
+    failures.push('Only the checked-in review file produced events. No live listings survived.');
+  }
   if (result.pruneFailed) failures.push('Pruning failed. Check database access.');
   if (!options.onlySources?.length && !result.totalNormalized) failures.push('No usable events in the full run.');
   if (options.onlySources?.length && !result.totalNormalized &&
@@ -18,6 +22,7 @@ export function scrapeReport(result: PipelineResult, options: PipelineOptions) {
     failures.push('The selected sources returned no events and none completed cleanly.');
   }
   if (issues.length) warnings.push(issues.length + ' sources reported errors. See the source table.');
+  if (result.errors.length && !issues.length) warnings.push(result.errors.length + ' pipeline warnings. Check the job log.');
   if (tagging.icaFallback) warnings.push('IBM ICA used a same-tier replacement. Update ICA_MODEL.');
   const providers = Object.entries(tagging.providers);
   if (providers.length && tagging.total && !tagging.llm) {
@@ -35,6 +40,8 @@ export function scrapeReport(result: PipelineResult, options: PipelineOptions) {
       : `${ingestion.inserted} inserted · ${ingestion.updated} updated · ${ingestion.crossSourceMerged} merged · ` +
         `${ingestion.duplicates} duplicates · ${ingestion.errors} write errors · ` +
         (result.pruneFailed ? 'pruning failed' : result.pruneAttempted ? result.pruned + ' pruned' : 'pruning skipped'),
+    ...(result.unavailableEditions ? [result.unavailableEditions +
+      ' unavailable edition pages excluded. Existing published listings may require review.'] : []),
     '### Tagging',
     `${tagging.llm}/${tagging.total} classified by models · ${tagging.keywords} by keywords`,
     ...providers.map(([name, count]) => name + ' — ' + count + ' classified' +
