@@ -37,6 +37,17 @@ export interface TaggingResult {
   tier?: EventTier;
 }
 
+/** Per-call counts of events with a usable classification from each configured provider. */
+export interface TaggingSummary {
+  total: number;
+  llm: number;
+  keywords: number;
+  providers: Record<string, number>;
+  /** Last failed batch per provider, limited to fixed labels and HTTP statuses. */
+  errors: Record<string, string>;
+  disabled: string[];
+}
+
 export interface TaggingInput {
   title: string;
   description: string;
@@ -241,11 +252,38 @@ function buildBatchPrompt(inputs: TaggingInput[]): string {
     .join('\n\n');
 }
 
-// Some gateway/model combos reject temperature != 1 (ICA/litellm returns HTTP 400
-// "Only temperature=1 is supported" for claude-opus-4-8). We prefer 0.2 for
-// deterministic classification, but remember any model that refuses so the rest
-// of the run skips straight to 1 instead of burning a failed call per batch.
+// ICA needs temperature 1 on the first request (see CLAUDE.md, Environment).
+// Other OpenAI-compatible gateways may require 1 only for particular models.
 const MODELS_REQUIRING_TEMP_1 = new Set<string>();
+
+// Only errors constructed from these fixed labels may reach Actions. SDK,
+// transport and JSON parser exceptions can contain credentials or echoed copy.
+class TaggingError extends Error {}
+
+function httpFailure(status: number, body = ''): TaggingError {
+  let cause = '';
+  if (status === 401 || status === 403 ||
+      (status === 400 && /unknown icakey|access denied|not authorized|(?:api.?key|token).{0,24}(?:expired|invalid)|invalid api.?key/i.test(body))) {
+    cause = 'credentials or access';
+  } else if (status === 404 || status === 410 ||
+             (status === 400 && /model.{0,32}(?:not found|does not exist|unavailable|not supported)|invalid model/i.test(body))) {
+    cause = 'model or endpoint';
+  } else if (isRateLimited(status, body)) {
+    cause = 'rate limited';
+  } else if (status === 400) {
+    if (/temperature/i.test(body)) cause = 'temperature rejected';
+    else if (/max[_ ](?:completion[_ ])?tokens|context length|input too long/i.test(body)) cause = 'token limit';
+    else cause = 'request rejected';
+  }
+  return new TaggingError(`HTTP ${status}` + (cause ? ` (${cause})` : ''));
+}
+
+function safeFailure(error: unknown): string {
+  if (error instanceof TaggingError) return error.message;
+  if (error instanceof SyntaxError) return 'invalid JSON response';
+  if (error instanceof Error && /abort|timeout/i.test(error.name)) return 'timeout';
+  return 'provider request failed';
+}
 
 interface ProviderConfig {
   apiKey: string;
@@ -298,10 +336,10 @@ function recordTimeout(model: string, provider: string): void {
   MODEL_TIMEOUTS.set(model, count);
   if (count >= TIMEOUTS_BEFORE_DEAD) {
     DEAD_MODELS.add(model);
-    console.warn(`[${provider}] model "${model}" retired after ${count} timeouts`);
+    console.warn(`[${provider}] model retired after ${count} timeouts`);
   } else {
     console.warn(
-      `[${provider}] model "${model}" timed out (${count}/${TIMEOUTS_BEFORE_DEAD}) — will retry on the next batch`
+      `[${provider}] model timed out (${count}/${TIMEOUTS_BEFORE_DEAD}) — will retry on the next batch`
     );
   }
 }
@@ -365,7 +403,7 @@ function disableProvider(name: string, reason: string, until: number): void {
 /** An auth rejection is never worth a retry, on any model, at any temperature. */
 function disableProviderForAuth(name: string, status: number, credentialEnv?: string): void {
   PROVIDER_STRIKES.delete(name);
-  const fix = credentialEnv ? ` — check ${credentialEnv} in .env.local` : '';
+  const fix = credentialEnv ? ` — check ${credentialEnv}` : '';
   disableProvider(name, `credentials rejected (HTTP ${status})${fix}`, Infinity);
 }
 
@@ -396,11 +434,6 @@ function clearProviderStrikes(name: string): void {
   PROVIDER_STRIKES.delete(name);
 }
 
-/** Providers currently out, for the summary line. Prunes expired entries. */
-function disabledProviders(): string[] {
-  return [...PROVIDER_DISABLED.keys()].filter(isProviderDisabled);
-}
-
 /** NVIDIA NIM model measured as fast and reliable for this classification task. */
 const NVIDIA_FAST_MODEL = 'meta/llama-3.1-8b-instruct';
 
@@ -425,24 +458,18 @@ async function callOpenAICompatible(userPrompt: string, opts: ProviderConfig): P
   const { apiKey, baseUrl, provider, timeoutMs = 45000, fallbackModel, credentialEnv } = opts;
   const url = `${baseUrl.replace(/\/+$/, '')}/chat/completions`;
 
-  // Try the configured model, then the provider's known-good fallback.
-  const chain = [opts.model, fallbackModel]
-    .filter((m): m is string => Boolean(m))
-    .filter(m => !DEAD_MODELS.has(m));
-
-  if (chain.length === 0) {
-    throw new Error(
-      `${provider}: every configured model has been retired this run ` +
-        `(${[opts.model, fallbackModel].filter(Boolean).join(', ')})`
-    );
-  }
-
+  // A fallback can also be the default. Never pay twice for the same model.
+  const chain = new Set([opts.model, fallbackModel].filter((m): m is string => Boolean(m)));
   let lastError: Error | undefined;
 
   for (const model of chain) {
-    const call = (temperature: number) =>
+    const modelId = `${provider}:${model}`;
+    if (DEAD_MODELS.has(modelId)) continue;
+    let temperature = provider === 'IBM ICA' || MODELS_REQUIRING_TEMP_1.has(modelId) ? 1 : 0.2;
+    const call = () =>
       fetch(url, {
         method: 'POST',
+        redirect: 'error',
         headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
           model,
@@ -476,95 +503,55 @@ async function callOpenAICompatible(userPrompt: string, opts: ProviderConfig): P
       });
 
     try {
-      let response = await call(MODELS_REQUIRING_TEMP_1.has(model) ? 1 : 0.2);
-
-      if (response.status === 400 && !MODELS_REQUIRING_TEMP_1.has(model)) {
-        const errText = await response.text();
-        if (/temperature/i.test(errText)) {
-          MODELS_REQUIRING_TEMP_1.add(model);
-          console.warn(`[${provider}] ${model} rejected temperature=0.2 — retrying at 1`);
-          response = await call(1);
-        } else if (isRateLimited(400, errText)) {
-          // Fall through to the throttle loop below rather than throwing. Re-issue the
-          // request first so that loop has a live response to inspect.
-          response = await call(MODELS_REQUIRING_TEMP_1.has(model) ? 1 : 0.2);
-        } else {
-          throw new Error(`${provider} error 400`);
+      let response = await call();
+      let throttles = 0;
+      // Read each error body exactly once. ICA wraps Bedrock throttling as a
+      // 400 and the FIRST such response already needs its Retry-After honoured.
+      while (!response.ok) {
+        if (response.status === 401 || response.status === 403) {
+          disableProviderForAuth(provider, response.status, credentialEnv);
+          throw httpFailure(response.status);
         }
-      }
-
-      /*
-       * THE THROTTLE LOOP. A rate limit is transient, so it retries the SAME model — the model is
-       * not what is wrong, and moving to the fallback would spend a second request proving that.
-       *
-       * Only inspect bodies for throttle detection. Gateways can echo credentials or request
-       * text, so never propagate response bodies into logs. Bounded retries degrade to the
-       * keyword floor — which is intact and documented — rather than stalling a scrape that has
-       * hundreds of batches left to run.
-       */
-      for (let attempt = 0; attempt < RATE_LIMIT_ATTEMPTS; attempt++) {
-        if (response.ok || response.status === 401 || response.status === 403) break;
         const body = await response.text();
-        if (!isRateLimited(response.status, body)) break;
-        if (attempt === RATE_LIMIT_ATTEMPTS - 1) {
-          throw new Error(
-            `${provider} rate-limited after ${RATE_LIMIT_ATTEMPTS} attempts (HTTP ${response.status})`
-          );
+        if (isRateLimited(response.status, body)) {
+          if (++throttles >= RATE_LIMIT_ATTEMPTS) throw httpFailure(response.status, body);
+          const wait = retryAfterMs(response.headers.get('retry-after'), throttles - 1, BATCH_BACKOFF_CAP_MS);
+          console.warn(`[${provider}] rate-limited (HTTP ${response.status}) — waiting ${wait}ms, ` +
+            `attempt ${throttles + 1}/${RATE_LIMIT_ATTEMPTS}`);
+          await new Promise(resolve => setTimeout(resolve, wait));
+        } else if (response.status === 400 && temperature !== 1 && /temperature/i.test(body)) {
+          temperature = 1;
+          MODELS_REQUIRING_TEMP_1.add(modelId);
+        } else if (response.status === 404 || response.status === 410) {
+          DEAD_MODELS.add(modelId);
+          lastError = httpFailure(response.status);
+          break;
+        } else {
+          throw httpFailure(response.status, body);
         }
-        const wait = retryAfterMs(response.headers.get('retry-after'), attempt, BATCH_BACKOFF_CAP_MS);
-        console.warn(
-          `[${provider}] ${model} rate-limited (HTTP ${response.status}) — waiting ${wait}ms, ` +
-            `attempt ${attempt + 2}/${RATE_LIMIT_ATTEMPTS}`
-        );
-        await new Promise(resolve => setTimeout(resolve, wait));
-        response = await call(MODELS_REQUIRING_TEMP_1.has(model) ? 1 : 0.2);
+        response = await call();
       }
-
-      if (response.status === 404) {
-        // The model isn't available to this account — it will never be, so stop
-        // paying for it and move to the fallback.
-        DEAD_MODELS.add(model);
-        lastError = new Error(`${provider}: model "${model}" not available (404)`);
-        console.warn(`[${provider}] model "${model}" unavailable — trying next model`);
-        continue;
-      }
-
-      if (response.status === 401 || response.status === 403) {
-        // Neither transient nor model-specific: no fallback model on this provider
-        // can succeed with a rejected credential, and no retry will change it.
-        // Retire the whole provider rather than pay TRIP_AFTER round-trips per
-        // tagEvents() call to relearn it. Throwing (not `continue`) is deliberate —
-        // trying the fallback model would waste one more request on the same key.
-        disableProviderForAuth(provider, response.status, credentialEnv);
-        throw new Error(`${provider} credentials rejected (HTTP ${response.status})`);
-      }
-
-      if (!response.ok) {
-        throw new Error(`${provider} error ${response.status}`);
-      }
+      if (!response.ok) continue;
 
       const data = await response.json();
-      return data.choices?.[0]?.message?.content ?? '';
+      const text = data?.choices?.[0]?.message?.content;
+      return typeof text === 'string' ? text : '';
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      lastError = error instanceof Error ? error : new Error(message);
-      // A timeout is only provisional evidence: count it, and retire the model
-      // only after it happens repeatedly (see recordTimeout).
-      if (/abort|timeout/i.test(message)) {
-        recordTimeout(model, provider);
+      if (error instanceof Error && /abort|timeout/i.test(error.name)) {
+        recordTimeout(modelId, provider);
+        lastError = error;
         continue;
       }
-      // Auth/other errors are provider-level; no other model will help.
-      throw lastError;
+      throw error;
     }
   }
 
-  throw lastError ?? new Error(`${provider}: all models failed`);
+  throw lastError ?? new TaggingError('no available model');
 }
 
 async function callAnthropic(userPrompt: string): Promise<string> {
   const { default: Anthropic } = await import('@anthropic-ai/sdk');
-  const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY! });
+  const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY!, timeout: 45_000, maxRetries: 0 });
   let message;
   try {
     message = await anthropic.messages.create({
@@ -581,12 +568,12 @@ async function callAnthropic(userPrompt: string): Promise<string> {
     const status = (error as { status?: number })?.status;
     if (status === 401 || status === 403) {
       disableProviderForAuth('Anthropic', status, 'ANTHROPIC_API_KEY');
-      throw new Error(`Anthropic credentials rejected (HTTP ${status})`);
     }
+    if (typeof status === 'number' && Number.isInteger(status)) throw httpFailure(status);
     throw error;
   }
   const content = message.content[0];
-  if (content.type !== 'text') throw new Error('Unexpected Anthropic response type');
+  if (content?.type !== 'text') throw new TaggingError('invalid classification response');
   return content.text;
 }
 
@@ -620,7 +607,10 @@ function parseBatchResponse(text: string, expected: number): unknown[] | null {
       const array = Array.isArray(parsed)
         ? parsed
         : (parsed?.results ?? parsed?.events ?? parsed?.classifications);
-      if (Array.isArray(array) && array.length > 0) return array.slice(0, expected);
+      if (Array.isArray(array) && array.some(item => item && typeof item === 'object')) {
+        return array.slice(0, expected);
+      }
+      if (expected === 1 && parsed?.event !== undefined) return [parsed];
     } catch {
       /* try the next shape */
     }
@@ -675,13 +665,18 @@ function coerceVocabulary(
  * can prevent and only a live measurement can detect. See the header of
  * `scripts/diag-card-metadata.ts` for why that measurement is currently impossible.
  */
-function coerce(raw: unknown, fallback: TaggingResult, input: TaggingInput): TaggingResult {
-  if (!raw || typeof raw !== 'object') return fallback;
+function coerce(raw: unknown, fallback: TaggingResult, input: TaggingInput): TaggingResult | undefined {
+  if (!raw || typeof raw !== 'object') return;
   const obj = raw as Record<string, unknown>;
 
   const categories = Array.isArray(obj.categories)
     ? obj.categories.filter((c): c is string => typeof c === 'string' && VALID_CATEGORIES.has(c))
     : [];
+
+  // A matched event number alone is not evidence of successful tagging.
+  // Keep supporting tier-only overrides (in particular an advert veto).
+  if (!categories.length && typeof obj.isTechEvent !== 'boolean' &&
+      !(typeof obj.tier === 'string' && VALID_TIERS.has(obj.tier.trim().toLowerCase()))) return;
 
   const format = VALID_FORMATS.includes(obj.format as TaggingResult['format'])
     ? (obj.format as TaggingResult['format'])
@@ -724,7 +719,8 @@ function coerce(raw: unknown, fallback: TaggingResult, input: TaggingInput): Tag
     hasFood,
     isTechEvent: !cancelledGidsEdition(input) && !looksLikeBusinessGathering(input.title) &&
       (confirmed || (typeof obj.isTechEvent === 'boolean' ? obj.isTechEvent : fallback.isTechEvent)),
-    confidence: typeof obj.confidence === 'number' ? obj.confidence : 0.8,
+    confidence: typeof obj.confidence === 'number' && obj.confidence >= 0 && obj.confidence <= 1
+      ? obj.confidence : 0.8,
     audience,
     perks,
     tier,
@@ -735,18 +731,20 @@ function coerce(raw: unknown, fallback: TaggingResult, input: TaggingInput): Tag
 function activeProviders(): Array<{ name: string; run: (prompt: string) => Promise<string> }> {
   const providers: Array<{ name: string; run: (prompt: string) => Promise<string> }> = [];
 
-  // The pipeline's --no-llm flag sets this so local runs finish in seconds on
-  // keyword tagging alone, without anyone having to unset real API keys.
+  // Legacy opt-out for scripts. The scraper also has a per-call skipLlm option.
   if (process.env.PULSEBLR_SKIP_LLM === '1') return providers;
 
-  if (process.env.ICA_API_KEY && process.env.ICA_BASE_URL && process.env.ICA_MODEL) {
+  const icaKey = process.env.ICA_API_KEY?.trim();
+  const icaBase = process.env.ICA_BASE_URL?.trim();
+  const icaModel = process.env.ICA_MODEL?.trim();
+  if (icaKey && icaBase && icaModel) {
     providers.push({
       name: 'IBM ICA',
       run: prompt =>
         callOpenAICompatible(prompt, {
-          apiKey: process.env.ICA_API_KEY!,
-          baseUrl: process.env.ICA_BASE_URL!,
-          model: process.env.ICA_MODEL!,
+          apiKey: icaKey,
+          baseUrl: icaBase,
+          model: icaModel,
           provider: 'IBM ICA',
           credentialEnv: 'ICA_API_KEY',
         }),
@@ -784,134 +782,81 @@ function activeProviders(): Array<{ name: string; run: (prompt: string) => Promi
  * fallback as the floor — an event is never dropped for want of a classification.
  */
 export async function tagEvents(inputs: TaggingInput[]): Promise<TaggingResult[]> {
-  const fallbacks = inputs.map(keywordTagging);
-  const providers = activeProviders();
+  return (await tagEventsWithReport(inputs)).results;
+}
 
-  if (providers.length === 0) {
-    console.warn('No LLM provider configured (ICA / NVIDIA / Anthropic) — using keyword tagging');
-    return fallbacks;
-  }
-
-  const results: TaggingResult[] = [...fallbacks];
-  let llmTagged = 0;
-  let batchFailures = 0;
-
-  // Sized from the first provider that will ACTUALLY serve a batch, not simply
-  // providers[0]. Sizing from a provider the breaker has already retired sent
-  // NVIDIA batches of 15 whenever ICA was out — triple the size it was measured
-  // to handle, and the exact condition that produced 8 LLM tags out of 840. If a
-  // provider trips *mid-call* the next one still inherits the larger batches,
-  // which lenient parsing tolerates; that part is unavoidable without re-batching.
-  const batchSize = batchSizeFor(providers.find(p => !isProviderDisabled(p.name))?.name);
-
-  let loggedSample = false;
+/** A successful keyword fallback can have the same confidence as an LLM result. */
+export async function tagEventsWithReport(
+  inputs: TaggingInput[],
+  { skipLlm = false }: { skipLlm?: boolean } = {},
+) {
+  const providers = skipLlm ? [] : activeProviders();
+  const summary: TaggingSummary = {
+    total: inputs.length,
+    llm: 0,
+    keywords: inputs.length,
+    providers: Object.fromEntries(providers.map(({ name }) => [name, 0])),
+    errors: {},
+    disabled: [],
+  };
+  const results = inputs.map(keywordTagging);
   let partialBatches = 0;
 
-  for (let offset = 0; offset < inputs.length; offset += batchSize) {
-    const batch = inputs.slice(offset, offset + batchSize);
+  for (let offset = 0; offset < inputs.length;) {
+    // Size each request for the provider actually serving it. When ICA fails
+    // mid-run, NVIDIA must still see at most five events, never ICA's fifteen.
     const available = providers.filter(p => !isProviderDisabled(p.name));
-
-    if (available.length === 0) {
-      // Every provider is out — possibly tripped by an earlier tagEvents() call,
-      // which is the whole point of the breaker living at module scope. Keyword
-      // fallbacks are already in `results`, so stop calling out entirely rather
-      // than re-failing for every remaining batch.
-      batchFailures += Math.ceil((inputs.length - offset) / batchSize);
-      break;
-    }
-
-    const prompt = buildBatchPrompt(batch);
-    let parsed: unknown[] | null = null;
-
+    if (!available.length) break;
+    let batchSize = 0;
     for (const provider of available) {
+      const batch = inputs.slice(offset, offset + batchSizeFor(provider.name));
+      batchSize = batch.length;
       try {
-        const text = await provider.run(prompt);
-        parsed = parseBatchResponse(text, batch.length);
-        if (parsed) {
-          clearProviderStrikes(provider.name); // a success clears the record
-          break;
+        const text = await provider.run(buildBatchPrompt(batch));
+        const parsed = parseBatchResponse(text, batchSize);
+        const applied = new Set<number>();
+        // Matching by position once shifted tags across a gap onto 17 of 333
+        // tech-flagged events. Use only the echoed Event N and count it once.
+        for (const item of parsed ?? []) {
+          const raw = (item as { event?: unknown })?.event;
+          const n = typeof raw === 'string' && /^\d+$/.test(raw) ? Number(raw) : raw;
+          if (typeof n !== 'number' || !Number.isInteger(n) || n < 1 || n > batchSize || applied.has(n)) continue;
+          const target = offset + n - 1;
+          const result = coerce(item, results[target], inputs[target]);
+          if (!result) continue;
+          results[target] = result;
+          applied.add(n);
         }
-        // The response can include echoed request data. Only report its size.
-        if (!loggedSample) {
-          loggedSample = true;
-          console.warn(
-            `[${provider.name}] unparseable batch response (${text.length} chars)`
-          );
-        }
-        recordProviderStrike(provider.name);
+        // Even a syntactically valid array may contain no usable answers.
+        // Try the next provider, keeping keywords if none can classify.
+        if (!applied.size) throw new TaggingError('invalid classification response');
+        clearProviderStrikes(provider.name);
+        summary.providers[provider.name] += applied.size;
+        summary.llm += applied.size;
+        summary.keywords -= applied.size;
+        if (applied.size < batchSize) partialBatches++;
+        break;
       } catch (error) {
-        console.warn(
-          `[${provider.name}] batch failed: ${error instanceof Error ? error.message : String(error)}`
-        );
+        const reason = safeFailure(error);
+        if (reason !== 'no available model' || !summary.errors[provider.name]) {
+          summary.errors[provider.name] = reason;
+        }
+        console.warn(`[${provider.name}] batch failed: ${reason}`);
         recordProviderStrike(provider.name);
       }
     }
-
-    if (parsed) {
-      /**
-       * Match each classification to its event by the ECHOED EVENT NUMBER, not by array
-       * position.
-       *
-       * Position was wrong, and wrong in a way that produced confident nonsense. The old
-       * comment claimed a short array "leaves the tail on keyword tags rather than
-       * mis-assigning another event's classification to it" — true only if the omission is
-       * at the END. The salvage path collects every complete object it can find, so when a
-       * model skips or malforms one in the MIDDLE, everything after the gap shifts left by
-       * one and each event inherits its neighbour's tags.
-       *
-       * Measured in the live corpus: "Sunday book club meet" tagged [Cybersecurity, AI/ML],
-       * "ComicCast Society: Live Stand-Up Comedy Evening" tagged [AI/ML, Web/Mobile], and
-       * "Dr. Joe Dispenza's Meditation Challenge" tagged [Product/Design, AI/ML,
-       * Cloud/DevOps]. Those are not judgement errors — they are other events' answers,
-       * landing one row off. 17 of 333 tech-flagged events came from this.
-       *
-       * The events are already numbered "Event N:" in the prompt, so the model just echoes
-       * that number back and a gap becomes harmless instead of corrupting the remainder.
-       */
-      let applied = 0;
-      let mappedByIndex = 0;
-
-      for (const item of parsed) {
-        const raw = (item as { event?: unknown })?.event;
-        const eventNumber = typeof raw === 'number' ? raw : Number.parseInt(String(raw ?? ''), 10);
-        if (!Number.isInteger(eventNumber) || eventNumber < 1 || eventNumber > batch.length) continue;
-        const target = offset + eventNumber - 1;
-        results[target] = coerce(item, fallbacks[target], inputs[target]);
-        applied++;
-        mappedByIndex++;
-      }
-
-      // Fall back to positional ONLY when the count matches exactly, which is the one case
-      // where position cannot be ambiguous. A short array with no usable numbers is left on
-      // keyword tags for the whole batch — fewer LLM tags is strictly better than
-      // authoritative-looking tags belonging to a different event.
-      if (mappedByIndex === 0 && parsed.length === batch.length) {
-        parsed.forEach((item, index) => {
-          results[offset + index] = coerce(item, fallbacks[offset + index], inputs[offset + index]);
-        });
-        applied = parsed.length;
-      }
-
-      llmTagged += applied;
-      if (applied < batch.length) partialBatches++;
-      if (applied === 0) batchFailures++;
-    } else {
-      batchFailures++;
-    }
+    offset += batchSize;
   }
 
-  const summary =
-    `Tagging: ${llmTagged}/${inputs.length} via LLM, ${inputs.length - llmTagged} via keywords` +
-    (batchFailures > 0 ? ` (${batchFailures} batch(es) fell back` : '') +
-    (partialBatches > 0 ? `${batchFailures > 0 ? ', ' : ' ('}${partialBatches} partial` : '') +
-    (batchFailures > 0 || partialBatches > 0 ? ')' : '');
-  const disabled = disabledProviders();
-  if (disabled.length > 0) {
-    console.warn(`${summary} — providers disabled: ${disabled.join(', ')}`);
+  summary.disabled = Object.keys(summary.providers).filter(isProviderDisabled);
+  const report = `Tagging: ${summary.llm}/${summary.total} via LLM, ${summary.keywords} via keywords` +
+    (partialBatches ? ` (${partialBatches} partial batches)` : '');
+  if (summary.disabled.length) {
+    console.warn(`${report} — providers disabled: ${summary.disabled.join(', ')}`);
   } else {
-    console.log(summary);
+    console.log(report);
   }
-  return results;
+  return { results, llmTagged: summary.llm, summary };
 }
 
 /** Single-event convenience wrapper. */

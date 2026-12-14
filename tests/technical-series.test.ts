@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { keywordTagging, tagEvents } from '../lib/llm/tagger';
+import { keywordTagging, tagEvents, tagEventsWithReport } from '../lib/llm/tagger';
 import { extractEventsFromText } from '../lib/llm/extract-event';
 import { readReviewedEvents } from '../lib/scrapers/adapters/reviewed-events';
 import { normalizeEvent } from '../lib/scrapers/normalizer';
@@ -154,13 +154,20 @@ describe('model and fallback agreement', () => {
     expect(String(call.mock.calls[0][1]?.body)).not.toContain(microsoft.sourceUrl);
   });
 
+  it('counts an ICA result even when its confidence equals the old fallback heuristic', async () => {
+    const content = JSON.stringify([{ event: 1, categories: ['Conference'], confidence: 0.7 }]);
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ choices: [{ message: { content } }] })));
+    expect((await tagEventsWithReport([microsoft])).llmTagged).toBe(1);
+  });
+
   it('does not log authentication bodies or return them from extraction', async () => {
     const rejection = 'refused secret echo';
     vi.stubGlobal('fetch', vi.fn(async () => new Response(rejection, { status: 401 })));
     const extraction = await extractEventsFromText({ url: microsoft.sourceUrl, text: microsoft.title });
     expect(extraction.error).toContain('401');
     expect(JSON.stringify(extraction)).not.toContain(rejection);
-    const [fallback] = await tagEvents([microsoft]);
+    const { results: [fallback], llmTagged } = await tagEventsWithReport([microsoft]);
+    expect(llmTagged).toBe(0);
     expect(fallback).toMatchObject({ tier: 'flagship', isTechEvent: true });
     const warnings = JSON.stringify(vi.mocked(console.warn).mock.calls);
     expect(warnings).toContain('401');
