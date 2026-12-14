@@ -250,12 +250,16 @@ export default function FilterRail({
   // which is why this is a sparse record rather than a fully-populated one.
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
 
+  const [companyQuery, setCompanyQuery] = useState('');
   const toggleIn = (list: string[], value: string) =>
     list.includes(value) ? list.filter(v => v !== value) : [...list, value];
 
   const counts = facets?.categories || {};
   const categories = Object.entries(counts);
   const companies = Object.entries(facets?.companies || {}).sort((a, b) => b[1] - a[1]);
+  const matchingCompanies = companies.filter(([company]) =>
+    company.toLowerCase().includes(companyQuery.trim().toLowerCase())
+  );
   const areas = Object.entries(facets?.areas || {}).sort((a, b) => b[1] - a[1]);
   const venues = Object.entries(facets?.venues || {})
     .filter(([name, count]) => count > 0 || name === filters.venue)
@@ -343,6 +347,14 @@ export default function FilterRail({
         </div>
       </section>
 
+      <VocabSection
+        heading="Kind of event"
+        rows={tier}
+        selected={filters.tier}
+        onToggle={name => onChange({ ...filters, tier: toggleIn(filters.tier, name) })}
+        onClear={() => onChange({ ...filters, tier: [] })}
+      />
+
       {/* Format
           A 4-way segmented control could not hold "In person 4 / Online 6 / Hybrid"
           inside the 248px rail — the labels collided with each other and with their
@@ -366,7 +378,7 @@ export default function FilterRail({
                 onClick={() => onChange({ ...filters, format: value })}
                 className={`pressable r-touch flex h-9 items-center justify-center gap-1.5 border px-2 text-[13px] font-semibold transition-colors ${
                   active
-                    ? 'bg-[var(--ink)] text-[var(--accent-ink)] border-[var(--ink)]'
+                    ? 'bg-[var(--accent)] text-[var(--accent-ink)] border-[var(--accent)]'
                     : empty
                       ? 'bg-[var(--paper)] text-[var(--ink-3)] border-[var(--rule)] cursor-not-allowed'
                       : 'bg-[var(--surface)] text-[var(--ink)] border-[var(--rule)] hover:bg-[var(--paper)]'
@@ -374,7 +386,7 @@ export default function FilterRail({
               >
                 <span className="truncate">{label}</span>
                 {count !== undefined && (
-                  <span className={`tnum shrink-0 ${active ? 'text-[var(--accent-ink)]/60' : RAIL_COUNT}`}>
+                  <span className={`tnum shrink-0 ${active ? 'text-inherit' : RAIL_COUNT}`}>
                     {count}
                   </span>
                 )}
@@ -550,8 +562,14 @@ export default function FilterRail({
               </button>
             )}
           </div>
+          {(companies.length > 6 || companyQuery) && (
+            <input type="search" value={companyQuery} onChange={event => setCompanyQuery(event.target.value)}
+              aria-label="Find a company in these results" placeholder="Find a company"
+              className="mb-2 min-h-11 w-full r-touch border border-[var(--control-border)] bg-[var(--surface)] px-3 text-sm" />
+          )}
+          {matchingCompanies.length === 0 && <p role="status" className="ty-meta">No matching company</p>}
           <div className="flex flex-col gap-0.5 max-h-[240px] overflow-y-auto pr-1">
-            {companies.map(([name, count]) => (
+            {matchingCompanies.map(([name, count]) => (
               <CheckRow
                 key={name}
                 label={name}
@@ -597,14 +615,6 @@ export default function FilterRail({
         onToggle={name => onChange({ ...filters, perks: toggleIn(filters.perks, name) })}
         onClear={() => onChange({ ...filters, perks: [] })}
       />
-      <VocabSection
-        heading="Kind of event"
-        rows={tier}
-        selected={filters.tier}
-        onToggle={name => onChange({ ...filters, tier: toggleIn(filters.tier, name) })}
-        onClear={() => onChange({ ...filters, tier: [] })}
-      />
-
       {/* Areas */}
       {!countsUnavailable && (
       <section>
@@ -725,7 +735,7 @@ function Toggle({
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`pressable r-touch border px-3.5 py-1.5 text-[13px] font-semibold transition-colors ${
+      className={`pressable min-h-10 r-touch border px-3.5 py-1.5 text-[13px] font-semibold transition-colors ${
         active
           ? 'bg-[var(--accent)] text-[var(--accent-ink)] border-[var(--accent)]'
           : 'bg-[var(--surface)] text-[var(--ink)] border-[var(--rule)] hover:bg-[var(--paper)]'
@@ -733,7 +743,7 @@ function Toggle({
     >
       {label}
       {count !== undefined && (
-        <span className={`tnum ml-1.5 ${active ? 'text-[var(--accent-ink)]/70' : RAIL_COUNT}`}>{count}</span>
+        <span className={`tnum ml-1.5 ${active ? 'text-inherit' : RAIL_COUNT}`}>{count}</span>
       )}
     </button>
   );
@@ -753,7 +763,7 @@ function CheckRow({
   const empty = count === 0 && !checked;
   return (
     <label
-      className={`ty-meta -mx-2 flex items-center gap-2.5 r-touch px-2 py-1.5 ${
+      className={`ty-meta flex min-h-10 items-center gap-2.5 r-touch px-2 py-1.5 ${
         empty ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer hover:bg-[var(--surface)]'
       }`}
     >

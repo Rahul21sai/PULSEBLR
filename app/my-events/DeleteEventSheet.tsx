@@ -99,7 +99,7 @@ export default function DeleteEventSheet({
         ) : (
           <p className="text-[var(--ink-2)]">
             This permanently deletes it and cannot be undone.
-            {event.tracked ? ' Your own saved entry stays, with your notes, marked as no longer listed.' : ''}{' '}
+            {event.inTracker ? ' Your Tracker entry and notes stay, marked as no longer listed.' : ''}{' '}
             Any folder you made for it keeps the people in it.
           </p>
         )}

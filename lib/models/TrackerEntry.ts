@@ -21,6 +21,7 @@ export interface IConnection {
 export interface ITrackerEntry extends Document {
   eventId: mongoose.Types.ObjectId;
   userId: string;   // Google sub / email — owner of this entry
+  bookmarked?: boolean; // Legacy rows are saved unless explicitly unbookmarked.
   status: (typeof TRACKER_STATUSES)[number];
   notes?: string;
   appliedAt?: Date;
@@ -81,6 +82,7 @@ const TrackerEntrySchema = new Schema<ITrackerEntry>(
       required: true,
       index: true,
     },
+    bookmarked: Boolean,
     status: {
       type: String,
       required: true,

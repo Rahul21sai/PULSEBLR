@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Banner, EmptyState } from '../components/ui';
+import { Banner } from '../components/ui';
+import styles from './admin-dashboard.module.css';
 import { BarList, NoRows, Panel, Sparkline, StatCard, StatSkeletons, num } from './AdminUI';
 import type { PreviewEngagement } from '@/lib/guest-preview/metrics';
 import { relativeTime, shortDateIST } from '@/lib/format';
@@ -125,9 +126,9 @@ export default function EngagementPanel() {
           sub={`${users.d1.returned} of ${users.d1.cohort} who had the chance`}
         />
         <StatCard
-          label="Signed up, did nothing"
+          label="No activity yet"
           value={num(users.neverActive)}
-          sub="never wrote anything"
+          sub="No recorded actions"
           tone={users.neverActive > 0 ? 'warn' : undefined}
         />
       </div>
@@ -136,7 +137,9 @@ export default function EngagementPanel() {
         <strong>Active</strong> means {data.activeMeans}
       </Banner>
 
-      <Panel title="Guest preview" subtitle={`Last ${data.window.days} calendar days in Bengaluru. Counts begin when the preview launches.`}>
+      <AccountDirectory accounts={data.perUser} total={users.total} />
+
+      <Panel title="Guest preview" subtitle={`Last ${data.window.days} calendar days in Bengaluru.`}>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <StatCard label="Preview loads" value={num(data.preview.loads)} sub="Successful preview requests, including repeats" />
           <StatCard label="New Google accounts" value={num(data.preview.signups)} sub="Joined using a directory preview" />
@@ -181,60 +184,6 @@ export default function EngagementPanel() {
         </Panel>
       </div>
 
-      <Panel
-        title="Every account"
-        subtitle="Most recently active first. At this scale the table is more useful than any curve."
-      >
-        {data.perUser.length === 0 ? (
-          <EmptyState
-            icon="person_add"
-            title="No accounts yet"
-            body="Nobody has signed in. Every number on this page will stay at zero until somebody does."
-          />
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[620px] text-[12.5px]">
-              <thead>
-                <tr className="border-b border-[color:var(--hairline)] text-left">
-                  {['Account', 'Signed up', 'Last active', 'Saved', 'People', 'Folders', 'Added'].map(h => (
-                    <th key={h} className="t-label whitespace-nowrap py-2 pr-3 text-[var(--ink-2)]">
-                      {h}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {data.perUser.map(u => (
-                  <tr key={u.email} className="border-b border-[var(--rule)] last:border-0">
-                    <td className="max-w-[220px] py-2.5 pr-3">
-                      <span className="block truncate font-semibold text-[var(--ink)]">{u.name}</span>
-                      <span className="block truncate font-mono text-[11.5px] text-[var(--ink-2)]">{u.email}</span>
-                    </td>
-                    <td className="whitespace-nowrap py-2.5 pr-3 text-[var(--ink-2)]">
-                      {shortDateIST(u.signedUpAt)}
-                    </td>
-                    <td className="whitespace-nowrap py-2.5 pr-3">
-                      {u.lastActiveAt ? (
-                        <span className="text-[var(--ink-2)]">{relativeTime(u.lastActiveAt)}</span>
-                      ) : (
-                        // Named rather than left blank: an account that signed up and never acted is
-                        // the most actionable row on this table.
-                        <span className="font-semibold text-[var(--live)]">never</span>
-                      )}
-                    </td>
-                    {[u.tracked, u.contacts, u.folders, u.added].map((n, i) => (
-                      <td key={i} className="tnum py-2.5 pr-3 text-[var(--ink)]">
-                        {n}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Panel>
-
       {data.userAdded.events > 0 && (
         <Banner tone="info">
           <strong>{data.userAdded.events}</strong> event
@@ -244,4 +193,66 @@ export default function EngagementPanel() {
       )}
     </div>
   );
+}
+
+function AccountDirectory({ accounts, total }: { accounts: Engagement['perUser']; total: number }) {
+  // Keep account details out of URLs, browser history and further network requests.
+  const [query, setQuery] = useState('');
+  const [segment, setSegment] = useState('all');
+  const [order, setOrder] = useState('active');
+  const term = query.trim().toLowerCase();
+  const visible = accounts.filter(account => {
+    if (segment === 'inactive' && account.lastActiveAt) return false;
+    if (segment === 'tracked' && !account.tracked) return false;
+    if (segment === 'contacts' && !account.contacts) return false;
+    if (segment === 'added' && !account.added) return false;
+    return !term || [account.name, account.email].some(value => value?.toLowerCase().includes(term));
+  });
+  if (order === 'signup') visible.sort((a, b) => Date.parse(b.signedUpAt) - Date.parse(a.signedUpAt));
+  if (order === 'tracked') visible.sort((a, b) => b.tracked - a.tracked);
+  if (order === 'contacts') visible.sort((a, b) => b.contacts - a.contacts);
+
+  return <Panel title="Account directory"
+    subtitle={accounts.length < total ? `Search covers the ${num(accounts.length)} newest of ${num(total)} accounts.` : undefined}
+    action={<span className="ty-meta" role="status">{num(visible.length)} of {num(accounts.length)} shown</span>}>
+    <div className={styles.directoryFilters}>
+      <input type="search" aria-label="Search accounts by name or email" placeholder="Search by name or email" value={query}
+        onChange={event => setQuery(event.target.value)} />
+      <select aria-label="Account activity" value={segment} onChange={event => setSegment(event.target.value)}>
+        <option value="all">All accounts</option>
+        <option value="inactive">No activity yet</option>
+        <option value="tracked">Tracked events</option>
+        <option value="contacts">Added people</option>
+        <option value="added">Added events</option>
+      </select>
+      <select aria-label="Sort accounts" value={order} onChange={event => setOrder(event.target.value)}>
+        <option value="active">Last active</option>
+        <option value="signup">Newest accounts</option>
+        <option value="tracked">Most tracked</option>
+        <option value="contacts">Most people</option>
+      </select>
+    </div>
+    {visible.length === 0 ? <NoRows>{accounts.length ? 'No matches. Try another name or activity filter.' : 'No accounts yet.'}</NoRows> :
+      <div className={styles.accounts}>
+        <table aria-label="Account activity">
+          <thead>
+            <tr>
+              {['Account', 'Signed up', 'Last active', 'Tracked', 'People', 'Folders', 'Added'].map(label =>
+                <th key={label} scope="col">{label}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {visible.map(account => <tr key={account.email}>
+              <th scope="row">{account.name}<small>{account.email}</small></th>
+              <td><span>Signed up</span>{shortDateIST(account.signedUpAt)}</td>
+              <td><span>Last active</span>{account.lastActiveAt ? relativeTime(account.lastActiveAt) : 'Never'}</td>
+              <td><span>Tracked</span>{num(account.tracked)}</td>
+              <td><span>People</span>{num(account.contacts)}</td>
+              <td><span>Folders</span>{num(account.folders)}</td>
+              <td><span>Added</span>{num(account.added)}</td>
+            </tr>)}
+          </tbody>
+        </table>
+      </div>}
+  </Panel>;
 }

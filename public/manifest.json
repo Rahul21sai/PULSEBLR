@@ -9,8 +9,8 @@
   "dir": "ltr",
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],
-  "background_color": "#FAF9F5",
-  "theme_color": "#FAF9F5",
+  "background_color": "#0B0D0E",
+  "theme_color": "#0B0D0E",
   "orientation": "portrait-primary",
   "icons": [
     {

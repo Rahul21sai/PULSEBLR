@@ -3,6 +3,7 @@ import type { PipelineStage } from 'mongoose';
 import connectDB from '@/lib/mongodb';
 import Event from '@/lib/models/Event';
 import TrackerEntry from '@/lib/models/TrackerEntry';
+import { myCalendarIds } from './calendar/scope';
 import {
   parseEventParams,
   buildEventFilter,
@@ -47,6 +48,7 @@ import { toEventDetail } from '@/lib/events/serialize';
  *   isFree     true | false
  *   publicOnly true — exclude even the caller’s own private and pending events
  *   techOnly   true
+ *   mine       true — the signed-in viewer's planned and attended events
  *   audience   comma-separated (AUDIENCE_NAMES)
  *   perks      comma-separated (PERK_NAMES)
  *   tier       comma-separated (EVENT_TIERS)
@@ -97,6 +99,8 @@ export async function GET(request: NextRequest) {
 
     const publicOnly = searchParams.get('publicOnly') === 'true';
     const filter = buildEventFilter(params, publicOnly ? null : userId);
+    const mine = searchParams.get('mine') === 'true';
+    if (mine) filter._id = { $in: await myCalendarIds(userId) };
 
     const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10) || 1);
     const limit = Math.min(100, Math.max(1, parseInt(searchParams.get('limit') || '30', 10) || 30));
@@ -281,7 +285,10 @@ async function attachTracked<T extends { _id: unknown }>(
     // an ObjectId for an ObjectId path anyway — so this keeps the query honestly typed without an
     // assertion that would hide a real shape change later.
     const ids = events.map(event => String(event._id));
-    const trackedIds = await TrackerEntry.distinct('eventId', { userId, eventId: { $in: ids } });
+    // Registrations and notes can belong in My events without a bookmark.
+    const trackedIds = await TrackerEntry.distinct('eventId', {
+      userId, eventId: { $in: ids }, bookmarked: { $ne: false },
+    });
     if (trackedIds.length === 0) return events;
     const tracked = new Set(trackedIds.map(String));
     return events.map(event => ({ ...event, tracked: tracked.has(String(event._id)) }));

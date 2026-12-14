@@ -53,15 +53,16 @@ export const contentType = 'image/png';
  * Greyscale, one accent — the same rule `app/globals.css` holds the rest of the product to.
  *
  * LITERAL HEXES ON PURPOSE - DO NOT CONVERT THESE TO var(). Satori (next/og) resolves no CSS
- * custom properties, so a token here would paint nothing. INK / MUTED / HAIRLINE / BLUE mirror
+ * custom properties, so a token here would paint nothing. INK / MUTED / HAIRLINE / JADE mirror
  * --ink / --ink-2 / --rule / --accent; read their current values from the palette block in
  * app/globals.css and re-sync by hand. The hexes are deliberately not repeated in prose here:
  * a colour copied into a comment is a snapshot that goes stale and then gets believed.
  */
-const INK = '#121417';
-const MUTED = '#55595F';
-const HAIRLINE = '#E4E2DC';
-const BLUE = '#12513C';
+const PAPER = '#0B0D0E';
+const INK = '#EFF5F1';
+const MUTED = '#ACB9B1';
+const HAIRLINE = '#2A3231';
+const JADE = '#A5E8BF';
 
 interface CardEvent {
   title: string;
@@ -136,10 +137,10 @@ function Frame({ children }: { children: React.ReactNode }) {
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
-        background: '#FFFFFF',
+        background: PAPER,
         padding: '64px 72px',
         // A hairline at the top rather than a coloured band: one accent, rationed.
-        borderTop: `10px solid ${INK}`,
+        borderTop: `10px solid ${JADE}`,
       }}
     >
       {children}
@@ -162,11 +163,11 @@ function Wordmark() {
           width: 34,
           height: 34,
           borderRadius: 10,
-          background: INK,
+          background: JADE,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          color: '#FFFFFF',
+          color: PAPER,
           fontSize: 20,
         }}
       >
@@ -203,7 +204,7 @@ function EventCard({ event }: { event: CardEvent }) {
       <Wordmark />
 
       <div style={{ display: 'flex', flexDirection: 'column' }}>
-        <div style={{ fontSize: 22, color: BLUE, letterSpacing: 1.6 }}>{when}</div>
+        <div style={{ fontSize: 22, color: JADE, letterSpacing: 1.6 }}>{when}</div>
         <div
           style={{
             marginTop: 18,
@@ -231,7 +232,7 @@ function EventCard({ event }: { event: CardEvent }) {
         }}
       >
         <div style={{ color: INK }}>{footer}</div>
-        {event.isFree && <div style={{ color: BLUE }}>Free</div>}
+        {event.isFree && <div style={{ color: JADE }}>Free</div>}
       </div>
     </Frame>
   );

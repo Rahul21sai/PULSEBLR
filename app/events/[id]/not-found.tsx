@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { DesktopNav, MobileBottomNav } from '../../components/NavBar';
+import AppShell from '../../components/AppShell';
 
 /**
  * What `notFound()` renders for an event that is missing, deleted, or somebody else's private one.
@@ -15,31 +15,22 @@ import { DesktopNav, MobileBottomNav } from '../../components/NavBar';
  */
 export default function EventNotFound() {
   return (
-    <div className="min-h-screen bg-[var(--paper)]">
-      <DesktopNav />
-      <header className="md:hidden fixed top-0 w-full h-14 bg-[var(--surface)]/96 glass-nav z-50 border-b border-black/5 flex items-center px-5">
-        <Link href="/" className="text-lg font-bold tracking-tight text-[var(--ink)]">
-          PulseBLR
+    <AppShell title="Event unavailable">
+      <div className="max-w-[600px] mx-auto px-4 pt-20">
+        <span aria-hidden="true" className="material-symbols-outlined text-[48px] text-[var(--ink-3)] block mb-3">
+          search_off
+        </span>
+        <h1 className="text-[22px] font-bold text-[var(--ink)]">We couldn’t find that event</h1>
+        <p className="text-[14px] text-[var(--ink-2)] mt-2">
+          It may have been removed by the organiser, or the link is out of date.
+        </p>
+        <Link
+          href="/"
+          className="pressable r-touch inline-flex items-center min-h-[44px] mt-[var(--s-6)] px-6 bg-[var(--accent)] text-[var(--accent-ink)] text-[15px] font-semibold transition-colors"
+        >
+          Browse all events
         </Link>
-      </header>
-      <main className="pt-14 pb-24 md:pb-10">
-        <div className="max-w-[600px] mx-auto px-4 pt-20">
-          <span aria-hidden="true" className="material-symbols-outlined text-[48px] text-[var(--ink-3)] block mb-3">
-            search_off
-          </span>
-          <h1 className="text-[22px] font-bold text-[var(--ink)]">We couldn’t find that event</h1>
-          <p className="text-[14px] text-[var(--ink-2)] mt-2">
-            It may have been removed by the organiser, or the link is out of date.
-          </p>
-          <Link
-            href="/"
-            className="pressable r-touch inline-flex items-center min-h-[44px] mt-[var(--s-6)] px-6 bg-[var(--accent)] text-[var(--accent-ink)] text-[15px] font-semibold transition-colors"
-          >
-            Browse all events
-          </Link>
-        </div>
-      </main>
-      <MobileBottomNav />
-    </div>
+      </div>
+    </AppShell>
   );
 }

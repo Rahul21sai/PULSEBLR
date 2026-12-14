@@ -7,6 +7,7 @@ import { dayHeading, dayKeyIST, locationLabel, shortDateIST, timeIST } from '@/l
 import { TIME_TBA } from '@/lib/events/time-known';
 import type { AgendaRow } from '@/lib/tracker/agenda';
 import styles from '../TrackerPlanning.module.css';
+import { statusLabel } from '../status';
 
 function agendaTime({ event, live }: AgendaRow, today: Date): string {
   const start = event.startDateTime;
@@ -38,7 +39,7 @@ function AgendaEvents({ rows, today }: { rows: AgendaRow[]; today: Date }) {
             <div className={styles.eventInfo}>
               <div className={styles.when} data-live={row.live || undefined}>{agendaTime(row, today)}</div>
               <h3 className="ty-row-title">{row.event.title}</h3>
-              <p className={styles.place}>{locationLabel(row.event)} <span>· {row.status}</span></p>
+              <p className={styles.place}>{locationLabel(row.event)} <span>· {statusLabel(row.status, row.bookmarked)}</span></p>
             </div>
             <span aria-hidden="true" className={`material-symbols-outlined ${styles.arrow}`}>arrow_forward</span>
           </Link>
@@ -67,7 +68,7 @@ export default function TrackerAgenda({ rows, now }: { rows: AgendaRow[]; now: n
     <section aria-labelledby="tracker-agenda-title" className={styles.agenda}>
       <div className={styles.agendaHeading}>
         <h2 id="tracker-agenda-title">Next on your agenda</h2>
-        <Link href={`/calendar?date=${firstDay}`} className={styles.calendarLink}>
+        <Link href={`/calendar?date=${firstDay}&mine=true`} className={styles.calendarLink}>
           <span aria-hidden="true" className="material-symbols-outlined">calendar_month</span>
           View in Calendar
         </Link>

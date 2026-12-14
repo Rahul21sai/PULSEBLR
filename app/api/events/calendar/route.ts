@@ -4,6 +4,7 @@ import Event from '@/lib/models/Event';
 import { IST } from '@/lib/format';
 import { buildEventFilter, SPAN_FLOOR_DAYS } from '@/lib/events/query';
 import { requireUser } from '@/lib/api-auth';
+import { myCalendarIds } from './scope';
 import { errorLogLine, routeFailure } from '@/lib/http/errors';
 
 /**
@@ -25,7 +26,7 @@ import { errorLogLine, routeFailure } from '@/lib/http/errors';
 const MAX_SPAN_DAYS = SPAN_FLOOR_DAYS + 1;
 
 /**
- * GET /api/events/calendar?month=YYYY-MM[&techOnly=true]
+ * GET /api/events/calendar?month=YYYY-MM[&techOnly=true][&mine=true]
  *
  * Per-day event COUNTS for one month, plus that month's total.
  *
@@ -112,6 +113,9 @@ export async function GET(request: NextRequest) {
       { from, to, techOnly, includePast: true, includeOngoing: false, spanning: true },
       viewerId
     );
+    if (request.nextUrl.searchParams.get('mine') === 'true') {
+      filter._id = { $in: await myCalendarIds(viewerId) };
+    }
 
     const rows = await Event.aggregate<{ _id: string; n: number }>([
       { $match: filter },

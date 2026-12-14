@@ -24,7 +24,7 @@ that a deployment, Android build, signing run, Play installation, or store submi
 
 The checked-in contract preserves these values: Android SDK/target SDK 36, minimum SDK 21,
 `standalone`, `portrait-primary`, app version code/name `1`/`1`, the five shortcuts (Scan, My code,
-Feed, Tracker, Calendar), share target `/add-event`, the warm `#FAF9F5` theme/background, and the
+Feed, Tracker, Calendar), share target `/add-event`, the Midnight Jade `#0B0D0E` theme/background, and the
 three permanent-origin icon URLs (`iconUrl`, `maskableIconUrl`, and `monochromeIconUrl` naming the
 transparent notification badge; see [Icons](#icons)). Run it without an Android SDK or network access:
 
@@ -112,7 +112,7 @@ Android's is the tighter one: the web's safe zone is a circle of radius 40% of t
 Bubblewrap's adaptive-icon template draws `ic_maskable` inset 8.5dp inside the 108dp layer, so
 Android's 66dp never-clipped circle is 33/91 = **36.3%** of the image. `icon-512.svg` was authored
 inside both. Measured 2026-09-30, the farthest non-ground pixel is 33.8% of the size from the centre
-at 512 and 34.0% at 192, and every corner is the solid `#12513C` ground. So nothing was re-rendered.
+at 512 and 34.0% at 192, with an opaque ground. Midnight Jade uses the same geometry on `#A5E8BF`.
 `tests/maskable-icon.test.ts` measures both files against both bounds (the Android one derived from
 the pinned template), and `scripts/generate-icons.js` refuses to write a maskable that fails them.
 

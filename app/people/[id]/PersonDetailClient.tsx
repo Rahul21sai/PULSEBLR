@@ -5,6 +5,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import AppShell from '../../components/AppShell';
 import Sheet from '../../components/Sheet';
 import PersonPortrait from '../../components/people/PersonPortrait';
+import { useNoteDraft } from '../NoteDrafts';
+import styles from './PersonDetail.module.css';
 import CardLinks from '../../components/cards/CardLinks';
 import MergeSheet, { sharedKeyEvidence } from '../MergeSheet';
 import { TAP_44, useTagVocabulary } from '../../components/scan/ContactFields';
@@ -157,7 +159,7 @@ export default function PersonDetailClient({ id }: { id: string }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const [noteDraft, setNoteDraft] = useState('');
+  const { noteDraft, setNoteDraft, clearSavedDraft } = useNoteDraft(id);
   const [editing, setEditing] = useState(false);
   const [drafting, setDrafting] = useState(false);
   const [mergePairs, setMergePairs] = useState<MergePair[]>([]);
@@ -332,7 +334,7 @@ export default function PersonDetailClient({ id }: { id: string }) {
 
   return (
     <AppShell title="Person">
-      <div className="mx-auto max-w-[860px] px-4 pt-4 pb-6 md:px-8">
+      <div className={styles.profile}>
         <Link
           href="/people"
           className="pressable mb-[var(--s-3)] inline-flex h-11 items-center gap-1 ty-meta font-semibold text-[color:var(--ink-2)] transition-colors hover:text-[var(--ink)]"
@@ -383,11 +385,11 @@ export default function PersonDetailClient({ id }: { id: string }) {
           reason an event title and a venue name take that face. `PageHeader` sets `.t-title` (24px)
           for every page in the app, so there was no way to say that through it.
         */}
-        <div className="mb-[var(--s-8)] flex flex-wrap items-start justify-between gap-[var(--s-4)]">
+        <div className={styles.identity}>
           {/* No `shrink-0` on the actions: LinkedIn + Message + Correct measured 373px against a
               358px content box at 390, which put the page 15px into a horizontal scroll. */}
-          <div className="min-w-0 basis-full md:max-w-[62ch] md:basis-auto">
-            {person.photoUrl && <PersonPortrait name={person.displayName} photoUrl={person.photoUrl} className="mb-3 h-16 w-16" />}
+          <div className={styles.intro}>
+            <PersonPortrait name={person.displayName} photoUrl={person.photoUrl} className={styles.portrait} />
             <h1 className="ty-h1 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[var(--ink)]">
               {person.displayName}
               {/* Bounded with a `--good` marker, matching the card and the rail. The filled version was
@@ -447,7 +449,7 @@ export default function PersonDetailClient({ id }: { id: string }) {
                 </Button>
               )}
               <Button tone="quiet" icon="edit" onClick={() => setEditing(true)} disabled={busy}>
-                Correct
+                Edit profile
               </Button>
             </div>
           </div>
@@ -486,13 +488,14 @@ export default function PersonDetailClient({ id }: { id: string }) {
           </div>
         )}
 
+        <div className={styles.actions}>
         {/* ── Follow-up ─────────────────────────────────────────────────── */}
         <Section
-              title="Next action"
+              title="Follow-up"
               subtitle={
                 person.nextActionAt
                   ? `${overdue ? 'Was due' : 'Due'} ${dayHeading(person.nextActionAt)} · ${relativeTime(person.nextActionAt)}`
-                  : 'Nothing outstanding.'
+                  : 'Choose when to reconnect.'
               }
               /*
                 DRAFTING LIVES HERE, NOT IN THE PAGE HEADER, because writing the message IS the
@@ -554,8 +557,8 @@ export default function PersonDetailClient({ id }: { id: string }) {
 
         {/* ── Add a note ────────────────────────────────────────────────── */}
         <Section
-              title="Add a note"
-              subtitle="Appended to the timeline. Nothing you wrote before is overwritten."
+              title="Conversation notes"
+              subtitle="New notes appear in your history."
             >
             <textarea
               /* Addressed by the draft sheet's "Add a note" button, which has to land the user in
@@ -565,19 +568,19 @@ export default function PersonDetailClient({ id }: { id: string }) {
               onChange={e => setNoteDraft(e.target.value)}
               rows={3}
               maxLength={4000}
-              placeholder="What did you talk about? What did you promise them?"
+              placeholder="What did you discuss or promise to share?"
               aria-label="New note"
               className="w-full r-touch bg-[var(--paper)] p-3.5 text-[14.5px] leading-relaxed text-[color:var(--ink)] shadow-[inset_0_0_0_1px_var(--rule)] outline-none focus:shadow-[inset_0_0_0_2px_var(--accent)]"
             />
-            <div className="mt-[var(--s-3)] flex justify-end">
+            <div className={styles.saveNote}>
+              <span>{noteDraft && 'Draft kept while you browse People'}</span>
               <Button
                 tone="primary"
                 icon="add"
                 disabled={busy || !noteDraft.trim()}
                 onClick={async () => {
                   const saved = await patch({ note: noteDraft.trim() }, 'Note added.');
-                  // Cleared only on success, so a failed save does not silently eat what was typed.
-                  if (saved) setNoteDraft('');
+                  if (saved) clearSavedDraft(noteDraft);
                 }}
               >
                 Add note
@@ -585,6 +588,7 @@ export default function PersonDetailClient({ id }: { id: string }) {
             </div>
         </Section>
 
+        </div>
         {/* ── Timeline ──────────────────────────────────────────────────── */}
         <Section
               title="History"
@@ -1272,8 +1276,8 @@ function EditPersonSheet({
       open
       onClose={onClose}
       labelledBy="edit-person-title"
-      title="Correct their details"
-      subtitle="Your corrections beat whatever the next scan says."
+      title="Edit profile"
+      subtitle="Your edits take priority over future scans."
       footer={
         <div className="flex justify-end gap-2">
           <Button tone="quiet" onClick={onClose} disabled={busy}>
@@ -1332,9 +1336,7 @@ function EditPersonSheet({
         <div>
           <span className={SHEET_LABEL}>Your tags</span>
           <p className="mt-1 text-[12px] leading-relaxed text-[color:var(--ink-2)]">
-            For employers the registry doesn&apos;t know, and anything else worth filtering by. These
-            stay yours — they are never fed back into the company registry, because a tag counted as
-            company evidence once filed a hardware engineer tagged “arm” under the company Arm.
+            Add private tags to find this person by topic, employer or project.
           </p>
           {ownTags.length > 0 && (
             <div className="mt-2 flex flex-wrap gap-x-1.5 gap-y-2">

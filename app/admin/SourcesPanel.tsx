@@ -7,6 +7,8 @@ import { NoRows, Panel, StatCard, num } from './AdminUI';
 import ImpactDialog from './ImpactDialog';
 import { relativeTime } from '@/lib/format';
 import { SOURCE_TYPES } from '@/lib/sources/admin-validate';
+import { calendarFromUrl, communitySources } from './source-entry';
+import styles from './admin-dashboard.module.css';
 
 /**
  * Sources — 423 rows that were invisible unless you queried the database.
@@ -72,14 +74,18 @@ export interface SourcesData {
   rows: SourceRow[];
 }
 
-/** Register a source discovery cannot reach — a community that publishes only an .ics, or a verified Bevy tenant. */
+/** Register a community directly or keep an inventory entry for a dedicated adapter. */
 function NewSourceForm({ onCreated }: { onCreated: (name: string) => void }) {
   const [form, setForm] = useState({ name: '', type: 'ical', url: '', kind: '', handle: '' });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const calendar = calendarFromUrl(form.url);
+  const publicUrl = form.url.trim().split(/[?#]/)[0].replace(/\/$/, '');
+  const chapter = chapters.get(calendar?.url ?? publicUrl) ?? chapters.get(publicUrl + '/');
 
   async function submit() {
+    if (chapter) return;
     setSaving(true);
     setError(null);
     setFieldErrors({});
@@ -87,7 +93,7 @@ function NewSourceForm({ onCreated }: { onCreated: (name: string) => void }) {
       const res = await fetch('/api/sources', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
+        body: JSON.stringify({ ...form, ...calendar }),
       });
       if (!res.ok) {
         const data = await res.json().catch(() => null);
@@ -108,14 +114,17 @@ function NewSourceForm({ onCreated }: { onCreated: (name: string) => void }) {
     }
   }
 
-  const input = (key: keyof typeof form, placeholder: string) => (
+  const input = (key: keyof typeof form, label: string, placeholder: string) => (
     <label className="block">
-      <span className="sr-only">{placeholder}</span>
+      <span className="ty-meta block mb-1">{label}</span>
       <input
+        type={key === 'url' ? 'url' : 'text'}
+        required={key === 'name' || key === 'url'}
+        aria-invalid={!!fieldErrors[key]}
         value={form[key]}
         onChange={e => setForm(prev => ({ ...prev, [key]: e.target.value }))}
         placeholder={placeholder}
-        className={`h-10 w-full rounded-[var(--r-touch)] bg-[var(--surface)] px-3 text-[13px] text-[var(--ink)] focus:outline-none ${
+        className={`h-11 w-full rounded-[var(--r-touch)] bg-[var(--surface)] px-3 text-base text-[var(--ink)] focus:outline-none ${
           fieldErrors[key]
             ? 'shadow-[inset_0_0_0_1px_var(--live)]'
             : 'shadow-[inset_0_0_0_1px_var(--hairline-strong)] focus:shadow-[inset_0_0_0_2px_var(--accent)]'
@@ -126,61 +135,75 @@ function NewSourceForm({ onCreated }: { onCreated: (name: string) => void }) {
   );
 
   return (
-    <div className="mb-3 rounded-[var(--r-flat)] bg-[var(--paper)] p-4 shadow-[inset_0_0_0_1px_var(--hairline)]">
+    <form className="mb-3 rounded-xl bg-[var(--paper)] p-4 shadow-[inset_0_0_0_1px_var(--hairline)]"
+      onSubmit={event => { event.preventDefault(); if (!saving) void submit(); }}>
       <div className="grid gap-3 sm:grid-cols-2">
-        {input('name', 'Name, e.g. Bengaluru Python User Group')}
-        <label className="block">
-          <span className="sr-only">Type</span>
-          <select
-            value={form.type}
-            onChange={e => setForm(prev => ({ ...prev, type: e.target.value }))}
-            className="h-10 w-full rounded-[var(--r-touch)] bg-[var(--surface)] px-3 text-[13px] text-[var(--ink)] shadow-[inset_0_0_0_1px_var(--hairline-strong)] focus:outline-none focus:shadow-[inset_0_0_0_2px_var(--accent)]"
-          >
-            {SOURCE_TYPES.map(t => (
-              <option key={t} value={t}>
-                {t}
-              </option>
-            ))}
-          </select>
-        </label>
+        {input('name', 'Source name', 'Community or organiser')}
+        {input('url', 'Public calendar URL', 'https://…')}
       </div>
-      <div className="mt-3">{input('url', 'Feed URL, https://…')}</div>
-      <div className="mt-3 grid gap-3 sm:grid-cols-2">
-        {input('kind', 'Kind (optional), e.g. meetup')}
-        {input('handle', 'Handle (optional), e.g. blr-python')}
-      </div>
-      <p className="mt-2 text-[11.5px] leading-relaxed text-[var(--ink-2)]">
-        Kind and handle are the dedup identity and must be given together, or not at all. The scraper
-        will fetch this URL on its next run, so http(s) only.
-      </p>
+      {chapter ? <p role="status" className="mt-3 text-sm text-[var(--accent)]">
+        {chapter.label} is already included. See Communities for its status.
+      </p> : calendar ? <p className="mt-3 text-sm text-[var(--accent)]">
+        {calendar.kind === 'meetup-group' ? 'Meetup group' : 'Luma calendar'} · {calendar.handle} · Included in scheduled discovery
+      </p> : <div className="mt-3">
+        <p className="text-[13px] leading-relaxed text-[var(--ink-2)]">
+          Paste a Meetup group or Luma calendar URL (luma.com/calendar/cal-…) for automatic checks.
+          Other sites need a matching scraper. Registering their URL adds it to the inventory.
+        </p>
+        <div className="mt-3 grid gap-3 sm:grid-cols-3">
+          <label className="block">
+            <span className="ty-meta block mb-1">Type</span>
+            <select
+              value={form.type}
+              onChange={e => setForm(prev => ({ ...prev, type: e.target.value }))}
+              className="h-11 w-full rounded-[var(--r-touch)] bg-[var(--surface)] px-3 text-base text-[var(--ink)] shadow-[inset_0_0_0_1px_var(--hairline-strong)] focus:outline-none focus:shadow-[inset_0_0_0_2px_var(--accent)]"
+            >
+              {SOURCE_TYPES.map(t => (
+                <option key={t} value={t}>
+                  {t}
+                </option>
+              ))}
+            </select>
+          </label>
+          {input('kind', 'Kind (optional)', 'Adapter name')}
+          {input('handle', 'Handle (optional)', 'Calendar ID')}
+        </div>
+        <p className="ty-meta mt-2">Enter both kind and handle or leave both blank.</p>
+      </div>}
       {error && (
         <p role="alert" className="mt-2 rounded-xl border-l-2 border-l-[var(--live)] bg-[var(--paper)] px-3 py-2 text-[12.5px] text-[var(--live)]">
           {error}
         </p>
       )}
-      {/*
-        Wrapped for the margin rather than passing `className` to `Button`: `ui.tsx` spreads `...rest`
-        AFTER its own `className`, so a caller-supplied one replaces the computed tone and size and
-        the button renders unstyled. Worth knowing before "tidying" this into a prop.
-      */}
       <div className="mt-3">
-        <Button disabled={saving} onClick={submit}>
+        <Button type="submit" disabled={saving || !!chapter}>
           {saving ? 'Registering…' : 'Register source'}
         </Button>
       </div>
-    </div>
+    </form>
   );
 }
 
 const HEALTH_FILTERS = [
-  ['all', 'All'], ['needsReview', 'Needs review'], ['producing', 'Producing'],
+  ['all', 'All'], ['communities', 'Communities'], ['needsReview', 'Needs review'], ['producing', 'Producing'],
   ['quiet', 'Quiet'], ['never', 'Never scraped'], ['dead', 'Six empty runs'], ['disabled', 'Off'],
 ] as const;
 
 type Health = (typeof HEALTH_FILTERS)[number][0];
+const chapters = new Map(communitySources.map(calendar => [calendar.url, calendar]));
 
 export function needsSourceReview(row: SourceRow) {
   return row.enabled && row.consecutiveEmptyScrapes >= 6;
+}
+
+function SourceIndicator({ row }: { row: SourceRow }) {
+  // Hollow rings distinguish provisional readings from sustained empty runs.
+  const state = !row.enabled ? 'Disabled' :
+    !row.lastScrapedAt ? 'Never checked' :
+    row.lastEventCount > 0 ? 'Producing' :
+    needsSourceReview(row) ? 'Six or more empty runs' : 'Last run empty';
+  return <span role="img" aria-label={state} title={state} className={styles.sourceIndicator}
+    data-status={state} />;
 }
 
 export default function SourcesPanel({
@@ -204,6 +227,7 @@ export default function SourcesPanel({
     else params.set('health', next);
     window.history.pushState(null, '', '/admin?' + params);
     setSelected(new Set());
+    if (next === 'communities') setKind('all');
   }
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [confirmingDelete, setConfirmingDelete] = useState<SourceRow | null>(null);
@@ -212,6 +236,7 @@ export default function SourcesPanel({
     const q = filter.trim().toLowerCase();
     return sources.rows.filter(r => {
       if (kind !== 'all' && (r.kind ?? 'built-in') !== kind) return false;
+      if (health === 'communities' && !chapters.has(r.url ?? '')) return false;
       if (health === 'needsReview' && !needsSourceReview(r)) return false;
       if (health === 'producing' && r.lastEventCount <= 0) return false;
       if (health === 'quiet' && !(r.lastScrapedAt && r.lastEventCount === 0)) return false;
@@ -219,9 +244,17 @@ export default function SourcesPanel({
       if (health === 'dead' && r.consecutiveEmptyScrapes < 6) return false;
       if (health === 'disabled' && r.enabled) return false;
       if (!q) return true;
-      return `${r.name} ${r.handle ?? ''} ${r.kind ?? ''}`.toLowerCase().includes(q);
+      return `${r.name} ${r.handle ?? ''} ${r.kind ?? ''} ${r.url ?? ''}`.toLowerCase().includes(q);
     });
   }, [sources.rows, filter, kind, health]);
+
+  const pendingChecks = useMemo(() => {
+    if (health !== 'communities') return [];
+    const known = new Set(sources.rows.map(row => row.url));
+    const q = filter.trim().toLowerCase();
+    return communitySources.filter(calendar =>
+      !known.has(calendar.url) && (calendar.label + ' ' + calendar.url).toLowerCase().includes(q));
+  }, [health, sources.rows, filter]);
 
   // A restored URL or a narrower search can hide an earlier selection.
   // The bulk count and payload both describe the rows currently visible.
@@ -340,20 +373,22 @@ export default function SourcesPanel({
 
   /** Select everything currently visible — so a bulk action can only ever hit what is on screen. */
   const selectVisible = () => setSelected(new Set(rows.map(r => r.id)));
+  // Bound explicit selections to the server's /api/admin/sources/bulk limit.
+  const bulkLimit = 300;
 
   return (
     <div className="space-y-5">
-      {health !== 'needsReview' && <>
+      {health === 'all' && <>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <StatCard label="Sources tracked" value={num(sources.total)} sub={`${sources.producing} producing`} />
         <StatCard
-          label="Producing nothing"
+          label="No recent results"
           value={num(sources.quiet + sources.never)}
           sub={`${sources.never} never scraped`}
           tone={sources.quiet + sources.never > 0 ? 'warn' : undefined}
         />
         <StatCard
-          label="Dead (6+ empty runs)"
+          label="Six or more empty runs"
           value={num(sources.dead)}
           sub="includes disabled sources"
           tone={sources.dead > 0 ? 'warn' : undefined}
@@ -366,14 +401,14 @@ export default function SourcesPanel({
       </div>
 
       <Panel
-        title="Health by kind"
-        subtitle="The aggregate hides this: a Meetup group with nothing scheduled is fine, a Luma calendar that has never produced probably never will."
+        title="Source health"
+        subtitle="Choose a source type to filter the list below."
       >
         <div className="overflow-x-auto">
           <table className="w-full min-w-[560px] text-[12.5px]">
             <thead>
               <tr className="border-b border-[color:var(--hairline)] text-left">
-                {['Kind', 'Total', 'Producing', 'Quiet', 'Never', 'Dead', 'Off', 'Events'].map(h => (
+                {['Kind', 'Total', 'Producing', 'Quiet', 'Never', '6+ empty', 'Off', 'Events'].map(h => (
                   <th key={h} className="t-label whitespace-nowrap py-2 pr-3 text-[var(--ink-2)]">
                     {h}
                   </th>
@@ -386,8 +421,9 @@ export default function SourcesPanel({
                   <td className="py-2.5 pr-3">
                     <button
                       type="button"
-                      onClick={() => setKind(kind === k.kind ? 'all' : k.kind)}
-                      className={`font-mono text-[12px] font-semibold hover:underline ${
+                      onClick={() => { setKind(kind === k.kind ? 'all' : k.kind); setSelected(new Set()); }}
+                      aria-pressed={kind === k.kind}
+                      className={`min-h-11 font-mono text-[12px] font-semibold hover:underline ${
                         kind === k.kind ? 'text-[var(--accent)]' : 'text-[var(--ink)]'
                       }`}
                     >
@@ -416,16 +452,19 @@ export default function SourcesPanel({
       </>}
 
       <Panel
-        title={health === 'needsReview' ? 'Quiet sources (' + rows.length + ')' : `Sources (${rows.length} of ${sources.total})`}
-        subtitle={kind === 'all' ? undefined : `Filtered to ${kind}`}
+        title={health === 'communities' ? 'Community calendars' :
+          health === 'needsReview' ? 'Quiet sources (' + rows.length + ')' : `Sources (${rows.length} of ${sources.total})`}
+        subtitle={kind !== 'all' ? <button className="min-h-11 text-[var(--accent)]"
+          onClick={() => { setKind('all'); setSelected(new Set()); }}>Clear {kind} filter</button>
+          : health === 'communities' && 'Official calendars and local groups in the community workflow.'}
         action={
-          <Button size="sm" tone={adding ? 'quiet' : 'secondary'} onClick={() => setAdding(v => !v)}>
+          <Button size="sm" tone={adding ? 'quiet' : 'secondary'} aria-expanded={adding} onClick={() => setAdding(v => !v)}>
             {adding ? 'Cancel' : 'Add source'}
           </Button>
         }
       >
         <div className="flex flex-wrap items-center gap-2 pb-3">
-          <label className="relative min-w-[180px] flex-1">
+          <label className="relative basis-full">
             <span className="sr-only">Filter sources</span>
             <span
               aria-hidden="true"
@@ -436,8 +475,8 @@ export default function SourcesPanel({
             <input
               value={filter}
               onChange={e => setFilter(e.target.value)}
-              placeholder="Filter by name, handle or kind"
-              className="h-10 w-full rounded-full bg-[var(--surface)] pl-10 pr-4 text-[13px] text-[var(--ink)] shadow-[inset_0_0_0_1px_var(--hairline-strong)] focus:outline-none focus:shadow-[inset_0_0_0_2px_var(--accent)]"
+              type="search" placeholder="Search sources"
+              className="h-11 w-full r-touch border border-[var(--control-border)] bg-[var(--surface)] pl-10 pr-4 text-base text-[var(--ink)]"
             />
           </label>
           {HEALTH_FILTERS.map(([id, label]) => (
@@ -462,7 +501,7 @@ export default function SourcesPanel({
             <span className="flex flex-wrap items-center gap-2">
               {note.text}
               {note.ok && note.auditId && (
-                <Button size="sm" tone="quiet" disabled={busy === note.auditId} onClick={() => undo(note.auditId!)}>
+                <Button size="sm" tone="quiet" disabled={!!busy} onClick={() => undo(note.auditId!)}>
                   Undo
                 </Button>
               )}
@@ -476,13 +515,15 @@ export default function SourcesPanel({
           not.
         */}
         {visibleSelection.length > 0 && (
-          <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-[var(--ink)] px-4 py-3">
-            <span className="text-[12.5px] font-semibold text-[var(--accent-ink)]">{visibleSelection.length} selected</span>
+          <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-[var(--accent-soft)] px-3 py-2">
+            <span className="text-[13px] font-semibold text-[var(--ink)]" role="status">{visibleSelection.length} selected
+              {visibleSelection.length > bulkLimit && ` · Select at most ${bulkLimit} sources`}
+            </span>
             <span className="flex-1" />
-            <Button size="sm" tone="quiet" disabled={busy === 'bulk'} onClick={() => bulk(false)}>
+            <Button size="sm" tone="quiet" disabled={!!busy || visibleSelection.length > bulkLimit} onClick={() => bulk(false)}>
               Disable {visibleSelection.length}
             </Button>
-            <Button size="sm" tone="quiet" disabled={busy === 'bulk'} onClick={() => bulk(true)}>
+            <Button size="sm" tone="quiet" disabled={!!busy || visibleSelection.length > bulkLimit} onClick={() => bulk(true)}>
               Enable {visibleSelection.length}
             </Button>
             <Button size="sm" tone="quiet" onClick={() => setSelected(new Set())}>
@@ -491,88 +532,57 @@ export default function SourcesPanel({
           </div>
         )}
 
-        {rows.length === 0 ? (
+        {pendingChecks.length > 0 && <details open={rows.length === 0} className="my-3 rounded-xl bg-[var(--paper)] px-4">
+          <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold">Waiting for the first check ({pendingChecks.length})</summary>
+          <p className="ty-meta mt-1">Health and collection controls appear after the first run.</p>
+          <ul className="mt-2 grid sm:grid-cols-2 sm:gap-x-4">
+            {pendingChecks.map(calendar => <li key={calendar.url}>
+              <a className={styles.manage} target="_blank" rel="noopener noreferrer" href={calendar.url}>
+                {calendar.label}
+              </a>
+            </li>)}
+          </ul>
+        </details>}
+
+        {rows.length === 0 && pendingChecks.length === 0 ? (
           <NoRows>No sources match.</NoRows>
-        ) : (
+        ) : rows.length > 0 && (
           <>
-            <div className="flex items-center justify-between py-2 text-[12px] text-[var(--ink-2)]">
-              <button type="button" onClick={selectVisible} className="font-semibold text-[var(--accent)] hover:underline">
+            <div className="flex flex-wrap items-center justify-between gap-2 py-2 text-[12px] text-[var(--ink-2)]">
+              {rows.length <= bulkLimit ? <button type="button" onClick={selectVisible} className="min-h-11 font-semibold text-[var(--accent)] hover:underline">
                 Select all {rows.length} shown
-              </button>
+              </button> : <span>Filter to {bulkLimit} or fewer to select all</span>}
               <span>events on the last run</span>
             </div>
             <div className="max-h-[560px] overflow-y-auto">
               <ul className="divide-y divide-[var(--rule)]">
                 {rows.map(row => {
                   const dead = row.consecutiveEmptyScrapes >= 6;
+                  const chapter = chapters.get(row.url ?? '');
                   return (
-                    <li key={row.id} className="flex items-center gap-3 py-2.5">
-                      <input
-                        type="checkbox"
-                        checked={selected.has(row.id)}
-                        onChange={() => toggleSelected(row.id)}
-                        aria-label={`Select ${row.name}`}
-                        className="h-4 w-4 shrink-0 accent-[var(--accent)]"
-                      />
-                      {/*
-                        FOUR STATES FROM THREE COLOURS, using FILL as the fourth signal.
-
-                        The palette is nine values and cannot carry a four-state scale in hue alone;
-                        `#30D158`/`#FF9F0A` became `--accent`/`--live`, and `dead` was already
-                        `--live`, so this collapsed into a literal `dead ? --live : --live` — a live
-                        ternary whose branches were byte-identical, meaning a source empty ONCE was
-                        drawn exactly as loud as one empty six times running.
-
-                        The distinction comes back as shape rather than as a tenth token: FILLED means
-                        settled, HOLLOW means provisional. So `producing` is a filled accent dot and
-                        `dead` a filled live dot — both verdicts — while `quiet` is a hollow live ring
-                        (empty, but not yet six runs) and `off` a hollow grey ring (a human's choice,
-                        not a health reading). Two axes, four unambiguous states, no new colour.
-
-                        It also stops being `aria-hidden` with nothing in its place. A colour-only
-                        status carries nothing to a screen reader, and a dot that is now doing MORE
-                        work visually would carry even less — so the state is named in text.
-                      */}
-                      <span
-                        role="img"
-                        aria-label={
-                          !row.enabled
-                            ? 'Disabled'
-                            : row.lastEventCount > 0
-                              ? 'Producing'
-                              : dead
-                                ? 'Dead — six or more empty runs'
-                                : 'Quiet — last run was empty'
-                        }
-                        title={
-                          !row.enabled
-                            ? 'Disabled'
-                            : row.lastEventCount > 0
-                              ? 'Producing'
-                              : dead
-                                ? 'Dead — six or more empty runs'
-                                : 'Quiet — last run was empty'
-                        }
-                        className={`h-2 w-2 shrink-0 rounded-full ${
-                          !row.enabled
-                            ? 'shadow-[inset_0_0_0_1.5px_var(--ink-3)]'
-                            : row.lastEventCount > 0
-                              ? 'bg-[var(--accent)]'
-                              : dead
-                                ? 'bg-[var(--live)]'
-                                : 'shadow-[inset_0_0_0_1.5px_var(--live)]'
-                        }`}
-                      />
+                    <li key={row.id} className={styles.sourceRow}>
+                      <label>
+                        <input
+                          type="checkbox"
+                          disabled={!!busy}
+                          checked={selected.has(row.id)}
+                          onChange={() => toggleSelected(row.id)}
+                          aria-label={`Select ${row.name}`}
+                          className="h-5 w-5 accent-[var(--accent)]"
+                        />
+                      </label>
+                      <SourceIndicator row={row} />
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-[13.5px] font-semibold text-[var(--ink)]">
-                          {row.name}
+                        <p className="text-[14px] font-semibold text-[var(--ink)]">
+                          {chapter ? <a href={chapter.url} target="_blank" rel="noopener noreferrer"
+                            className="text-[var(--accent)] hover:underline">{row.name}</a> : row.name}
                           {!row.enabled && (
                             <span className="ml-2 rounded bg-[var(--paper)] px-1.5 py-0.5 text-[10.5px] font-bold uppercase tracking-wide text-[var(--ink-2)]">
                               off
                             </span>
                           )}
                         </p>
-                        <p className="truncate text-[12px] text-[var(--ink-2)]">
+                        <p className="text-[12px] text-[var(--ink-2)]">
                           {row.kind ?? 'built-in'} ·{' '}
                           {row.lastScrapedAt ? `scraped ${relativeTime(row.lastScrapedAt)}` : 'never scraped'}
                           {dead && (
@@ -584,24 +594,28 @@ export default function SourcesPanel({
                         </p>
                       </div>
                       <span className="tnum shrink-0 text-[12.5px] font-semibold text-[var(--ink)]">
-                        {row.lastEventCount}
+                        {row.lastScrapedAt ? num(row.lastEventCount) : '—'}
                       </span>
-                      <Button
-                        size="sm"
-                        tone="quiet"
-                        disabled={busy === row.id}
-                        onClick={() => setEnabled(row, !row.enabled)}
-                      >
-                        {row.enabled ? 'Disable' : 'Enable'}
-                      </Button>
-                      <Button
-                        size="sm"
-                        tone="danger"
-                        disabled={busy === row.id}
-                        onClick={() => setConfirmingDelete(row)}
-                      >
-                        Delete
-                      </Button>
+                      <div className={styles.sourceActions}>
+                        <Button
+                          size="sm"
+                          tone="quiet"
+                          aria-label={(row.enabled ? 'Disable ' : 'Enable ') + row.name}
+                          disabled={!!busy}
+                          onClick={() => setEnabled(row, !row.enabled)}
+                        >
+                          {row.enabled ? 'Disable' : 'Enable'}
+                        </Button>
+                        <Button
+                          size="sm"
+                          tone="danger"
+                          aria-label={'Delete ' + row.name}
+                          disabled={!!busy}
+                          onClick={() => setConfirmingDelete(row)}
+                        >
+                          Delete
+                        </Button>
+                      </div>
                     </li>
                   );
                 })}
@@ -611,9 +625,7 @@ export default function SourcesPanel({
         )}
 
         <Well className="mt-3">
-          Most sources arrive through auto-discovery — Luma calendar ids harvested from the city feed,
-          Meetup group slugs from the keyword fan-out — and that is the design. Hand-verified seeds are
-          ordered first in the pipeline so a per-run cap can never drop them.
+          Disable a source to pause collection and keep its history. Deleting a built-in calendar removes its health record, which the next run can recreate.
         </Well>
       </Panel>
 

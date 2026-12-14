@@ -130,7 +130,7 @@ const TONE: Record<ButtonTone, string> = {
   quiet:
     'border border-[var(--rule)] bg-transparent text-[var(--ink)] hover:border-[var(--control-border)] hover:bg-[var(--surface)]',
   danger:
-    'border border-[var(--live)] bg-[var(--surface)] text-[var(--live)] hover:bg-[var(--live)] hover:text-white',
+    'border border-[var(--live)] bg-[var(--surface)] text-[var(--live)] hover:bg-[var(--live)] hover:text-[var(--accent-ink)]',
 };
 
 const SIZES = {

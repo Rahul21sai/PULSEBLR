@@ -1,6 +1,7 @@
 // PulseBLR Service Worker
 //
-// CURRENT: v7. Card, intake, settings and people documents are network-only.
+// CURRENT: v8. Refresh Midnight Jade artwork and retain the v7 network-only rules.
+// Card, intake, settings and people documents are network-only.
 // The version change clears documents already cached on an older install.
 // Every /api/ request is NETWORK-ONLY with no list of exceptions, and the one
 // function that writes to Cache Storage refuses API traffic on its own account. See WHY v6
@@ -237,7 +238,8 @@
 // first online visit after the upgrade has re-filled both. The IndexedDB scan queue is
 // untouched, for the reason the v5 note gives.
 // ─────────────────────────────────────────────────────────────────────────────
-const VERSION = 'v7';
+// v8 refreshes the cache-first launcher and offline artwork for Midnight Jade.
+const VERSION = 'v8';
 const STATIC_CACHE = `pulseblr-static-${VERSION}`;
 const ASSET_CACHE = `pulseblr-assets-${VERSION}`;
 const DYNAMIC_CACHE = `pulseblr-dynamic-${VERSION}`;

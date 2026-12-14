@@ -59,13 +59,13 @@ export function Panel({
   className?: string;
 }) {
   return (
-    <section className={`rounded-[var(--r-flat)] border border-[var(--rule)] p-[var(--s-4)] md:p-[var(--s-6)] ${className}`}>
-      <div className="flex flex-wrap items-start justify-between gap-2 pb-[var(--s-3)]">
+    <section className={`min-w-0 rounded-xl border border-[var(--rule)] bg-[var(--surface)] p-4 md:p-5 ${className}`}>
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
         <div className="min-w-0">
           {/* Sans, at console density. NOT `.ty-section` — that is 26px, and because globals.css is
               UNLAYERED its font-size outranks any Tailwind size utility, so `ty-section text-[16px]`
               silently renders 26px. A heading needing a different size gets plain utilities. */}
-          <h2 className="text-[16px] font-semibold leading-tight tracking-[-0.012em] text-[var(--ink)]">
+          <h2 className="text-[17px] font-semibold leading-tight tracking-[-0.02em] text-[var(--ink)]">
             {title}
           </h2>
           {subtitle && <p className="ty-meta mt-[var(--s-1)]">{subtitle}</p>}
@@ -90,7 +90,7 @@ export function StatCard({
   tone?: 'accent' | 'warn';
 }) {
   return (
-    <div className="rounded-[var(--r-flat)] border border-[var(--rule)] p-[var(--s-4)]">
+    <div className="min-w-0 rounded-xl border border-[var(--rule)] bg-[var(--surface)] p-3 sm:p-4">
       <p className="ty-meta">{label}</p>
       <p
         className={`tnum mt-[var(--s-2)] text-[26px] font-semibold leading-none tracking-[-0.02em] ${
@@ -133,7 +133,7 @@ export function BarList({
     <ul className="space-y-1.5">
       {items.map(i => (
         <li key={i.name} className="flex items-center gap-2.5">
-          <span className={`${labelWidth} shrink-0 truncate text-[12.5px] text-[var(--ink-2)]`} title={i.name}>
+          <span className={`${labelWidth} max-w-[50%] shrink-0 break-words text-[13px] text-[var(--ink-2)]`}>
             {i.name}
           </span>
           <span className="h-2 flex-1 overflow-hidden rounded-full bg-[var(--paper)]">
@@ -218,7 +218,7 @@ export function StatSkeletons({ count = 4 }: { count?: number }) {
   return (
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
       {Array.from({ length: count }).map((_, i) => (
-        <div key={i} className="rounded-[var(--r-flat)] border border-[var(--rule)] p-[var(--s-4)]">
+        <div key={i} className="min-w-0 rounded-xl border border-[var(--rule)] bg-[var(--surface)] p-3 sm:p-4">
           <div className="skeleton h-3 w-20 bg-[var(--rule)]" />
           <div className="skeleton mt-[var(--s-2)] h-[26px] w-16 bg-[var(--rule)]" />
         </div>

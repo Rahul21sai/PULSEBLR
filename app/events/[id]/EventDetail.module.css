@@ -1,0 +1,65 @@
+.poster {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 27rem;
+}
+
+.rail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-6);
+  margin-top: var(--s-6);
+}
+
+.facts {
+  padding: clamp(1rem, 2vw, 1.5rem);
+  border: 1px solid var(--rule);
+  border-radius: 1rem;
+  background: var(--surface);
+  box-shadow: var(--lift-1);
+}
+
+.facts dl {
+  align-items: baseline;
+}
+
+.facts time {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.02em;
+}
+
+.facts dl > dd:first-of-type {
+  border-bottom: 1px solid var(--rule);
+  padding-bottom: 1rem;
+}
+
+@media (min-width: 64rem) {
+  .rail {
+    margin-top: 0;
+  }
+}
+
+/* Keep the actions in the natural scroll flow when a laptop has little vertical room. */
+@media (min-width: 64rem) and (min-height: 56rem) {
+  .rail {
+    position: sticky;
+    top: 5.25rem;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .facts {
+    animation: reveal var(--dur-panel) var(--ease);
+  }
+
+  @keyframes reveal {
+    from {
+      opacity: .75;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}

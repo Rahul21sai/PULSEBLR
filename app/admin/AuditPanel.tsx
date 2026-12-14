@@ -237,7 +237,7 @@ export default function AuditPanel({ onChanged }: { onChanged: () => void }) {
               const changedFields = row.after ? Object.keys(row.after) : [];
               return (
                 <li key={row.id} className="py-3">
-                  <div className="flex items-start gap-3">
+                  <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
                     <span
                       aria-hidden="true"
                       className={`mt-1 h-2 w-2 shrink-0 rounded-full ${
@@ -269,24 +269,24 @@ export default function AuditPanel({ onChanged }: { onChanged: () => void }) {
                       </p>
                     </div>
 
-                    <div className="flex shrink-0 items-center gap-1.5">
+                    <div className="col-span-2 flex flex-wrap items-center gap-2 sm:col-span-1">
                       {/* A link to the row it touched, when there still is one. A delete has no
                           target to visit, which is exactly why the label is stored on the audit row. */}
                       {row.targetType === 'event' && row.targetId && !row.action.includes('delete') && (
                         <Link
                           href={`/events/${row.targetId}`}
-                          className="text-[12px] font-semibold text-[var(--accent)] hover:underline"
+                          className="inline-flex min-h-11 items-center text-[13px] font-semibold text-[var(--accent)] hover:underline"
                         >
                           Open
                         </Link>
                       )}
                       {(row.before || row.after) && (
-                        <Button size="sm" tone="quiet" onClick={() => setExpanded(isOpen ? null : row.id)}>
+                        <Button size="sm" tone="quiet" aria-expanded={isOpen} onClick={() => setExpanded(isOpen ? null : row.id)}>
                           {isOpen ? 'Hide' : 'Details'}
                         </Button>
                       )}
                       {row.undoable && (
-                        <Button size="sm" tone="quiet" disabled={busy === row.id} onClick={() => undo(row)}>
+                        <Button size="sm" tone="quiet" disabled={!!busy} onClick={() => undo(row)}>
                           {busy === row.id ? 'Undoing…' : 'Undo'}
                         </Button>
                       )}
@@ -363,11 +363,8 @@ export default function AuditPanel({ onChanged }: { onChanged: () => void }) {
 
       <Card padding="tight">
         <p className="text-[12.5px] leading-relaxed text-[var(--ink-2)]">
-          <strong>What is not in here:</strong> anything a regular user does. Their tracked events and
-          their contacts are their own data and belong in Users &amp; engagement as counts — an
-          operator&apos;s change log that also recorded a stranger&apos;s private notes would be a
-          different and much worse thing. Scrapes are not logged either: they write hundreds of rows
-          per run and their record is the per-source health on the Sources tab.
+          This log covers admin changes. See <Link href="/admin?tab=users" className="text-[var(--accent)] underline">Users</Link> for
+          engagement counts and <Link href="/admin?tab=sources" className="text-[var(--accent)] underline">Sources</Link> for scraper activity.
         </p>
       </Card>
     </div>

@@ -201,7 +201,7 @@ export default function WeekAheadStrip({
               <span
                 // a11y-exempt: --ink-3 only on an `empty` tile, which is a `disabled` button (1.4.3 exempts inactive controls).
                 className={`text-[11px] font-semibold leading-[1.15] tracking-[0] ${
-                  selected ? 'text-[var(--accent-ink)]/70' : empty ? 'text-[var(--ink-3)]' : 'text-[var(--ink-2)]'
+                  selected ? 'text-inherit' : empty ? 'text-[var(--ink-3)]' : 'text-[var(--ink-2)]'
                 }`}
               >
                 {weekday}
@@ -215,7 +215,7 @@ export default function WeekAheadStrip({
                   className={`ml-1 text-[11.5px] font-medium ${
                     /* The grey this used to carry measured 2.58:1 on white — the month is real
                        information, not a decorative flourish, so it has to clear the floor. */
-                    selected ? 'text-[var(--accent-ink)]/60' : 'text-[var(--ink-2)]'
+                    selected ? 'text-inherit' : 'text-[var(--ink-2)]'
                   }`}
                 >
                   {monthFmt.format(instant)}
@@ -236,7 +236,7 @@ export default function WeekAheadStrip({
               <span
                 // a11y-exempt: --ink-3 only on an `empty` tile, which is a `disabled` button (1.4.3 exempts inactive controls).
                 className={`tnum text-[11.5px] font-semibold ${
-                  selected ? 'text-[var(--accent-ink)]/80' : empty ? 'text-[var(--ink-3)]' : 'text-[var(--ink)]'
+                  selected ? 'text-inherit' : empty ? 'text-[var(--ink-3)]' : 'text-[var(--ink)]'
                 }`}
               >
                 {empty ? 'Nothing yet' : `${day.count} event${day.count === 1 ? '' : 's'}`}
@@ -259,8 +259,8 @@ export default function WeekAheadStrip({
                   about sections that subtract, and this one does not. */}
               {day.top && (
                 <span
-                  className={`mt-0.5 hidden line-clamp-2 text-[11.5px] leading-[1.3] sm:block ${
-                    selected ? 'text-[var(--accent-ink)]/85' : 'text-[var(--ink-2)]'
+                  className={`mt-0.5 hidden text-[11.5px] leading-[1.4] lg:line-clamp-2 ${
+                    selected ? 'text-inherit' : 'text-[var(--ink-2)]'
                   }`}
                 >
                   {day.top.title}

@@ -1,8 +1,10 @@
 'use client';
 
 import Link from 'next/link';
+import { useSession } from 'next-auth/react';
 
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
+import { signedInAccount } from '../components/OutboxOwner';
 import { useModalDialog } from '../components/useModalDialog';
 import EditTrackerModal from './components/EditTrackerModal';
 import { DesktopNav, MobileBottomNav, MobileHeader } from '../components/NavBar';
@@ -10,20 +12,20 @@ import EventCover from '../components/EventCover';
 import CalendarSyncButton from '../components/CalendarSyncButton';
 import TrackerAgenda from './components/TrackerAgenda';
 import styles from './TrackerPlanning.module.css';
+import { statusLabel } from './status';
 import { Banner, Button, ButtonLink } from '../components/ui';
 import {
   dayKeyIST,
   dayLabelIST,
   timeIST,
   relativeTime,
-  categoryAccent,
   locationLabel,
   shortDateIST,
 } from '@/lib/format';
 // From the PURE validator module, not lib/contacts/service.ts — this is a client component and
 // service.ts imports mongoose.
 import { trackerAgenda, trackerTiming, type TrackedEvent } from '@/lib/tracker/agenda';
-import { FOLDER_ON_TRACKER_STATUS } from '@/lib/tracker/validate';
+import { FOLDER_ON_TRACKER_STATUS, TRACKER_STATUSES } from '@/lib/tracker/validate';
 import { TIME_TBA } from '@/lib/events/time-known';
 import { loginHref } from '@/lib/auth-callback-url';
 import type { TrackerRelationships, TrackerEventRelationships } from '@/lib/tracker/relationship-summary';
@@ -69,6 +71,7 @@ interface TrackerEntry {
    */
   folderId?: string;
   status: string;
+  bookmarked?: boolean;
   notes?: string;
   appliedAt?: string;
   outcome?: string;
@@ -81,17 +84,7 @@ interface TrackerEntry {
  * The pipeline. Ordered as a genuine progression so "move forward" always means
  * the same thing, with the two terminal outcomes kept at the end.
  */
-const COLUMNS = [
-  { id: 'New', label: 'New', tint: '#8E8E93' },
-  { id: 'Interested', label: 'Interested', tint: '#0071E3' },
-  { id: 'Applied', label: 'Applied', tint: '#FF9500' },
-  { id: 'Shortlisted', label: 'Shortlisted', tint: '#AF52DE' },
-  { id: 'Confirmed', label: 'Confirmed', tint: '#34C759' },
-  { id: 'Attended', label: 'Attended', tint: '#30B0C7' },
-  { id: 'Skipped', label: 'Skipped', tint: '#C7C7CC' },
-] as const;
-
-const COLUMN_IDS = COLUMNS.map(c => c.id) as readonly string[];
+const COLUMN_IDS: readonly string[] = TRACKER_STATUSES.filter(id => id !== 'Rejected');
 
 /**
  * Which columns create a folder to scan people into.
@@ -148,7 +141,7 @@ function orphanMeta(entry: TrackerEntry): string {
     const when = entry.lastKnown.startDateTime;
     return when ? `No longer listed · ${dayLabelIST(when)}` : 'No longer listed';
   }
-  return entry.createdAt ? `Saved ${shortDateIST(entry.createdAt)}` : 'Your status and notes are kept';
+  return entry.createdAt ? `Added ${shortDateIST(entry.createdAt)}` : 'Your status and notes are kept';
 }
 
 /** For sentences like "Met at …". */
@@ -180,6 +173,19 @@ function followUpHref(entry: TrackerEntry): string | null {
 type ViewMode = 'board' | 'list';
 
 export default function TrackerPage() {
+  const { data: session, status } = useSession();
+  const owner = signedInAccount(status, session?.user?.id);
+  if (!owner) {
+    return status === 'loading'
+      ? <Shell><p role="status" className="px-4 pt-8 text-[var(--ink-2)]">Loading tracker…</p></Shell>
+      : <TrackerSignIn />;
+  }
+  // Drop private entries, notes and pending edits together on an account switch.
+  // A session refresh for the same owner keeps the open editor intact.
+  return <TrackerWorkspace key={owner} />;
+}
+
+function TrackerWorkspace() {
   const [entries, setEntries] = useState<TrackerEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [hasLoaded, setHasLoaded] = useState(false);
@@ -210,31 +216,20 @@ export default function TrackerPage() {
    * List view already exists and shows every entry with its own `Move` control, so the fix is a
    * default rather than a new surface.
    *
-   * WHY AN EFFECT AND NOT AN INITIALISER. `window` does not exist during the server render, and
-   * seeding this from `matchMedia` in `useState` would make the client's first render disagree with
-   * the server's HTML — a hydration mismatch. It runs once, so a user who then taps `Board` keeps
-   * it; and it costs no visible flash, because `loading` is still true at this point and the
-   * skeleton is the same either way.
-   *
-   * Deferred by a tick, which is this repo's established shape for exactly this (see the load
-   * effects in `app/page.tsx`): React's compiler rules reject a setState called synchronously in an
-   * effect body, and `react-hooks/set-state-in-effect` fails the lint on it.
+   * Use the list on desktop too. It keeps the complete timeline and all seven
+   * status choices within one viewport. The board remains available for drag and drop.
    */
-  const [view, setView] = useState<ViewMode>('board');
-  useEffect(() => {
-    // Below Tailwind's `md` (768px), i.e. exactly the widths where the board does not fit.
-    const timer = setTimeout(() => {
-      if (window.matchMedia('(max-width: 767px)').matches) setView('list');
-    }, 0);
-    return () => clearTimeout(timer);
-  }, []);
-  const [selected, setSelected] = useState<TrackerEntry | null>(null);
+  const [view, setView] = useState<ViewMode>('list');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selected = entries.find(entry => entry._id === selectedId) ?? null;
+  const pendingMoves = useRef(new Map<string, Promise<string>>());
+  const [announcement, setAnnouncement] = useState('');
   // The detail sheet had no dialog semantics at all — no role, no Escape, no trap, and focus left
   // behind on the board — so it gets the same contract as every `Sheet`. Keyed on OPEN, not on
   // `selected`: the status select replaces `selected` with a new object, and that must not re-run
   // the focus-in and yank focus off the select the user is operating.
   const detailRef = useRef<HTMLDivElement>(null);
-  const closeDetail = useCallback(() => setSelected(null), []);
+  const closeDetail = useCallback(() => setSelectedId(null), []);
   useModalDialog(detailRef, selected !== null, closeDetail);
   const [editing, setEditing] = useState<TrackerEntry | null>(null);
   /** Source-specific reminder key while completion is in flight. */
@@ -346,54 +341,82 @@ export default function TrackerPage() {
    */
   const moveTo = useCallback(
     async (entryId: string, status: string) => {
-      const previous = entries;
+      const previous = entries.find(entry => entry._id === entryId);
+      if (!previous) return;
       setEntries(current =>
         current.map(entry => (entry._id === entryId ? { ...entry, status } : entry))
       );
-      try {
-        const res = await fetch(`/api/tracker/${entryId}`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ status }),
+      if (status !== previous.status) {
+        requestAnimationFrame(() => {
+          if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+          const item = document.querySelector<HTMLElement>(`[data-entry-id="${CSS.escape(entryId)}"]`);
+          item?.animate([
+            { backgroundColor: 'var(--accent-soft)', transform: item.draggable ? 'translateX(-8px)' : 'none' },
+            { transform: 'none' },
+          ], { duration: 240, easing: 'cubic-bezier(.22, 1, .36, 1)' });
         });
-        if (!res.ok) throw new Error('rejected');
-        // The route returns `folder` only when it ensured one — Confirmed or Attended, and
-        // `outcome: 'linked'` means it already existed, which is not news worth a banner.
-        const data = await res.json().catch(() => null);
-        /*
-         * THE FOLDER'S ID GOES ONTO THE ENTRY, whatever the outcome. Otherwise a card moved into
-         * Attended would arrive without the "Follow up" it is meant to have until the next full
-         * reload: `folderId` is otherwise only ever set by `GET /api/tracker`. `linked` counts here
-         * even though it earns no banner — an existing folder is still the one to follow up from.
-         */
-        const folderId = data?.folder?._id ? String(data.folder._id) : null;
-        if (folderId) {
-          setEntries(current =>
-            current.map(entry => (entry._id === entryId ? { ...entry, folderId } : entry))
-          );
-          const eventId = previous.find(entry => entry._id === entryId)?.eventId?._id;
-          if (eventId) {
-            setRelationships(current => current ? {
-              ...current,
-              events: {
-                ...current.events,
-                [eventId]: { peopleCount: current.events[eventId]?.peopleCount ?? 0, folderId },
-              },
-            } : current);
-          }
-        }
-        if (data?.folder && data.folder.outcome !== 'linked') {
-          setFolderNote({
-            id: String(data.folder._id),
-            name: String(data.folder.name),
-            adopted: data.folder.outcome === 'adopted',
-          });
-        }
-      } catch {
-        setEntries(previous);
-        setError('Couldn’t save that change. Please try again.');
-        setTimeout(() => setError(null), 4000);
       }
+      // Serialise rapid changes per event. A late failure can roll back only the
+      // latest move, and only to the last stage the server actually accepted.
+      const pending = pendingMoves.current.get(entryId) ?? Promise.resolve(previous.status);
+      const move: Promise<string> = pending.then(async lastSaved => {
+        try {
+          const res = await fetch(`/api/tracker/${entryId}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status }),
+          });
+          if (!res.ok) throw new Error('rejected');
+          if (pendingMoves.current.get(entryId) === move) {
+            setAnnouncement(`${eventName(previous)} · ${statusLabel(status, previous.bookmarked)}`);
+          }
+          // The route returns `folder` only when it ensured one — Confirmed or Attended, and
+          // `outcome: 'linked'` means it already existed, which is not news worth a banner.
+          const data = await res.json().catch(() => null);
+          /*
+           * THE FOLDER'S ID GOES ONTO THE ENTRY, whatever the outcome. Otherwise a card moved into
+           * Attended would arrive without the "Follow up" it is meant to have until the next full
+           * reload: `folderId` is otherwise only ever set by `GET /api/tracker`. `linked` counts here
+           * even though it earns no banner — an existing folder is still the one to follow up from.
+           */
+          const folderId = data?.folder?._id ? String(data.folder._id) : null;
+          if (folderId) {
+            setEntries(current =>
+              current.map(entry => (entry._id === entryId ? { ...entry, folderId } : entry))
+            );
+            const eventId = previous.eventId?._id;
+            if (eventId) {
+              setRelationships(current => current ? {
+                ...current,
+                events: {
+                  ...current.events,
+                  [eventId]: { peopleCount: current.events[eventId]?.peopleCount ?? 0, folderId },
+                },
+              } : current);
+            }
+          }
+          if (data?.folder && data.folder.outcome !== 'linked') {
+            setFolderNote({
+              id: String(data.folder._id),
+              name: String(data.folder.name),
+              adopted: data.folder.outcome === 'adopted',
+            });
+          }
+          return status;
+        } catch {
+          if (pendingMoves.current.get(entryId) === move) {
+            setEntries(current => current.map(entry => entry._id === entryId
+              ? { ...entry, status: lastSaved }
+              : entry));
+            setError('Couldn’t save that change. Please try again.');
+            setTimeout(() => setError(null), 4000);
+          }
+          return lastSaved;
+        }
+      });
+      pendingMoves.current.set(entryId, move);
+      await move;
+      if (pendingMoves.current.get(entryId) === move) pendingMoves.current.delete(entryId);
     },
     [entries]
   );
@@ -425,7 +448,7 @@ export default function TrackerPage() {
   const remove = useCallback(async (entryId: string) => {
     const previous = entries;
     setEntries(current => current.filter(entry => entry._id !== entryId));
-    setSelected(null);
+    setSelectedId(null);
     try {
       const res = await fetch(`/api/tracker/${entryId}`, { method: 'DELETE' });
       if (!res.ok) throw new Error('rejected');
@@ -439,7 +462,7 @@ export default function TrackerPage() {
 
   const byColumn = useMemo(() => {
     const groups: Record<string, TrackerEntry[]> = {};
-    for (const column of COLUMNS) groups[column.id] = [];
+    for (const id of COLUMN_IDS) groups[id] = [];
     for (const entry of entries) {
       // An unrecognised status must still be reachable, so it lands in New.
       (groups[entry.status] ?? groups.New).push(entry);
@@ -453,28 +476,7 @@ export default function TrackerPage() {
 
   const agenda = useMemo(() => trackerAgenda(entries, now), [entries, now]);
 
-  if (unauthorized) {
-    return (
-      <Shell>
-        <div className="max-w-[520px] mx-auto px-4 pt-24 text-center" data-pulseblr-route="tracker">
-          <span aria-hidden="true" className="material-symbols-outlined text-[48px] text-[var(--ink-3)] block mb-3">
-            lock
-          </span>
-          <h1 className="text-[22px] font-bold text-[var(--ink)]">Sign in to use your tracker</h1>
-          <p className="text-[14px] text-[var(--ink-2)] mt-2">
-            Your tracker keeps the events you saved, who you met, and when to follow up. It’s
-            private to your account.
-          </p>
-          <Link
-            href={loginHref('/tracker')}
-            className="inline-block mt-6 px-6 py-2.5 rounded-full bg-[var(--accent)] text-[var(--accent-ink)] text-label-md font-semibold hover:bg-[var(--accent)] transition-colors"
-          >
-            Sign in with Google
-          </Link>
-        </div>
-      </Shell>
-    );
-  }
+  if (unauthorized) return <TrackerSignIn />;
 
   return (
     <Shell>
@@ -482,7 +484,6 @@ export default function TrackerPage() {
         <header className={styles.pageHeader}>
           <div>
             <h1>Your tracker</h1>
-            <p className="ty-meta mt-1">Your saved events, the people you meet and who to follow up with.</p>
           </div>
           <div className={styles.actions}>
             <CalendarSyncButton returnTo="/tracker" />
@@ -492,7 +493,8 @@ export default function TrackerPage() {
 
         {!loading && agenda.length > 0 && <TrackerAgenda rows={agenda} now={now} />}
 
-        {(loading || hasLoaded) && <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
+        <div role="status" aria-atomic="true" className="sr-only">{announcement}</div>
+        {(loading || hasLoaded) && <div className={styles.stats}>
           {/* `loading` passes through so the blocks do not print "0 Tracked" above the board
               skeleton - on a phone network that is a seconds-long false statement about the
               user's own data. */}
@@ -555,10 +557,9 @@ export default function TrackerPage() {
 
         {/* Follow-ups due — the tracker's reason to exist, so it leads. */}
         {dueFollowUps.length > 0 && (
-          <section className="mb-5 rounded-[var(--r-flat)] border border-[var(--rule)] overflow-hidden">
-            <div className="h-1 bg-[var(--accent)]" />
-            <div className="p-4 md:p-5">
-              <h2 className="text-[15px] font-bold text-[var(--ink)] flex items-center gap-1.5 mb-3">
+          <section className="mb-5 rounded-2xl border border-[var(--rule)] bg-[var(--surface)] overflow-hidden">
+            <div className="p-4">
+              <h2 className="font-sans text-[16px] font-semibold text-[var(--ink)] flex items-center gap-1.5 mb-2">
                 <span aria-hidden="true" className="material-symbols-outlined text-[18px] text-[var(--accent)]">
                   notifications_active
                 </span>
@@ -571,9 +572,9 @@ export default function TrackerPage() {
                   return (
                   <div
                     key={`${followUpKey(followUp)}:${index}`}
-                    className="flex flex-wrap items-center gap-3 bg-[var(--paper)] rounded-[var(--r-flat)] px-3 py-2.5"
+                    className="flex flex-wrap items-center gap-x-3 gap-y-1"
                   >
-                    <div className="min-w-0 flex-1">
+                    <div className="min-w-0 basis-full sm:flex-1">
                       <p className="text-[13.5px] font-semibold text-[var(--ink)] truncate">
                         {connection.name}
                         {connection.company && (
@@ -606,7 +607,7 @@ export default function TrackerPage() {
                       type="button"
                       onClick={() => completeFollowUp(followUp)}
                       disabled={completing === followUpKey(followUp)}
-                      className="pressable shrink-0 min-h-11 px-3 rounded-[var(--r-touch)] bg-[var(--ink)] text-[12px] font-semibold text-[var(--accent-ink)] hover:bg-[var(--ink)] disabled:opacity-50"
+                      className="pressable shrink-0 min-h-11 px-4 rounded-[var(--r-touch)] bg-[var(--accent-soft)] text-[13px] font-semibold text-[var(--accent)] disabled:opacity-50"
                     >
                       {completing === followUpKey(followUp) ? 'Saving…' : 'Done'}
                     </button>
@@ -632,7 +633,7 @@ export default function TrackerPage() {
           <div className={styles.pipelineHeading}>
             <h2>All tracked events</h2>
             <div role="group" aria-label="Tracker view" className={styles.viewSwitch}>
-              {(['board', 'list'] as const).map(mode => (
+              {(['list', 'board'] as const).map(mode => (
                 <button
                   key={mode}
                   type="button"
@@ -656,7 +657,7 @@ export default function TrackerPage() {
             </span>
             <p className="text-[17px] font-semibold text-[var(--ink)]">Nothing tracked yet</p>
             <p className="text-[14px] text-[var(--ink-2)] mt-1.5 max-w-sm mx-auto">
-              Save an event from the feed and it lands here, ready to move through your pipeline.
+              Save an event, then update its status when you register or attend.
             </p>
             <Link
               href="/"
@@ -666,37 +667,32 @@ export default function TrackerPage() {
             </Link>
           </div>
         ) : view === 'list' ? (
-          <ListView entries={entries} relationships={relationships} onOpen={setSelected} onMove={moveTo} />
+          <ListView entries={entries} relationships={relationships} onOpen={entry => setSelectedId(entry._id)} onMove={moveTo} />
         ) : (
-          <div className="overflow-x-auto no-scrollbar pb-6">
+          <div className={styles.board}>
             <div className="flex gap-4" style={{ minWidth: 'max-content' }}>
-              {COLUMNS.map(column => (
+              {COLUMN_IDS.map(column => (
                 <div
-                  key={column.id}
-                  data-over={overColumn === column.id}
+                  key={column}
+                  data-over={overColumn === column}
                   onDragOver={e => {
                     e.preventDefault();
-                    setOverColumn(column.id);
+                    setOverColumn(column);
                   }}
-                  onDragLeave={() => setOverColumn(prev => (prev === column.id ? null : prev))}
+                  onDragLeave={() => setOverColumn(prev => (prev === column ? null : prev))}
                   onDrop={e => {
                     e.preventDefault();
                     setOverColumn(null);
                     const id = dragId || e.dataTransfer.getData('text/plain');
-                    if (id) moveTo(id, column.id);
+                    if (id) moveTo(id, column);
                     setDragId(null);
                   }}
                   className="kanban-col w-[290px] shrink-0 rounded-[var(--r-flat)] border border-[var(--rule)] flex flex-col transition-colors"
                 >
                   <div className="px-3.5 py-3 flex items-center justify-between sticky top-0">
                     <span className="flex items-center gap-2 text-[13px] font-bold text-[var(--ink)]">
-                      <span
-                        className="w-2 h-2 rounded-full"
-                        style={{ background: column.tint }}
-                        aria-hidden="true"
-                      />
-                      {column.label}
-                      {FOLDER_COLUMNS.has(column.id) && (
+                      {statusLabel(column, byColumn[column].every(entry => entry.bookmarked !== false))}
+                      {FOLDER_COLUMNS.has(column) && (
                         <span
                           title="Moving an event here creates a folder under People, ready to scan people into"
                           className="inline-flex items-center gap-0.5 rounded-full bg-[var(--surface)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--ink-2)]"
@@ -709,12 +705,12 @@ export default function TrackerPage() {
                       )}
                     </span>
                     <span className="tnum text-[11.5px] font-semibold text-[var(--ink-2)] bg-[var(--surface)] rounded-full px-2 py-0.5">
-                      {byColumn[column.id]?.length || 0}
+                      {byColumn[column].length}
                     </span>
                   </div>
 
                   <div className="flex flex-col gap-2 px-2.5 pb-2.5 min-h-[140px]">
-                    {byColumn[column.id]?.map(entry => {
+                    {byColumn[column].map(entry => {
                       // One set of drag handlers for both card kinds, so an entry whose event is
                       // gone can still be moved between columns like any other.
                       const drag = {
@@ -728,7 +724,7 @@ export default function TrackerPage() {
                           setDragId(null);
                           setOverColumn(null);
                         },
-                        onOpen: () => setSelected(entry),
+                        onOpen: () => setSelectedId(entry._id),
                       };
                       return entry.eventId ? (
                         <TrackerCard
@@ -748,7 +744,7 @@ export default function TrackerPage() {
                       );
                     })}
 
-                    {(byColumn[column.id]?.length || 0) === 0 && (
+                    {byColumn[column].length === 0 && (
                       <div className="flex items-center justify-center h-[110px] text-[12px] text-[var(--ink-2)]">
                         {/* HTML5 drag-and-drop does not fire from a touch, so on a phone "Drop here"
                             names an interaction the screen cannot perform. */}
@@ -771,11 +767,11 @@ export default function TrackerPage() {
           <button
             type="button"
             aria-label="Close"
-            onClick={() => setSelected(null)}
+            onClick={closeDetail}
             // Pointer-only; the header's Close is the named control. See Sheet.tsx.
             tabIndex={-1}
             aria-hidden="true"
-            className="absolute inset-0 bg-black/45 backdrop-blur-sm"
+            className="absolute inset-0 bg-black/60"
           />
           <div
             ref={detailRef}
@@ -797,7 +793,7 @@ export default function TrackerPage() {
                 </h2>
                 <button
                   type="button"
-                  onClick={() => setSelected(null)}
+                  onClick={closeDetail}
                   aria-label="Close"
                   // 32px painted, 44px target via the overlay, as Sheet.tsx's close button does.
                   className="relative shrink-0 w-8 h-8 rounded-full bg-[var(--paper)] flex items-center justify-center transition-colors after:absolute after:-inset-1.5 after:content-['']"
@@ -823,15 +819,12 @@ export default function TrackerPage() {
               <select
                 id="tracker-detail-status"
                 value={selected.status}
-                onChange={e => {
-                  moveTo(selected._id, e.target.value);
-                  setSelected({ ...selected, status: e.target.value });
-                }}
+                onChange={e => void moveTo(selected._id, e.target.value)}
                 className="w-full px-4 py-2.5 border border-[var(--rule)] rounded-xl text-label-md text-[var(--ink)] focus:outline-none focus:border-[var(--accent)] bg-[var(--surface)] mb-5"
               >
-                {COLUMNS.map(column => (
-                  <option key={column.id} value={column.id}>
-                    {column.label}
+                {COLUMN_IDS.map(column => (
+                  <option key={column} value={column}>
+                    {statusLabel(column, selected.bookmarked)}
                   </option>
                 ))}
               </select>
@@ -943,7 +936,7 @@ export default function TrackerPage() {
                     type="button"
                     onClick={() => {
                       setEditing(selected);
-                      setSelected(null);
+                      closeDetail();
                     }}
                     className="flex-1 min-w-[120px] bg-[var(--paper)] text-[var(--ink)] text-label-md font-semibold py-3 rounded-full transition-colors"
                   >
@@ -980,7 +973,7 @@ export default function TrackerPage() {
                       className="flex-1 min-w-[120px]"
                       onClick={() => {
                         setEditing(selected);
-                        setSelected(null);
+                        closeDetail();
                       }}
                     >
                       Edit notes & people
@@ -1063,9 +1056,8 @@ function TrackerCard({
   onOpen: () => void;
   onMove: (status: string) => void;
 }) {
-  const accent = categoryAccent(event.category?.[0]);
   const currentIndex = COLUMN_IDS.indexOf(entry.status);
-  const next = currentIndex >= 0 ? COLUMNS[currentIndex + 1] : undefined;
+  const next = currentIndex >= 0 ? COLUMN_IDS[currentIndex + 1] : undefined;
   const isPast = trackerTiming(event, now) === 'past';
   const followUp = followUpHref(entry);
 
@@ -1095,7 +1087,6 @@ function TrackerCard({
       onClick={onOpen}
       data-entry-id={entry._id}
       className="kanban-card bg-[var(--surface)] rounded-[var(--r-flat)] p-3 shadow-[inset_0_0_0_1px_var(--rule)]"
-      style={{ borderLeft: `3px solid ${accent}` }}
     >
       <div
         role="button"
@@ -1117,7 +1108,7 @@ function TrackerCard({
           monogramSize="text-[11px]"
         />
         <div className="min-w-0 flex-1">
-          <p className="text-[13px] font-semibold leading-snug text-[var(--ink)] line-clamp-2">
+          <p className="text-[14px] font-semibold leading-snug text-[var(--ink)] line-clamp-2">
             {event.title}
           </p>
           {/*
@@ -1134,7 +1125,7 @@ function TrackerCard({
             shift does — and on a board whose columns include `Attended` and `Skipped`, "did this
             already happen" is a question the card should answer in words.
           */}
-          <p className="text-[11.5px] tnum mt-0.5 text-[var(--ink-2)]">
+          <p className="text-[12.5px] tnum mt-1 text-[var(--ink-2)]">
             {isPast && <span className="font-semibold">Was </span>}
             {eventStartLabel(event)}
           </p>
@@ -1153,7 +1144,7 @@ function TrackerCard({
           type="button"
           onClick={e => {
             e.stopPropagation();
-            onMove(next.id);
+            onMove(next);
           }}
           /* 44px TALL, and the label has not moved. Measured at 243x28 — the smallest primary
              action in the app, on the surface most likely to be used one-handed at an event.
@@ -1164,7 +1155,7 @@ function TrackerCard({
              card's padding would silently convert "open this entry" taps into status changes. */
           className="flex w-full items-start min-h-11 mt-2.5 pt-2.5 border-t border-[var(--rule)] text-[11.5px] font-semibold text-[var(--accent)] transition-colors text-left"
         >
-          Move to {next.label} →
+          Move to {statusLabel(next, entry.bookmarked)} →
         </button>
       )}
     </div>
@@ -1324,7 +1315,6 @@ function OrphanRow({
   className: string;
   onOpen: () => void;
 }) {
-  const column = COLUMNS.find(c => c.id === entry.status);
   const followUp = followUpHref(entry);
   const people = entry.connections.length;
   const traces = [
@@ -1346,7 +1336,7 @@ function OrphanRow({
           </span>
         </span>
         <span className="shrink-0 text-[12px] font-semibold text-[var(--ink-2)]">
-          {column?.label ?? entry.status}
+          {statusLabel(entry.status, entry.bookmarked)}
         </span>
       </button>
       {followUp && <FollowUpRowLink href={followUp} title={eventName(entry)} />}
@@ -1368,7 +1358,7 @@ function ListView({
   const sorted = [...entries].sort(byEventStart);
 
   return (
-    <div className="rounded-[var(--r-flat)] border border-[var(--rule)] overflow-hidden">
+    <div className={styles.list}>
       {sorted.map((entry, index) => {
         const divider = index > 0 ? 'border-t border-[var(--rule)]' : '';
         const event = entry.eventId;
@@ -1381,6 +1371,7 @@ function ListView({
         return (
           <div
             key={entry._id}
+            data-entry-id={entry._id}
             /* WRAPS BELOW `sm`. The status select is 16px on a phone (the iOS no-zoom rule in
                globals.css), which makes the pill ~130px wide, and at 360px that left the title 98px:
                "BADDIES W…" and "Wed, 30 Sept · …", i.e. neither the event nor where it is. Below
@@ -1406,8 +1397,8 @@ function ListView({
               onClick={() => onOpen(entry)}
               className="flex min-h-11 min-w-0 flex-1 basis-[calc(100%-52px)] flex-col justify-center text-left sm:basis-auto"
             >
-              <p className="text-[14px] font-semibold text-[var(--ink)] [overflow-wrap:anywhere]">{event.title}</p>
-              <p className="text-[12px] text-[var(--ink-2)] tnum truncate">
+              <p className="text-[15px] font-semibold text-[var(--ink)] [overflow-wrap:anywhere]">{event.title}</p>
+              <p className="mt-1 text-[13px] text-[var(--ink-2)] tnum [overflow-wrap:anywhere]">
                 {eventStartLabel(event)} ·{' '}
                 {locationLabel(event)}
               </p>
@@ -1428,11 +1419,11 @@ function ListView({
                    the one place in this pass where the painted control does grow (30 -> 44px); the
                    type size, weight and radius are untouched, and it is the primary action of the
                    default mobile view. */
-                className="min-h-11 text-[12px] font-semibold rounded-full px-3 py-1.5 border border-[var(--rule)] bg-[var(--surface)] focus:outline-none focus:border-[var(--accent)] cursor-pointer"
+                className={styles.status}
               >
-                {COLUMNS.map(c => (
-                  <option key={c.id} value={c.id}>
-                    {c.label}
+                {COLUMN_IDS.map(column => (
+                  <option key={column} value={column}>
+                    {statusLabel(column, entry.bookmarked)}
                   </option>
                 ))}
               </select>
@@ -1467,7 +1458,7 @@ function ListView({
  */
 function Stat({ label, value, loading = false }: { label: string; value: number | string; loading?: boolean }) {
   return (
-    <div className="rounded-[var(--r-flat)] border border-[var(--rule)] px-[var(--s-4)] py-[var(--s-3)]">
+    <div>
       {loading ? (
         <p aria-hidden="true" className="skeleton h-6 w-8 rounded" />
       ) : (
@@ -1498,6 +1489,29 @@ function BoardSkeleton() {
         </div>
       ))}
     </div>
+  );
+}
+
+function TrackerSignIn() {
+  return (
+    <Shell>
+      <div className="max-w-[520px] mx-auto px-4 pt-24 text-center" data-pulseblr-route="tracker">
+        <span aria-hidden="true" className="material-symbols-outlined text-[48px] text-[var(--ink-3)] block mb-3">
+          lock
+        </span>
+        <h1 className="text-[22px] font-bold text-[var(--ink)]">Sign in to use your tracker</h1>
+        <p className="text-[14px] text-[var(--ink-2)] mt-2">
+          Your tracker keeps the events you saved, who you met, and when to follow up. It’s
+          private to your account.
+        </p>
+        <Link
+          href={loginHref('/tracker')}
+          className="inline-block mt-6 px-6 py-2.5 rounded-full bg-[var(--accent)] text-[var(--accent-ink)] text-label-md font-semibold hover:bg-[var(--accent)] transition-colors"
+        >
+          Sign in with Google
+        </Link>
+      </div>
+    </Shell>
   );
 }
 

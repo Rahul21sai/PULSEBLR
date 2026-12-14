@@ -97,7 +97,8 @@ export async function POST(request: NextRequest) {
 
   // A delayed or resumed Save must never write into a different session's tracker.
   const expectedOwner = request.headers.get('X-PulseBLR-Tracker-Owner');
-  if (expectedOwner !== null && expectedOwner !== userId) {
+  const bookmarkOnly = request.headers.get('X-PulseBLR-Bookmark') === 'true';
+  if ((bookmarkOnly || expectedOwner !== null) && expectedOwner !== userId) {
     return NextResponse.json({ error: 'Account has changed' }, { status: 412 });
   }
 
@@ -116,6 +117,7 @@ export async function POST(request: NextRequest) {
   // Validated above, so eventId is present and is a well-formed 24-hex id.
   const input = body as Record<string, unknown>;
   const eventId = input.eventId as string;
+  delete input.bookmarked;
 
   try {
     await connectDB();
@@ -145,6 +147,21 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Event not found' }, { status: 404 });
     }
 
+    if (bookmarkOnly) {
+      // The unique (userId, eventId) index makes a retried Save converge on one
+      // entry. Re-saving must never rewind a registration or edit its activity date.
+      const now = new Date();
+      await TrackerEntry.updateOne(
+        { userId, eventId },
+        {
+          $set: { bookmarked: true },
+          $setOnInsert: { status: 'Interested', createdAt: now, updatedAt: now },
+        },
+        { upsert: true, timestamps: false, runValidators: true }
+      );
+      return new NextResponse(null, { status: 204 });
+    }
+
     // One entry per user per event
     const existing = await TrackerEntry.findOne({ userId, eventId });
     if (existing) {
@@ -163,7 +180,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     const err = error as { code?: number };
     console.error('Error creating tracker entry:', errorLogLine(error));
-    if (err.code === 11000) {
+    if (!bookmarkOnly && err.code === 11000) {
       return NextResponse.json({ error: 'Already tracking this event' }, { status: 409 });
     }
     // Unreachable while the validator and the schema agree. If they ever drift, this stays a
@@ -177,7 +194,7 @@ export async function POST(request: NextRequest) {
   }
 }
 
-/** Remove a simple bookmark; editing or deleting a progressed entry still belongs in Tracker. */
+/** Only pristine entries can be deleted here. An explicit Unsave can clear a bookmark independently. */
 export async function DELETE(request: NextRequest) {
   const userId = await getCurrentUserId();
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -202,8 +219,14 @@ export async function DELETE(request: NextRequest) {
       appliedAt: null,
       'connections.0': { $exists: false },
     });
-    if (result.deletedCount === 0 && await TrackerEntry.exists(bookmark)) {
-      return NextResponse.json({ error: 'Manage this entry in Tracker' }, { status: 409 });
+    if (result.deletedCount === 0) {
+      if (request.headers.get('X-PulseBLR-Bookmark') === 'true') {
+        // Keep the user's notes, people, registration and reminders. No upsert:
+        // a repeated removal of a deleted entry must never recreate it.
+        await TrackerEntry.updateOne(bookmark, { $set: { bookmarked: false } }, { timestamps: false });
+      } else if (await TrackerEntry.exists(bookmark)) {
+        return NextResponse.json({ error: 'Manage this entry in Tracker' }, { status: 409 });
+      }
     }
     // Repeating a removal or using a stale copy of the button also ends in the unsaved state.
     return new NextResponse(null, { status: 204 });

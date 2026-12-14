@@ -1,0 +1,79 @@
+.stage {
+  display: grid;
+  min-width: 0;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  container-type: inline-size;
+  perspective: 1050px;
+  isolation: isolate;
+}
+.print {
+  position: relative;
+  transform-style: preserve-3d;
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px rgb(207 246 222 / .13), 0 10px 26px rgb(0 0 0 / .3);
+}
+.city, .print::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.city {
+  background: #0b261c url('/bengaluru-night.webp') center / cover;
+}
+.print:has(.art) .city { filter: brightness(.54) saturate(.65); }
+.imprint {
+  position: absolute;
+  top: 13%;
+  left: 7%;
+  display: flex;
+  align-items: center;
+  gap: 1.6cqw;
+  color: #f8f1db;
+  text-shadow: 0 1px 12px #03120e;
+}
+.imprint span:first-child {
+  font: 500 15cqw / .95 var(--font-serif);
+  letter-spacing: -.055em;
+}
+.imprint span + span {
+  font-size: max(.75rem, 3cqw);
+  line-height: 1.18;
+  font-weight: 600;
+  letter-spacing: .015em;
+}
+.art {
+  position: absolute;
+  inset: 5% 4%;
+  width: 92%;
+  height: 90%;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 10px rgb(0 0 0 / .4));
+}
+.print::after {
+  content: '';
+  pointer-events: none;
+  box-shadow: inset 0 1px 0 rgb(247 255 239 / .23), inset 0 -2px 0 rgb(0 0 0 / .22);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .stage { animation: print-in 420ms var(--ease); }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .print {
+    transform: rotateX(var(--pitch, 0deg)) rotateY(var(--yaw, 0deg));
+    transition: transform 340ms var(--ease);
+  }
+  .stage:hover .print { transition-duration: 160ms; }
+  .art, .imprint { transition: transform 340ms var(--ease); }
+  .stage:hover .art, .stage:hover .imprint { transform: translateZ(16px); }
+  .print::after {
+    transform: translateZ(21px) scale(.98);
+    background: radial-gradient(ellipse at var(--shine, 50%) 0%, rgb(243 255 244 / .13), transparent 64%);
+    opacity: 0;
+    transition: opacity 250ms var(--ease);
+  }
+  .stage:hover .print::after { opacity: 1; }
+}
+@keyframes print-in {
+  from { opacity: .72; transform: translateY(12px); }
+}

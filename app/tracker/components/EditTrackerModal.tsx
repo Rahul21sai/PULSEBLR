@@ -153,7 +153,7 @@ export default function EditTrackerModal({
         // Pointer-only, as in Sheet.tsx: the header's "Close without saving" is the named control.
         tabIndex={-1}
         aria-hidden="true"
-        className="absolute inset-0 bg-black/40 backdrop-blur-sm"
+        className="absolute inset-0 bg-black/60"
       />
 
       <div

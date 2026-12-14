@@ -6,7 +6,10 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useSession } from 'next-auth/react';
 import { DesktopNav, MobileBottomNav, MobileHeader } from './components/NavBar';
+import InstallPrompt from './components/InstallPrompt';
 import AppShell from './components/AppShell';
+import { useFeedReturn } from './components/EventReturn';
+import { TRACKER_REMOVED_EVENT, TRACKER_SAVED_EVENT } from './components/TrackerSaveNotice';
 import GuestEventPreview from './components/GuestEventPreview';
 import Sheet from './components/Sheet';
 import { Banner, Button, ButtonLink, Skeleton } from './components/ui';
@@ -69,8 +72,8 @@ import {
 const WHEN_TABS = [
   { id: '', label: 'All upcoming' },
   { id: 'today', label: 'Today' },
-  { id: 'weekend', label: 'This weekend' },
   { id: 'tomorrow', label: 'Tomorrow' },
+  { id: 'weekend', label: 'This weekend' },
   { id: 'week', label: 'Next 7 days' },
 ] as const;
 
@@ -328,6 +331,36 @@ function MemberEventDirectory() {
    * because a shelf headed "a company you follow" must not be satisfiable by a URL.
    */
   const [followingEvents, setFollowingEvents] = useState<FeedEvent[]>([]);
+
+  // Changing between schedule and grid remounts the buttons. Keep each loaded
+  // copy of an event in sync with confirmed changes from this account.
+  useEffect(() => {
+    if (!eventScopeReady || !eventOwner) return;
+    function onBookmark(event: Event) {
+      const detail = (event as CustomEvent).detail;
+      if (detail?.owner !== eventOwner || typeof detail.eventId !== 'string') return;
+      const tracked = event.type === TRACKER_SAVED_EVENT;
+      const update = (rows: FeedEvent[]) => {
+        const index = rows.findIndex(row => row._id === detail.eventId);
+        if (index === -1 || rows[index].tracked === tracked) return rows;
+        const next = rows.slice();
+        next[index] = { ...rows[index], tracked };
+        return next;
+      };
+      setEvents(update);
+      setLiveEvents(update);
+      setPinnedEvents(update);
+      setCuratedEvents(update);
+      setFollowingEvents(update);
+    }
+    window.addEventListener(TRACKER_SAVED_EVENT, onBookmark);
+    window.addEventListener(TRACKER_REMOVED_EVENT, onBookmark);
+    return () => {
+      window.removeEventListener(TRACKER_SAVED_EVENT, onBookmark);
+      window.removeEventListener(TRACKER_REMOVED_EVENT, onBookmark);
+    };
+  }, [eventOwner, eventScopeReady]);
+
   /**
    * The reader's own follow list, as the server resolved it — echoed back by `?followed=true`.
    *
@@ -462,28 +495,18 @@ function MemberEventDirectory() {
   const [view, setView] = useState<ViewMode>('rail');
   const [sheetOpen, setSheetOpen] = useState(false);
   const closeSheet = useCallback(() => setSheetOpen(false), []);
-  /**
-   * CLOSE THE FILTER SHEET IF THE VIEWPORT REACHES `lg` WHILE IT IS OPEN — a tablet rotated to
-   * landscape.
-   *
-   * The hand-built sheet this replaces was `lg:hidden`, so it simply vanished at 1024px and came back
-   * on rotating back. `Sheet` cannot do that: it locks `body` scrolling while open, so a sheet hidden
-   * by CSS but still open would leave the desktop layout — where the filter rail is always on screen —
-   * frozen, with nothing visible to close. Closing is the honest equivalent, and it also releases the
-   * lock and runs the focus restore. `64rem` is Tailwind v4's `lg`, the same breakpoint the trigger
-   * and the rail switch on; `globals.css` defines no custom breakpoints.
-   *
-   * The setState is in the listener, never in the effect body, per the React compiler rules.
-   */
+  // Search from the directory without stealing keystrokes from forms or dialogs.
   useEffect(() => {
-    if (!sheetOpen) return;
-    const wide = window.matchMedia('(min-width: 64rem)');
-    const onChange = (event: MediaQueryListEvent) => {
-      if (event.matches) setSheetOpen(false);
-    };
-    wide.addEventListener('change', onChange);
-    return () => wide.removeEventListener('change', onChange);
-  }, [sheetOpen]);
+    function focusSearch(event: KeyboardEvent) {
+      if (event.key !== '/' || event.defaultPrevented || event.isComposing || event.repeat ||
+          event.altKey || event.metaKey || event.ctrlKey || document.querySelector('[aria-modal="true"]')) return;
+      if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable]')) return;
+      event.preventDefault();
+      document.getElementById('event-search')?.focus();
+    }
+    window.addEventListener('keydown', focusSearch);
+    return () => window.removeEventListener('keydown', focusSearch);
+  }, []);
   /**
    * Has the reader asked to see every live event, rather than the first `LIVE_PREVIEW`?
    *
@@ -1203,6 +1226,8 @@ function MemberEventDirectory() {
     [buildParams, moveMore]
   );
 
+  useFeedReturn(pagination, loading, loadMore);
+
   // Infinite scroll via a sentinel element.
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
@@ -1471,11 +1496,16 @@ function MemberEventDirectory() {
 
   const showPicks = eventScopeReady && !loading && !error && spotlight.length > 0;
   const feedFollowUp = (
-    <div className="flex flex-wrap items-center gap-x-6 gap-y-2 py-2">
+    <div className="directory-links">
       <Link href="/digest" className="inline-flex min-h-11 items-center gap-2 text-[13px] font-semibold text-[var(--accent)] hover:underline">
         <span aria-hidden="true" className="material-symbols-outlined text-[18px]">mail</span>
-        Read the event digest
+        Event digest
       </Link>
+      <Link href="/calendar?mine=true" className="plan-link">
+        <span aria-hidden="true" className="material-symbols-outlined text-[17px]">calendar_today</span>
+        My plans
+      </Link>
+      <InstallPrompt inline />
       {showFeedSetupPrompt && (
         <div className="flex flex-wrap items-center gap-x-3">
           <p className="ty-meta">Choose topics and areas to personalise your feed.</p>
@@ -1534,6 +1564,7 @@ function MemberEventDirectory() {
                 value={searchInput}
                 onChange={e => setSearchInput(e.target.value)}
                 placeholder="Search events"
+                aria-keyshortcuts="/"
                 aria-label="Search events by name, host or venue"
                 aria-describedby="search-hint"
                 autoComplete="off"
@@ -1547,6 +1578,7 @@ function MemberEventDirectory() {
                    truth in globals.css that this file may not edit. */
                 className="w-full h-10 pl-10 pr-9 placeholder-shown:pr-2 r-touch bg-[var(--surface)] text-[14px] text-[var(--ink)] placeholder:text-[var(--ink-2)] shadow-[inset_0_0_0_1px_var(--rule)] transition-[box-shadow,background-color] focus:outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--accent)] [touch-action:manipulation]"
               />
+              {!searchInput && <kbd className="search-shortcut" aria-hidden="true">/</kbd>}
               {searchInput && (
                 <button
                   type="button"
@@ -1559,21 +1591,29 @@ function MemberEventDirectory() {
               )}
             </div>
 
-            {/* Filters: a sheet on mobile, always-on rail on desktop.
-                `aria-haspopup="dialog"` + `aria-expanded` tell a screen reader what pressing this does
-                and whether it has; it announced as a plain "Filters, button" before. `aria-controls`
-                is set only while open, because `Sheet` renders nothing when closed and a reference
-                to an absent id is one a checker rightly flags. */}
+            <div className="quick-facets" role="group" aria-label="Event shortcuts">
+              <button type="button" aria-pressed={flagshipOnly}
+                onClick={() => setFilters({ ...filters, tier: flagshipOnly ? [] : ['flagship'] })}>
+                Flagships {flagshipCount !== undefined && <span className="tnum">{flagshipCount}</span>}
+              </button>
+              <button type="button" aria-pressed={filters.format === 'offline'}
+                onClick={() => setFilters({ ...filters, format: filters.format === 'offline' ? '' : 'offline' })}>
+                In person
+              </button>
+              <button type="button" aria-pressed={filters.freeOnly}
+                onClick={() => setFilters({ ...filters, freeOnly: !filters.freeOnly })}>Free</button>
+            </div>
             <button
               type="button"
               onClick={() => setSheetOpen(true)}
+              aria-label={activeCount ? `Filters, ${activeCount} active` : 'Filters'}
               aria-haspopup="dialog"
               aria-expanded={sheetOpen}
               aria-controls={sheetOpen ? FILTER_SHEET_ID : undefined}
-              className="lg:hidden shrink-0 min-h-11 px-4 r-touch bg-[var(--surface)] border border-[var(--rule)] text-[13px] font-semibold text-[var(--ink)] flex items-center gap-1.5 hover:bg-[var(--paper)] transition-colors"
+              className="filter-trigger shrink-0 min-h-11 px-3 r-touch bg-[var(--surface)] border border-[var(--rule)] text-[13px] font-semibold text-[var(--ink)] flex items-center gap-1.5 hover:bg-[var(--paper)] transition-colors"
             >
               <span aria-hidden="true" className="material-symbols-outlined text-[18px]">tune</span>
-              Filters
+              <span className="filter-label">Filters</span>
               {activeCount > 0 && (
                 <span className="bg-[var(--accent)] text-[var(--accent-ink)] text-[10px] font-bold r-touch min-w-4 h-4 px-1 flex items-center justify-center tnum">
                   {activeCount}
@@ -1658,7 +1698,9 @@ function MemberEventDirectory() {
                       : 'text-[var(--ink-2)] hover:bg-[var(--surface)] hover:text-[var(--ink)]'
                   }`}
                 >
-                  {tab.id === '' ? <><span className="sm:hidden">All</span><span className="hidden sm:inline">All upcoming</span></> : tab.label}
+                  {tab.id === '' ? <><span className="sm:hidden">All</span><span className="hidden sm:inline">All upcoming</span></>
+                    : tab.id === 'weekend' ? <><span className="sm:hidden">Weekend</span><span className="hidden sm:inline">This weekend</span></>
+                    : tab.label}
                 </button>
               ))}
             </div>
@@ -1731,12 +1773,9 @@ function MemberEventDirectory() {
       {/* `feed-main` supplies padding-top from --feed-offset, the same variable the
           sticky day headings use, so content can never sit under the fixed bars. */}
       <main id="workspace-events" className="feed-main pb-24 md:pb-16">
-        <div className="feed-opening discovery-opening">
-          <header className="feed-intro discovery-intro">
-            <h1 className="ty-h1"><span>Bengaluru</span>{' '}<span>tech events</span></h1>
-            <p className="ty-lede mt-2 hidden text-[var(--ink-2)] sm:block">
-              Find company summits, workshops and meetups across the city.
-            </p>
+        <div className="discovery-opening">
+          <header className="discovery-intro">
+            <h1>Bengaluru tech events</h1>
             <div className="discovery-counts ty-meta flex flex-wrap items-center gap-x-4 gap-y-1">
               {eventScopeReady && !loading && !error && (
                 <span><strong className="tnum text-[var(--ink)]">{total.toLocaleString('en-IN')}</strong> upcoming</span>
@@ -1745,18 +1784,8 @@ function MemberEventDirectory() {
                 <span className="discovery-live font-semibold text-[var(--live)]">{liveNow.length} happening now</span>
               )}
             </div>
-            <div className="mb-2 flex flex-wrap items-center gap-2">
-              {(flagshipOnly || Boolean(flagshipCount)) && (
-                <Button size="sm" tone={flagshipOnly ? 'primary' : 'secondary'}
-                  aria-pressed={flagshipOnly}
-                  onClick={() => setFilters({ ...filters, tier: flagshipOnly ? [] : ['flagship'] })}>
-                  Flagships
-                  {flagshipCount !== undefined && <span className="tnum">{flagshipCount}</span>}
-                </Button>
-              )}
-              <ButtonLink href="/companies" icon="domain" tone="secondary" size="sm">Companies</ButtonLink>
-            </div>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
+            <div className="directory-options">
+              <ButtonLink href="/companies" icon="domain" tone="quiet" size="sm">Companies</ButtonLink>
               <div
                 role="group"
                 aria-label="Choose how the feed is ranked"
@@ -1768,7 +1797,7 @@ function MemberEventDirectory() {
                     type="button"
                     aria-pressed={feed === tab.id}
                     onClick={() => setFeed(tab.id)}
-                    className={`pressable relative min-h-11 r-touch px-4 text-[13px] font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] [touch-action:manipulation] ${
+                    className={`pressable relative min-h-11 r-touch px-3 text-[13px] font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] [touch-action:manipulation] ${
                       feed === tab.id
                         ? 'bg-[var(--ink)] text-[var(--accent-ink)]'
                         : 'text-[var(--ink-2)] hover:bg-[var(--paper)] hover:text-[var(--ink)]'
@@ -1779,15 +1808,11 @@ function MemberEventDirectory() {
                 ))}
               </div>
 
-              <ButtonLink href="/add-event" icon="add_circle" tone="quiet" size="sm">
-                Add event
-              </ButtonLink>
-              {/* WHAT THE PERSONALISED TAB IS ACTUALLY DOING, in one line.
-                  Four states, and the two "not yet" ones both say that the ORDINARY ranking is what
-                  is showing. Without that sentence a reader on `For you` with no preferences would
-                  believe they were looking at a tailored list, which is the quiet dishonesty the whole
-                  two-tab arrangement exists to avoid. Nothing is drawn while the session or the fetch
-                  is still settling, so no state flashes the wrong claim. */}
+              <Link href="/add-event" className="directory-add" aria-label="Add event" title="Add event">
+                <span aria-hidden="true" className="material-symbols-outlined text-[19px]">add_circle</span>
+                <span>Add event</span>
+              </Link>
+            </div>
               {feed === 'for-you' && (
                 <p className="ty-meta min-w-0">
                   {status === 'unauthenticated' ? (
@@ -1831,8 +1856,6 @@ function MemberEventDirectory() {
                   )}
                 </p>
               )}
-            </div>
-
           </header>
 
           {showPicks && (
@@ -2010,7 +2033,7 @@ function MemberEventDirectory() {
         <div className={FEED_FRAME}>
           {/* Desktop filter rail */}
           <aside className={FILTER_COLUMN}>
-            <div className="sticky top-[152px] max-h-[calc(100vh-176px)] overflow-y-auto pr-1 pb-8">
+            <div className="directory-filter sticky top-[calc(var(--feed-offset)+12px)] max-h-[calc(100dvh-var(--feed-offset)-28px)] overflow-y-auto pr-1 pb-8">
               {/* `onRetry` is `load`, the same function the feed's own error card calls: the facet
                   aggregation and the list are one request cycle, so there is one retry. */}
               <FilterRail
@@ -2023,7 +2046,7 @@ function MemberEventDirectory() {
             </div>
           </aside>
 
-          <div className="flex-1 min-w-0">
+          <div className="directory-results flex-1 min-w-0" aria-busy={loading}>
             <ActiveFilters filters={filters} onChange={setFilters} />
             {/* ── THE PAGE HAD TWO DISPLAY TITLES SAYING THE SAME THING, FOUR SECTIONS APART. ────
                 This was `Tech events in Bengaluru` at `.t-display` — 28px on a phone, 40px on a
@@ -2331,7 +2354,7 @@ function MemberEventDirectory() {
                       caption={
                         dayKey === NOW_GROUP_KEY
                           ? null
-                          : fullDateIST(dayEvents[0].startDateTime)
+                          : <span className="sr-only">{fullDateIST(dayEvents[0].startDateTime)}</span>
                       }
                       trailing={dayEvents.length}
                     />
@@ -2438,24 +2461,21 @@ function MemberEventDirectory() {
           What the old panel got RIGHT is kept, because `Sheet` does it the same way: a three-row
           column where ONLY the middle scrolls (the footer used to be `sticky` inside one scroller and
           sat 100% over the "Event type" heading, measured with a clip-aware overlap probe), and the
-          `--ink`/45 scrim, which `Sheet` now uses for every caller.
+          dark scrim used by the shared dialog.
 
-          `dialogFrom="lg"` keeps it a bottom sheet up to 1024px, where it has always been one — the
-          trigger is `lg:hidden`, so the centred form is never reached — and the effect beside
-          `sheetOpen` closes it if a rotation crosses that line. `labelledBy` is its own id rather than
-          `Sheet`'s default, which the install prompt also uses. */}
+          The same filter dialog is available from the toolbar on every screen size. */}
       <Sheet
         id={FILTER_SHEET_ID}
         open={sheetOpen}
         onClose={closeSheet}
-        title="Filters"
+        title={activeCount ? `Filters (${activeCount})` : 'Filters'}
         labelledBy="filter-sheet-title"
         dialogFrom="lg"
         footer={
           <button
             type="button"
             onClick={closeSheet}
-            className="pressable r-touch w-full min-h-11 py-3 bg-[var(--ink)] text-[var(--accent-ink)] text-[14px] font-semibold"
+            className="pressable r-touch w-full min-h-11 py-3 bg-[var(--accent)] text-[var(--accent-ink)] text-[14px] font-semibold"
           >
             {eventScopeReady ? sheetFooterLabel : 'Show events'}
           </button>

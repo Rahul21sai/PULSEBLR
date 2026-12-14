@@ -74,7 +74,7 @@ import { chromium, type Browser, type BrowserContext, type Page } from 'playwrig
 const BASE = (process.env.PB_BASE || 'http://localhost:3200').replace(/\/$/, '');
 
 /** The worker version this script expects the server to be serving. Bump with public/sw.js. */
-const EXPECTED_VERSION = 'v7';
+const EXPECTED_VERSION = 'v8';
 
 /**
  * Would the worker treat this cache key as an API url? Deliberately written here rather than
@@ -174,7 +174,8 @@ async function waitForController(page: Page): Promise<boolean> {
   try {
     return await page.evaluate(async () => {
       if (!('serviceWorker' in navigator)) return false;
-      await navigator.serviceWorker.ready;
+      // ready never resolves when registration is missing. Bound the
+      // entire wait, including that case, by polling for actual control.
       for (let i = 0; i < 100; i++) {
         if (navigator.serviceWorker.controller) return true;
         await new Promise((r) => setTimeout(r, 100));
@@ -192,7 +193,7 @@ async function main(): Promise<void> {
   let context: BrowserContext | undefined;
 
   try {
-    browser = await chromium.launch();
+    browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
     context = await browser.newContext();
     const page = await context.newPage();
 

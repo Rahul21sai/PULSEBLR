@@ -19,6 +19,7 @@ export interface TrackedEvent {
 export interface AgendaRow {
   event: TrackedEvent;
   status: string;
+  bookmarked?: boolean;
   live: boolean;
   day: string;
 }
@@ -37,17 +38,17 @@ export function trackerTiming(event: TrackedEvent, now: number) {
 
 /** Date-only listings come after the timed appointments on their Bengaluru day. */
 export function trackerAgenda(
-  entries: ReadonlyArray<{ eventId: TrackedEvent | null; status: string }>,
+  entries: ReadonlyArray<{ eventId: TrackedEvent | null; status: string; bookmarked?: boolean }>,
   now: number
 ): AgendaRow[] {
   const today = dayKeyIST(new Date(now));
-  const rows = entries.flatMap(({ eventId: event, status }) => {
+  const rows = entries.flatMap(({ eventId: event, status, bookmarked }) => {
     if (!event || !activeStatuses.has(status)) return [];
     const timing = trackerTiming(event, now);
     if (timing === 'past' || timing === 'undated') return [];
     const startDay = dayKeyIST(event.startDateTime);
     const day = startDay < today ? today : startDay;
-    return [{ event, status, live: timing === 'live', day }];
+    return [{ event, status, bookmarked, live: timing === 'live', day }];
   });
   return rows.sort((a, b) =>
     Number(b.live) - Number(a.live) ||

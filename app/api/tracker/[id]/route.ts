@@ -77,6 +77,7 @@ export async function PUT(
   const update = body as Record<string, unknown>;
   delete update.eventId;
   delete update.userId; // cannot change ownership
+  delete update.bookmarked; // A stale note or status edit cannot change the bookmark.
 
   // No requireEventId: a PUT sends only the fields being changed, and eventId is stripped above.
   const issues = validateTrackerInput(update);

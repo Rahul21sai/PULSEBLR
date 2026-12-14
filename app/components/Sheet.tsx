@@ -128,7 +128,7 @@ export default function Sheet({
          * `--ink` at 45%, not `black` at 40%: see the header. 45 rather than 40 because `--ink`
          * is not #000, so the same alpha darkens slightly less.
          */
-        className="absolute inset-0 bg-[var(--ink)]/45 backdrop-blur-sm"
+        className="sheet-backdrop absolute inset-0 bg-black/60"
       />
 
       <div
@@ -137,7 +137,7 @@ export default function Sheet({
         role="dialog"
         aria-modal="true"
         aria-labelledby={labelledBy}
-        className={`relative flex max-h-[92dvh] w-full max-w-[560px] flex-col rounded-t-[22px] bg-[var(--surface)] card-shadow-lg ${layout.panel}`}
+        className={`sheet-panel relative flex max-h-[92dvh] w-full max-w-[560px] flex-col rounded-t-[22px] bg-[var(--surface)] card-shadow-lg ${layout.panel}`}
       >
         {/* Header sits outside the scrollport so it cannot overlay content. */}
         <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[color:var(--hairline)] p-5">

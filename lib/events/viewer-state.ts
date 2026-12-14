@@ -50,16 +50,18 @@ export async function loadViewerStates(
   const ids = docs.map(toObjectId);
   const ownedIds = docs.filter(doc => doc.createdByUserId === viewerId).map(toObjectId);
 
-  const [trackedIds, savedByOthers, foldersByOthers] = await Promise.all([
-    TrackerEntry.distinct('eventId', { userId: viewerId, eventId: { $in: ids } }),
+  const [entries, savedByOthers, foldersByOthers] = await Promise.all([
+    TrackerEntry.find({ userId: viewerId, eventId: { $in: ids } }).select('eventId bookmarked').lean(),
     ownedIds.length ? countByEvent(TrackerEntry, ownedIds, viewerId) : new Map<string, number>(),
     ownedIds.length ? countByEvent(Folder, ownedIds, viewerId) : new Map<string, number>(),
   ]);
-  const tracked = new Set(trackedIds.map(String));
+  // Keep registration and at-event tools available after an explicit Unsave.
+  // All tracker references still count toward the owner's deletion safeguards.
+  const bookmarks = new Map(entries.map(entry => [String(entry.eventId), entry.bookmarked !== false]));
 
   for (const doc of docs) {
     const key = String(doc._id);
-    const state: DetailViewerState = { tracked: tracked.has(key) };
+    const state: DetailViewerState = { tracked: bookmarks.get(key) ?? false, inTracker: bookmarks.has(key) };
     if (doc.createdByUserId === viewerId) {
       const saved = savedByOthers.get(key) ?? 0;
       state.savedByOthers = saved;
