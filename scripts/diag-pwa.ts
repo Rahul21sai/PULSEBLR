@@ -45,7 +45,7 @@ const IOS_UA =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 ' +
   '(KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
 
-const INSTALL_BANNER = '[aria-label="Install PulseBLR"]';
+const INSTALL_BUTTON = { name: 'Install PulseBLR', exact: true };
 
 let failures = 0;
 let checks = 0;
@@ -77,7 +77,7 @@ async function main(): Promise<void> {
   let browser: Browser | undefined;
 
   try {
-    browser = await chromium.launch();
+    browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
     const page = await browser.newPage();
 
     const landing = await page.goto(`${BASE}/`, { waitUntil: 'domcontentloaded' });
@@ -194,7 +194,7 @@ async function main(): Promise<void> {
 
     // CONTROL 2. Desktop Chromium fires no beforeinstallprompt here, so the banner must NOT
     // render. A component that shows unconditionally would sail through the iOS check below.
-    const desktopCount = await page.locator(INSTALL_BANNER).count();
+    const desktopCount = await page.getByRole('button', INSTALL_BUTTON).count();
     if (desktopCount === 0) {
       ok('control: absent on a browser that offered no install event');
     } else {
@@ -207,26 +207,24 @@ async function main(): Promise<void> {
     const iosPage = await iosCtx.newPage();
     await iosPage.goto(`${BASE}/`, { waitUntil: 'networkidle' });
 
-    const banner = iosPage.locator(INSTALL_BANNER);
-    if ((await banner.count()) === 0) {
+    const install = iosPage.getByRole('button', INSTALL_BUTTON);
+    if (!(await install.isVisible())) {
       fail('iOS Safari is offered the add-to-home-screen path');
     } else {
       ok('iOS Safari is offered the add-to-home-screen path');
 
-      // It must clear the bottom nav. `--bottomnav-h` exists so this is not a measured
-      // constant: the nav's height contains env(safe-area-inset-bottom), which is 0 headless
-      // and ~34px on a notched phone.
-      const geometry = await iosPage.evaluate((selector) => {
-        const el = document.querySelector(selector);
+      // The inline install action must scroll clear of the fixed bottom nav.
+      await install.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+      const geometry = await install.evaluate(el => {
         const nav = [...document.querySelectorAll('nav')].find(
           (n) => getComputedStyle(n).position === 'fixed' && getComputedStyle(n).bottom === '0px'
         );
-        if (!el || !nav) return null;
+        if (!nav) return null;
         return {
           bannerBottom: el.getBoundingClientRect().bottom,
           navTop: nav.getBoundingClientRect().top,
         };
-      }, INSTALL_BANNER);
+      });
 
       if (!geometry) {
         fail('install banner clears the bottom nav', 'could not locate both elements');
@@ -243,9 +241,9 @@ async function main(): Promise<void> {
       }
 
       // The instructions have to actually open, or the only affordance on iOS is a dead end.
-      await banner.getByRole('button', { name: 'How' }).click();
-      await iosPage.waitForTimeout(300);
-      if ((await iosPage.locator('[role="dialog"]').count()) > 0) {
+      await install.click();
+      const sheet = iosPage.getByRole('dialog');
+      if (await sheet.waitFor({ state: 'visible', timeout: 3000 }).then(() => true, () => false)) {
         ok('the how-to sheet opens');
       } else {
         fail('the how-to sheet opens');

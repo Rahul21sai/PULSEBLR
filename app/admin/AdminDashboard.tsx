@@ -413,9 +413,10 @@ function ScraperPanel({ stats, scrape, refreshKey }: {
         action={<ButtonLink external size="sm" tone="secondary" icon="open_in_new"
           href={`https://github.com/Rahul21sai/PULSEBLR/actions/workflows/${scheduledJobs.scrape.file}`}>Open workflow</ButtonLink>}>
         <dl className={styles.targets}>
-          <div><dt>Community calendars</dt><dd>Select “Fetch verified community calendars only” to check local chapters and keep older listings.</dd></div>
+          <div><dt>Community calendars</dt><dd>Select “Only verified community calendars and local groups (no pruning)” to check local chapters and keep older listings.</dd></div>
           <div><dt>Company or venue</dt><dd>Enter an organisation, hotel or convention centre to focus the search.</dd></div>
-          <div><dt>IBM ICA check</dt><dd>Select “Check IBM ICA with one sample only” to test the connection without importing events.</dd></div>
+          <div><dt>Public source audit</dt><dd>Select “Audit public sources without MongoDB or model calls” to check coverage without importing events.</dd></div>
+          <div><dt>IBM ICA check</dt><dd>Select “Verify IBM ICA on one batch of up to 15 public events (no ingestion)” to test classification without importing events.</dd></div>
         </dl>
       </Panel>
       <div className={styles.workList}>

@@ -200,9 +200,11 @@ export default function RootLayout({
           {process.env.NODE_ENV === "production"
             ? `
             if ('serviceWorker' in navigator) {
-              window.addEventListener('load', function() {
-                navigator.serviceWorker.register('/sw.js');
-              });
+              // Hydration can finish after load, especially on a cached page.
+              const registerWorker = () => navigator.serviceWorker.register('/sw.js')
+                .catch(() => console.warn('PulseBLR offline support is unavailable.'));
+              if (document.readyState === 'complete') registerWorker();
+              else window.addEventListener('load', registerWorker, { once: true });
             }
           `
             : `

@@ -1,8 +1,10 @@
 'use client';
 
 import Link from 'next/link';
+import { useSession } from 'next-auth/react';
 
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
+import { signedInAccount } from '../components/OutboxOwner';
 import { useModalDialog } from '../components/useModalDialog';
 import EditTrackerModal from './components/EditTrackerModal';
 import { DesktopNav, MobileBottomNav, MobileHeader } from '../components/NavBar';
@@ -171,6 +173,19 @@ function followUpHref(entry: TrackerEntry): string | null {
 type ViewMode = 'board' | 'list';
 
 export default function TrackerPage() {
+  const { data: session, status } = useSession();
+  const owner = signedInAccount(status, session?.user?.id);
+  if (!owner) {
+    return status === 'loading'
+      ? <Shell><p role="status" className="px-4 pt-8 text-[var(--ink-2)]">Loading tracker…</p></Shell>
+      : <TrackerSignIn />;
+  }
+  // Drop private entries, notes and pending edits together on an account switch.
+  // A session refresh for the same owner keeps the open editor intact.
+  return <TrackerWorkspace key={owner} />;
+}
+
+function TrackerWorkspace() {
   const [entries, setEntries] = useState<TrackerEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [hasLoaded, setHasLoaded] = useState(false);
@@ -461,28 +476,7 @@ export default function TrackerPage() {
 
   const agenda = useMemo(() => trackerAgenda(entries, now), [entries, now]);
 
-  if (unauthorized) {
-    return (
-      <Shell>
-        <div className="max-w-[520px] mx-auto px-4 pt-24 text-center" data-pulseblr-route="tracker">
-          <span aria-hidden="true" className="material-symbols-outlined text-[48px] text-[var(--ink-3)] block mb-3">
-            lock
-          </span>
-          <h1 className="text-[22px] font-bold text-[var(--ink)]">Sign in to use your tracker</h1>
-          <p className="text-[14px] text-[var(--ink-2)] mt-2">
-            Your tracker keeps the events you saved, who you met, and when to follow up. It’s
-            private to your account.
-          </p>
-          <Link
-            href={loginHref('/tracker')}
-            className="inline-block mt-6 px-6 py-2.5 rounded-full bg-[var(--accent)] text-[var(--accent-ink)] text-label-md font-semibold hover:bg-[var(--accent)] transition-colors"
-          >
-            Sign in with Google
-          </Link>
-        </div>
-      </Shell>
-    );
-  }
+  if (unauthorized) return <TrackerSignIn />;
 
   return (
     <Shell>
@@ -1495,6 +1489,29 @@ function BoardSkeleton() {
         </div>
       ))}
     </div>
+  );
+}
+
+function TrackerSignIn() {
+  return (
+    <Shell>
+      <div className="max-w-[520px] mx-auto px-4 pt-24 text-center" data-pulseblr-route="tracker">
+        <span aria-hidden="true" className="material-symbols-outlined text-[48px] text-[var(--ink-3)] block mb-3">
+          lock
+        </span>
+        <h1 className="text-[22px] font-bold text-[var(--ink)]">Sign in to use your tracker</h1>
+        <p className="text-[14px] text-[var(--ink-2)] mt-2">
+          Your tracker keeps the events you saved, who you met, and when to follow up. It’s
+          private to your account.
+        </p>
+        <Link
+          href={loginHref('/tracker')}
+          className="inline-block mt-6 px-6 py-2.5 rounded-full bg-[var(--accent)] text-[var(--accent-ink)] text-label-md font-semibold hover:bg-[var(--accent)] transition-colors"
+        >
+          Sign in with Google
+        </Link>
+      </div>
+    </Shell>
   );
 }
 

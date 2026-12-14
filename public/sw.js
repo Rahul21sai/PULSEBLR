@@ -1,6 +1,7 @@
 // PulseBLR Service Worker
 //
-// CURRENT: v7. Card, intake, settings and people documents are network-only.
+// CURRENT: v8. Refresh Midnight Jade artwork and retain the v7 network-only rules.
+// Card, intake, settings and people documents are network-only.
 // The version change clears documents already cached on an older install.
 // Every /api/ request is NETWORK-ONLY with no list of exceptions, and the one
 // function that writes to Cache Storage refuses API traffic on its own account. See WHY v6

@@ -9,6 +9,7 @@ import { DesktopNav, MobileBottomNav, MobileHeader } from './components/NavBar';
 import InstallPrompt from './components/InstallPrompt';
 import AppShell from './components/AppShell';
 import { useFeedReturn } from './components/EventReturn';
+import { TRACKER_REMOVED_EVENT, TRACKER_SAVED_EVENT } from './components/TrackerSaveNotice';
 import GuestEventPreview from './components/GuestEventPreview';
 import Sheet from './components/Sheet';
 import { Banner, Button, ButtonLink, Skeleton } from './components/ui';
@@ -330,6 +331,36 @@ function MemberEventDirectory() {
    * because a shelf headed "a company you follow" must not be satisfiable by a URL.
    */
   const [followingEvents, setFollowingEvents] = useState<FeedEvent[]>([]);
+
+  // Changing between schedule and grid remounts the buttons. Keep each loaded
+  // copy of an event in sync with confirmed changes from this account.
+  useEffect(() => {
+    if (!eventScopeReady || !eventOwner) return;
+    function onBookmark(event: Event) {
+      const detail = (event as CustomEvent).detail;
+      if (detail?.owner !== eventOwner || typeof detail.eventId !== 'string') return;
+      const tracked = event.type === TRACKER_SAVED_EVENT;
+      const update = (rows: FeedEvent[]) => {
+        const index = rows.findIndex(row => row._id === detail.eventId);
+        if (index === -1 || rows[index].tracked === tracked) return rows;
+        const next = rows.slice();
+        next[index] = { ...rows[index], tracked };
+        return next;
+      };
+      setEvents(update);
+      setLiveEvents(update);
+      setPinnedEvents(update);
+      setCuratedEvents(update);
+      setFollowingEvents(update);
+    }
+    window.addEventListener(TRACKER_SAVED_EVENT, onBookmark);
+    window.addEventListener(TRACKER_REMOVED_EVENT, onBookmark);
+    return () => {
+      window.removeEventListener(TRACKER_SAVED_EVENT, onBookmark);
+      window.removeEventListener(TRACKER_REMOVED_EVENT, onBookmark);
+    };
+  }, [eventOwner, eventScopeReady]);
+
   /**
    * The reader's own follow list, as the server resolved it — echoed back by `?followed=true`.
    *

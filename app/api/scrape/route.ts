@@ -62,7 +62,8 @@ export async function POST(request: NextRequest) {
         durationMs: result.durationMs,
       },
       sources: result.sources,
-      errorCount: result.errors.length,
+      // Ingestion records write failures separately from source and cleanup errors.
+      errorCount: result.errors.length + result.ingestion.errors,
     });
   } catch (error) {
     /*

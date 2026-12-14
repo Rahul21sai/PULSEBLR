@@ -171,6 +171,8 @@ describe('sw.js — cache naming', () => {
     const names = [...swCode.matchAll(/`pulseblr-[a-z]+-\$\{VERSION\}`/g)];
     expect(names.length).toBeGreaterThanOrEqual(3);
     expect(swCode).toMatch(/const VERSION\s*=\s*'v8'/);
+    const diagnostic = readFileSync(path.join(ROOT, 'scripts', 'diag-offline.ts'), 'utf8');
+    expect(diagnostic).toContain("const EXPECTED_VERSION = 'v8'");
   });
 
   it('declares three caches and lists all of them as current', () => {

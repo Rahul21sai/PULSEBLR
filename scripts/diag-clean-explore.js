@@ -475,7 +475,7 @@ async function main() {
       assert(landing?.ok() && preview.ok(), 'Guest landing and featured API load');
       const { events, total } = await preview.json();
       assert(events.length > 0 && events.length <= 2 && total >= events.length, 'Guest fixture has one or two featured events');
-      const featured = page.getByRole('region', { name: 'Featured events', exact: true });
+      const featured = page.getByRole('region', { name: 'Featured in Bengaluru', exact: true });
       await visible(featured);
       await headerGeometry('anonymous1280');
       const links = featured.getByRole('heading').getByRole('link');
