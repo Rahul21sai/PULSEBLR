@@ -161,6 +161,8 @@ export function planMeetupKeywords(now: Date, includeCompanyKeywords = true): st
 /** One instance per run. A host refusal also applies to later stages and nested detail fetches. */
 export class MeetupRequests {
   private consecutiveFailures = 0;
+  private searchOutages = 0;
+  private calendarCheckAt?: number;
   paused?: string;
 
   async read(url: string, timeoutMs: number): Promise<string> {
@@ -168,6 +170,7 @@ export class MeetupRequests {
     try {
       const body = await fetchText(url, { timeoutMs, retries: 1 });
       this.consecutiveFailures = 0;
+      this.searchOutages = 0;
       return body;
     } catch (err) {
       const status = err instanceof HttpError ? err.status : undefined;
@@ -175,11 +178,37 @@ export class MeetupRequests {
       // errors can otherwise burn the entire workflow timeout one group at a time.
       const outage = status === undefined || status === 403 || status >= 500;
       this.consecutiveFailures = outage ? this.consecutiveFailures + 1 : 0;
-      if (status === 429 || this.consecutiveFailures >= 3) {
+      const search503 = status === 503 && url.startsWith('https://www.meetup.com/find/?');
+      this.searchOutages = search503 ? this.searchOutages + 1 : 0;
+      // A late response from an in-flight search must never undo a refusal.
+      if (status === 429 || (err instanceof HttpError && err.retryAfter)) {
+        this.paused = 'Meetup paused after HTTP ' + status;
+        this.calendarCheckAt = undefined;
+      } else if (!this.paused && this.consecutiveFailures >= 3) {
         this.paused = status ? 'Meetup paused after HTTP ' + status : 'Meetup paused after network failures';
+        if (this.searchOutages >= 3) this.calendarCheckAt = Date.now() + 30_000;
+      } else if (this.paused && !search503) {
+        this.calendarCheckAt = undefined;
       }
       throw err;
     }
+  }
+
+  // On 2026-12-15 IST three /find/ failures skipped all 62 group feeds.
+  // After a search-only 503 burst, wait before trying ONE scheduled calendar
+  // serially. Count it once, even on failure. Never resume keyword searches.
+  async firstCalendarAfterOutage(slug: string, unavailable?: Set<string>) {
+    if (!this.paused || !this.calendarCheckAt) return;
+    const pause = this.paused;
+    const wait = this.calendarCheckAt - Date.now();
+    this.calendarCheckAt = undefined;
+    if (wait > 0) await new Promise(resolve => setTimeout(resolve, wait));
+    this.paused = undefined;
+    this.consecutiveFailures = 0;
+    this.searchOutages = 0;
+    const first = await scrapeMeetupGroup(slug, unavailable, this);
+    if (first.errors.length) this.paused ??= pause;
+    return first;
   }
 }
 
@@ -851,10 +880,12 @@ export async function scrapeMeetupGroupsSweep(
   const maxSecondPass = opts.maxSecondPass ?? Number.POSITIVE_INFINITY;
 
   // ── Phase A: ICS for every group ────────────────────────────────────────────────────────────
-  const icsResults = await mapPool(slugs, icsConcurrency, async slug => {
+  const first = slugs.length ? await requests.firstCalendarAfterOutage(slugs[0], opts.unavailable) : undefined;
+  const icsResults = await mapPool(first ? slugs.slice(1) : slugs, icsConcurrency, async slug => {
     if (requests.paused) return { skipped: true, events: [], icsCount: 0, errors: [requests.paused] };
     return scrapeMeetupGroup(slug, opts.unavailable, requests);
   });
+  if (first) icsResults.unshift(first);
 
   const outcomes: MeetupGroupOutcome[] = slugs.map((slug, index) => {
     const one = icsResults[index];

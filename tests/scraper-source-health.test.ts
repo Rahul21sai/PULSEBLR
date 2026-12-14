@@ -44,19 +44,54 @@ describe('Meetup request scheduling', () => {
     expect(planMeetupKeywords(new Date(day), false).every(term => MEETUP_KEYWORDS.includes(term))).toBe(true);
   });
 
-  it('stops on a 503 burst, preserves earlier events and leaves unsent groups unattempted', async () => {
+  it('keeps earlier results and tries only the first calendar if the 503 outage persists', async () => {
+    vi.useFakeTimers();
     const event = {
       '@type': 'Event', name: 'Python meetup', startDate: '2026-12-19',
       url: 'https://www.meetup.com/bangpypers/events/317669016/',
     };
-    const get = serve('<script type="application/ld+json">' + JSON.stringify(event) + '</script>', 503, 503, 503);
+    const get = serve('<script type="application/ld+json">' + JSON.stringify(event) + '</script>', 503, 503, 503, 503);
     const requests = new MeetupRequests();
     const city = await scrapeMeetupCity(1, true, requests);
     expect(city.events.map(row => row.title)).toEqual([event.name]);
     expect(city.errors.at(-1)).toMatch(/503.*skipped/);
-    const sweep = await scrapeMeetupGroupsSweep(['one', 'two'], { requests });
-    expect(sweep.outcomes.map(row => row.skipped)).toEqual([true, true]);
+    const sweep = scrapeMeetupGroupsSweep(['one', 'two'], { requests });
+    await vi.advanceTimersByTimeAsync(29_999);
     expect(get).toHaveBeenCalledTimes(4);
+    await vi.advanceTimersByTimeAsync(1);
+    expect((await sweep).outcomes.map(row => row.skipped)).toEqual([false, true]);
+    expect(get).toHaveBeenCalledTimes(5);
+    expect(requests.paused).toContain('503');
+  });
+
+  it('resumes after a valid first feed without fetching that calendar twice', async () => {
+    vi.useFakeTimers();
+    const calendar = 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR\r\n';
+    const get = serve(503, 503, 503, calendar, calendar);
+    const requests = new MeetupRequests();
+    await scrapeMeetupCity(1, true, requests);
+    const pending = scrapeMeetupGroupsSweep(['one', 'two'], { requests });
+    await vi.advanceTimersByTimeAsync(30_000);
+    const sweep = await pending;
+    expect(sweep.outcomes.map(row => [row.slug, row.skipped, row.errors])).toEqual([
+      ['one', false, []], ['two', false, []],
+    ]);
+    expect(get).toHaveBeenCalledTimes(5);
+    expect(get).toHaveBeenNthCalledWith(4, 'https://www.meetup.com/one/events/ical/', expect.anything());
+    expect(get).toHaveBeenNthCalledWith(5, 'https://www.meetup.com/two/events/ical/', expect.anything());
+    expect(requests.paused).toBeUndefined();
+  });
+
+  it.each([429, 503])('honors a rate limit or Retry-After on HTTP %i without a calendar check', async status => {
+    const get = vi.fn(async () => new Response('', {
+      status, headers: status === 503 ? { 'Retry-After': '120' } : undefined,
+    }));
+    vi.stubGlobal('fetch', get);
+    const requests = new MeetupRequests();
+    await scrapeMeetupCity(1, true, requests);
+    const sweep = await scrapeMeetupGroupsSweep(['one', 'two'], { requests });
+    expect(sweep.outcomes.every(row => row.skipped)).toBe(true);
+    expect(get).toHaveBeenCalledTimes(1);
   });
 
   it('distinguishes invalid feeds from quiet ones, and resets the pause on a new run', async () => {
