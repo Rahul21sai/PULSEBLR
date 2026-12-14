@@ -124,7 +124,7 @@ export default function EventActions({
   }
 
   const actions = (
-    <div className="flex items-stretch gap-2">
+    <div className="grid grid-cols-2 items-stretch gap-2">
       {registration}
       <SaveButton eventId={event._id} variant="full" initiallySaved={saved} />
     </div>

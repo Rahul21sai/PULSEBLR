@@ -1258,7 +1258,7 @@ describe('generated project build integrity and embedded bytes', () => {
     ['other build-tools', 'app/build.gradle', 'buildToolsVersion "36.0.0"', 'buildToolsVersion "35.0.0"', /buildToolsVersion/],
     ['loopback webManifestUrl', 'app/build.gradle', 'https://pulseblr-u9f1.vercel.app/manifest.json', 'http://127.0.0.1:5555/manifest.json', /webManifestUrl/],
     ['loopback elsewhere', 'app/src/main/res/values/strings.xml', '</resources>', '<string name="x">http://localhost:1/</string></resources>', /loopback/],
-    ['a stale embedded manifest', 'app/src/main/res/raw/web_app_manifest.json', '#FAF9F5', '#000000', /web_app_manifest/],
+    ['a stale embedded manifest', 'app/src/main/res/raw/web_app_manifest.json', '#0B0D0E', '#000000', /web_app_manifest/],
   ])('rejects %s', (_label, file, before, after, message) => {
     const projectRoot = writeGeneratedProject(temporaryDirectory());
     expect(verifyGeneratedProject(projectRoot, { env: {} }).buildMode).toBe('deployed-origin');
@@ -1298,14 +1298,14 @@ describe('generated project build integrity and embedded bytes', () => {
     for (const icon of BUBBLEWRAP_ICON_RENDERS) {
       for (const [file, size] of icon.outputs) {
         mkdirSync(path.dirname(path.join(projectRoot, file)), { recursive: true });
-        writeFileSync(path.join(projectRoot, file), expectedFake(icon.route, size, icon.withBackground ? '#FAF9F5' : undefined));
+        writeFileSync(path.join(projectRoot, file), expectedFake(icon.route, size, icon.withBackground ? '#0B0D0E' : undefined));
       }
     }
     expect(await verifyGeneratedIcons(projectRoot, repositoryRoot, { renderIcon: fakeRender })).toBe(46);
 
     const splash = path.join(projectRoot, 'app/src/main/res/drawable-xxhdpi/splash.png');
     const original = readFileSync(splash);
-    writeFileSync(splash, expectedFake('/icon-192.png', 900, '#FAF9F5'));
+    writeFileSync(splash, expectedFake('/icon-192.png', 900, '#0B0D0E'));
     await expect(verifyGeneratedIcons(projectRoot, repositoryRoot, { renderIcon: fakeRender })).rejects.toThrow(/splash\.png/);
     writeFileSync(splash, original);
 

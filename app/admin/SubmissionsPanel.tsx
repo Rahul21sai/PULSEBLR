@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import { fullDateIST } from '@/lib/format';
 import { EVENT_CATEGORIES } from '@/lib/event-types';
 import { toISTInputValue, fromISTInputValue } from '@/lib/ist-datetime-input';
+import { Banner, Button, Chip } from '../components/ui';
+import { Panel, StatSkeletons } from './AdminUI';
 
 /**
  * Events users have asked to put in the shared feed, and machine-extracted candidates awaiting the
@@ -295,18 +297,7 @@ export default function SubmissionsPanel({ onChanged }: { onChanged: () => void 
     }
   }
 
-  if (loading) {
-    return (
-      <div className="grid gap-3 sm:grid-cols-2">
-        {[0, 1].map(i => (
-          <div key={i} className="rounded-[var(--r-flat)] border border-[var(--rule)] p-6">
-            <div className="h-4 w-1/2 rounded bg-[var(--paper)]" />
-            <div className="mt-3 h-3 w-1/3 rounded bg-[var(--paper)]" />
-          </div>
-        ))}
-      </div>
-    );
-  }
+  if (loading) return <StatSkeletons count={2} />;
 
   if (loadFailed) {
     return <div role="alert">
@@ -317,34 +308,17 @@ export default function SubmissionsPanel({ onChanged }: { onChanged: () => void 
 
   return (
     <div className="space-y-3">
-      {error && (
-        <div className="rounded-xl border-l-2 border-l-[var(--live)] bg-[var(--paper)] px-4 py-3 text-[12.5px] text-[var(--live)]" role="status">
-          {error}
-        </div>
-      )}
-      {note && (
-        <div className="rounded-xl border-l-2 border-l-[var(--accent)] bg-[var(--paper)] px-4 py-3 text-[12.5px] text-[var(--accent)]" role="status">
-          {note}
-        </div>
-      )}
-
-      <section className="rounded-[var(--r-flat)] border border-[var(--rule)] p-6">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 className="text-label-md font-semibold text-[var(--ink)]">
-              {view === 'pending' ? 'Waiting for review' : 'Submission history'}
-            </h2>
-            <p className="mt-1 text-label-sm text-[var(--ink-2)]">
-              {view === 'pending'
-                ? 'Review submitted events and listings found on company sites. Approving an event publishes it to the shared feed.'
-                : 'Review submitted listings and company-page candidates. Decisions about personal events kept private appear in the audit log.'}
-            </p>
-          </div>
-          <div className="flex shrink-0 gap-1 rounded-full bg-[var(--paper)] p-1">
+      {error && <Banner tone="error">{error}</Banner>}
+      {note && <Banner tone="ok">{note}</Banner>}
+      <Panel
+        title={view === 'pending' ? 'Waiting for review' : 'Submission history'}
+        subtitle={view === 'pending'
+          ? 'Check the details before publishing an event to the shared feed.'
+          : 'Check the audit log for decisions to keep a submission private.'}
+        action={<div className="flex gap-2">
             {(['pending', 'all'] as const).map(key => (
-              <button
+              <Chip
                 key={key}
-                type="button"
                 onClick={() => {
                   if (key === view) return;
                   closeEditor();
@@ -353,18 +327,13 @@ export default function SubmissionsPanel({ onChanged }: { onChanged: () => void 
                   setView(key);
                 }}
                 disabled={busy !== null}
-                aria-pressed={view === key}
-                className={`min-h-11 rounded-full px-3.5 text-[12.5px] font-semibold transition-colors ${
-                  view === key
-                    ? 'bg-[var(--surface)] text-[var(--ink)] shadow-[inset_0_0_0_1px_var(--hairline)]'
-                    : 'text-[var(--ink-2)] hover:text-[var(--ink)]'
-                }`}
+                pressed={view === key}
               >
                 {key === 'pending' ? 'Waiting' : 'All'}
-              </button>
+              </Chip>
             ))}
-          </div>
-        </div>
+          </div>}
+      >
 
         {rows.length === 0 ? (
           <p className="mt-4 rounded-xl bg-[var(--paper)] px-4 py-6 text-center text-[13px] text-[var(--ink-2)]">
@@ -386,7 +355,7 @@ export default function SubmissionsPanel({ onChanged }: { onChanged: () => void 
                 >
                   {isEditing && draft ? (
                     <div className="space-y-3.5">
-                      <div className="flex items-center justify-between gap-3">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
                         <p className="t-label text-[var(--ink-2)]">Correcting this submission</p>
                         <span className="text-[11.5px] text-[var(--ink-2)]">
                           Nothing is published until you add it to the feed.
@@ -444,7 +413,7 @@ export default function SubmissionsPanel({ onChanged }: { onChanged: () => void 
                           value={draft.description}
                           onChange={e => set('description', e.target.value)}
                           rows={4}
-                          className={`w-full rounded-[var(--r-touch)] border bg-[var(--surface)] px-3 py-2 text-[13px] leading-relaxed text-[var(--ink)] focus:outline-none ${
+                          className={`w-full rounded-[var(--r-touch)] border bg-[var(--surface)] px-3 py-2 text-base leading-relaxed text-[var(--ink)] ${
                             fieldErrors.description
                               ? 'border-[var(--live)]'
                               : 'border-[var(--rule)] focus:border-[var(--accent)]'
@@ -463,19 +432,13 @@ export default function SubmissionsPanel({ onChanged }: { onChanged: () => void 
                           {EVENT_CATEGORIES.map(name => {
                             const on = draft.category.includes(name);
                             return (
-                              <button
+                              <Chip
                                 key={name}
-                                type="button"
                                 onClick={() => toggleCategory(name)}
-                                aria-pressed={on}
-                                className={`rounded-full px-3 py-1.5 text-[12px] font-semibold transition-colors ${
-                                  on
-                                    ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
-                                    : 'border border-[var(--rule)] bg-[var(--surface)] text-[var(--ink-2)] hover:bg-[var(--paper)]'
-                                }`}
+                                pressed={on}
                               >
                                 {name}
-                              </button>
+                              </Chip>
                             );
                           })}
                         </div>
@@ -488,28 +451,17 @@ export default function SubmissionsPanel({ onChanged }: { onChanged: () => void 
                         </p>
                       </div>
 
-                      <div className="flex items-center gap-2 pt-0.5">
-                        <button
-                          type="button"
-                          disabled={busy === row._id}
-                          onClick={() => void saveEdit(row._id)}
-                          className="pressable h-9 rounded-full bg-[var(--accent)] px-4 text-[12.5px] font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent)] disabled:opacity-50"
-                        >
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Button size="sm" disabled={!!busy} onClick={() => void saveEdit(row._id)}>
                           {busy === row._id ? 'Saving…' : 'Save corrections'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={closeEditor}
-                          className="pressable h-9 rounded-full px-4 text-[12.5px] font-semibold text-[var(--ink-2)] hover:bg-[var(--paper)]"
-                        >
-                          Cancel
-                        </button>
+                        </Button>
+                        <Button size="sm" tone="quiet" disabled={!!busy} onClick={closeEditor}>Cancel</Button>
                       </div>
                     </div>
                   ) : (
-                    <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
                       <div className="min-w-0 flex-1">
-                        <p className="text-[14px] font-semibold text-[var(--ink)]">{row.title}</p>
+                        <p className="text-base font-semibold text-[var(--ink)]">{row.title}</p>
                         <p className="mt-0.5 text-[12.5px] text-[var(--ink-2)]">
                           {fullDateIST(row.startDateTime)}
                           {row.venue ? ` · ${row.venue}` : ''}
@@ -519,10 +471,10 @@ export default function SubmissionsPanel({ onChanged }: { onChanged: () => void 
                         <p className="mt-0.5 text-[12px] text-[var(--ink-2)]">
                           {/* Who — or what — is asking is part of the judgement being made. */}
                           {row.origin === 'extracted'
-                            ? 'read off a company page by the extractor'
-                            : `from ${row.submitter?.email ?? 'an account with no user record'}`}
-                          {row.organizer ? ` · host: ${row.organizer}` : ''}
-                          {row.isTechEvent ? ' · flagged tech' : ' · not flagged tech'}
+                            ? 'Company page'
+                            : row.submitter?.email ?? 'Unknown submitter'}
+                          {row.organizer ? ` · ${row.organizer}` : ''}
+                          {row.isTechEvent ? ' · Tech' : ' · Non-tech'}
                         </p>
 
                         {row.description && (
@@ -552,7 +504,7 @@ export default function SubmissionsPanel({ onChanged }: { onChanged: () => void 
                         )}
                       </div>
 
-                      <div className="flex shrink-0 flex-col items-stretch gap-2">
+                      <div className="flex shrink-0 flex-wrap gap-2 sm:flex-col">
                         {view === 'all' && (
                           <span
                             className={`rounded-full px-2.5 py-1 text-center text-[10.5px] font-bold shadow-[inset_0_0_0_1px_var(--hairline)] ${status.className}`}
@@ -562,30 +514,15 @@ export default function SubmissionsPanel({ onChanged }: { onChanged: () => void 
                         )}
                         {pending && (
                           <>
-                            <button
-                              type="button"
-                              disabled={busy === row._id}
-                              onClick={() => void decide(row._id, 'approve')}
-                              className="pressable h-9 rounded-full bg-[var(--accent)] px-4 text-[12.5px] font-semibold text-[var(--accent-ink)] disabled:opacity-50"
-                            >
-                              {busy === row._id ? '…' : 'Add to feed'}
-                            </button>
-                            <button
-                              type="button"
-                              disabled={busy === row._id}
-                              onClick={() => openEditor(row)}
-                              className="pressable h-9 rounded-full bg-[var(--surface)] px-4 text-[12.5px] font-semibold text-[var(--accent)] shadow-[inset_0_0_0_1px_var(--hairline)] hover:bg-[var(--paper)] disabled:opacity-50"
-                            >
-                              Correct it
-                            </button>
-                            <button
-                              type="button"
-                              disabled={busy === row._id}
-                              onClick={() => void decide(row._id, 'reject')}
-                              className="pressable h-9 rounded-full bg-[var(--surface)] px-4 text-[12.5px] font-semibold text-[var(--ink)] shadow-[inset_0_0_0_1px_var(--hairline)] hover:bg-[var(--paper)] disabled:opacity-50"
-                            >
+                            <Button size="sm" disabled={!!busy} onClick={() => void decide(row._id, 'approve')}>
+                              Add to feed
+                            </Button>
+                            <Button size="sm" tone="secondary" disabled={!!busy} onClick={() => openEditor(row)}>
+                              Edit
+                            </Button>
+                            <Button size="sm" tone="quiet" disabled={!!busy} onClick={() => void decide(row._id, 'reject')}>
                               Keep private
-                            </button>
+                            </Button>
                           </>
                         )}
                       </div>
@@ -596,7 +533,7 @@ export default function SubmissionsPanel({ onChanged }: { onChanged: () => void 
             })}
           </div>
         )}
-      </section>
+      </Panel>
     </div>
   );
 }
@@ -623,7 +560,7 @@ function Text({
         type={type}
         value={value}
         onChange={e => onChange(e.target.value)}
-        className={`h-10 w-full rounded-[var(--r-touch)] border bg-[var(--surface)] px-3 text-[13px] text-[var(--ink)] focus:outline-none ${
+        className={`h-11 w-full min-w-0 rounded-[var(--r-touch)] border bg-[var(--surface)] px-3 text-base text-[var(--ink)] ${
           error ? 'border-[var(--live)]' : 'border-[var(--rule)] focus:border-[var(--accent)]'
         }`}
       />

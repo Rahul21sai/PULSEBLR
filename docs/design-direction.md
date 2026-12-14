@@ -4,6 +4,21 @@ Binding on every UI change. Four agents work from this so the app reads as one p
 than four dialects. **Where this document and a component disagree, this document wins; where this
 document and `app/globals.css`'s four settled rules disagree, globals.css wins.**
 
+## Midnight Jade design review, 14 December 2026
+
+A charcoal canvas holds one featured Bengaluru edition at a time. Keep dates,
+venue, price and actions on a stable plane. Show organizer artwork when available
+and use the Bengaluru print with an IST date imprint as the fallback. The artwork
+uses pointer depth on hover-capable fine pointers. A static poster, immediate
+controls and native scrolling support touch and reduced motion.
+
+Use Newsreader for featured titles and Plus Jakarta Sans for filters, navigation
+and operational data. Give controls a visible focus ring. The toolbar exposes
+date, format, price, flagship and full filters. Preserve separate bookmarks and
+registration, month and agenda scope, contact drafts and the admin guard.
+The shared palette in `app/globals.css` also governs the offline screen,
+launcher artwork and the Android shell. Earlier palette notes are historical.
+
 ## Guest event discovery, 29 November 2026
 
 Show first-time visitors up to two upcoming Bengaluru tech events. Use admin Spotlight

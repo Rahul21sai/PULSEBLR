@@ -108,7 +108,7 @@ function ComparedListing({ row }: { row: DuplicateRow }) {
  */
 function Row({ row, actions }: { row: QRow; actions?: ReactNode }) {
   return (
-    <li className="flex items-start gap-3 py-2.5">
+    <li className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 py-3 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
       {/*
         TWO STATES, TWO VALUES — collapsed from three branches on purpose.
 
@@ -132,11 +132,11 @@ function Row({ row, actions }: { row: QRow; actions?: ReactNode }) {
       <div className="min-w-0 flex-1">
         <Link
           href={`/events/${row.id}`}
-          className="block truncate text-[13.5px] font-semibold text-[var(--ink)] hover:text-[var(--accent)]"
+          className="block break-words text-sm font-semibold text-[var(--ink)] hover:text-[var(--accent)]"
         >
           {row.title}
         </Link>
-        <p className="truncate text-[12px] text-[var(--ink-2)]">
+        <p className="text-[12px] text-[var(--ink-2)]">
           {[
             row.startDateTime ? shortDateIST(row.startDateTime) : null,
             row.source,
@@ -158,7 +158,7 @@ function Row({ row, actions }: { row: QRow; actions?: ReactNode }) {
           </p>
         )}
       </div>
-      <div className="flex shrink-0 items-center gap-1.5">{actions}</div>
+      <div className="col-span-2 flex flex-wrap items-center gap-2 sm:col-span-1">{actions}</div>
     </li>
     );
 }
@@ -293,7 +293,7 @@ export default function FeedQualityPanel({ onChanged }: { onChanged: () => void 
     <Button
       size="sm"
       tone={row.isTechEvent ? 'quiet' : 'secondary'}
-      disabled={busy === row.id}
+      disabled={!!busy}
       onClick={() => patch(row, { isTechEvent: !row.isTechEvent }, row.isTechEvent ? 'Removed from tech' : 'Marked as tech')}
     >
       {row.isTechEvent ? 'Not tech' : 'Mark tech'}
@@ -301,7 +301,7 @@ export default function FeedQualityPanel({ onChanged }: { onChanged: () => void 
   );
 
   const deleteButton = (row: QRow) => (
-    <Button size="sm" tone="danger" disabled={busy === row.id} onClick={() => setConfirming(row)}>
+    <Button size="sm" tone="danger" disabled={!!busy} onClick={() => setConfirming(row)}>
       Delete
     </Button>
   );
@@ -329,7 +329,7 @@ export default function FeedQualityPanel({ onChanged }: { onChanged: () => void 
         <StatCard
           label="Spotlight pins"
           value={num(data.spotlight.pinned)}
-          sub={data.spotlight.pinned > 2 ? `only ${data.spotlight.shown} render` : 'on the home page'}
+          sub="Editorial selections"
         />
       </div>}
 
@@ -356,7 +356,7 @@ export default function FeedQualityPanel({ onChanged }: { onChanged: () => void 
             {/* Undo, offered right where the change happened. The audit panel has it too, but the
                 moment somebody notices a mistake is the moment they just made it. */}
             {note.ok && note.auditId && (
-              <Button size="sm" tone="quiet" disabled={busy === note.auditId} onClick={() => undo(note.auditId!)}>
+              <Button size="sm" tone="quiet" disabled={!!busy} onClick={() => undo(note.auditId!)}>
                 Undo
               </Button>
             )}
@@ -369,7 +369,7 @@ export default function FeedQualityPanel({ onChanged }: { onChanged: () => void 
         <>
           <Panel
             title={`Hidden from the feed (${data.techDisagreement.hidden.count})`}
-            subtitle="Tech categories, but the flag is off — so no reader can reach them. This is how IndiaFOSS 2026 disappeared."
+            subtitle="Review listings with tech categories that are excluded from discovery."
           >
             {data.techDisagreement.hidden.rows.length === 0 ? (
               <NoRows>Nothing is hidden. Every event with tech categories is flagged tech.</NoRows>
@@ -384,7 +384,7 @@ export default function FeedQualityPanel({ onChanged }: { onChanged: () => void 
 
           <Panel
             title={`In the feed on a flag alone (${data.techDisagreement.unbacked.count})`}
-            subtitle="Flagged tech with no tech category to back it. Precision risk — read the titles before acting."
+            subtitle="Check whether each listing belongs in the tech feed."
           >
             {data.techDisagreement.unbacked.rows.length === 0 ? (
               <NoRows>Every flagged event has a tech category behind it.</NoRows>
@@ -399,19 +399,14 @@ export default function FeedQualityPanel({ onChanged }: { onChanged: () => void 
 
           <Card padding="tight">
             <p className="text-[12.5px] leading-relaxed text-[var(--ink-2)]">
-              <strong>Fixing these in bulk is a script, not a button.</strong> Re-tagging replaces
-              categories through the LLM and takes minutes — longer than a serverless request lives —
-              and <code className="font-mono">--inconsistent</code> is almost always the right flag:
-              a blanket <code className="font-mono">--all</code> was measured returning FEWER
-              categories, losing correct Event-type tags the filter rail depends on.
+              <strong>Bulk retagging</strong> replaces categories. Target inconsistent records to preserve valid tags elsewhere.
             </p>
             <Well className="mt-2">
               <code className="font-mono">{data.techDisagreement.fixWith}</code>
               <br />
               <span className="text-[var(--ink-2)]">
                 Preview it first with{' '}
-                <code className="font-mono">npx tsx scripts/diag-retag-preview.ts</code> — it writes
-                nothing, and the controls matter more than the broken rows.
+                <code className="font-mono">npx tsx scripts/diag-retag-preview.ts</code>.
               </span>
             </Well>
           </Card>
@@ -517,51 +512,25 @@ export default function FeedQualityPanel({ onChanged }: { onChanged: () => void 
       {section === 'spotlight' && (
         <Panel
           title={`Spotlight pins (${data.spotlight.pinned})`}
-          subtitle="Editorial — a human chose these, and nothing recomputes or clears them. The two most recently pinned render on the home page."
+          subtitle="Recent pins take priority among eligible events. Manage a listing in Events to pin it."
         >
           {data.spotlight.rows.length === 0 ? (
             <EmptyState
               icon="star"
               title="Nothing pinned"
-              body="The home page Spotlight falls back to the top of the connection-score ranking and says “Best for connections right now”. That is the normal state, not a misconfiguration."
+              body="Discovery uses ranked recommendations until an eligible event is pinned."
             />
           ) : (
-            <>
-              {data.spotlight.pinned > 2 && (
-                <Banner tone="warn">
-                  Only the {data.spotlight.shown} most recently pinned appear on the home page. The rest
-                  are pinned and simply do not show.
-                </Banner>
-              )}
-              <ul className="mt-3 divide-y divide-[var(--rule)]">
-                {data.spotlight.rows.map((r, i) => (
-                  <Row
-                    key={r.id}
-                    row={r}
-                    actions={
-                      <>
-                        {i < 2 && (
-                          <span className="rounded-full bg-[var(--ink)] px-2 py-0.5 text-[10.5px] font-bold uppercase tracking-wide text-[var(--accent-ink)]">
-                            live
-                          </span>
-                        )}
-                        <Button
-                          size="sm"
-                          tone="quiet"
-                          disabled={busy === r.id}
-                          // An explicit null, never a delete of the key: `$set` cannot express
-                          // `$unset`, and the home page matches `{ $type: 'date' }` so a stored null
-                          // reads correctly as unpinned.
-                          onClick={() => patch(r, { spotlightAt: null }, 'Unpinned')}
-                        >
-                          Unpin
-                        </Button>
-                      </>
-                    }
-                  />
-                ))}
-              </ul>
-            </>
+            <ul className="mt-3 divide-y divide-[var(--rule)]">
+              {data.spotlight.rows.map(row => (
+                <Row key={row.id} row={row} actions={
+                  <Button size="sm" tone="quiet" disabled={!!busy}
+                    onClick={() => patch(row, { spotlightAt: null }, 'Unpinned')}>
+                    Unpin
+                  </Button>
+                } />
+              ))}
+            </ul>
           )}
         </Panel>
       )}

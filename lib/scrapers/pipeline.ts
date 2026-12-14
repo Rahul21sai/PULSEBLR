@@ -36,6 +36,7 @@ import connectDB from '../mongodb';
 import Source from '../models/Source';
 import Event from '../models/Event';
 import { rawOccurrenceKey } from './core/event-match';
+import { linksToUnavailable } from './core/public-edition';
 import { RawEvent, ScrapeResult, DiscoveredSource } from './core/types';
 import { mapPool } from './core/http';
 import {
@@ -67,6 +68,8 @@ import { scrapeDistrict, DISTRICT_SOURCE_URL } from './adapters/district';
 import { readReviewedEvents, REVIEWED_EVENTS_URL } from './adapters/reviewed-events';
 import { scrapeCompanyPage, COMPANY_EVENT_PAGES } from './adapters/universal';
 import { discoverFlagships, type FlagshipReport, type Focus } from './adapters/flagship';
+import { scrapeCommunity } from './adapters/communities';
+import { COMMUNITY_CALENDARS, COMMUNITY_MEETUP_GROUPS } from './community-calendars';
 import {
   scrapeMicrosites,
   candidateToRawEvent,
@@ -198,10 +201,11 @@ export interface PipelineOptions {
 /**
  * Why the gate stage threw a row away.
  *
- * Four buckets, because those are the four questions a "this source returned 0 events" report
+ * Five buckets, because those are the five questions a "this source returned 0 events" report
  * cannot answer today and each implies a different fix:
  *
  *   `city`                    — off-city (stage 5c). The source works; it is national.
+ *   `unavailable`             — the organizer closed or cancelled a cross-posted listing.
  *   `date-window`             — outside the plausible window (stage 5b): an evergreen advert
  *                               dated 2015→2030, or a listing 600 days out.
  *   `missing-required-field`  — no title, no URL, or an unparseable start instant. A PARSER bug,
@@ -210,10 +214,11 @@ export interface PipelineOptions {
  *                               and expected; Luma's city feed and a host calendar overlap by
  *                               design.
  */
-export type GateReason = 'city' | 'date-window' | 'missing-required-field' | 'duplicate';
+export type GateReason = 'city' | 'unavailable' | 'date-window' | 'missing-required-field' | 'duplicate';
 
 export const GATE_REASONS: readonly GateReason[] = [
   'city',
+  'unavailable',
   'date-window',
   'missing-required-field',
   'duplicate',
@@ -243,6 +248,7 @@ export interface SourceReport {
   errors: number;
   durationMs: number;
   firstError?: string;
+  review?: string[];
   /**
    * What the gate stage removed from THIS source's contribution, by reason. Absent when the
    * source lost nothing.
@@ -481,8 +487,9 @@ async function persistDiscovered(discovered: DiscoveredSource[]): Promise<number
       const outcome = await Source.updateOne(
         { kind: item.kind, handle: item.handle },
         {
-          $set: { name: item.label, url, type: item.kind === 'meetup-group' ? 'ical' : 'api' },
+          $set: { url, type: item.kind === 'meetup-group' ? 'ical' : 'api' },
           $setOnInsert: {
+            name: item.label,
             enabled: true,
             scrapeFrequency: 'daily',
             discoveredAt: new Date(),
@@ -1162,6 +1169,7 @@ function createGateLedger(owners: WeakMap<RawEvent, OwnerRef>) {
       if (!breakdown) return 0;
       return (
         (breakdown.city?.count ?? 0) +
+        (breakdown.unavailable?.count ?? 0) +
         (breakdown['date-window']?.count ?? 0) +
         (breakdown['missing-required-field']?.count ?? 0)
       );
@@ -1249,6 +1257,7 @@ async function runSource(
       errors: result.errors.length,
       durationMs: result.durationMs,
       firstError: result.errors[0],
+      review: result.review,
     });
     collector.errors.push(...result.errors.map(e => `${result.label}: ${e}`));
   } catch (error) {
@@ -1369,6 +1378,7 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
     health: [],
   };
   const ledger = createGateLedger(collector.owners);
+  const unavailable = new Set<string>();
   const backoffSkipped: SkippedSource[] = [];
 
   const disabled = await disabledUrls();
@@ -1439,16 +1449,15 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
   // that `loadDiscovered` skipped is re-added by this line. ~45 of the 97 quiet Meetup groups are
   // seeds, so the saving is roughly halved on this source and full on Luma. If that request
   // budget ever matters, look up each seed's row here — do not remove the exemption blind.
-  const meetupSlugs = !wants('meetup-groups')
-    ? []
-    : applyCap(
-        [...new Set([...SEED_MEETUP_GROUPS, ...meetupLoad.due.map(d => d.handle)])].filter(slug =>
-          isEnabled(slug, `https://www.meetup.com/${slug}/`)
-        ),
-        opts.maxMeetupGroups,
-        'Meetup groups',
-        collector.errors
-      );
+  const seeds = wants('meetup-groups') ? SEED_MEETUP_GROUPS : wants('communities') ? COMMUNITY_MEETUP_GROUPS : [];
+  const meetupSlugs = applyCap(
+    [...new Set([...seeds, ...meetupLoad.due.map(d => d.handle)])].filter(slug =>
+      isEnabled(slug, `https://www.meetup.com/${slug}/`)
+    ),
+    opts.maxMeetupGroups,
+    'Meetup groups',
+    collector.errors
+  );
 
   console.log(
     `Discovery: ${newlyDiscovered} new source(s); scraping ${lumaCalendars.length} Luma calendars + ${meetupSlugs.length} Meetup groups`
@@ -1544,6 +1553,7 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
     };
     try {
       sweep = await scrapeMeetupGroupsSweep(meetupSlugs, {
+        unavailable,
         secondPass: opts.meetupSecondPass,
         maxSecondPass: opts.maxMeetupSecondPass,
         render: renderer.render,
@@ -1594,9 +1604,26 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
   }
 
   // ── 3. Remaining platforms ────────────────────────────────────────────────
+  // The same event can surface in two co-host chapters, a Luma calendar
+  // and a city search. Reserve each detail page once, per pipeline run.
+  const seenEditions = new Set<string>();
+  const available = (url: string) => isEnabled(url) && !seenEditions.has(url.replace(/\/$/, ''));
+  if (wants('communities')) {
+    const chapters = COMMUNITY_CALENDARS.filter(source => isEnabled(source.url));
+    await mapPool(chapters, 4, async source => {
+      await runSource(
+        { id: source.url, label: source.label, url: source.url, type: 'scrape' },
+        () => scrapeCommunity(source, timestamp, seenEditions, isEnabled, unavailable),
+        collector
+      );
+    });
+    for (const source of chapters) seenEditions.add(source.url.replace(/\/$/, ''));
+  }
+
   console.log('Scraping platform feeds…');
   const platformSources: Array<[{ id: string; label: string; type: string; url: string }, () => Promise<ScrapeResult>]> = [
-    [{ id: 'bevy', label: 'Bevy — GDG / CNCF', type: 'api', url: 'https://gdg.community.dev' }, scrapeBevy],
+    [{ id: 'bevy', label: 'Bevy — GDG / CNCF', type: 'api', url: 'https://gdg.community.dev' },
+      () => scrapeBevy(isEnabled, seenEditions, unavailable)],
     [{ id: 'devfolio', label: 'Devfolio — hackathons', type: 'api', url: DEVFOLIO_URL }, scrapeDevfolio],
     [{ id: 'unstop', label: 'Unstop', type: 'api', url: 'https://unstop.com' }, scrapeUnstop],
     [{ id: 'allevents', label: 'AllEvents.in — Bengaluru', type: 'scrape', url: 'https://allevents.in/bengaluru/all' }, scrapeAllEvents],
@@ -1679,7 +1706,7 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
   };
   if (opts.includeFlagshipSearch && wants(discovery.id) && isEnabled(discovery.url)) {
     await runSource(discovery, async () => {
-      const batch = await discoverFlagships(timestamp, opts.flagshipFocus, isEnabled);
+      const batch = await discoverFlagships(timestamp, opts.flagshipFocus, available);
       flagship = batch.report;
       return batch.result;
     }, collector);
@@ -1812,8 +1839,10 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
 
   // ── 5. Enrichment ─────────────────────────────────────────────────────────
   console.log('Enriching events…');
-  const lumaDescriptions = await enrichLumaDescriptions(collector.events, opts.lumaEnrichBudget);
-  const meetupEnriched = await enrichMeetupEvents(collector.events, opts.meetupEnrichBudget);
+  const lumaDescriptions = await enrichLumaDescriptions(
+    collector.events.filter(event => !seenEditions.has(event.sourceUrl.replace(/\/$/, ''))), opts.lumaEnrichBudget
+  );
+  const meetupEnriched = await enrichMeetupEvents(collector.events, opts.meetupEnrichBudget, 8, unavailable);
   console.log(
     `Enriched ${lumaDescriptions} Luma descriptions, ${meetupEnriched} Meetup events`
   );
@@ -1830,6 +1859,10 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
   const nowMs = Date.now();
 
   const plausible = collector.events.filter(event => {
+    if (linksToUnavailable(event, unavailable)) {
+      ledger.charge(event, 'unavailable');
+      return false;
+    }
     // A missing title or URL, or an unparseable start, is a PARSER defect rather than a listing
     // that failed a policy — so it is charged to a different bucket. That distinction is the
     // point of the taxonomy: `missing-required-field` on a source means go read the adapter,

@@ -8,13 +8,12 @@ import { istDayKey, rawOccurrenceKey } from '../core/event-match';
 import { isBengaluru, offCityReason } from '../core/geo';
 import { mapPool } from '../core/http';
 import { rawEventsFromHtml } from '../core/jsonld';
+import { CLOSED, UNKNOWN_VENUE } from '../core/public-edition';
 import type { RawEvent, ScrapeResult } from '../core/types';
 import { cleanSearchUrl, searchFlagships } from '../flagship-search';
 
 const CITY = /bengaluru|bangalore|\bblr\b/i;
 const TECH = /\b(?:ai|ml|cloud|data|developers?|devcon|software|devops|tech(?:nology)?|security|cybersecurity|engineering|startup[s]?|founders?|fintech|hardware|semiconductors?|robotics|open source|infrastructure|networking|platform|database|machine learning|artificial intelligence|vlsi|embedded|automation|digital|3d printing)\b/i;
-const CLOSED = /\b(?:invitation[- ]only|invite[- ]only|by invitation|private (?:event|dinner|roundtable)|closed[- ]door|(?:employees?|staff|members?|partners?|customers?)[- ]only|internal event|sold[- ]out|fully booked|cancelled|canceled|postponed|registration(?:s)? (?:is |are )?closed|waitlist only|register (?:your )?interest)\b/i;
-const UNKNOWN_VENUE = /^(?:bengaluru|bangalore|blr)(?:,?\s*(?:karnataka|india))*$|\b(?:tba|tbd|online|virtual|undisclosed|to be (?:announced|confirmed)|shared (?:on|after)|secret location)\b/i;
 
 // Allow individual cross-host editions explicitly. Never infer ownership from
 // a common parent domain (e.g. tenant or publishing platforms).

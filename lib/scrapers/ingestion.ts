@@ -73,16 +73,22 @@ export async function updateSource(
   try {
     await connectDB();
 
+    // A Meetup group may have a human name supplied by an admin. Its slug
+    // identifies the same feed even on a focused run without discovery.
+    const meetup = /^https:\/\/www\.meetup\.com\/([\w-]+)\/$/.exec(url);
+    const identity = meetup ? { url } : { name, url };
     const update: Record<string, unknown> = {
-      name,
       type,
       url,
       lastScrapedAt: new Date(),
-      $setOnInsert: { enabled: true, scrapeFrequency: 'daily' },
+      $setOnInsert: {
+        name, enabled: true, scrapeFrequency: 'daily',
+        ...(meetup && meetup[1] !== 'find' ? { kind: 'meetup-group', handle: meetup[1] } : {}),
+      },
     };
 
     if (health) {
-      const existing = (await Source.findOne({ name, url })
+      const existing = (await Source.findOne(identity)
         .select('consecutiveEmptyScrapes')
         .lean()) as { consecutiveEmptyScrapes?: number } | null;
       const prevEmpty = existing?.consecutiveEmptyScrapes ?? 0;
@@ -94,12 +100,11 @@ export async function updateSource(
         update.lastError = health.error.slice(0, 500);
         update.lastErrorAt = new Date();
       } else {
-        update.lastError = undefined;
-        update.lastErrorAt = undefined;
+        update.$unset = { lastError: 1, lastErrorAt: 1 };
       }
     }
 
-    await Source.findOneAndUpdate({ name, url }, update, {
+    await Source.findOneAndUpdate(identity, update, {
       upsert: true,
       returnDocument: 'after',
     });
@@ -134,6 +139,18 @@ const SCRAPED_ONLY = {
   $or: [{ visibility: 'public' as const }, { visibility: { $exists: false } }],
 };
 
+function legacyBevyId(id?: string): string | undefined {
+  const numeric = /^bevy:[a-z0-9.-]+:(\d+)$/.exec(id ?? '')?.[1];
+  return numeric && 'bevy-' + numeric;
+}
+
+function bevyIdentity(sourceEventId: string, sourceUrl: string) {
+  const legacy = legacyBevyId(sourceEventId);
+  if (!legacy) return { sourceEventId, sourceUrl };
+  // Keep the existing public/legacy-visibility $or intact.
+  return { $and: [{ $or: [{ sourceEventId }, { sourceEventId: legacy, sourceUrl }] }] };
+}
+
 function mergeInto(existing: IEvent, incoming: NormalizedEvent): boolean {
   /**
    * A SCRAPE MAY NEVER MERGE INTO A HAND-ENTERED EVENT. Refuse before touching a single field.
@@ -155,8 +172,10 @@ function mergeInto(existing: IEvent, incoming: NormalizedEvent): boolean {
   let changed = false;
 
   // The platform ID belongs to the primary source, even when another source enriches the card.
+  const legacyBevy = incoming.source === 'bevy' && existing.sourceUrl === incoming.sourceUrl &&
+    existing.sourceEventId === legacyBevyId(incoming.sourceEventId);
   if (existing.source === incoming.source && incoming.sourceEventId !== existing.sourceEventId &&
-      incoming.sourceEventId && (!existing.sourceEventId || incoming.source === 'allevents')) {
+      incoming.sourceEventId && (!existing.sourceEventId || incoming.source === 'allevents' || legacyBevy)) {
     existing.sourceEventId = incoming.sourceEventId;
     changed = true;
   }
@@ -267,6 +286,15 @@ function mergeInto(existing: IEvent, incoming: NormalizedEvent): boolean {
   const sameListing = existing.source === incoming.source &&
     (existing.sourceUrl === incoming.sourceUrl ||
       (!!incoming.sourceEventId && existing.sourceEventId === incoming.sourceEventId));
+  // Older Bevy runs mistook a configured virtual provider for attendance
+  // mode. Repair the affected listing from its own published edition.
+  if (sameListing && incoming.source === 'bevy' && incoming.venue &&
+      incoming.format !== 'online' && existing.format !== incoming.format) {
+    existing.format = incoming.format;
+    if (existing.onlineLink === existing.sourceUrl && incoming.format === 'offline') existing.onlineLink = undefined;
+    existing.dedupHash = incoming.dedupHash;
+    changed = true;
+  }
   const reviewed = incoming.source === 'company' && incoming.sourceEventId?.startsWith('reviewed:');
   const series = technicalSeries({ ...incoming, rawFormat: incoming.format });
   const publisher = series === 'flagship' || series === 'community';
@@ -417,7 +445,10 @@ export async function ingestEvents(events: NormalizedEvent[]): Promise<Ingestion
         existing = await Event.findOne({
           ...SCRAPED_ONLY,
           source: event.source,
-          sourceEventId: event.sourceEventId,
+          // Before tenant-qualified IDs, all Bevy tenants used bevy-N.
+          // Recover an old ID only at the identical organizer URL.
+          ...(event.source === 'bevy' ? bevyIdentity(event.sourceEventId, event.sourceUrl)
+            : { sourceEventId: event.sourceEventId }),
           // A ticketing page may reuse its URL across performances. Platform-native
           // single-event IDs (e.g. Meetup UID, Luma api_id) still support reschedules.
           ...(/^(?:https?:|allevents:)/i.test(event.sourceEventId) ? { startDateTime: event.startDateTime } : {}),

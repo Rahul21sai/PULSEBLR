@@ -5,6 +5,7 @@ import { FeedEvent } from '@/lib/event-types';
 import { timeIST, dayLabelIST, dayKeyIST, isHappeningNow } from '@/lib/format';
 import EventCover from './EventCover';
 import SaveButton from './SaveButton';
+import styles from './EventRow.module.css';
 // Imported from the list row rather than copied or given its own file: which facts a card may state
 // is ONE decision, and two copies of it would drift the way the two copies of the `>= 70 ? 3`
 // threshold already had. It is also what keeps the view toggle honest — grid changes the SHAPE of
@@ -21,7 +22,7 @@ export default function EventGridCard({ event }: { event: FeedEvent }) {
   const time = timeKnown ? `${timeIST(event.startDateTime)} IST` : TIME_TBA;
 
   return (
-    <article className="discovery-card group flex h-full min-w-0 flex-col">
+    <article className={`discovery-card group flex h-full min-w-0 flex-col ${styles.card}`}>
       <div className="event-card-body flex min-w-0 flex-col gap-2 sm:flex-1">
         <time dateTime={timeKnown ? event.startDateTime : dayKeyIST(event.startDateTime)} className="event-card-when ty-meta">
           {live && <strong className="text-[var(--live)]">Happening now · </strong>}
@@ -32,9 +33,9 @@ export default function EventGridCard({ event }: { event: FeedEvent }) {
             {event.title}
           </Link>
         </h3>
-        <div className="flex items-start justify-between gap-3 pt-1 sm:mt-auto">
-          <EventFactsLine event={event} />
-          <div className="flex min-w-[5rem] shrink-0">
+        <div className={`${styles.cardActions} sm:mt-auto`}>
+          <EventFactsLine event={event} showVenue />
+          <div className="flex">
             <SaveButton eventId={event._id} initiallySaved={event.tracked} variant="full" />
           </div>
         </div>

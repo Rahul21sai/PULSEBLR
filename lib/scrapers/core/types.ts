@@ -73,6 +73,8 @@ export interface ScrapeResult {
   label: string;
   events: RawEvent[];
   errors: string[];
+  /** Clean public editions that require human confirmation, never ingested. */
+  review?: string[];
   /** Sources this run discovered that should be scraped in future runs. */
   discovered?: DiscoveredSource[];
   startedAt: Date;

@@ -134,25 +134,31 @@ function SaveControl({
 
   const changing = state === 'saving' || state === 'removing';
   const retry = state === 'error' || state === 'remove-error';
-  const text = state === 'removing' ? 'Removing…' : state === 'saving' ? 'Saving…'
-    : retry ? 'Try again' : saved ? 'Unsave' : 'Save';
-  const label = state === 'remove-error' ? 'Could not remove from Tracker. Try again'
+  // Preview the user's next state on this control alone. Only confirmed writes announce a
+  // change to other views, and a refused removal restores the original bookmark.
+  const pressed = owner !== null && (state === 'saving' || (saved && state !== 'removing'));
+  const text = retry ? 'Try again' : pressed ? 'Unsave' : 'Save';
+  const label = state === 'remove-error' ? 'Could not remove bookmark. Try again'
     : state === 'error' ? 'Could not save to Tracker. Try again'
-    : changing ? text : saved ? 'Unsave from Tracker' : 'Save to Tracker';
-  const icon = changing ? 'more_horiz' : retry ? 'refresh' : saved ? 'check' : 'bookmark';
+    : state === 'removing' ? 'Removing…' : state === 'saving' ? 'Saving…'
+    : saved ? 'Unsave bookmark' : 'Save to Tracker';
   return (
     <button
       type="button"
       onClick={toggle}
       title={label}
       aria-label={label}
-      aria-pressed={saved}
+      aria-pressed={pressed}
       aria-busy={changing || undefined}
-      disabled={sessionLoading || changing}
+      aria-disabled={changing || undefined}
+      disabled={sessionLoading}
       data-retry={retry || undefined}
       className={`pressable ${styles.control} ${styles.save} ${variant === 'icon' ? styles.iconOnly : styles.labelled}`}
     >
-      <span aria-hidden="true" className={`material-symbols-outlined ${styles.glyph}`}>{icon}</span>
+      <span aria-hidden="true" className={styles.bookmark}>
+        <span className={`material-symbols-outlined ${styles.glyph}`}>{retry ? 'refresh' : 'bookmark'}</span>
+        {!retry && <span className={`material-symbols-outlined ${styles.glyph}`}>check</span>}
+      </span>
       {variant === 'full' && <span>{text}</span>}
     </button>
   );

@@ -657,13 +657,13 @@ export default function PeopleWorkspace({ embedded = false, eventContext = null,
           <button type="button" onClick={() => setMergeOpen(true)}>Review duplicates</button>
         </div>}
 
-        {embedded && <div className="mb-4 flex flex-wrap gap-2" aria-label="People presets">
+        <div className={embedded ? 'mb-4 flex flex-wrap gap-2' : styles.presets} role="group" aria-label="People presets">
           <Button tone={sort === 'recent' && !followUpDue && !repeatOnly ? 'primary' : 'quiet'} size="sm" className="min-h-11" aria-pressed={sort === 'recent' && !followUpDue && !repeatOnly} onClick={() => { setSort('recent'); setFollowUpDue(false); setRepeatOnly(false); }}>Recent</Button>
           <Button tone={followUpDue ? 'primary' : 'quiet'} size="sm" className="min-h-11" aria-pressed={followUpDue} onClick={() => { setSort('followUp'); setFollowUpDue(true); setRepeatOnly(false); }}>Follow-ups</Button>
           <Button tone={repeatOnly ? 'primary' : 'quiet'} size="sm" className="min-h-11" aria-pressed={repeatOnly} onClick={() => { setSort('met'); setRepeatOnly(true); setFollowUpDue(false); }}>Met again</Button>
-          <Button tone="quiet" size="sm" icon="filter_alt" className="min-h-11" aria-haspopup="dialog" onClick={() => setAdvancedOpen(true)}>Filters</Button>
-          {(debouncedQ || company || tag || folderId || targetOnly || followUpDue || repeatOnly) && <Button tone="quiet" size="sm" className="min-h-11" onClick={clearAll}>Clear filters</Button>}
-        </div>}
+          {embedded && <Button tone="quiet" size="sm" icon="filter_alt" className="min-h-11" aria-haspopup="dialog" onClick={() => setAdvancedOpen(true)}>Filters</Button>}
+          {embedded && (debouncedQ || company || tag || folderId || targetOnly || followUpDue || repeatOnly) && <Button tone="quiet" size="sm" className="min-h-11" onClick={clearAll}>Clear filters</Button>}
+        </div>
 
         {/* ── Bulk bar — only in selection mode, and only with a selection ─ */}
         {!embedded && selecting && selected.size > 0 && (
@@ -779,7 +779,7 @@ export default function PeopleWorkspace({ embedded = false, eventContext = null,
             {/* THE RULED LIST. `rule-t` on the container plus `rule-b` on each row draws one
                 hairline between neighbours and closes the list at both ends; a gap and a card per row
                 is what this replaces. */}
-            <ul aria-label="People" className="rule-t">
+            <ul aria-label="People" className={embedded ? 'rule-t' : styles.peopleList}>
               {people.map(person => (
                 <li key={person._id} className="rule-b">
                   <PersonRow
@@ -910,7 +910,7 @@ function IdentityTile({
     return (
       <span
         aria-hidden="true"
-        className="grid h-10 w-10 shrink-0 place-items-center bg-[var(--accent)] text-[var(--accent-ink)]"
+        className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[var(--accent)] text-[var(--accent-ink)]"
       >
         <span className="material-symbols-outlined text-[20px] leading-none">check</span>
       </span>

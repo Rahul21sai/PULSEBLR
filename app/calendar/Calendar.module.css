@@ -33,24 +33,57 @@
 
 .pageHeader h1 { font-size: clamp(2rem, 4.2vw, 3.25rem); }
 
+.toolbar, .scope, .toolbar a, .dayHeader {
+  display: flex;
+  align-items: center;
+}
+.toolbar, .dayHeader {
+  justify-content: space-between;
+  gap: 8px;
+}
+.toolbar {
+  flex-wrap: wrap;
+  margin-block: 18px;
+  font-size: .875rem;
+  font-weight: 650;
+}
+.toolbar a { min-height: 44px; gap: 6px; color: var(--accent); }
+.toolbar a span { font-size: 1.125rem; }
+.toolbar a:hover { text-decoration: underline; }
+.scope {
+  padding: 3px;
+  border-radius: 12px;
+  border: 1px solid var(--rule);
+  background: var(--surface);
+}
+.scope button {
+  min-height: 44px;
+  padding-inline: clamp(10px, 2vw, 18px);
+  border-radius: 9px;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.scope button:hover { color: var(--ink); }
+.scope button[aria-pressed=true] { color: var(--accent); background: var(--accent-soft); }
+
 .columns {
   display: grid;
   grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr);
   gap: clamp(24px, 4vw, 56px);
   align-items: start;
-  margin-top: 28px;
+  margin-top: 18px;
 }
 
 .month, .agenda { min-width: 0; }
 
 .month {
   border: 1px solid var(--rule);
-  border-radius: 14px;
+  border-radius: 18px;
   background: var(--surface);
   overflow: hidden;
 }
 
-.monthHeader { justify-content: space-between; gap: 8px; padding: 18px 16px 15px; }
+.monthHeader { justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 18px 16px 15px; }
 .monthHeader h2 { font-size: clamp(1.14rem, 2vw, 1.5rem); }
 
 .monthControls {
@@ -109,19 +142,20 @@
   font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
+.grid button:not([data-active]) { color: var(--ink-2); }
 .grid button:hover { background: var(--accent-soft); }
 .grid button[aria-current="date"] { border-color: var(--accent); }
 .grid button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
 .count {
-  min-width: 16px;
-  padding-inline: 4px;
-  border-radius: 12px;
-  background: var(--accent-soft);
+  display: flex;
+  align-items: center;
+  gap: 4px;
   color: var(--accent);
-  font-size: .7rem;
+  font-size: .75rem;
   line-height: 16px;
 }
-.grid button[aria-pressed="true"] .count { background: var(--accent-ink); color: var(--accent); }
+.count::before { content: ''; width: 5px; height: 5px; background: currentColor; border-radius: 50%; }
+.grid button[aria-pressed="true"] .count { color: inherit; }
 .monthFooter {
   justify-content: space-between;
   gap: 8px;
@@ -146,8 +180,7 @@
 .agendaJump span, .textButton span { font-size: 1rem; }
 .agenda { scroll-margin-top: 72px; }
 .dayHeader { padding: 2px 0 14px; border-bottom: 1px solid var(--rule); }
-.eyebrow { color: var(--accent); font-size: .8rem; font-weight: 700; }
-.dayHeader h2 { margin-top: 5px; font-size: clamp(1.35rem, 2.4vw, 1.85rem); }
+.dayHeader h2 { font-size: clamp(1.25rem, 2vw, 1.625rem); text-wrap: balance; }
 .daySummary, .details, .feedback { color: var(--ink-2); font-size: .875rem; line-height: 1.5; }
 .daySummary { margin-top: 6px; }
 .events { margin: 0; padding: 0; list-style: none; }
@@ -171,6 +204,7 @@
 }
 .eventText { display: grid; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
 .eventTime { color: var(--accent); font-size: .8rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.host { color: var(--ink); font-size: .8125rem; font-weight: 550; }
 .eventTitle {
   font: 600 clamp(1.12rem, 1.7vw, 1.36rem)/1.22 var(--font-serif), serif;
   letter-spacing: -.018em;
@@ -182,6 +216,19 @@
 .feedback { padding-block: 14px; }
 .monthFooter .feedback { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-block: 3px; }
 
+@media (prefers-reduced-motion: no-preference) {
+  .grid button, .monthControls button, .scope button {
+    transition: color 160ms var(--ease), background-color 200ms var(--ease), border-color 180ms var(--ease);
+  }
+  .events, .empty { animation: agenda-in 200ms var(--ease); }
+  .art { transition: border-color 160ms var(--ease); }
+  .eventLink:hover .art { border-color: var(--accent); }
+}
+@keyframes agenda-in {
+  from { opacity: .65; transform: translateY(4px); }
+}
+
+.scope button:focus-visible,
 .grid button:focus-visible, .monthControls button:focus-visible, .eventLink:focus-visible,
 .textButton:focus-visible, .agendaJump:focus-visible, .agenda:focus-visible {
   outline: 2px solid var(--accent);
@@ -196,7 +243,9 @@
 
 @media (max-width: 520px) {
   .main { padding-top: 76px; }
-  .columns { margin-top: 18px; }
+  .columns { margin-top: 12px; }
+  .toolbar { margin-block: 12px; font-size: .8125rem; }
+  .toolbar a { gap: 2px; }
   .pageHeader { padding-bottom: 14px; }
   .monthHeader { flex-wrap: wrap; padding: 10px 10px 8px; gap: 4px; }
   .week, .grid { margin-inline: 4px; gap: 1px; }
@@ -205,4 +254,12 @@
   .event { padding-block: 13px; gap: 6px; }
   .eventLink { gap: 9px; }
   .art { width: 48px; height: 48px; flex-basis: 48px; }
+}
+
+@media (max-width: 359px) {
+  .toolbar { justify-content: start; gap: 0; }
+  .toolbar a { display: none; }
+  .scope { flex: 1; }
+  .scope button { flex: 1; }
+  .daySummary { font-size: .8125rem; }
 }

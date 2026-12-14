@@ -11,6 +11,14 @@ on:
   # Allow manual trigger
   workflow_dispatch:
     inputs:
+      verify_ica:
+        description: 'Check IBM ICA with one sample only (skip ingestion)'
+        type: boolean
+        default: false
+      communities_only:
+        description: 'Fetch verified community calendars only (skip stale-event pruning)'
+        type: boolean
+        default: false
       company:
         description: 'Optional company name or alias for a focused search'
         type: string
@@ -43,6 +51,14 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Verify IBM ICA with one sample
+        if: inputs.verify_ica
+        env:
+          ICA_API_KEY: ${{ secrets.ICA_API_KEY }}
+          ICA_BASE_URL: ${{ secrets.ICA_BASE_URL }}
+          ICA_MODEL: ${{ secrets.ICA_MODEL }}
+        run: npx tsx scripts/test-ica.ts
+
       # ── The headless-browser FALLBACK for Meetup's 10-event ICS cap ──────────────────────────
       #
       # Meetup's per-group ICS feed returns at most 10 upcoming events. 74 of 261 stored groups
@@ -62,7 +78,7 @@ jobs:
       # failed browser install must degrade the run, not fail it. `lib/scrapers/core/render.ts`
       # remembers a launch failure once and returns no events rather than throwing.
       - name: Cache Playwright browsers
-        if: github.event_name != 'push'
+        if: github.event_name != 'push' && !inputs.verify_ica
         uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
         with:
           path: ~/.cache/ms-playwright
@@ -70,7 +86,7 @@ jobs:
           restore-keys: ${{ runner.os }}-playwright-
 
       - name: Install Chromium for the render fallback
-        if: github.event_name != 'push'
+        if: github.event_name != 'push' && !inputs.verify_ica
         continue-on-error: true
         run: npx playwright install chromium
 
@@ -78,6 +94,7 @@ jobs:
       # the scraper falls back to mongodb://localhost:27017 (no server in CI) and
       # dies with a confusing ~30s connection timeout deep in the run.
       - name: Verify MONGODB_URI secret is set
+        if: ${{ !inputs.verify_ica }}
         env:
           MONGODB_URI: ${{ secrets.MONGODB_URI }}
         run: |
@@ -89,6 +106,7 @@ jobs:
           echo "MONGODB_URI is set ✓"
 
       - name: Run scrapers
+        if: ${{ !inputs.verify_ica }}
         env:
           MONGODB_URI: ${{ secrets.MONGODB_URI }}
           # Optional LLM tagging — the tagger cascades ICA → NVIDIA → Anthropic →
@@ -101,6 +119,7 @@ jobs:
           ICA_MODEL: ${{ secrets.ICA_MODEL }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           BRAVE_SEARCH_API_KEY: ${{ secrets.BRAVE_SEARCH_API_KEY }}
+          COMMUNITIES_ONLY: ${{ inputs.communities_only }}
           SEARCH_COMPANY: ${{ inputs.company }}
           SEARCH_VENUE: ${{ inputs.venue }}
         # `--render` arms the browser fallback described above. The Meetup second pass itself is on
@@ -108,6 +127,12 @@ jobs:
         run: |
           if [ "$GITHUB_EVENT_NAME" = "push" ]; then
             npm run scrape -- --only=reviewed-events --no-prune
+          elif [ "$COMMUNITIES_ONLY" = "true" ]; then
+            if [ -n "$SEARCH_COMPANY$SEARCH_VENUE" ]; then
+              echo "Choose community calendars or a focused search"
+              exit 1
+            fi
+            npm run scrape -- --only=communities --no-prune --render
           elif [ -n "$SEARCH_COMPANY" ] && [ -n "$SEARCH_VENUE" ]; then
             echo "Choose one company or one venue"
             exit 1
@@ -120,7 +145,7 @@ jobs:
           fi
       
       - name: Upload scraper logs
-        if: always()
+        if: always() && !inputs.verify_ica
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: scraper-logs-${{ github.run_number }}

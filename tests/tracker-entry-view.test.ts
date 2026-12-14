@@ -308,6 +308,14 @@ describe('folderId — what an Attended card links "Follow up" through', () => {
 });
 
 describe('trackedEventIds — the saved set a topic or digest page reads in the browser', () => {
+  it('respects explicit removal without dropping legacy or restored bookmarks', () => {
+    const ids = trackedEventIds([
+      { eventId: { _id: 'legacy' } },
+      { eventId: { _id: 'registered' }, status: 'Confirmed', bookmarked: false },
+      { eventId: { _id: 'restored' }, bookmarked: true },
+    ]);
+    expect([...ids]).toEqual(['legacy', 'restored']);
+  });
   it("is exactly the listing's viewable events, read back from what the route actually sends", () => {
     const listing = shapeTrackerEntries(
       [entry('t1', 'e1'), entry('t2', 'gone'), entry('t3', 'hid')],

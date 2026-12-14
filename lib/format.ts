@@ -267,7 +267,7 @@ export function durationLabel(
   return `${days} day${days === 1 ? '' : 's'}`;
 }
 
-/** Price pill text. */
+/** Only an explicitly free ticket may be labelled free. */
 export function priceLabel(event: {
   isFree?: boolean | null;
   price?: number | null;
@@ -275,7 +275,8 @@ export function priceLabel(event: {
   currency?: string | null;
 }): string {
   if (event.isFree === null && event.price == null) return 'Price unconfirmed';
-  if (event.isFree || !event.price) return 'Free';
+  if (event.isFree) return 'Free';
+  if (event.price == null || !Number.isFinite(event.price) || event.price <= 0) return 'Price unlisted';
   const symbol = !event.currency || event.currency === 'INR' ? '₹' : `${event.currency} `;
   if (event.priceMax && event.priceMax > event.price) {
     return `${symbol}${event.price}–${event.priceMax}`;

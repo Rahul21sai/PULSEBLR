@@ -13,6 +13,8 @@
   font-weight: 650;
   line-height: 1.25;
   text-align: center;
+  transition: color var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease),
+    border-color var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
 }
 
 .control:focus-visible,
@@ -36,12 +38,38 @@
   color: var(--accent);
 }
 
+.bookmark {
+  display: grid;
+  flex: none;
+}
+
+.bookmark .glyph {
+  grid-area: 1 / 1;
+  transition: opacity var(--dur-fast) var(--ease);
+}
+
+.save[aria-pressed='false'] .glyph + .glyph,
+.save[aria-pressed='true']:not([data-retry]) .glyph:first-child {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .bookmark .glyph {
+    transition: opacity var(--dur-fast) var(--ease), transform var(--dur-med) var(--ease);
+  }
+  .save[aria-pressed='false'] .glyph + .glyph,
+  .save[aria-pressed='true']:not([data-retry]) .glyph:first-child {
+    transform: translateY(3px) scale(.8);
+  }
+}
+
 .save[data-retry='true'] {
   border-color: var(--live);
   color: var(--live);
 }
 
-.save:disabled {
+.save:disabled,
+.save[aria-busy] {
   cursor: wait;
   opacity: .7;
 }
@@ -63,7 +91,6 @@
 
 .primary {
   min-height: 48px;
-  flex: 1.5 1 0;
   gap: .625rem;
   border-color: var(--accent);
   background: var(--accent);
@@ -83,7 +110,6 @@
 .statusLine {
   display: flex;
   min-height: 48px;
-  flex: 1.5 1 0;
   flex-wrap: wrap;
   align-items: center;
   gap: 0 .75rem;
@@ -105,6 +131,7 @@
   margin-top: 1.5rem;
   padding: 1rem;
   border: 1px solid var(--rule);
+  border-radius: .875rem;
   background: var(--surface);
 }
 
@@ -119,6 +146,24 @@
 
 .venuePanel .captureAction {
   color: var(--accent);
+}
+
+.notice {
+  bottom: 1rem;
+}
+@media (max-width: 47.999rem) {
+  .notice { bottom: calc(var(--bottomnav-h) + .75rem); }
+}
+@media (max-width: 63.999rem) {
+  :global(body:has(.sticky-bar)) .notice {
+    margin-bottom: calc(72px + env(safe-area-inset-bottom));
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .notice > div { animation: settle var(--dur-med) var(--ease); }
+  @keyframes settle {
+    from { opacity: .5; transform: translateY(4px); }
+  }
 }
 
 @media (hover: hover) {

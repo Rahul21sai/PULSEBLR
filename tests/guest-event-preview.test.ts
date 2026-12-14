@@ -1,9 +1,9 @@
 import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { auth, connect, aggregate, count, find, findById, distinct, metric } = vi.hoisted(() => ({
+const { auth, connect, aggregate, count, find, findById, distinct, trackerFind, metric } = vi.hoisted(() => ({
   auth: vi.fn(), connect: vi.fn(), aggregate: vi.fn(), count: vi.fn(),
-  find: vi.fn(), findById: vi.fn(), distinct: vi.fn(), metric: vi.fn(),
+  find: vi.fn(), findById: vi.fn(), distinct: vi.fn(), trackerFind: vi.fn(), metric: vi.fn(),
 }));
 vi.mock('@/auth', () => ({ auth }));
 vi.mock('@/lib/mongodb', () => ({ default: connect }));
@@ -11,7 +11,7 @@ vi.mock('@/lib/models/Event', async importOriginal => ({
   ...await importOriginal<typeof import('@/lib/models/Event')>(),
   default: { aggregate, find, findById, countDocuments: count },
 }));
-vi.mock('@/lib/models/TrackerEntry', () => ({ default: { distinct } }));
+vi.mock('@/lib/models/TrackerEntry', () => ({ default: { distinct, find: trackerFind } }));
 vi.mock('@/lib/guest-preview/metrics', () => ({ countGuestPreviewLoad: metric }));
 
 import { GET as directory } from '../app/api/events/route';
@@ -48,11 +48,22 @@ describe('guest discovery', () => {
     findById.mockReturnValue({ select: vi.fn().mockReturnThis(), lean: vi.fn().mockResolvedValue(row) });
     find.mockReturnValue({ select: vi.fn().mockReturnThis(), sort: vi.fn().mockReturnThis(),
       limit: vi.fn().mockReturnThis(), lean: vi.fn().mockResolvedValue([{ ...event, title: 'A member suggestion' }]) });
-    distinct.mockResolvedValue([]);
+    trackerFind.mockReturnValue({
+      select: vi.fn().mockReturnThis(),
+      lean: vi.fn().mockResolvedValue([{ eventId: id, bookmarked: false }]),
+    });
     const response = await detail(request('/' + id), { params: Promise.resolve({ id }) });
     expect(response.status).toBe(200);
     const body = await response.json();
     expect(body.event).toMatchObject({ _id: id, applyLink: row.applyLink });
+    expect(body.event.tracked).toBeFalsy();
+    if (member) {
+      expect(trackerFind).toHaveBeenCalledWith({ userId: 'member', eventId: { $in: [expect.anything()] } });
+      expect(body.event.inTracker).toBe(true);
+    } else {
+      expect(trackerFind).not.toHaveBeenCalled();
+      expect(body.event.inTracker).toBeUndefined();
+    }
     expect(body.related.map((r: { title: string }) => r.title)).toEqual(member ? ['A member suggestion'] : []);
     expect(find).toHaveBeenCalledTimes(member ? 1 : 0);
   });
@@ -148,7 +159,7 @@ describe('guest discovery', () => {
     count.mockResolvedValue(1);
     const response = await directory(request('?techOnly=true&publicOnly=' + publicOnly));
     expect(find).toHaveBeenCalledWith(buildEventFilter({ techOnly: true, includeOngoing: true }, publicOnly ? null : 'member'));
-    expect(distinct).toHaveBeenCalledWith('eventId', { userId: 'member', eventId: { $in: ['a'] } });
+    expect(distinct).toHaveBeenCalledWith('eventId', { userId: 'member', eventId: { $in: ['a'] }, bookmarked: { $ne: false } });
     expect((await response.json()).events[0].tracked).toBe(true);
     expect(response.headers.get('Cache-Control')).toBe('private, no-store');
   });

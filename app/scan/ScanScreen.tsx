@@ -524,7 +524,7 @@ function ScannerForAccount({ trustedOrigin }: { trustedOrigin: string }) {
   }
 
   return (
-    <div className="fixed inset-0 flex flex-col bg-black">
+    <div className="fixed inset-0 flex flex-col bg-[var(--paper)]">
       {/* ── Top bar ─────────────────────────────────────────────────────── */}
       <div
         className="relative z-10 flex items-center gap-2 px-3 pb-2"
@@ -533,7 +533,7 @@ function ScannerForAccount({ trustedOrigin }: { trustedOrigin: string }) {
         <Link
           href={returnTo ?? (withoutEvent ? '/people' : folderId ? `/folders/${folderId}` : '/folders')}
           aria-label="Close the scanner"
-          className="grid h-11 w-11 shrink-0 place-items-center r-touch bg-[var(--surface)]/15 text-white [touch-action:manipulation]"
+          className="grid h-11 w-11 shrink-0 place-items-center r-touch bg-[var(--raised)] text-[var(--ink)] [touch-action:manipulation]"
         >
           <span aria-hidden="true" className="material-symbols-outlined text-[20px]">close</span>
         </Link>
@@ -541,7 +541,7 @@ function ScannerForAccount({ trustedOrigin }: { trustedOrigin: string }) {
         <button
           type="button"
           onClick={() => setChoosingFolder(true)}
-          className="flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1.5 r-touch bg-[var(--surface)]/15 px-4 py-2.5 text-[13px] font-semibold text-white [touch-action:manipulation]"
+          className="flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1.5 r-touch bg-[var(--surface)] px-4 py-2.5 text-[13px] font-semibold text-[var(--ink)] [touch-action:manipulation]"
         >
           <span aria-hidden="true" className="material-symbols-outlined text-[17px]">folder</span>
           <span className="truncate">{withoutEvent ? GENERAL_FOLDER_NAME : folder ? folder.name : 'Choose where to save'}</span>
@@ -552,24 +552,24 @@ function ScannerForAccount({ trustedOrigin }: { trustedOrigin: string }) {
           href={`/card?returnTo=${encodeURIComponent(scanReturnPath)}`}
           aria-label="Show my own code"
           title="Show my code"
-          className="grid h-11 w-11 shrink-0 place-items-center r-touch bg-[var(--surface)]/15 text-white [touch-action:manipulation]"
+          className="grid h-11 w-11 shrink-0 place-items-center r-touch bg-[var(--raised)] text-[var(--accent)] [touch-action:manipulation]"
         >
           <span aria-hidden="true" className="material-symbols-outlined text-[20px]">qr_code_2</span>
         </Link>
       </div>
 
       {/* ── Capture surface ───────────────────────────────────────────────── */}
-      <div className="relative min-h-0 flex-1">
+      <div id="capture-mode" role="tabpanel" aria-labelledby={`mode-${mode}`} className="relative min-h-0 flex-1">
         {!folder && !withoutEvent ? (
           <div className="grid h-full place-items-center px-6 text-center">
             <div>
-              <p className="text-[15px] font-semibold text-[var(--accent-ink)]">{choices.loading ? 'Loading your folders' : choices.error ? 'Your folders could not load' : 'Choose where to save'}</p>
-              <p className="mt-1.5 text-[13px] leading-relaxed text-white/70">
+              <p className="text-[17px] font-semibold text-[var(--ink)]">{choices.loading ? 'Loading your folders' : choices.error ? 'Your folders could not load' : 'Choose where to save'}</p>
+              <p className="mt-1.5 text-[13px] leading-relaxed text-[var(--ink-2)]">
                 {choices.error ?? (!choices.loading && folderId
                   ? 'That event folder is unavailable. Choose where to save this person.'
                   : 'Choose an event folder, or save people without an event.')}
               </p>
-              <div className="mt-5 flex items-center justify-center gap-2">
+              <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
                 <Button className="min-h-11" tone="secondary" onClick={() => setChoosingFolder(true)}>
                   Choose a folder
                 </Button>
@@ -588,19 +588,18 @@ function ScannerForAccount({ trustedOrigin }: { trustedOrigin: string }) {
            * phone a thumb reaches without regripping. A centred button looks tidier in a
            * screenshot and is worse in a corridor.
            */
-          <div className="flex h-full flex-col justify-end px-6 pb-8 text-center">
-            <p className="text-[17px] font-semibold text-[var(--accent-ink)]">No QR? Just type it.</p>
-            <p className="mx-auto mt-2 max-w-[300px] text-[13px] leading-relaxed text-white/70">
-              A name is enough to start. Everything else — company, one line about why they matter,
-              a reminder — can go in now or later.
+          <div className="mx-auto flex h-full max-w-lg flex-col justify-end px-6 pb-8 text-center">
+            <p className="text-[20px] font-semibold text-[var(--ink)]">Add a person by hand</p>
+            <p className="mx-auto mt-2 max-w-[300px] text-[13px] leading-relaxed text-[var(--ink-2)]">
+              Start with a name. Add their company, a conversation note or a reminder when you’re ready.
             </p>
             <div className="mt-6">
               <Button tone="primary" full onClick={startTyping}>
                 Add someone
               </Button>
             </div>
-            <p className="mt-3 text-[12px] text-white/55">
-              Works with no signal. It uploads itself when you are back on.
+            <p className="mt-3 text-[12px] text-[var(--ink-2)]">
+              Offline contacts sync when you reconnect.
             </p>
           </div>
         ) : (
@@ -617,7 +616,7 @@ function ScannerForAccount({ trustedOrigin }: { trustedOrigin: string }) {
             {recent.map((name, index) => (
               <span
                 key={`${name}-${index}`}
-                className="rounded-full bg-black/55 px-3 py-1 text-[12px] font-semibold text-[var(--accent-ink)]"
+                className="rounded-full bg-black/80 px-3 py-1 text-[12px] font-semibold text-white"
                 style={{ opacity: 1 - index * 0.3 }}
               >
                 ✓ {name}
@@ -675,23 +674,39 @@ function ScannerForAccount({ trustedOrigin }: { trustedOrigin: string }) {
       <div
         role="tablist"
         aria-label="How to record somebody"
-        className="relative z-10 flex shrink-0 items-center gap-1 px-3 pt-2"
+        className="relative z-10 mx-auto flex w-full max-w-lg shrink-0 items-center gap-1 px-3 pt-2"
         style={{ paddingBottom: 'max(10px, env(safe-area-inset-bottom))' }}
       >
-        {MODES.map(option => {
+        {MODES.map((option, index) => {
           const active = option.id === mode;
           return (
             <button
               key={option.id}
               type="button"
               role="tab"
+              id={`mode-${option.id}`}
+              aria-controls="capture-mode"
+              tabIndex={active ? 0 : -1}
               aria-selected={active}
               onClick={() => selectMode(option.id)}
+              onKeyDown={event => {
+                const targets: Record<string, number> = {
+                  ArrowLeft: (index + MODES.length - 1) % MODES.length,
+                  ArrowRight: (index + 1) % MODES.length,
+                  Home: 0, End: MODES.length - 1,
+                };
+                const target = MODES[targets[event.key]];
+                if (!target) return;
+                event.preventDefault();
+                document.getElementById(`mode-${target.id}`)?.focus();
+                // Only an explicit activation opens the manual-entry dialog.
+                setMode(target.id);
+              }}
               className={`flex h-11 flex-1 items-center justify-center gap-1.5 r-touch text-[12.5px] font-semibold [touch-action:manipulation] ${
-                active ? 'bg-[var(--surface)] text-[var(--ink)]' : 'bg-[var(--surface)]/15 text-white'
+                active ? 'bg-[var(--accent-soft)] text-[var(--accent)]' : 'bg-[var(--surface)] text-[var(--ink-2)]'
               }`}
             >
-              <span aria-hidden="true" className="material-symbols-outlined text-[17px]">
+              <span aria-hidden="true" className="material-symbols-outlined text-[17px] max-[360px]:hidden">
                 {option.icon}
               </span>
               {option.label}

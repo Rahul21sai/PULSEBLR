@@ -237,7 +237,8 @@
 // first online visit after the upgrade has re-filled both. The IndexedDB scan queue is
 // untouched, for the reason the v5 note gives.
 // ─────────────────────────────────────────────────────────────────────────────
-const VERSION = 'v7';
+// v8 refreshes the cache-first launcher and offline artwork for Midnight Jade.
+const VERSION = 'v8';
 const STATIC_CACHE = `pulseblr-static-${VERSION}`;
 const ASSET_CACHE = `pulseblr-assets-${VERSION}`;
 const DYNAMIC_CACHE = `pulseblr-dynamic-${VERSION}`;

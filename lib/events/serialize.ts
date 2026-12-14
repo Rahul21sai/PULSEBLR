@@ -40,6 +40,8 @@ export function toFeedEvents(docs: unknown[]): FeedEvent[] {
 
 /** One event's detail, as every detail surface sends it. */
 export interface EventDetail extends FeedEvent {
+  /** Tracking activity may remain even after the viewer removes their bookmark. */
+  inTracker?: true;
   /**
    * `true` only for the viewer who added this event; ABSENT for everyone else. It stands in for the
    * owner id, which is never sent — not even to the owner, since a boolean is all the UI needs.
@@ -56,6 +58,7 @@ export interface EventDetail extends FeedEvent {
 /** Per-viewer facts the route or page looked up. All optional; an anonymous viewer passes none. */
 export interface DetailViewerState {
   tracked?: boolean;
+  inTracker?: boolean;
   savedByOthers?: number;
   deleteMode?: OwnerDeleteMode;
 }
@@ -80,6 +83,7 @@ export function toEventDetail(
   const detail = JSON.parse(JSON.stringify(picked)) as EventDetail;
 
   if (viewerId && viewer.tracked) detail.tracked = true;
+  if (viewerId && viewer.inTracker) detail.inTracker = true;
 
   const isOwner =
     Boolean(viewerId) &&

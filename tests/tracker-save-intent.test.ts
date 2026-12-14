@@ -84,7 +84,7 @@ describe('resuming a tracker save after sign-in', () => {
       expect(await saveToTracker(eventId, 'alice')).toBe(result);
       expect(fetchMock).toHaveBeenCalledExactlyOnceWith('/api/tracker', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-PulseBLR-Tracker-Owner': 'alice' },
+        headers: { 'Content-Type': 'application/json', 'X-PulseBLR-Tracker-Owner': 'alice', 'X-PulseBLR-Bookmark': 'true' },
         body: JSON.stringify({ eventId, status: 'Interested' }),
       });
     },

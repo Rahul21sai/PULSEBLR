@@ -206,10 +206,8 @@ export function shapeTrackerEntries<E extends { eventId?: unknown }>(
  * arrived with no `tracked`, and every Save button said "not saved" whatever the reader had saved.
  * The browser asks after hydration instead, for a signed-in reader only, and this reads the answer.
  *
- * IT IS THE SAME FACT, NOT A NEW RULE. Both server definitions ask whether a `TrackerEntry` exists for
- * `(viewer, event)`; this listing IS those entries, so its event ids are that set. The one difference
- * is an entry whose event the viewer may no longer see, which arrives with `eventId: null` and so
- * contributes nothing — and such an event cannot be on either page, which lists public events only.
+ * Like the signed-in event feed, ignore an explicit Unsave even if the user's
+ * registration or notes remain. Older entries omit the bookmark flag.
  *
  * Tolerant of anything, because it reads a network response: a non-array, a null row, or a row with
  * no event id is skipped rather than thrown on.
@@ -218,6 +216,7 @@ export function trackedEventIds(entries: unknown): Set<string> {
   const ids = new Set<string>();
   if (!Array.isArray(entries)) return ids;
   for (const entry of entries) {
+    if (entry?.bookmarked === false) continue;
     const event = (entry as { eventId?: unknown } | null)?.eventId as { _id?: unknown } | null | undefined;
     if (event && typeof event === 'object' && event._id != null) ids.add(String(event._id));
   }

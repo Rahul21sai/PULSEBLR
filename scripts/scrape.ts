@@ -18,7 +18,7 @@
  *
  * `--only` exists to verify ONE adapter end-to-end without paying for a full run
  * (~700 upstream requests, 5-10 min). It forces pruning off — see PipelineOptions.
- * Source ids: luma-city, luma-calendars, meetup-city, meetup-groups, bevy, devfolio,
+ * Source ids: luma-city, luma-calendars, meetup-city, meetup-groups, communities, bevy, devfolio,
  * unstop, allevents, devevents, hasgeek, fossunited, district, eventbrite, company-pages, reviewed-events, flagship-search.
  *
  * ── `--render` BELONGS TO THIS SCRIPT AND TO NOWHERE ELSE ────────────────────────────────────
@@ -43,7 +43,8 @@
 
 import './load-env'; // MUST be first — populates process.env before lib/mongodb reads it
 import { appendFileSync } from 'node:fs';
-import { runPipeline, PipelineOptions } from '../lib/scrapers/pipeline';
+import { runPipeline, PipelineOptions, type SourceReport } from '../lib/scrapers/pipeline';
+import { COMMUNITY_CALENDARS } from '../lib/scrapers/community-calendars';
 import { resolveFocus, type FlagshipReport } from '../lib/scrapers/adapters/flagship';
 
 function parseArgs(): PipelineOptions {
@@ -119,6 +120,26 @@ function printDiscovery(r: FlagshipReport) {
   console.log(output);
 }
 
+function printCommunities(sources: SourceReport[]) {
+  const urls = new Set(COMMUNITY_CALENDARS.map(source => source.url));
+  const reports = sources.filter(row => urls.has(row.sourceId));
+  if (!reports.length) return;
+  const review = reports.flatMap(row => row.review ?? []);
+  const problems = reports.filter(row => row.errors).map(row => row.label);
+  const output = [
+    '## Developer communities',
+    '',
+    'Direct organizer calendars checked: ' + reports.length,
+    'Direct editions before cross-source matching: ' + reports.reduce((n, row) => n + row.events, 0),
+    'Public editions needing review: ' + review.length,
+    ...(problems.length ? ['Partial coverage: ' + problems.join(', ')] : []),
+    ...review,
+    '',
+  ].join('\n\n');
+  console.log(output);
+  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, output);
+}
+
 async function main() {
   console.log('='.repeat(60));
   console.log('PulseBLR Event Scraper');
@@ -126,6 +147,7 @@ async function main() {
 
   try {
     const result = await runPipeline(parseArgs());
+    printCommunities(result.sources);
     if (result.flagship) printDiscovery(result.flagship);
 
     if (result.errors.length > 0) {

@@ -1,5 +1,5 @@
 .directory {
-  max-width: 1100px;
+  max-width: 1160px;
   margin-inline: auto;
   padding: clamp(18px, 3vw, 36px) clamp(16px, 3vw, 32px) 32px;
 }
@@ -9,7 +9,9 @@
   grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 8px;
-  margin-block-end: 20px;
+  border-bottom: 1px solid var(--rule);
+  padding-bottom: 20px;
+  margin-block-end: 18px;
 }
 
 .heading, .captureActions {
@@ -23,10 +25,11 @@
 
 .title {
   color: var(--ink);
-  font-size: clamp(29px, 3.2vw, 40px);
-  font-weight: 700;
-  letter-spacing: -0.052em;
-  line-height: 1.12;
+  font-family: var(--font-sans);
+  font-size: clamp(2rem, 4.2vw, 3.25rem);
+  font-weight: 650;
+  letter-spacing: -0.035em;
+  line-height: 1.14;
 }
 
 .count {
@@ -71,6 +74,7 @@
   border: 1px solid var(--control-border);
   border-radius: var(--r-touch);
   background: var(--surface);
+  box-shadow: var(--lift-2);
 }
 
 .actionList :is(a, button) {
@@ -100,6 +104,43 @@
 }
 
 .search { position: relative; min-width: 0; }
+
+.presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+.presets button {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  color: var(--ink-2);
+  font-size: .875rem;
+  padding-inline: 12px;
+  border-radius: var(--r-touch);
+}
+.presets button[aria-pressed=true] {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.peopleList {
+  border: 1px solid var(--rule);
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--surface);
+}
+.peopleList > li:last-child { border-bottom: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .presets button, .sort, .filtersTrigger {
+    transition: color 160ms var(--ease), border-color 180ms var(--ease), background-color 200ms var(--ease);
+  }
+  .peopleList, .actionList { animation: reveal 220ms var(--ease); }
+}
+@keyframes reveal {
+  from { opacity: .7; transform: translateY(4px); }
+}
 
 .filtersTrigger, .sort select {
   font-size: 13px;
@@ -213,6 +254,7 @@
 
 @media (max-width: 420px) {
   .contextFilters { grid-template-columns: minmax(0, 1fr); }
+  .presets button { flex: 1; font-size: .8125rem; padding-inline: 5px; white-space: nowrap; }
 }
 
 @media (max-width: 359px) {

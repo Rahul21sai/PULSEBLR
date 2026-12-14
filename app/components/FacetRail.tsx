@@ -99,7 +99,7 @@ export function FacetToggle({
     >
       {label}
       {typeof count === 'number' && (
-        <span className={`tnum ${active ? 'text-[var(--accent-ink)]/60' : 'text-[color:var(--ink-2)]'}`}>{count}</span>
+        <span className={`tnum ${active ? 'text-inherit' : 'text-[color:var(--ink-2)]'}`}>{count}</span>
       )}
     </button>
   );
@@ -187,7 +187,7 @@ export default function FacetRail({
               */}
               <span>
                 {own && (
-                  <span aria-hidden="true" className={active ? 'text-[var(--accent-ink)]/55' : 'text-[color:var(--ink-3)]'}>
+                  <span aria-hidden="true" className={active ? 'text-inherit' : 'text-[color:var(--ink-3)]'}>
                     #
                   </span>
                 )}
@@ -198,7 +198,7 @@ export default function FacetRail({
                   ●
                 </span>
               )}
-              <span className={`tnum ${active ? 'text-[var(--accent-ink)]/70' : 'text-[color:var(--ink-2)]'}`}>
+              <span className={`tnum ${active ? 'text-inherit' : 'text-[color:var(--ink-2)]'}`}>
                 {bucket.count}
               </span>
             </button>

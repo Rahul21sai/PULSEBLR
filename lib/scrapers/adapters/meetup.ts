@@ -40,21 +40,27 @@
 import { rawOccurrenceKey } from '../core/event-match';
 import { RawEvent, ScrapeResult } from '../core/types';
 import { fetchText, mapPool } from '../core/http';
-import { rawEventsFromHtml, extractNextData } from '../core/jsonld';
+import { collectEventNodes, extractJsonLdBlocks, rawEventsFromHtml, extractNextData } from '../core/jsonld';
 import { rawEventsFromIcs } from '../core/ics';
-import { isBengaluru } from '../core/geo';
+import { isBengaluru, offCityReason } from '../core/geo';
+import { CLOSED, UNKNOWN_VENUE } from '../core/public-edition';
 import { stripHtml, truncate } from '../core/text';
 import { COMPANIES } from '../../companies/registry';
+import { COMMUNITY_MEETUP_GROUPS as LOCAL_CHAPTERS } from '../community-calendars';
 
 const MEETUP_SOURCE = 'meetup';
-// AICamp cross-posts worldwide webinars to this local chapter. Qualify using the
-// event's physical venue, never the group's name or the webinar's description.
-const AICAMP_BENGALURU = 'bangalore-ai-tech-talks';
-const AICAMP_EVENT_URL = `https://www.meetup.com/${AICAMP_BENGALURU}/events/`;
+
+// AICamp and staaake syndicate listings across cities. Apply the same
+// physical-venue rule to direct seeds, keyword search and second-pass results.
+function groupFromEvent(url: string) {
+  return /^https:\/\/(?:www\.)?meetup\.com\/([\w-]+)\/events\/\d+\/?$/i.exec(url)?.[1]?.toLowerCase();
+}
 
 export function acceptsMeetupOccurrence(slug: string, event: RawEvent): boolean {
-  if (slug !== AICAMP_BENGALURU) return true;
-  return (event.rawFormat === 'offline' || event.rawFormat === 'hybrid') && isBengaluru(event) === true;
+  if (!LOCAL_CHAPTERS.includes(slug)) return true;
+  return (event.rawFormat === 'offline' || event.rawFormat === 'hybrid') && !event.soldOut &&
+    !!event.venue && !UNKNOWN_VENUE.test(event.venue.trim()) && !CLOSED.test(event.title + ' ' + event.description) &&
+    isBengaluru(event) === true && !offCityReason({ city: event.city });
 }
 
 /**
@@ -193,7 +199,8 @@ export async function scrapeMeetupCity(
       for (const slug of harvestGroupSlugs(html)) groups.add(slug);
 
       for (const event of rawEventsFromHtml(html, { baseUrl: url, source: MEETUP_SOURCE })) {
-        if (event.sourceUrl.startsWith(AICAMP_EVENT_URL) && !acceptsMeetupOccurrence(AICAMP_BENGALURU, event)) continue;
+        const slug = groupFromEvent(event.sourceUrl);
+        if (slug && !acceptsMeetupOccurrence(slug, event)) continue;
         // Keyword fan-out returns heavy overlap; collapse on canonical URL here so
         // downstream stages see each event once.
         const key = rawOccurrenceKey(event);
@@ -220,7 +227,7 @@ export async function scrapeMeetupCity(
 }
 
 /** Scrape one Meetup group's ICS feed. */
-export async function scrapeMeetupGroup(slug: string): Promise<ScrapeResult & { icsCount: number }> {
+export async function scrapeMeetupGroup(slug: string, unavailable?: Set<string>): Promise<ScrapeResult & { icsCount: number }> {
   const startedAt = new Date();
   const groupUrl = `https://www.meetup.com/${slug}/`;
   const result: ScrapeResult & { icsCount: number } = {
@@ -279,10 +286,10 @@ export async function scrapeMeetupGroup(slug: string): Promise<ScrapeResult & { 
     }
     // Preserve the raw count so discarding webinars cannot hide a capped ICS feed.
     result.icsCount = events.length;
-    if (slug === AICAMP_BENGALURU) {
+    if (LOCAL_CHAPTERS.includes(slug)) {
       // Meetup's ICS omits physical venue fields. The public event pages carry them.
-      const eventPages = result.events.filter(event => event.sourceUrl.startsWith(AICAMP_EVENT_URL));
-      await enrichMeetupEvents(eventPages, MEETUP_ICS_CAP);
+      const eventPages = result.events.filter(event => groupFromEvent(event.sourceUrl) === slug);
+      await enrichMeetupEvents(eventPages, MEETUP_ICS_CAP, 2, unavailable);
       result.events = eventPages.filter(event => acceptsMeetupOccurrence(slug, event));
     }
   } catch (err) {
@@ -741,6 +748,8 @@ export interface MeetupSweepSummary {
 }
 
 export interface MeetupSweepOptions {
+  /** Exact public pages marked closed during this run, shared with the cross-post gate. */
+  unavailable?: Set<string>;
   /** Run the second pass at all. Off ⇒ pure ICS behaviour, unchanged. */
   secondPass?: boolean;
   /**
@@ -781,7 +790,7 @@ export async function scrapeMeetupGroupsSweep(
   const maxSecondPass = opts.maxSecondPass ?? Number.POSITIVE_INFINITY;
 
   // ── Phase A: ICS for every group ────────────────────────────────────────────────────────────
-  const icsResults = await mapPool(slugs, icsConcurrency, slug => scrapeMeetupGroup(slug));
+  const icsResults = await mapPool(slugs, icsConcurrency, slug => scrapeMeetupGroup(slug, opts.unavailable));
 
   const outcomes: MeetupGroupOutcome[] = slugs.map((slug, index) => {
     const one = icsResults[index];
@@ -889,7 +898,8 @@ export async function scrapeMeetupGroups(
 export async function enrichMeetupEvents(
   events: RawEvent[],
   budget: number,
-  concurrency = 8
+  concurrency = 8,
+  unavailable?: Set<string>
 ): Promise<number> {
   const candidates = events
     .filter(e => e.source === MEETUP_SOURCE && !e.venue && !e.imageUrl)
@@ -905,6 +915,16 @@ export async function enrichMeetupEvents(
         source: MEETUP_SOURCE,
       });
 
+      // The generic parser omits canceled rows. Retain that negative signal
+      // so the group feed cannot resurrect an event from a stale keyword hit.
+      if (unavailable && (!parsed || parsed.soldOut)) {
+        const key = event.sourceUrl.replace(/\/$/, '');
+        const closed = parsed?.soldOut ? parsed.sourceUrl.replace(/\/$/, '') === key :
+          collectEventNodes(extractJsonLdBlocks(html)).some(node =>
+            String(node.url).replace(/\/$/, '') === key && /cancel|postpon/i.test(String(node.eventStatus)));
+        if (closed) unavailable.add(key);
+      }
+
       let changed = false;
       if (parsed) {
         // Only fill gaps — never overwrite a value the ICS/feed already gave us.
@@ -919,6 +939,13 @@ export async function enrichMeetupEvents(
           changed = true;
         }
         if (parsed.rawFormat) event.rawFormat = parsed.rawFormat;
+        if (LOCAL_CHAPTERS.includes(groupFromEvent(event.sourceUrl) ?? '')) {
+          event.soldOut = parsed.soldOut;
+          event.isFree = parsed.isFree ?? null;
+          event.price = parsed.price;
+          event.priceMax = parsed.priceMax;
+          event.currency = parsed.currency;
+        }
       }
 
       // Meetup's og:image is the event cover and is present even when JSON-LD
@@ -966,7 +993,7 @@ export const SEED_MEETUP_GROUPS = [
   // events that actually works: recon showed most company MARKETING pages publish
   // no structured event data at all, while the communities they run on Meetup do.
   'bangalore-mongodb-user-group', 'docker-bangalore', 'grafana-and-friends-bengaluru',
-  'bangalore-kubernetes-meetup', 'microsoft-azure-bangalore', 'servicenow-bangalore',
+  'bangalore-kubernetes-meetup', 'servicenow-bangalore',
   'thoughtworks-bangalore',
 
   // Resolved from the communities named in the user's own attendance history. The
@@ -980,7 +1007,7 @@ export const SEED_MEETUP_GROUPS = [
   'apache-pinot-bengaluru-by-startree',    // Apache Pinot, hosted by StarTree
   'presto-bangalore',                      // Presto/Trino
   // Platform, cloud and AI practitioner groups:
-  AICAMP_BENGALURU,
+  ...LOCAL_CHAPTERS,
   'lead-with-tech-meetup-group',           // 10 upcoming at verification time
   'ai-xchange',
   'global-platform-engineers-network-gpen',

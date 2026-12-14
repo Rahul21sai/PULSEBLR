@@ -29,7 +29,10 @@ import {
 import type { SpeakerMatch } from '@/lib/events/speaker-match';
 import { FeedEvent } from '@/lib/event-types';
 
-import { DesktopNav, MobileBottomNav } from '../../components/NavBar';
+import AppShell from '../../components/AppShell';
+import FeaturePoster from '../../components/FeaturePoster';
+import { BackToEvents } from '../../components/EventReturn';
+import styles from './EventDetail.module.css';
 import EventCover from '../../components/EventCover';
 import EventActions from './EventDetailClient';
 import AtTheEvent from './AtTheEvent';
@@ -350,7 +353,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
   const status = registrationStatus(event);
 
   return (
-    <Shell>
+    <AppShell title="Event details">
       {/*
        * Structured data. `serializeJsonLd` is the ONLY sanctioned serialiser: `JSON.stringify` does
        * not escape `<` (Next's JSON-LD guide says so), and every string in this object — title,
@@ -368,91 +371,24 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
 
       {/* `pb` reserves the sticky bar's own height below `lg`, so the bar can never cover the last
           row of the page. Dropped at `lg`, where the bar is not rendered. */}
-      <article className="max-w-[1100px] mx-auto px-4 md:px-8 pt-3 md:pt-6 pb-[calc(var(--bottomnav-h)+84px)] md:pb-[84px] lg:pb-0">
-        {/* A back link rather than a breadcrumb trail, and it keeps its arrow. This page's most
-            common entry is a shared WhatsApp link, where there is no in-app history to go back
-            through — so the one affordance that says "there is more here" has to be visible. The
-            arrow points LEFT and marks direction; the decorative trailing `→` the direction doc
-            names appears nowhere on this page. */}
-        <Link
-          href="/"
-          className="pressable inline-flex min-h-[44px] items-center gap-1 text-[13px] font-semibold text-[color:var(--ink-2)] hover:text-[var(--ink)] transition-colors"
-        >
-          <span aria-hidden="true" className="material-symbols-outlined text-[16px]">arrow_back</span>
-          All events
-        </Link>
+      <article className="max-w-[1192px] mx-auto px-4 md:px-8 pt-2 md:pt-4 pb-[calc(var(--bottomnav-h)+84px)] md:pb-[84px] lg:pb-0">
+        <BackToEvents />
 
-        {/*
-          THREE SLOTS, PLACED EXPLICITLY — see the header for why the phone order is the whole
-          point. Auto-placement would work today and would silently reorder the moment a fourth
-          child appeared, so every slot names its own row and column.
-        */}
-        <div className="mt-1 lg:grid lg:grid-cols-[minmax(0,1fr)_348px] lg:gap-x-10">
-          {/* ── Head: what this is ──────────────────────────────────────── */}
-          <header className="lg:col-start-1 lg:row-start-1">
-            {/*
-              A RATIO BOX, not a ratio on the image.
-              `aspect-[2/1]` on the wrapper reserves the full height from the width alone, before a
-              byte of the cover has arrived — so the title and everything below it are laid out
-              once and never move. Putting the ratio on the `<img>` happens to work today and stops
-              working the moment somebody changes its className, and the failure is a page that
-              jumps under the reader's thumb as each cover lands. It also matters more here than
-              anywhere: 79 of 277 upcoming tech events have no cover at all, so the box is holding
-              space for `EventCover`'s fallback nearly a third of the time.
-
-              FULL-BLEED ON A PHONE (`-mx-4`, cancelled at `md`). The cover is the only colourful
-              thing on this page, and 16px of grey gutter either side of it on a 390px screen
-              turned the showpiece into a thumbnail. The radius goes with the gutter, because a
-              bled edge with rounded corners reads as a mistake rather than as a decision.
-            */}
-            <div
-              className={`relative -mx-4 md:mx-0 overflow-hidden bg-[var(--surface)] md:rounded-[18px] md:card-shadow ${
-                event.imageUrl
-                  ? 'aspect-[2/1] max-h-[260px] lg:max-h-[380px]'
-                  : 'h-[124px] md:h-[148px]'
-              }`}
-            >
-              {/*
-                THE BAND IS SHORTER WHEN THERE IS NO PHOTOGRAPH, and that is not an inconsistency.
-                A 2:1 box exists to reserve the shape of a cover before it loads. With `imageUrl`
-                absent the server already knows none is coming, so there is nothing to reserve and a
-                195px tinted block on a 390px phone would only push the title and the verdict down.
-                The 2:1 ratio IS kept when a URL exists, for the load, and for the one measured case
-                where a URL fails (1 of 197) — `EventCover`'s own fallback then fills the same box
-                and nothing shifts.
-
-                `date` is passed, so a coverless page opens on the date in the category tint rather
-                than on a two-letter monogram that carries no information. `.cover-date` sizes itself
-                from the box through `cqmin`, so this band gets a ~52px day with no size prop.
-              */}
-              <EventCover
-                src={event.imageUrl}
-                title={event.title}
-                category={event.category?.[0]}
-                className="w-full h-full"
-                monogramSize="text-6xl"
-                date={event.startDateTime}
-              />
-              {live && (
-                <span className="absolute left-4 top-4 pill pill-live shadow-[inset_0_0_0_1px_var(--rule)] bg-[var(--surface)]">
-                  <span className="live-dot w-1.5 h-1.5 rounded-full bg-[var(--live)]" />
-                  Happening now
-                </span>
-              )}
-            </div>
-
-            {/* The subject of the page, and the biggest thing on it. Tracking follows the
-                globals.css rule that it is a function of size, so this is set tighter than the
-                verdict below it rather than sharing one letter-spacing. */}
-            {/* `.ty-h1` — 34px serif at 390, 46px from 768, tracking -0.015em, set in globals.css
-                rather than here so the scale has one definition. The hero of the page: nothing above
-                it now competes, which is what removing the category row bought. */}
-            <h1 className="mt-[var(--s-4)] ty-h1 break-words text-balance text-[var(--ink)]">{event.title}</h1>
+        <div className="mt-2 lg:grid lg:grid-cols-[minmax(0,1fr)_372px] lg:gap-x-10 lg:grid-rows-[auto_1fr]">
+          <header className="min-w-0 lg:col-start-1 lg:row-start-1">
+            <FeaturePoster title={event.title} date={event.startDateTime} imageUrl={event.imageUrl} className={styles.poster} />
+            {live && !isPast && (
+              <p className="mt-4 flex items-center gap-2 text-sm font-semibold text-[var(--live)]">
+                <span className="live-dot size-1.5 rounded-full bg-[var(--live)]" />
+                Happening now
+              </p>
+            )}
+            <h1 className="mt-5 ty-h1 break-words text-balance text-[var(--ink)]">{event.title}</h1>
             {/* `isOwner` is decided in `toEventDetail` from the stored owner id, which never leaves
                 the server. Drawing the controls is a courtesy; the owner-scoped query in
                 PATCH/DELETE /api/events/[id] is the boundary. */}
             {event.isOwner && <OwnerControls event={event} />}
-            {event.tracked && <AtTheEvent eventId={event._id} title={event.title} directions={eventDirectionsUrl(event)} />}
+            {event.inTracker && <AtTheEvent eventId={event._id} title={event.title} directions={eventDirectionsUrl(event)} />}
           </header>
 
           {/* ── Decide: the verdict, the facts, the action ───────────────────
@@ -476,9 +412,9 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
             {/* FACTS FIRST, VERDICT SECOND — the one order change in this phase. The page used to
                 lead with the verdict, which asks the reader to judge "worth going" before they know
                 when or where it is. The argument follows the proposition. */}
-            <div className="mt-[var(--s-6)] lg:mt-0 lg:sticky lg:top-[84px] flex flex-col gap-[var(--s-6)]">
+            <div className={styles.rail}>
               <EventFacts event={event} isPast={isPast} status={status} />
-              {typeof event.connectionScore === 'number' && <WorthGoing event={event} />}
+              {!isPast && typeof event.connectionScore === 'number' && <WorthGoing event={event} />}
             </div>
           </aside>
 
@@ -565,7 +501,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
                          NOT wrapped in a 44px overlay: at this gap two overlays would overhang
                          into each other and the later one in the DOM would win the tap — the
                          failure the direction doc's hit-area note describes. */
-                      className="pill pill-quiet pressable min-h-[32px] px-3 hover:bg-[var(--paper)]"
+                      className="pill pill-quiet pressable min-h-11 px-3 hover:bg-[var(--surface)]"
                     >
                       {name}
                     </Link>
@@ -583,7 +519,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
                     <Link
                       key={item._id}
                       href={`/events/${item._id}`}
-                      className="group pressable flex items-center gap-3 bg-[var(--surface)] rounded-xl card-shadow p-3"
+                      className="group pressable flex items-center gap-3 border border-[var(--rule)] hover:border-[var(--control-border)] rounded-xl p-3"
                     >
                       <EventCover
                         src={item.imageUrl}
@@ -592,7 +528,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
                         className="w-14 h-14 rounded-lg shrink-0"
                       />
                       <div className="min-w-0 flex-1">
-                        <p className="text-[14px] font-semibold text-[var(--ink)] truncate group-hover:text-[color:var(--blue)] transition-colors">
+                        <p className="text-[14px] font-semibold text-[var(--ink)] line-clamp-2 group-hover:text-[color:var(--blue)] transition-colors">
                           {item.title}
                         </p>
                         {/* THE ONE middle-dot meta string left on this page, and it is the case
@@ -600,7 +536,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
                             equals, and there is no room on a 56px-tall row to give any of them
                             its own line. Every other dot string on this page became a comma or a
                             separate row. */}
-                        <p className="text-[12px] text-[color:var(--ink-2)] tnum">
+                        <p className="ty-meta mt-1 break-words">
                           {dayLabelIST(item.startDateTime)} · {startTimeKnown(item) ? timeIST(item.startDateTime) : TIME_TBA} ·{' '}
                           {locationLabel(item)}
                         </p>
@@ -623,22 +559,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
           Measured baseline this replaces: Register at y=942 (sparse) and y=1026 (rich) at 390px, and
           y=1097 at 768px — the tablet was the worst width and nobody had measured it. */}
       <EventActions event={event} variant="bar" isPast={isPast} status={status} />
-    </Shell>
-  );
-}
-
-function Shell({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="min-h-screen bg-[var(--paper)]">
-      <DesktopNav />
-      <header className="md:hidden fixed top-0 w-full h-14 bg-[var(--surface)]/96 glass-nav z-50 border-b border-black/5 flex items-center px-5">
-        <Link href="/" className="text-lg font-bold tracking-tight text-[var(--ink)]">
-          PulseBLR
-        </Link>
-      </header>
-      <main className="pt-14 pb-24 md:pb-10">{children}</main>
-      <MobileBottomNav />
-    </div>
+    </AppShell>
   );
 }
 
@@ -654,7 +575,7 @@ function Shell({ children }: { children: React.ReactNode }) {
 function Section({ heading, children }: { heading: string; children: React.ReactNode }) {
   return (
     <section className="mt-9 border-t border-[color:var(--hairline)] pt-7">
-      <h2 className="t-sub text-[var(--ink)]">{heading}</h2>
+      <h2 className="font-sans text-lg font-semibold tracking-tight text-[var(--ink)]">{heading}</h2>
       <div className="mt-3">{children}</div>
     </section>
   );
@@ -705,7 +626,8 @@ function WorthGoing({ event }: { event: FeedEvent }) {
     /* A RULED SECTION ON THE PAGE GROUND, not a card. The only raised object in this design is the
        mobile action bar, which owns the single box-shadow the codebase allows. A floating panel here
        competed with the cover and the title for the eye, on a page whose hero is the event's name. */
-    <section className="rule-t pt-[var(--s-6)]">
+    <section>
+      <h2 className="mb-2 font-sans text-base font-semibold text-[var(--ink)]">Networking</h2>
 
       {/* NO HEADING, deliberately. A label reading "Why this event" says exactly what the sentence
           under it says, which is the rule that already, correctly, left the description headingless.
@@ -714,7 +636,7 @@ function WorthGoing({ event }: { event: FeedEvent }) {
       <span className="sr-only">{meterLabel(score)}</span>
 
       {reasons.length > 0 ? (
-        <p className="ty-body text-[var(--ink)] max-w-[62ch]">
+        <p className="text-sm leading-relaxed text-[var(--ink-2)] max-w-[62ch]">
           {forIt.map(r => r.long).join('. ')}
           {forIt.length > 0 && '.'}
           {against.length > 0 && (
@@ -765,11 +687,11 @@ function EventFacts({ event, isPast, status }: { event: EventDetail; isPast: boo
   const spansDays = Boolean(event.endDateTime && dayKeyIST(event.startDateTime) !== dayKeyIST(event.endDateTime));
 
   return (
-    <section aria-label="Event details" className="border-y border-[var(--rule)] py-4 lg:border lg:bg-[var(--surface)] lg:p-5">
+    <section aria-label="Event details" className={styles.facts}>
       <dl className="grid grid-cols-[62px_minmax(0,1fr)] gap-x-3 gap-y-[var(--s-4)]">
         <Fact label="When">
           <time dateTime={knownTime ? event.startDateTime : dayKeyIST(event.startDateTime)}
-            className="block text-[15px] leading-snug font-semibold text-[var(--ink)]">
+            className="block text-base leading-snug font-semibold text-[var(--accent)]">
             {fullDateIST(event.startDateTime)}
             {!knownTime && spansDays && event.endDateTime && ` – ${fullDateIST(event.endDateTime)}`}
           </time>
@@ -790,7 +712,7 @@ function EventFacts({ event, isPast, status }: { event: EventDetail; isPast: boo
           </p>
         </Fact>
 
-        <Fact label="Where">
+        <Fact label={event.format === 'hybrid' ? 'Hybrid' : 'Where'}>
           {/* SERIF. The venue is a thing in the world; the date above it is the app describing that
               thing. A reader should be able to tell those apart without reading a word, which only
               works if the split is applied to the content and not just to headings. */}
@@ -804,7 +726,7 @@ function EventFacts({ event, isPast, status }: { event: EventDetail; isPast: boo
             or "Whitefield" answers it; a PIN code does not. Nothing is lost: the address is still in
             the directions link, so Maps resolves the exact door.
           */}
-          {!event.tracked && directions && (
+          {!event.inTracker && directions && (
             /* 44px, and it earns the space: "how far is the commute" is half the question this
                page exists to answer, and nothing sits beside this link to contest the band. */
             <a
@@ -841,7 +763,7 @@ function EventFacts({ event, isPast, status }: { event: EventDetail; isPast: boo
                   className="w-7 h-7 rounded-full object-cover shrink-0"
                 />
               )}
-              <p className="text-[14.5px] font-semibold leading-[1.3] text-[var(--ink)] min-w-0 truncate">
+              <p className="text-[14.5px] font-semibold leading-[1.3] text-[var(--ink)] min-w-0 break-words">
                 {displayOrganizer(event.organizer)}
               </p>
             </div>
@@ -875,8 +797,8 @@ function EventFacts({ event, isPast, status }: { event: EventDetail; isPast: boo
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <>
-      <dt className="pt-[3px] text-[12.5px] font-semibold leading-[1.3] text-[color:var(--ink-2)]">{label}</dt>
-      <dd className="min-w-0">{children}</dd>
+      <dt className="pt-[2px] text-[13px] font-medium leading-[1.4] text-[color:var(--ink-2)]">{label}</dt>
+      <dd className="min-w-0 [overflow-wrap:anywhere]">{children}</dd>
     </>
   );
 }

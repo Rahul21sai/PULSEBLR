@@ -109,7 +109,7 @@ export default function EventRow({
             {event.title}
           </Link>
         </h3>
-        <EventFactsLine event={event} className="mt-[var(--s-1)]" />
+        <EventFactsLine event={event} showVenue className="mt-[var(--s-1)]" />
       </div>
 
       <div className={styles.save}>
@@ -133,23 +133,21 @@ export function EventFactsLine({ event, className = '', showVenue = false }: {
       ? locationLabel({ ...event, area })
       : ['Venue TBA', area].filter(Boolean).join(' · ');
   }
-  const price = event.isFree || (typeof event.price === 'number' && event.price > 0)
-    ? priceLabel(event)
-    : 'Price unlisted';
   const availability = registrationStatus(event);
   const details: string[] = [];
   if (event.tier === 'flagship') details.push('Flagship');
   if (event.organizer) details.push(displayOrganizer(event.organizer));
-  else if (showVenue) details.push('Organizer unlisted');
+  if (event.format === 'hybrid') details.push('Hybrid');
   if (typeof event.attendeeCount === 'number' && event.attendeeCount > 0) {
     details.push(`${event.attendeeCount} going`);
   }
   if (event.source === 'manual') details.push('Added by hand');
 
   return (
-    <div className={`ty-meta min-w-0 break-words ${className}`}>
-      <p className="text-[var(--ink)]">
-        {place} · {price}{availability && <> · <strong>{availability}</strong></>}
+    <div className={`ty-meta min-w-0 break-words ${styles.facts} ${className}`}>
+      <p>
+        {place} · {priceLabel(event)}
+        {availability && <> · <strong className="text-[var(--live)]">{availability}</strong></>}
       </p>
       {details.length > 0 && <p className="mt-0.5 line-clamp-2">{details.join(' · ')}</p>}
     </div>

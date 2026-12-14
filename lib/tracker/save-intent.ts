@@ -80,10 +80,14 @@ export function claimSave(nonce: string, target: string, owner: string, storage 
 export async function saveToTracker(eventId: string, owner: string) {
   const response = await fetch('/api/tracker', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-PulseBLR-Tracker-Owner': owner },
+    headers: {
+      'Content-Type': 'application/json',
+      'X-PulseBLR-Tracker-Owner': owner,
+      'X-PulseBLR-Bookmark': 'true',
+    },
     body: JSON.stringify({ eventId, status: 'Interested' }),
   });
-  // 409 means this user already has the entry, potentially with notes or a later pipeline status.
+  // Older servers return 409 when the user is already tracking this event.
   if (response.ok || response.status === 409) return 'saved';
   if (response.status === 401) return 'unauthorized';
   if (response.status === 412) return 'changed-account';
@@ -94,7 +98,7 @@ export async function saveToTracker(eventId: string, owner: string) {
 export async function unsaveFromTracker(eventId: string, owner: string) {
   const response = await fetch('/api/tracker?' + new URLSearchParams({ eventId }), {
     method: 'DELETE',
-    headers: { 'X-PulseBLR-Tracker-Owner': owner },
+    headers: { 'X-PulseBLR-Tracker-Owner': owner, 'X-PulseBLR-Bookmark': 'true' },
   });
   if (response.ok) return 'removed';
   if (response.status === 409) return 'manage-tracker';

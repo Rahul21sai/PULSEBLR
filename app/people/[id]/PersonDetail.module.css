@@ -1,0 +1,66 @@
+.profile {
+  width: min(100%, 1100px);
+  margin: auto;
+  padding: 16px clamp(16px, 3vw, 32px) 32px;
+  overflow-wrap: anywhere;
+}
+
+.identity, .saveNote {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+.identity {
+  flex-wrap: wrap;
+  margin: 12px 0 28px;
+}
+.intro {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: clamp(12px, 2vw, 22px);
+}
+.intro .portrait {
+  width: clamp(52px, 6vw, 72px);
+  height: auto;
+  aspect-ratio: 1;
+  grid-row: span 2;
+  border-radius: 50%;
+  color: var(--accent);
+  background: var(--accent-soft);
+  font-size: 1.5rem;
+}
+.intro h1 {
+  font-size: clamp(1.875rem, 3.4vw, 2.75rem);
+  letter-spacing: -.03em;
+}
+.intro h1 > span { letter-spacing: normal; }
+.actions {
+  display: grid;
+  gap: clamp(16px, 2vw, 24px);
+  margin-bottom: 28px;
+}
+.actions > section {
+  min-width: 0;
+  margin: 0;
+  padding: clamp(14px, 2vw, 20px);
+  border: 1px solid var(--rule);
+  border-radius: 16px;
+  background: var(--surface);
+}
+.actions textarea { display: block; resize: vertical; min-height: 96px; }
+.saveNote { margin-top: 12px; }
+.saveNote > span { color: var(--ink-2); font-size: .8125rem; max-width: 27ch; }
+.saveNote > button { flex: none; }
+
+@media (min-width: 840px) {
+  .actions { grid-template-columns: 1fr 1.25fr; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .identity { animation: identity-in 260ms var(--ease); }
+}
+@keyframes identity-in {
+  from { opacity: .75; transform: translateY(6px); }
+}

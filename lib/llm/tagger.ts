@@ -784,12 +784,17 @@ function activeProviders(): Array<{ name: string; run: (prompt: string) => Promi
  * fallback as the floor — an event is never dropped for want of a classification.
  */
 export async function tagEvents(inputs: TaggingInput[]): Promise<TaggingResult[]> {
+  return (await tagEventsWithReport(inputs)).results;
+}
+
+/** A successful keyword fallback can have the same confidence as an LLM result. */
+export async function tagEventsWithReport(inputs: TaggingInput[]) {
   const fallbacks = inputs.map(keywordTagging);
   const providers = activeProviders();
 
   if (providers.length === 0) {
     console.warn('No LLM provider configured (ICA / NVIDIA / Anthropic) — using keyword tagging');
-    return fallbacks;
+    return { results: fallbacks, llmTagged: 0 };
   }
 
   const results: TaggingResult[] = [...fallbacks];
@@ -911,7 +916,7 @@ export async function tagEvents(inputs: TaggingInput[]): Promise<TaggingResult[]
   } else {
     console.log(summary);
   }
-  return results;
+  return { results, llmTagged };
 }
 
 /** Single-event convenience wrapper. */

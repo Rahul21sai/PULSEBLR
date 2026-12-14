@@ -5,6 +5,7 @@ import { CARD_TEXT_LIMIT, parsePrintedCard } from '@/lib/scan/printed-card';
 import { readCardPhoto } from '@/lib/scan/read-card-photo';
 import type { ParsedPerson } from '@/lib/scan/types';
 import { Button } from '../ui';
+import styles from './PrintedCard.module.css';
 
 const PHOTO_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/heif', 'image/heic', 'image/avif']);
 
@@ -15,12 +16,16 @@ export default function PrintedCardCapture({ onReview, onType }: {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
+  const [preview, setPreview] = useState('');
   const pending = useRef<AbortController | null>(null);
   const camera = useRef<HTMLInputElement>(null);
   const gallery = useRef<HTMLInputElement>(null);
   const hintId = useId();
 
   useEffect(() => () => pending.current?.abort(), []);
+  useEffect(() => () => {
+    if (preview) URL.revokeObjectURL(preview);
+  }, [preview]);
 
   function stopReading() {
     pending.current?.abort();
@@ -31,12 +36,16 @@ export default function PrintedCardCapture({ onReview, onType }: {
   async function read(file?: File) {
     if (!file) return;
     stopReading();
+    // A failed read must never leave the previous person's text ready to save.
+    setText('');
+    setPreview('');
     if (!PHOTO_TYPES.has(file.type) || file.size > 20 * 1024 * 1024) {
       setStatus('Choose a photo under 20 MB or paste the text below.');
       return;
     }
     const controller = new AbortController();
     pending.current = controller;
+    setPreview(URL.createObjectURL(file));
     setBusy(true);
     setStatus('Preparing the text reader…');
     const timeout = window.setTimeout(() => {
@@ -69,6 +78,7 @@ export default function PrintedCardCapture({ onReview, onType }: {
       return;
     }
     stopReading();
+    setPreview('');
     setText('');
     setStatus('');
     onReview(person);
@@ -76,11 +86,15 @@ export default function PrintedCardCapture({ onReview, onType }: {
 
   return (
     <div className="h-full overflow-y-auto px-5 py-5">
-      <div className="mx-auto flex min-h-full max-w-md flex-col justify-center">
-        <h2 className="text-lg font-semibold text-white">Read a printed card</h2>
-        <p id={hintId} className="mt-1 text-sm leading-relaxed text-white/75">
-          Take a clear photo or paste the card text. The English reader downloads on first use. Your photo stays on this device.
+      <div className={styles.capture}>
+        <h2>Read a printed card</h2>
+        <p id={hintId} className="mt-2 text-sm leading-relaxed text-[var(--ink-2)]">
+          Your photo stays on this device. The English text reader downloads on first use.
         </p>
+        {preview && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img className={styles.preview} src={preview} alt="Card to compare with the text" onError={() => setPreview('')} />
+        )}
         <div className="mt-4 grid grid-cols-2 gap-2">
           <input type="file" hidden ref={camera} capture="environment" accept="image/*" onChange={e => {
             void read(e.target.files?.[0]); e.target.value = '';
@@ -91,14 +105,15 @@ export default function PrintedCardCapture({ onReview, onType }: {
           <Button tone="secondary" disabled={busy} onClick={() => camera.current?.click()}>Take photo</Button>
           <Button tone="secondary" disabled={busy} onClick={() => gallery.current?.click()}>Choose photo</Button>
         </div>
-        <label className="mt-4 text-sm font-semibold text-white">
+        <label className="mt-4 text-sm font-semibold">
           Card text
           <textarea rows={4} maxLength={CARD_TEXT_LIMIT} value={text} aria-describedby={hintId}
+            placeholder="Paste the card text or correct it after scanning."
             onChange={e => { stopReading(); setText(e.target.value); setStatus(''); }}
             autoCapitalize="off" spellCheck={false}
-            className="mt-2 block w-full r-touch bg-[var(--surface)] px-3 py-2 text-base font-normal text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" />
+            className="mt-2 block w-full r-touch bg-[var(--paper)] px-3 py-2 text-base font-normal text-[var(--ink)]" />
         </label>
-        <p role="status" className="mt-2 text-sm text-white/80 empty:hidden">{status}</p>
+        <p role="status" className="mt-2 text-sm text-[var(--ink-2)] empty:hidden">{status}</p>
         <div className="mt-4 flex flex-wrap gap-2">
           <Button tone="primary" disabled={busy || !text.trim()} onClick={review}>Review details</Button>
           {busy && <Button tone="secondary" onClick={() => { stopReading(); setStatus('Reading cancelled.'); }}>Cancel reading</Button>}

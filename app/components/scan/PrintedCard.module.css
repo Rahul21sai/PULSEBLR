@@ -1,0 +1,30 @@
+.capture {
+  max-width: 480px;
+  margin: auto;
+  padding: clamp(14px, 3vw, 24px);
+  border-radius: 18px;
+  border: 1px solid var(--rule);
+  background: var(--surface);
+  color: var(--ink);
+}
+.capture h2 { font: 650 1.375rem/1.25 var(--font-sans); letter-spacing: -.025em; }
+.capture textarea { border: 1px solid var(--control-border); }
+.capture textarea:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+.capture button { min-height: 44px; }
+.preview {
+  display: block;
+  margin: 16px auto 0;
+  max-width: 100%;
+  max-height: min(25vh, 190px);
+  object-fit: contain;
+  border-radius: 8px;
+}
+@media (max-width: 420px) {
+  .capture button { font-size: .8125rem; padding-inline: 6px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .capture { animation: card-in 280ms var(--ease); }
+}
+@keyframes card-in {
+  from { opacity: .75; transform: translateY(8px); }
+}

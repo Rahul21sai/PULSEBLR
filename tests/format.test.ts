@@ -4,9 +4,20 @@ import {
   dayKeyIST,
   istDaysSpanned,
   locationLabel,
+  priceLabel,
   shortDateIST,
   stripMarkdown,
 } from '@/lib/format';
+
+describe('event listing and detail prices', () => {
+  it('never advertises a ticket with a missing price as free', () => {
+    expect(priceLabel({ isFree: false })).toBe('Price unlisted');
+    expect(priceLabel({ isFree: false, price: 0 })).toBe('Price unlisted');
+    expect(priceLabel({ isFree: null })).toBe('Price unconfirmed');
+    expect(priceLabel({ isFree: true })).toBe('Free');
+    expect(priceLabel({ price: 400, priceMax: 700 })).toBe('₹400–700');
+  });
+});
 
 /**
  * `istDaysSpanned` decides whether the time rail prints an end time or a `+Nd` badge, so getting

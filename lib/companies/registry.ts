@@ -470,7 +470,7 @@ export const COMPANIES: Company[] = [
   // ambiguous: 3-character token; too short to match outside the organiser field.
   { name: 'PwC', sector: 'Services & GCC', strength: 'ambiguous', aliases: ['PricewaterhouseCoopers', 'PwC Acceleration Centre', 'PwC India', 'PwC AC Bangalore'], website: 'https://www.pwc.in' },
   { name: 'Quest Global', sector: 'Services & GCC', strength: 'distinctive', aliases: ['Quest Global Engineering'], website: 'https://www.quest-global.com' },
-  { name: 'Siemens', sector: 'Services & GCC', strength: 'distinctive', aliases: ['Mentor Graphics', 'Siemens Digital Industries Software', 'Siemens EDA', 'Siemens Healthineers', 'Siemens India', 'Siemens Technology India', 'Siemens Technology and Services'], website: 'https://www.siemens.com' },
+  { name: 'Siemens', sector: 'Services & GCC', strength: 'distinctive', aliases: ['Mentor Graphics', 'Siemens Digital Industries Software', 'Siemens India', 'Siemens Technology India', 'Siemens Technology and Services'], website: 'https://www.siemens.com' },
   // ambiguous: The "Sonata" alias is a whole-token match on the musical form — this corpus ingests concert and recital listings via District/AllEvents, where "Son…
   { name: 'Sonata Software', sector: 'Services & GCC', strength: 'ambiguous', aliases: ['Sonata Software Limited', 'Sonata'], website: 'https://www.sonata-software.com' },
   { name: 'Tata Elxsi', sector: 'Services & GCC', strength: 'distinctive', aliases: ['Tata Elxsi Limited'], website: 'https://www.tataelxsi.com' },
@@ -548,7 +548,7 @@ export const COMPANIES: Company[] = [
   { name: 'SiFive', sector: 'Hardware & Semiconductor', strength: 'distinctive', aliases: ['SiFive India'], website: 'https://www.sifive.com' },
   { name: 'STMicroelectronics', sector: 'Hardware & Semiconductor', strength: 'distinctive', aliases: ['ST Microelectronics', 'STMicro', 'STMicroelectronics India'], website: 'https://www.st.com' },
   { name: 'Synopsys', sector: 'Hardware & Semiconductor', strength: 'distinctive', aliases: ['Synopsys India'], website: 'https://www.synopsys.com' },
-  { name: 'Tejas Networks', sector: 'Hardware & Semiconductor', strength: 'distinctive', aliases: ['Saankhya Labs', 'Tejas Networks Limited'], website: 'https://www.tejasnetworks.com' },
+  { name: 'Tejas Networks', sector: 'Hardware & Semiconductor', strength: 'distinctive', aliases: ['Tejas Networks Limited'], website: 'https://www.tejasnetworks.com' },
   { name: 'Tessolve', sector: 'Hardware & Semiconductor', strength: 'distinctive', aliases: ['Tessolve Semiconductor', 'Tessolve Bangalore'], website: 'https://www.tessolve.com' },
   // ambiguous: Thales is the mathematician in "Thales' theorem", which stands alone in student and education event titles in this corpus
   { name: 'Thales', sector: 'Hardware & Semiconductor', strength: 'ambiguous', aliases: ['Gemalto', 'Thales Engineering Competence Centre', 'Thales Group', 'Thales India'], website: 'https://www.thalesgroup.com' },

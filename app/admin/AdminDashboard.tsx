@@ -1,11 +1,12 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type ComponentProps } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState, type ComponentProps } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { scheduledJobs } from '@/lib/admin/operations';
+import { communitySources } from './source-entry';
 import AppShell from '@/app/components/AppShell';
-import { Banner, Button, Field } from '@/app/components/ui';
+import { Banner, Button, ButtonLink } from '@/app/components/ui';
 import { relativeTime, dayLabelIST, timeIST } from '@/lib/format';
 import SubmissionsPanel from './SubmissionsPanel';
 import EngagementPanel from './EngagementPanel';
@@ -71,14 +72,22 @@ function SectionLink({ href, children, ...props }: Omit<ComponentProps<'a'>, 'hr
   }}>{children}</a>;
 }
 
-function SectionNav({ active }: { active: Tab }) {
+function SectionNav({ active, pending, running }: { active: Tab; pending?: number; running: boolean }) {
   const router = useRouter();
+  const search = useSearchParams();
+  const currentUrl = search.size ? '/admin?' + search : '/admin';
   return <nav className={styles.nav} aria-label="Admin sections">
     <div className={styles.navList}>
-      {SECTIONS.map(([id, label, icon]) => <SectionLink key={id} href={sectionUrl(id)}
-        className={styles.navLink} aria-current={active === id ? 'page' : undefined}>
-        <span className="material-symbols-outlined" aria-hidden="true">{icon}</span>{label}
-      </SectionLink>)}
+      {SECTIONS.map(([id, label, icon]) => <Fragment key={id}>
+        {id === 'submissions' && <span className={styles.group}>Publishing</span>}
+        {id === 'sources' && <span className={styles.group}>Operations</span>}
+        <SectionLink href={active === id ? currentUrl : sectionUrl(id)}
+          className={styles.navLink} aria-current={active === id ? 'page' : undefined}>
+          <span className="material-symbols-outlined" aria-hidden="true">{icon}</span>{label}
+          {id === 'submissions' && !!pending && <small>{num(pending)}</small>}
+          {id === 'scraper' && running && <small>Running</small>}
+        </SectionLink>
+      </Fragment>)}
       <Link href="/companies" className={styles.companies}>
         <span className="material-symbols-outlined" aria-hidden="true">domain</span>Companies
       </Link>
@@ -88,7 +97,9 @@ function SectionNav({ active }: { active: Tab }) {
         if (event.target.value === 'companies') { router.push('/companies'); return; }
         window.history.pushState(null, '', sectionUrl(event.target.value as Tab));
       }}>
-        {SECTIONS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+        {SECTIONS.map(([id, label]) => <option key={id} value={id}>
+          {label}{id === 'submissions' && pending ? ' (' + num(pending) + ')' : ''}{id === 'scraper' && running && ' (running)'}
+        </option>)}
         <option value="companies">Companies directory</option>
       </select>
     </label>
@@ -153,16 +164,23 @@ export default function AdminDashboard() {
   }, [load]);
 
   const refresh = () => { setRefreshKey(value => value + 1); void load(); };
+  // Keep the manual request and its result alive when switching admin sections.
+  const scrape = useScraper(refresh);
   const showStats = tab === 'overview' || tab === 'sources' || tab === 'scraper';
 
   return <AppShell title="Admin">
     <div className={styles.workspace}>
       <header className={styles.heading}>
         <h1 tabIndex={-1} ref={heading}>{tab === 'overview' ? 'Admin dashboard' : label}</h1>
-        {showStats && !accessDenied && <Button tone="quiet" icon="refresh" aria-label={loading ? 'Refreshing' : 'Refresh'} disabled={loading} onClick={refresh}><span className={styles.refreshLabel}>{loading ? 'Refreshing…' : 'Refresh'}</span></Button>}
+        {showStats && !accessDenied && <div className={styles.tools}>
+          <Button size="sm" tone="quiet" icon="refresh" aria-label={loading ? 'Refreshing' : 'Refresh'} disabled={loading} onClick={refresh}>
+            <span className={styles.refreshLabel}>{loading ? 'Refreshing…' : 'Refresh'}</span>
+          </Button>
+          {tab === 'overview' && <ButtonLink size="sm" icon="add" href="/add-event">Add event</ButtonLink>}
+        </div>}
       </header>
-      <SectionNav active={tab} />
-      <div className={styles.content}>
+      <SectionNav active={tab} pending={stats?.userEvents.pending} running={!!scrape.running} />
+      <div className={styles.content} key={tab}>
         {error && (showStats || accessDenied) && <div className={styles.error}>
           <Banner tone="error">{error}</Banner>
           {accessDenied && <Button tone="quiet" disabled={loading} onClick={load}>Try again</Button>}
@@ -174,7 +192,7 @@ export default function AdminDashboard() {
           {tab === 'events' && <EventsPanel onChanged={load} />}
           {tab === 'quality' && <FeedQualityPanel onChanged={load} />}
           {tab === 'sources' && (stats ? <SourcesPanel sources={stats.sources} onChanged={load} /> : loading && <StatSkeletons />)}
-          {tab === 'scraper' && <ScraperPanel stats={stats} onDone={load} />}
+          {tab === 'scraper' && <ScraperPanel stats={stats} scrape={scrape} refreshKey={refreshKey} />}
           {tab === 'users' && <EngagementPanel />}
           {tab === 'audit' && <AuditPanel onChanged={load} />}
         </>}
@@ -183,17 +201,66 @@ export default function AdminDashboard() {
   </AppShell>;
 }
 
-function Overview({ stats, loading, refreshKey }: { stats: Stats | null; loading: boolean; refreshKey: number }) {
-  const quietSources = stats?.sources.rows.filter(needsSourceReview).length;
-  const queues = [
-    { title: 'Pending submissions', detail: 'Events awaiting a publishing decision', href: sectionUrl('submissions'), count: stats?.userEvents.pending },
-    { title: 'Duplicate events', detail: 'Compare possible matches in the public feed', href: '/admin?tab=quality&section=duplicates' },
-    { title: 'Quiet sources', detail: 'Enabled sources with six or more empty runs', href: '/admin?tab=sources&health=needsReview', count: quietSources },
+function EventLookup() {
+  return <form role="search" aria-label="Find a public event to manage" className={styles.lookup}
+    onSubmit={event => {
+      event.preventDefault();
+      const q = String(new FormData(event.currentTarget).get('q') ?? '').trim();
+      const params = new URLSearchParams({ tab: 'events', scope: 'all', q });
+      window.history.pushState(null, '', '/admin?' + params);
+    }}>
+    <span className="material-symbols-outlined" aria-hidden="true">search</span>
+    <input type="search" name="q" minLength={MIN_SEARCH_CHARS} maxLength={MAX_EVENT_SEARCH_LENGTH}
+      aria-label="Find public events by title, organiser or venue" placeholder="Find a public event" />
+    <Button tone="quiet" size="sm" type="submit">Search</Button>
+  </form>;
+}
+
+function SourceHealth({ sources }: { sources: SourcesData }) {
+  const checked = new Set(sources.rows.filter(source => source.lastScrapedAt).map(source => source.url));
+  const chaptersChecked = communitySources.filter(calendar => checked.has(calendar.url)).length;
+  const groups = [
+    { id: 'producing', name: 'Producing', value: sources.producing },
+    { id: 'quiet', name: 'Last run empty', value: sources.quiet },
+    { id: 'never', name: 'Never checked', value: sources.never },
   ];
+  return <Panel title="Source coverage"
+    subtitle={sources.lastScrapedAt ? 'Latest source check ' + relativeTime(sources.lastScrapedAt) : 'No source activity yet'}
+    action={<SectionLink href={sectionUrl('sources')} className={styles.manage}>All {num(sources.total)}</SectionLink>}>
+    {sources.total > 0 && <div className={styles.distribution} aria-hidden="true">
+      {groups.map(group => <span key={group.id} style={{ flex: group.value }} data-status={group.id} />)}
+    </div>}
+    <ul className={styles.coverage}>
+      {groups.map(group => <li key={group.id}>
+        <SectionLink href={'/admin?tab=sources&health=' + group.id}>
+          <span data-status={group.id} />{group.name}<strong>{num(group.value)}</strong>
+        </SectionLink>
+      </li>)}
+    </ul>
+    <SectionLink href="/admin?tab=sources&health=communities" className={styles.manage}>
+      Community calendars · {chaptersChecked} of {communitySources.length} checked
+    </SectionLink>
+  </Panel>;
+}
+
+function Overview({ stats, loading, refreshKey }: { stats: Stats | null; loading: boolean; refreshKey: number }) {
+  const queues = [
+    { title: 'Submissions', detail: 'Decide which events to publish', href: sectionUrl('submissions'), count: stats?.userEvents.pending },
+    { title: 'Quiet sources', detail: 'Enabled feeds with six or more empty runs', href: '/admin?tab=sources&health=needsReview', count: stats?.sources.rows.filter(needsSourceReview).length },
+    { title: 'Possible duplicates', detail: 'Compare dates, venues and organisers', href: '/admin?tab=quality&section=duplicates' },
+    { title: 'Spotlight', detail: 'Review upcoming editorial picks', href: '/admin?tab=quality&section=spotlight', count: stats?.events.spotlit },
+  ];
+
   return <div className={styles.overview}>
+    <EventLookup />
+    {stats ? <dl className={styles.metrics} aria-label="App activity">
+      <div><dt>Upcoming tech events</dt><dd>{num(stats.events.tech)}</dd></div>
+      <div><dt>Public additions · 24h</dt><dd>{num(stats.events.addedToday)}</dd></div>
+      <div><dt>Registered users</dt><dd>{num(stats.users.total)}</dd></div>
+      <div><dt>Tracker entries</dt><dd>{num(stats.users.trackerEntries)}</dd></div>
+    </dl> : loading && <StatSkeletons />}
     <div className={styles.workList}>
-      <section className={styles.queue} aria-labelledby="review-queue">
-        <h2 id="review-queue">Review queue</h2>
+      <Panel title="Review queue" action={<SectionLink href={sectionUrl('quality')} className={styles.manage}>Feed quality</SectionLink>}>
         <ul>{queues.map(item => <li key={item.href}>
           <SectionLink className={styles.queueLink} href={item.href}>
             <span><strong>{item.title}</strong><small>{item.detail}</small></span>
@@ -201,132 +268,160 @@ function Overview({ stats, loading, refreshKey }: { stats: Stats | null; loading
             <span className="material-symbols-outlined" aria-hidden="true">chevron_right</span>
           </SectionLink>
         </li>)}</ul>
-      </section>
+      </Panel>
       <OperationsHealth refreshKey={refreshKey} />
     </div>
-    {stats ? <>
-      <section className={styles.activity} aria-labelledby="app-activity">
-        <h2 id="app-activity">App activity</h2>
-        <dl className={styles.metrics}>
-          <div><dt>Upcoming tech events</dt><dd>{num(stats.events.tech)}</dd></div>
-          <div><dt>Public events added in 24h</dt><dd>{num(stats.events.addedToday)}</dd></div>
-          <div><dt>Registered users</dt><dd>{num(stats.users.total)}</dd></div>
-          <div><dt>Tracker entries</dt><dd>{num(stats.users.trackerEntries)}</dd></div>
-        </dl>
-      </section>
-      <section className={styles.upcoming} aria-labelledby="upcoming-events">
-        <div className={styles.sectionTitle}><h2 id="upcoming-events">Next public tech events</h2>
-          <SectionLink href={sectionUrl('events')}>Manage events</SectionLink></div>
-        {stats.nextUp.length === 0 ? <NoRows>No upcoming public tech events.</NoRows> :
-          <ul>{stats.nextUp.map(event => <li key={event.id}>
-            <Link href={'/events/' + event.id}>
-              <time dateTime={event.startDateTime}><strong>{dayLabelIST(event.startDateTime)}</strong><span>{event.startTimeKnown === false ? 'Time TBA' : timeIST(event.startDateTime) + ' IST'}</span></time>
-              <span className={styles.eventInfo}><strong>{event.title}</strong>
-                {(event.organizer || event.venue) && <small>{[event.organizer, event.venue].filter(Boolean).join(' · ')}</small>}
-              </span>
-            </Link>
-          </li>)}</ul>}
-      </section>
+    {stats && <>
+      <div className={styles.workList}>
+        <Panel title="Next tech events" action={<SectionLink href={sectionUrl('events')} className={styles.manage}>All events</SectionLink>}>
+          {stats.nextUp.length === 0 ? <NoRows>No upcoming public tech events.</NoRows> :
+            <ul className={styles.upcoming}>{stats.nextUp.map(event => <li key={event.id}>
+              <Link href={'/events/' + event.id}>
+                <time dateTime={event.startDateTime}><strong>{dayLabelIST(event.startDateTime)}</strong><span>{event.startTimeKnown === false ? 'Time TBA' : timeIST(event.startDateTime) + ' IST'}</span></time>
+                <span className={styles.eventInfo}><strong>{event.title}</strong>
+                  {(event.organizer || event.venue) && <small>{[event.organizer, event.venue].filter(Boolean).join(' · ')}</small>}
+                </span>
+              </Link>
+              <SectionLink href={'/admin?tab=events&eventId=' + event.id} aria-label={'Manage ' + event.title} className={styles.manage}>Manage</SectionLink>
+            </li>)}</ul>}
+        </Panel>
+        <div className={styles.coverageColumn}>
+          <SourceHealth sources={stats.sources} />
+          <Panel title="Upcoming by source" subtitle={num(stats.events.upcoming) + ' upcoming public events'}>
+            {stats.sources.bySource.length ? <BarList items={stats.sources.bySource} /> : <NoRows>No sources with upcoming events.</NoRows>}
+          </Panel>
+        </div>
+      </div>
       <details className={styles.breakdown}>
         <summary>Feed breakdown</summary>
-        <p>{num(stats.events.upcoming)} upcoming public events · {num(stats.events.total)} public events overall · {num(stats.events.spotlit)} upcoming spotlight pins</p>
+        <p>{num(stats.events.total)} public events overall · {num(stats.events.tech)} upcoming tech · {num(stats.events.nonTech)} upcoming non-tech</p>
         {stats.events.withoutClusterKey > 0 && <p>{num(stats.events.withoutClusterKey)} public listings are missing their duplicate-matching key.</p>}
-        <div className={styles.charts}>
-          <Panel title="Upcoming tech categories">{stats.categories.length ? <BarList items={stats.categories} /> : <NoRows>No categorised tech events.</NoRows>}</Panel>
-          <Panel title="Upcoming events by source">{stats.sources.bySource.length ? <BarList items={stats.sources.bySource} /> : <NoRows>No sources with upcoming events.</NoRows>}</Panel>
-        </div>
+        <Panel title="Upcoming tech categories">{stats.categories.length ? <BarList items={stats.categories} /> : <NoRows>No categorised tech events.</NoRows>}</Panel>
       </details>
-    </> : loading && <StatSkeletons />}
+    </>}
   </div>;
 }
 
 /* ────────────────────────────── Scraper ────────────────────────────── */
 
-function ScraperPanel({ stats, onDone }: { stats: Stats | null; onDone: () => void }) {
-  const [running, setRunning] = useState<'fast' | 'full' | null>(null);
-  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
+type ScrapeMode = 'fast' | 'full';
+type RunReport = {
+  summary: { inserted: number; updated: number; merged: number; duplicates: number; pruned: number; durationMs: number };
+  errorCount: number;
+  sources: { sourceId: string; label: string; events: number; errors: number; review?: string[] }[];
+};
 
-  async function run(mode: 'fast' | 'full') {
+function useScraper(onDone: () => void) {
+  const [running, setRunning] = useState<ScrapeMode | null>(null);
+  const [result, setResult] = useState<RunReport | null>(null);
+  const [error, setError] = useState('');
+
+  async function run(mode: ScrapeMode, prune: boolean) {
+    if (running) return;
     setRunning(mode);
     setResult(null);
+    setError('');
     try {
       const res = await fetch('/api/scrape', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ fast: mode === 'fast' }),
+        // A fast sweep skips sources. Never mark their listings stale from that partial run.
+        body: JSON.stringify({ fast: mode === 'fast', prune: mode === 'full' && prune }),
       });
-      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setResult({
-          ok: false,
-          text:
-            res.status === 503
-              ? 'Refused: ADMIN_EMAILS is not configured on the server.'
-              : res.status === 401 || res.status === 403
-                ? 'Refused: your session is not an admin.'
-                : (data as { error?: string }).error || `Scrape failed (HTTP ${res.status}).`,
-        });
+        setError(res.status === 401 || res.status === 403 ? 'Sign in again with an admin account.'
+          : res.status === 503 ? 'Admin access is unavailable. Check the server allowlist.'
+            : 'The scraper could not finish. Check the source activity before retrying.');
         return;
       }
-      const { summary, errorCount } = data;
-      setResult({
-        ok: true,
-        text: summary
-          ? `Scrape finished. ${num(summary.inserted)} inserted, ${num(summary.updated)} updated, ${num(summary.duplicates)} duplicates, ${num(errorCount)} errors.`
-          : 'Scrape finished.',
-      });
+      const { summary, errorCount, sources } = await res.json() as RunReport;
+      if (!summary || !Array.isArray(sources)) {
+        setError('The server returned an incomplete report. Check source activity before retrying.');
+        return;
+      }
+      setResult({ summary, errorCount, sources: sources.sort((a, b) => b.errors - a.errors || b.events - a.events) });
       onDone();
     } catch {
-      setResult({
-        ok: false,
-        text: 'The request failed or timed out. A full run can exceed the request limit — use the CLI for that.',
-      });
+      setError('The connection ended before a report arrived. Check source activity before retrying.');
     } finally {
       setRunning(null);
     }
   }
 
+  return { running, result, error, run };
+}
+
+function ScraperPanel({ stats, scrape, refreshKey }: {
+  stats: Stats | null;
+  scrape: ReturnType<typeof useScraper>;
+  refreshKey: number;
+}) {
+  const [mode, setMode] = useState<ScrapeMode>('fast');
+  const [prune, setPrune] = useState(false);
+  const { running, result, error, run } = scrape;
+  const { summary } = result ?? {};
+
   return (
     <div className="space-y-5">
-      <Panel title="Run the scraper">
-        <div className="flex flex-wrap gap-2.5">
-          <Button tone="secondary" icon="bolt" disabled={running !== null} onClick={() => run('fast')}>
-            {running === 'fast' ? 'Running…' : 'Fast scrape'}
+      <Panel title="Manual scrape" subtitle={'The daily GitHub workflow runs at ' + scheduledJobs.scrape.schedule + '.'}
+        action={<SectionLink href="/admin?tab=sources&health=communities" className={styles.manage}>Community calendars</SectionLink>}>
+        <fieldset className={styles.runModes} disabled={!!running}>
+          <legend className="sr-only">Scraper mode</legend>
+          <label>
+            <input type="radio" name="mode" checked={(running ?? mode) === 'fast'}
+              onChange={() => { setMode('fast'); setPrune(false); }} />
+            <span><strong>Fast scrape</strong><small>Skip Eventbrite and the company page sweep. Keep older records.</small></span>
+          </label>
+          <label>
+            <input type="radio" name="mode" checked={(running ?? mode) === 'full'} onChange={() => setMode('full')} />
+            <span><strong>Full scrape</strong><small>Include those sources. Large runs can exceed the five-minute web limit.</small></span>
+          </label>
+        </fieldset>
+        {mode === 'full' && !running && <label className={styles.prune}>
+          <input type="checkbox" checked={prune} onChange={event => setPrune(event.target.checked)} />
+          Delete stale, unreferenced listings after this run
+        </label>}
+        <div className={styles.runActions}>
+          <Button icon="sync" disabled={!!running} onClick={() => { void run(mode, prune); setPrune(false); }}>
+            {running ? 'Running…' : mode === 'fast' ? 'Start fast scrape' : prune ? 'Run and delete stale listings' : 'Start full scrape'}
           </Button>
-          <Button tone="primary" icon="sync" disabled={running !== null} onClick={() => run('full')}>
-            {running === 'full' ? 'Running…' : 'Full scrape'}
-          </Button>
+          <SectionLink className={styles.manage} href="/admin?tab=sources&health=needsReview">Review quiet sources</SectionLink>
         </div>
-
-        <p className="mt-3 text-[12.5px] leading-relaxed text-[var(--ink-2)]">
-          A fast scrape skips Eventbrite and the company-page sweep. The full scrape includes all adapters
-          and can exceed the web request time limit. Its daily GitHub run is scheduled for {scheduledJobs.scrape.schedule}.
-        </p>
-
-        {result && (
-          <div className="mt-3">
-            <Banner tone={result.ok ? 'ok' : 'error'}>{result.text}</Banner>
-          </div>
-        )}
+        {running && <p className="ty-meta mt-2" role="status">Check back here after visiting another admin section.</p>}
+        {error && <div className="mt-3"><Banner tone="error">{error}</Banner></div>}
+        {result && summary && <div className="mt-3">
+          <Banner tone={result.errorCount ? 'info' : 'ok'}>
+            Finished in {Math.round(summary.durationMs / 1000)}s · {num(summary.inserted)} added · {num(summary.updated)} updated · {num(summary.merged)} merged · {num(summary.duplicates)} duplicates · {num(summary.pruned)} pruned · {num(result.errorCount)} errors
+          </Banner>
+          <details className={styles.breakdown}>
+            <summary>Source results before filtering</summary>
+            <table className={styles.results}>
+              <thead><tr><th scope="col">Source</th><th scope="col">Found</th><th scope="col">Issues</th><th scope="col">Review</th></tr></thead>
+              <tbody>{result.sources.map(source => <tr key={source.sourceId}>
+                <td>{source.label}</td><td>{num(source.events)}</td><td>{num(source.errors)}</td><td>{num(source.review?.length)}</td>
+              </tr>)}</tbody>
+            </table>
+            {result.sources.map(source => !!source.review?.length &&
+              <div key={source.sourceId} className="mt-3 break-words text-sm text-[var(--ink-2)]">
+                <strong>{source.label}</strong>
+                {source.review.map(item => <p key={item}>{item}</p>)}
+              </div>)}
+          </details>
+        </div>}
       </Panel>
-
-      <Panel title="Last activity" subtitle="From per-source health records">
-        <dl className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <Field label="Last scrape">
-            {stats?.sources.lastScrapedAt ? relativeTime(stats.sources.lastScrapedAt) : stats ? 'No activity recorded' : '—'}
-          </Field>
-          <Field label="Producing">{num(stats?.sources.producing)}</Field>
-          <Field label="Quiet">{num(stats?.sources.quiet)}</Field>
-          <Field label="Dead (6+ empty)">
-            <span className={stats && stats.sources.dead > 0 ? 'text-[var(--live)]' : undefined}>
-              {num(stats?.sources.dead)}
-            </span>
-          </Field>
+      <Panel title="Targeted runs" subtitle="Open GitHub Actions and select Run workflow."
+        action={<ButtonLink external size="sm" tone="secondary" icon="open_in_new"
+          href={`https://github.com/Rahul21sai/PULSEBLR/actions/workflows/${scheduledJobs.scrape.file}`}>Open workflow</ButtonLink>}>
+        <dl className={styles.targets}>
+          <div><dt>Community calendars</dt><dd>Select “Fetch verified community calendars only” to check local chapters and keep older listings.</dd></div>
+          <div><dt>Company or venue</dt><dd>Enter an organisation, hotel or convention centre to focus the search.</dd></div>
+          <div><dt>IBM ICA check</dt><dd>Select “Check IBM ICA with one sample only” to test the connection without importing events.</dd></div>
         </dl>
-        <p className="mt-3 text-[12.5px] text-[var(--ink-2)]">
-          Review enabled sources with six or more empty runs in the <SectionLink className="font-semibold text-[var(--accent)] underline" href="/admin?tab=sources&health=needsReview">quiet sources queue</SectionLink>.
-        </p>
       </Panel>
+      <div className={styles.workList}>
+        {stats && <SourceHealth sources={stats.sources} />}
+        <OperationsHealth refreshKey={refreshKey} />
+      </div>
     </div>
   );
 }
@@ -355,10 +450,13 @@ interface EventResult {
 }
 
 function EventsPanel({ onChanged }: { onChanged: () => void }) {
-  const selectedId = useSearchParams().get('eventId');
-  const [q, setQ] = useState('');
-  const [scope, setScope] = useState<EventScope>('tech');
-  const [page, setPage] = useState(1);
+  const search = useSearchParams();
+  const selectedId = search.get('eventId');
+  const [q, setQ] = useState(() => (search.get('q') ?? '').slice(0, MAX_EVENT_SEARCH_LENGTH));
+  const requestedScope = search.get('scope');
+  const scope: EventScope = requestedScope === 'all' || requestedScope === 'other' ? requestedScope : 'tech';
+  const requestedPage = Number(search.get('page'));
+  const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
   const [revision, setRevision] = useState(0);
   const [result, setResult] = useState<{ key: string; data?: EventResult; error?: string } | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -374,6 +472,15 @@ function EventsPanel({ onChanged }: { onChanged: () => void }) {
   const key = revision + ':' + query;
   const current = result?.key === key ? result : null;
   const data = current?.data;
+
+  function filterEvents(nextTerm: string, nextScope: EventScope, nextPage = 1) {
+    setQ(nextTerm);
+    setExpandedId(null);
+    const params = new URLSearchParams({ tab: 'events', scope: nextScope });
+    if (nextTerm.trim()) params.set('q', nextTerm.trim());
+    if (nextPage > 1) params.set('page', String(nextPage));
+    window.history.replaceState(null, '', '/admin?' + params);
+  }
 
   useEffect(() => {
     if (tooShort) return;
@@ -417,7 +524,7 @@ function EventsPanel({ onChanged }: { onChanged: () => void }) {
   }
 
   return (
-    <Panel title="Events" subtitle={selectedId !== null ? 'Selected public event' : 'Upcoming and ongoing public events'}
+    <Panel title={selectedId !== null ? 'Selected public event' : 'Upcoming and ongoing events'}
       action={<Link href="/add-event" className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--accent)] hover:underline">Add manually</Link>}>
       {selectedId !== null ? (
         <Link href="/admin?tab=events" className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--accent)] hover:underline">Browse events</Link>
@@ -426,14 +533,14 @@ function EventsPanel({ onChanged }: { onChanged: () => void }) {
           <span className="sr-only">Search events</span>
           <span aria-hidden="true" className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-[18px] text-[var(--ink-2)]">search</span>
           <input type="search" value={q} maxLength={MAX_EVENT_SEARCH_LENGTH}
-            onChange={e => { setQ(e.target.value); setPage(1); }}
+            onChange={e => filterEvents(e.target.value, scope)}
             placeholder="Search by title, organiser or venue"
             className="h-11 w-full r-touch bg-[var(--surface)] pl-9 pr-3 text-base shadow-[inset_0_0_0_1px_var(--rule)] focus:outline-2 focus:outline-[var(--accent)]" />
         </label>
         <div className="mb-2 flex flex-wrap items-center gap-1" role="group" aria-label="Event type">
           {([['tech', 'Tech only'], ['other', 'Non-tech'], ['all', 'All']] as const).map(([id, label]) => (
             <Button key={id} size="sm" tone={scope === id ? 'primary' : 'quiet'} className="min-h-11"
-              aria-pressed={scope === id} onClick={() => { setScope(id); setPage(1); }}>{label}</Button>
+              aria-pressed={scope === id} onClick={() => filterEvents(q, id)}>{label}</Button>
           ))}
         </div>
       </>}
@@ -487,13 +594,15 @@ function EventsPanel({ onChanged }: { onChanged: () => void }) {
             })}
           </ul>
           {data.total > data.pageSize && <nav aria-label="Event list pages" className="mt-3 flex flex-wrap items-center justify-between gap-2">
-            <Button size="sm" tone="quiet" className="min-h-11" disabled={data.page <= 1} onClick={() => setPage(data.page - 1)}>Previous</Button>
+            <Button size="sm" tone="quiet" className="min-h-11" disabled={data.page <= 1} onClick={() => filterEvents(q, scope, data.page - 1)}>Previous</Button>
             <span className="ty-meta">Page {data.page} of {Math.ceil(data.total / data.pageSize)}</span>
-            <Button size="sm" tone="quiet" className="min-h-11" disabled={data.page * data.pageSize >= data.total} onClick={() => setPage(data.page + 1)}>Next</Button>
+            <Button size="sm" tone="quiet" className="min-h-11" disabled={data.page * data.pageSize >= data.total} onClick={() => filterEvents(q, scope, data.page + 1)}>Next</Button>
           </nav>}
         </>}
-      {editingId && <EditEventModal eventId={editingId} onClose={() => setEditingId(null)}
-        onSaved={title => { setEditingId(null); setNote({ ok: true, text: 'Saved “' + title + '”.' }); refresh(); }} />}
+      {editingId && <div className={styles.editor}>
+        <EditEventModal eventId={editingId} onClose={() => setEditingId(null)}
+          onSaved={title => { setEditingId(null); setNote({ ok: true, text: 'Saved “' + title + '”.' }); refresh(); }} />
+      </div>}
       {confirming && <ImpactDialog open type="event" ids={[confirming._id]} title={'Delete “' + confirming.title + '”?'}
         actionLabel="Delete event" onCancel={() => setConfirming(null)} onConfirm={force => {
           setConfirming(null);

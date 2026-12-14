@@ -159,7 +159,7 @@ function detectPlatform(): Platform {
   return window.__pblrInstall ? 'installable' : 'none';
 }
 
-export default function InstallPrompt() {
+export default function InstallPrompt({ inline = false }: { inline?: boolean }) {
   const pathname = usePathname();
   const platform = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -184,13 +184,19 @@ export default function InstallPrompt() {
   }, []);
 
   if (platform === 'none') return null;
-  if (!PROMPT_ON.includes(pathname)) return null;
+  if (!PROMPT_ON.includes(pathname) || (pathname === '/') !== inline) return null;
 
   const isIOS = platform === 'ios-safari' || platform === 'ios-other';
 
   return (
     <>
-      <div
+      {inline ? (
+        <button type="button" className="plan-link" aria-haspopup={isIOS ? 'dialog' : undefined}
+          onClick={isIOS ? () => setSheetOpen(true) : install}>
+          <span className="material-symbols-outlined text-[18px]" aria-hidden="true">install_mobile</span>
+          Install PulseBLR
+        </button>
+      ) : <div
         role="complementary"
         aria-label="Install PulseBLR"
         // z-40 sits below MobileBottomNav (z-50) and below Sheet (z-70), so it can never
@@ -239,7 +245,7 @@ export default function InstallPrompt() {
             </span>
           </button>
         </div>
-      </div>
+      </div>}
 
       {isIOS && (
         <Sheet

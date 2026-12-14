@@ -7,6 +7,7 @@ import CalendarSyncButton from '@/app/components/CalendarSyncButton';
 import EventCover from '@/app/components/EventCover';
 import { DesktopNav, MobileBottomNav, MobileHeader } from '@/app/components/NavBar';
 import SaveButton from '@/app/components/SaveButton';
+import { TRACKER_REMOVED_EVENT, TRACKER_SAVED_EVENT } from '@/app/components/TrackerSaveNotice';
 import type { FeedEvent } from '@/lib/event-types';
 import { dayKeyIST, fullDateIST, IST, locationLabel, priceLabel, shortDateIST, timeIST, todayKeyIST } from '@/lib/format';
 import { startTimeKnown, TIME_TBA } from '@/lib/events/time-known';
@@ -40,10 +41,16 @@ function listenForDate(change: () => void) {
   };
 }
 
-function selectDate(key: string) {
+function personalCalendar() {
+  return new URLSearchParams(window.location.search).get('mine') === 'true';
+}
+
+function selectDate(key: string, mine = personalCalendar()) {
   if (key < FIRST_DAY || key > LAST_DAY) return;
   const url = new URL(window.location.href);
   url.searchParams.set('date', key);
+  if (mine) url.searchParams.set('mine', 'true');
+  else url.searchParams.delete('mine');
   window.history.replaceState(null, '', url);
   window.dispatchEvent(new Event('pulseblr:calendar-day'));
 }
@@ -66,9 +73,9 @@ type MonthCounts = { days: Record<string, number>; total: number };
 type DayAgenda = { events: FeedEvent[]; pagination: { total: number } };
 
 // Key responses to both the request and viewer. A late result must never paint another day or account.
-function useCalendarData<T>(url: string, viewer: string | undefined) {
+function useCalendarData<T>(url: string, viewer: string | undefined, revision: number) {
   const [attempt, retry] = useState(0);
-  const key = JSON.stringify([url, viewer, attempt]);
+  const key = JSON.stringify([url, viewer, attempt, revision]);
   const [result, setResult] = useState<{ key: string; data?: T; failed?: boolean }>();
   useEffect(() => {
     if (viewer === undefined) return;
@@ -103,16 +110,17 @@ function AgendaEvent({ event, date }: { event: FeedEvent; date: string }) {
   const startedEarlier = dayKeyIST(event.startDateTime) < date;
   const time = startedEarlier ? `Since ${shortDateIST(event.startDateTime)}`
     : startTimeKnown(event) ? timeIST(event.startDateTime) : TIME_TBA;
-  const details = [locationLabel(event), event.isFree === false && event.price ? priceLabel(event) : '',
+  const details = [locationLabel(event), priceLabel(event),
     event.soldOut ? 'Sold out' : '', event.hasFood === 'yes' ? 'Food included' : ''].filter(Boolean).join(' · ');
   return <li className={styles.event}>
-    <Link className={styles.eventLink} href={`/events/${event.slug || event._id}`}>
+    <Link className={styles.eventLink} href={`/events/${event._id}`}>
       <span className={styles.art} aria-hidden="true">
         <EventCover thumbnail src={event.imageUrl} title={event.title} category={event.category?.[0]} className="h-full w-full" monogramSize="text-base" />
       </span>
       <span className={styles.eventText}>
         <span className={styles.eventTime}>{time}</span>
         <span className={styles.eventTitle}>{event.title}</span>
+        {event.organizer && <span className={styles.host}>{event.organizer}</span>}
         {details && <span className={styles.details}>{details}</span>}
       </span>
     </Link>
@@ -120,21 +128,35 @@ function AgendaEvent({ event, date }: { event: FeedEvent; date: string }) {
   </li>;
 }
 
-function CalendarWorkspace({ date }: { date: string }) {
+function CalendarWorkspace({ date, mine }: { date: string; mine: boolean }) {
   const { data: session, status } = useSession();
   const viewer = status === 'authenticated' ? session?.user?.id : undefined;
+  const [revision, refresh] = useState(0);
+  useEffect(() => {
+    if (!mine || !viewer) return;
+    function onChange(event: Event) {
+      if ((event as CustomEvent).detail?.owner === viewer) refresh(value => value + 1);
+    }
+    window.addEventListener(TRACKER_SAVED_EVENT, onChange);
+    window.addEventListener(TRACKER_REMOVED_EVENT, onChange);
+    return () => {
+      window.removeEventListener(TRACKER_SAVED_EVENT, onChange);
+      window.removeEventListener(TRACKER_REMOVED_EVENT, onChange);
+    };
+  }, [mine, viewer]);
   const today = todayKeyIST();
   const month = date.slice(0, 7);
   const monthStart = new Date(`${month}-01T00:00:00Z`);
   const monthEnd = new Date(Date.UTC(monthStart.getUTCFullYear(), monthStart.getUTCMonth() + 1, 0));
-  const monthResult = useCalendarData<MonthCounts>(`/api/events/calendar?month=${month}&techOnly=true`, viewer);
+  const scope = mine ? '&mine=true' : '';
+  const monthResult = useCalendarData<MonthCounts>(`/api/events/calendar?month=${month}&techOnly=true${scope}`, viewer, revision);
   const params = new URLSearchParams({
     from: new Date(`${date}T00:00:00.000+05:30`).toISOString(),
     to: new Date(`${date}T23:59:59.999+05:30`).toISOString(),
     limit: String(DAY_LIMIT), includePast: 'true', includeOngoing: 'false', spanning: 'true',
     techOnly: 'true', sort: 'soonest',
   });
-  const day = useCalendarData<DayAgenda>(`/api/events?${params}`, viewer);
+  const day = useCalendarData<DayAgenda>(`/api/events?${params}${scope}`, viewer, revision);
   const monthCounts = monthResult.data;
   const activeDates = Object.entries(monthCounts?.days ?? {}).filter(([, count]) => count > 0).map(([key]) => key).sort();
   const nextActive = activeDates.find(key => key > date);
@@ -196,11 +218,16 @@ function CalendarWorkspace({ date }: { date: string }) {
     </section>
     <section id="day-agenda" tabIndex={-1} className={styles.agenda} aria-labelledby="calendar-day">
       <div className={styles.dayHeader}>
-        <p className={styles.eyebrow}>Day agenda</p>
-        <h2 id="calendar-day">{dayName.format(midday(date))}</h2>
-        <p className={styles.daySummary} aria-live="polite">
-          {total !== undefined ? `${eventCount(total)} · ` : ''}Bengaluru time (IST)
-        </p>
+        <div>
+          <h2 id="calendar-day">{dayName.format(midday(date))}</h2>
+          <p className={styles.daySummary} aria-live="polite">
+            {total !== undefined ? `${eventCount(total)} · ` : ''}Bengaluru time (IST)
+          </p>
+        </div>
+        <div className={styles.monthControls}>
+          <button type="button" aria-label="Previous day" disabled={date === FIRST_DAY} onClick={() => selectDate(shiftDay(date, -1))}><Icon name="chevron_left" /></button>
+          <button type="button" aria-label="Next day" disabled={date === LAST_DAY} onClick={() => selectDate(shiftDay(date, 1))}><Icon name="chevron_right" /></button>
+        </div>
       </div>
       {day.failed ? <ErrorMessage message="Could not load events for this day." retry={day.retry} /> :
         !day.data ? <p className={styles.feedback} role="status">Loading events…</p> :
@@ -208,9 +235,11 @@ function CalendarWorkspace({ date }: { date: string }) {
           <ul className={styles.events}>{day.data.events.map(event => <AgendaEvent key={event._id} event={event} date={date} />)}</ul>
           {total !== undefined && total > day.data.events.length && <p className={styles.feedback}>Showing the first {day.data.events.length} of {total} events.</p>}
         </> : <div className={styles.empty}>
-          <Icon name="event_available" /><p>No events listed for this day.</p>
+          <Icon name="event_available" /><p>{mine ? 'No plans in Tracker for this day.' : 'No events listed for this day.'}</p>
           {nearbyDate ? <button type="button" className={styles.textButton} onClick={() => selectDate(nearbyDate)}>
             See events on {shortDateIST(midday(nearbyDate))} <Icon name="arrow_forward" />
+          </button> : mine ? <button type="button" className={styles.textButton} onClick={() => selectDate(date, false)}>
+            Browse all events on this day <Icon name="arrow_forward" />
           </button> : <Link className={styles.textButton} href="/">Browse events <Icon name="arrow_forward" /></Link>}
         </div>}
     </section>
@@ -220,14 +249,22 @@ function CalendarWorkspace({ date }: { date: string }) {
 export default function CalendarPage() {
   // A static web or Android shell may be delivered days after its build. Resolve Today in the browser.
   const date = useSyncExternalStore(listenForDate, selectedDate, () => '');
+  const mine = useSyncExternalStore(listenForDate, personalCalendar, () => false);
   return <div className={styles.page} data-pulseblr-route="calendar">
     <DesktopNav /><MobileHeader title="Calendar" />
     <main className={styles.main}>
       <div className={styles.pageHeader}>
         <h1>Calendar</h1>
-        <CalendarSyncButton returnTo={date ? `/calendar?date=${date}` : '/calendar'} />
+        <CalendarSyncButton returnTo={date ? `/calendar?date=${date}${mine ? '&mine=true' : ''}` : '/calendar'} />
       </div>
-      {date ? <CalendarWorkspace date={date} /> : <p className={styles.feedback} role="status">Loading calendar…</p>}
+      <div className={styles.toolbar}>
+        <div className={styles.scope} role="group" aria-label="Events in calendar">
+          <button type="button" aria-pressed={!mine} onClick={() => selectDate(date, false)}>All events</button>
+          <button type="button" aria-pressed={mine} onClick={() => selectDate(date, true)}>My events</button>
+        </div>
+        <Link href="/tracker">Open Tracker <Icon name="arrow_forward" /></Link>
+      </div>
+      {date ? <CalendarWorkspace date={date} mine={mine} /> : <p className={styles.feedback} role="status">Loading calendar…</p>}
     </main>
     <MobileBottomNav />
   </div>;

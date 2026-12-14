@@ -6,6 +6,13 @@ import { cleanSearchUrl, planFlagshipQueries, searchFlagships } from '@/lib/scra
 const now = new Date('2026-12-24T18:30:00Z');
 
 describe('flagship search planning', () => {
+  it('gives each local employer one owner across canonical names and aliases', () => {
+    for (const name of ['Siemens EDA', 'Siemens Healthineers', 'Saankhya Labs']) {
+      expect(BENGALURU_COMPANIES.filter(row => row.name === name || row.aliases?.includes(name))
+        .map(row => row.name)).toEqual([name]);
+    }
+  });
+
   it('covers the whole directory and all venue aliases in 14 daily batches across New Year', () => {
     const days = Array.from({ length: 14 }, (_, offset) =>
       planFlagshipQueries({ now: new Date(+now + offset * 86_400_000) }));

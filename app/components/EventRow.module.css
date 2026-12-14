@@ -1,5 +1,5 @@
 .row {
-  --art-size: 54px;
+  --art-size: 52px;
   display: grid;
   grid-template-columns: var(--art-size) minmax(0, 1fr) auto;
   grid-template-areas:
@@ -9,6 +9,7 @@
   column-gap: var(--s-3);
   row-gap: var(--s-1);
   padding-block: var(--s-4);
+  transition: background-color var(--dur-fast) var(--ease);
 }
 
 .art {
@@ -28,6 +29,7 @@
   flex-wrap: wrap;
   align-items: baseline;
   gap: 0 .4rem;
+  color: var(--ink-2);
 }
 
 .end {
@@ -45,8 +47,63 @@
   max-width: 6rem;
 }
 
+.facts {
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.facts p:first-child {
+  color: color-mix(in srgb, var(--ink) 70%, var(--ink-2));
+}
+
+.card {
+  container-type: inline-size;
+  transition: border-color var(--dur-fast) var(--ease), box-shadow var(--dur-med) var(--ease);
+}
+
+.cardActions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 6.5rem;
+  align-items: start;
+  gap: .75rem;
+  padding-top: .25rem;
+}
+
+@container (max-width: 21rem) {
+  .cardActions {
+    grid-template-columns: 1fr;
+  }
+}
+
+.card:focus-within {
+  border-color: var(--accent);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .row:hover {
+    background: color-mix(in srgb, var(--ink) 4%, transparent);
+  }
+
+  .card:hover {
+    border-color: var(--control-border);
+    box-shadow: var(--lift-1);
+  }
+}
+
 .footer {
   grid-column: 2;
+}
+
+@media (max-width: 23rem) {
+  .row {
+    --art-size: 44px;
+    grid-template-areas:
+      "art clock save"
+      "details details details";
+    row-gap: var(--s-3);
+  }
+  .clock { align-self: center; }
+  .footer { grid-column: 1 / -1; }
 }
 
 @media (max-width: 39.999rem) {
@@ -57,10 +114,11 @@
 
 @media (min-width: 40rem) {
   .row {
-    --art-size: 64px;
-    grid-template-columns: 68px var(--art-size) minmax(0, 1fr) auto;
+    --art-size: 68px;
+    grid-template-columns: 76px var(--art-size) minmax(0, 1fr) auto;
     grid-template-areas: "clock art details save";
     column-gap: var(--s-4);
+    padding-block: 1.25rem;
   }
 
   .clock,

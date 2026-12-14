@@ -415,6 +415,18 @@ Two derived fields encode the purpose, and both are recomputable without re-scra
 
 ### 1. Scraping (`lib/scrapers/`)
 
+**Direct community intake (2026-12-14).** `community-calendars.ts` supplies the admin source filter and
+the daily scraper. `npm run scrape -- --only=communities` runs the reviewed chapter directories and
+their seven designated Meetup groups through normal ingestion with pruning disabled. The full run
+also includes the citywide Bevy index. Venue and date come from each edition. A chapter name alone
+cannot establish location. The public Paytm host profile covers co-hosted events on other calendars.
+Ambiguous multi-city dates, venue announcements and placeholder programmes go to the Actions summary
+for review. Run-local URL checks reject stale cross-posts pointing to unavailable editions.
+
+**Bevy attendance mode.** On December 14, 133 of 229 in-person records and all 14 hybrids in the GDG
+`q=bengaluru` sample had a virtual provider. These numbers include history. Check the edition's
+`audience_type` and structured venue. Treating a provider as the attendance mode hid real venues.
+
 ```
 core/       http (retry + concurrency pool), jsonld, ics, geo, text, types
 adapters/   one module per platform, each returns ScrapeResult

@@ -3,6 +3,7 @@ import { Plus_Jakarta_Sans, Newsreader } from "next/font/google";
 import localFont from "next/font/local";
 import "./globals.css";
 import Script from "next/script";
+import { EventReturn } from './components/EventReturn';
 import Providers from "./providers";
 import ProtectedRouteGate from "./components/ProtectedRouteGate";
 import InstallPrompt from "./components/InstallPrompt";
@@ -78,7 +79,7 @@ export const metadata: Metadata = {
      * and every mobile header here is `fixed top-0` with no `env(safe-area-inset-top)` - about a
      * dozen of them - so on an installed iPhone the clock sat on top of the nav. `default` makes
      * iOS reserve that strip itself (the inset becomes 0), which fixes all of them at once. The
-     * cost is a light system bar over the full-bleed dark scan screen; this UI is light otherwise.
+     * cost is a light system bar over the full-bleed scan screen.
      */
     statusBarStyle: "default",
     title: "PulseBLR",
@@ -90,9 +91,8 @@ export const viewport: Viewport = {
   // A LITERAL on purpose, mirroring `--paper` in globals.css. This is serialised into a
   // `<meta name="theme-color">`, where a `var()` would resolve to nothing — so it cannot be a
   // token, and it is the one place a stale value repaints the browser's own chrome rather than
-  // the page. It was #F5F5F7, the retired cool grey, which left an installed PWA framed in cool
-  // grey around a warm page. Keep it in step with --paper by hand.
-  themeColor: "#FAF9F5",
+  // the page. Keep it in step with --paper by hand.
+  themeColor: "#0B0D0E",
   width: "device-width",
   initialScale: 1,
   /*
@@ -188,7 +188,7 @@ export default function RootLayout({
             check in proxy.ts, which had no secret to verify a token with and so could only ask
             "is a cookie present" — no security, and it locked out users whose session was
             demonstrably valid. See lib/protected-routes.ts. */}
-        <ProtectedRouteGate>{children}</ProtectedRouteGate>
+        <ProtectedRouteGate><EventReturn>{children}</EventReturn></ProtectedRouteGate>
         {/* A SIBLING of the gate, not a child, and that matters. For a protected path with a
             settled `unauthenticated` status the gate returns a sign-in panel INSTEAD of its
             children — so nested here the prompt would be swallowed on exactly the pages a

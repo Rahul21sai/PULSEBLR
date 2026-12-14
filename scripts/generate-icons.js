@@ -116,9 +116,8 @@ const TRACE_SCALE = 1.0;
 /** Google Play listing feature graphic. Exactly 1024x500, and Play rejects any other size. */
 const FEATURE_GRAPHIC = { width: 1024, height: 500 };
 
-// The design system's single accent (globals.css --accent). Was #0071E3, which went stale
-// when the palette landed -- see the comment in public/icon-192.svg.
-const BRAND_GROUND = '#12513C';
+// Match the launcher tile and the in-app mark.
+const BRAND_GROUND = '#A5E8BF';
 
 /**
  * Add an alpha channel to an opaque PNG, producing 32-bit RGBA. Not a visual change — every
@@ -260,7 +259,7 @@ function featureGraphicPage(source) {
     display:flex;align-items:center;justify-content:center;gap:38px;
     padding:0 64px;box-sizing:border-box;
     font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif;
-    color:#fff;overflow:hidden;
+    color:#0B0D0E;overflow:hidden;
   }
   .mark{flex:0 0 auto}
   .copy{display:flex;flex-direction:column;gap:16px}
@@ -274,7 +273,7 @@ function featureGraphicPage(source) {
   .tag span{display:block;white-space:nowrap}
 </style>
 <div class="mark">
-  <svg width="172" height="172" viewBox="0 0 24 24" fill="none" stroke="#ffffff"
+  <svg width="172" height="172" viewBox="0 0 24 24" fill="none" stroke="#0B0D0E"
        stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"
        xmlns="http://www.w3.org/2000/svg">
     <path d="${tracePath}"/>
