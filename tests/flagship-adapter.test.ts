@@ -1,0 +1,100 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { calendarLinks, discoverFlagships, readEdition, resolveFocus } from '@/lib/scrapers/adapters/flagship';
+import { searchFlagships } from '@/lib/scrapers/flagship-search';
+import { safeFetch } from '@/lib/security/safe-fetch';
+import { resolveCompanies } from '@/lib/companies/resolve';
+
+vi.mock('@/lib/security/safe-fetch', () => ({ safeFetch: vi.fn() }));
+vi.mock('@/lib/scrapers/flagship-search', async importOriginal => ({
+  ...await importOriginal<typeof import('@/lib/scrapers/flagship-search')>(),
+  searchFlagships: vi.fn(),
+}));
+afterEach(() => vi.resetAllMocks());
+
+const now = new Date('2026-12-14T06:00:00Z');
+const calendar = 'https://www.ibm.com/events/';
+const edition = calendar + 'engineering-summit-bengaluru-2027';
+const symposium = {
+  '@type': 'Event',
+  name: 'Engineering Summit',
+  startDate: '2027-02-01',
+  location: { name: 'Conrad Bengaluru', address: { addressLocality: 'Bengaluru' } },
+  organizer: { name: 'IBM' },
+  url: edition,
+};
+const jsonld = (data: unknown) => '<script type="application/ld+json">' + JSON.stringify(data) + '</script>';
+
+describe('Bengaluru organizer discovery', () => {
+  it('uses reviewed aliases for focused searches and never attributes a platform query to a host', () => {
+    expect(resolveFocus('AWS')).toEqual({ company: 'Amazon' });
+    expect(resolveFocus(undefined, 'BIEC').venue).toMatch(/International Exhibition Centre/);
+    expect(() => resolveFocus('Missing brand')).toThrow();
+    expect(() => resolveFocus('Amazon', 'BIEC')).toThrow();
+    expect(resolveCompanies({ tags: ['kw:Amazon'], organizer: 'A city club' })).toEqual([]);
+    expect(resolveCompanies({ organizer: 'Red Hat' })).toEqual(['Red Hat']);
+    expect(resolveCompanies({ organizer: 'Broadcom' })).toEqual(['Broadcom']);
+  });
+
+  it('uses city evidence on the matching card only and cleans tracking links', () => {
+    expect(calendarLinks(
+      '<article>Delhi <a href="/events/cloud">Tech conference</a></article>' +
+      '<article>Bangalore <a href="/events/local?utm_source=social">Data forum</a></article>' +
+      '<div><h3>Bengaluru</h3><a href="/events/embedded">Embedded conference</a></div>' +
+      '<li>BLR <a href="/events/staff">Employees only</a></li>' +
+      '<li>Bengaluru <a href="/events/private?token=abc">Data forum</a></li>', calendar
+    )).toEqual([calendar + 'local', calendar + 'embedded']);
+  });
+
+  it('preserves unknowns and keeps only the edition URL even when offers contain unrelated links', () => {
+    const rows = readEdition(jsonld({
+      ...symposium, offers: { price: 'TBA', url: 'https://unknown.org/tickets/personal' },
+      image: 'https://unknown.org/pixel', '@id': 'some-id',
+    }), edition, now);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      sourceUrl: edition, applyLink: edition, dateOnlyStart: true,
+      isFree: null, sourceEventId: undefined, imageUrl: undefined,
+    });
+  });
+
+  it.each([
+    { startDate: '2026-12-14' },
+    { eventStatus: 'https://schema.org/EventCancelled' },
+    { eventStatus: 'https://schema.org/EventPostponed' },
+    { eventAttendanceMode: 'https://schema.org/OnlineEventAttendanceMode' },
+    { location: { name: 'Bengaluru' } },
+    { location: { name: 'TBD', address: { addressLocality: 'Bengaluru' } } },
+    { location: { name: 'Conrad Bengaluru', address: { addressLocality: 'Pune' } } },
+    { name: 'Cocktail party at Conrad Bengaluru' },
+    { description: 'By invitation only' },
+    { description: 'Email someone@example.com' },
+    { offers: { availability: 'https://schema.org/SoldOut' } },
+    { organizer: undefined },
+    { url: calendar + 'other-2027' },
+  ])('holds unsupported or restricted edition %j', update => {
+    expect(readEdition(jsonld({ ...symposium, ...update }), edition, now)).toEqual([]);
+  });
+
+  it('requires an open edition and rejects conflicting sessions', () => {
+    expect(readEdition('<p>Registration closed</p>' + jsonld(symposium), edition, now)).toEqual([]);
+    const other = { ...symposium, startDate: '2027-05-01' };
+    expect(readEdition(jsonld([symposium, other]), edition, now)).toEqual([]);
+  });
+
+  it('fetches each official edition once, with off-domain links held for review', async () => {
+    const article = 'https://news.example.org/summit';
+    vi.mocked(searchFlagships).mockResolvedValue({
+      provider: 'gdelt', attempted: 1, planned: 1, failed: 0, urls: [article, edition],
+    });
+    vi.mocked(safeFetch).mockImplementation(async (url, options) => {
+      expect(options?.allowRedirect?.(new URL('https://www.ibm.com.external.org/'))).toBe(false);
+      expect(options?.allowRedirect?.(new URL('https://www.ibm.com/redirect/abc'))).toBe(false);
+      const body = url === calendar ? '<a href="' + edition + '">Bengaluru</a>' : jsonld(symposium);
+      return { body, finalUrl: url, status: 200, truncated: false, contentType: 'text/html' };
+    });
+    const { result, report } = await discoverFlagships(now, { company: 'IBM' }, () => true);
+    expect(vi.mocked(safeFetch).mock.calls.map(call => call[0])).toEqual([calendar, edition]);
+    expect(result.events).toHaveLength(1);
+    expect(report.review).toEqual([article]);
+  });
+});

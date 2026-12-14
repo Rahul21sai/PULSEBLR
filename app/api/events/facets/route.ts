@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import Event from '@/lib/models/Event';
-import { parseEventParams, buildEventFilter } from '@/lib/events/query';
+import { parseEventParams, buildEventFilter, venueFacetCounts } from '@/lib/events/query';
 import { requireUser } from '@/lib/api-auth';
 import { errorLogLine, routeFailure } from '@/lib/http/errors';
 
@@ -15,13 +15,12 @@ import { errorLogLine, routeFailure } from '@/lib/http/errors';
  * dimension being counted — otherwise selecting "AI/ML" would report every OTHER
  * category as 0 and the UI would look broken.
  *
- * All facets come from ONE aggregation using $facet, so this is a single round
- * trip rather than a query per dimension.
+ * The independent aggregations run in parallel.
  */
 export async function GET(request: NextRequest) {
   const gate = await requireUser();
   if ('response' in gate) return gate.response;
-  const viewerId = gate.userId;
+  const viewerId = request.nextUrl.searchParams.get('publicOnly') === 'true' ? null : gate.userId;
 
   try {
     await connectDB();
@@ -31,6 +30,7 @@ export async function GET(request: NextRequest) {
     // Each dimension is counted with its OWN selection removed.
     const categoryFilter = buildEventFilter({ ...params, category: undefined }, viewerId);
     const areaFilter = buildEventFilter({ ...params, area: undefined }, viewerId);
+    const venueFilter = buildEventFilter({ ...params, venue: undefined }, viewerId);
     const sourceFilter = buildEventFilter({ ...params, source: undefined }, viewerId);
     const formatFilter = buildEventFilter({ ...params, format: undefined }, viewerId);
     const companyFilter = buildEventFilter({ ...params, company: undefined }, viewerId);
@@ -59,7 +59,7 @@ export async function GET(request: NextRequest) {
     const tierFilter = buildEventFilter({ ...params, tier: undefined }, viewerId);
     const baseFilter = buildEventFilter(params, viewerId);
 
-    const [categories, areas, sources, formats, companies, audience, perks, tier, totals] = await Promise.all([
+    const [categories, areas, venues, sources, formats, companies, audience, perks, tier, totals] = await Promise.all([
       Event.aggregate([
         { $match: categoryFilter },
         { $unwind: '$category' },
@@ -70,6 +70,10 @@ export async function GET(request: NextRequest) {
         { $match: { ...areaFilter, area: { $nin: [null, ''] } } },
         { $group: { _id: '$area', count: { $sum: 1 } } },
         { $sort: { count: -1 } },
+      ]),
+      Event.aggregate([
+        { $match: { ...venueFilter, venue: { $type: 'string', $ne: '' } } },
+        { $group: { _id: '$venue', count: { $sum: 1 } } },
       ]),
       Event.aggregate([
         { $match: sourceFilter },
@@ -130,6 +134,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       categories: toMap(categories),
       areas: toMap(areas),
+      venues: venueFacetCounts(venues),
       sources: toMap(sources),
       formats: toMap(formats),
       companies: toMap(companies),

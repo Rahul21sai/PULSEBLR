@@ -2,6 +2,8 @@
 
 import { useState } from 'react';
 import { CATEGORY_GROUPS, Facets } from '@/lib/event-types';
+import { parseEventParams, writeCompanyFilter } from '@/lib/events/query';
+import { Chip } from './ui';
 
 /**
  * `Facets` plus the three card-metadata dimensions `GET /api/events/facets` now returns.
@@ -15,6 +17,7 @@ import { CATEGORY_GROUPS, Facets } from '@/lib/event-types';
  * before these keys existed has to keep rendering the rest of the rail rather than throwing.
  */
 export type FacetsWithCardMeta = Facets & {
+  venues?: Record<string, number>;
   audience?: Record<string, number>;
   perks?: Record<string, number>;
   tier?: Record<string, number>;
@@ -54,22 +57,11 @@ export interface FilterState {
   categories: string[];
   areas: string[];
   companies: string[];
+  venue: string;
+  publicOnly: boolean;
   format: string;
   freeOnly: boolean;
   foodOnly: boolean;
-  /**
-   * Card metadata — `audience`, `perks`, `tier`.
-   *
-   * THEIR CONTROLS DO NOT RENDER TODAY, AND THAT IS THE POINT. Measured 2026-09-10, the keys are
-   * absent on all 1616 documents: the schema landed and no tagger run has written them. So each
-   * facet map comes back `{}` and each section below is gated on a non-empty map, which means a
-   * reader is never offered a chip that cannot match — the mistake that got the "Everything else"
-   * category group deleted, and the reason the events spec refuses a "Filling up fast" shelf.
-   *
-   * They live in the state anyway so the whole path — URL, `buildParams`, `buildEventFilter`,
-   * facet counting, rendering — is complete and tested before the data arrives. When the tagger
-   * backfills, the sections appear on their own.
-   */
   audience: string[];
   perks: string[];
   tier: string[];
@@ -79,6 +71,8 @@ export const EMPTY_FILTERS: FilterState = {
   categories: [],
   areas: [],
   companies: [],
+  venue: '',
+  publicOnly: false,
   format: '',
   freeOnly: false,
   foodOnly: false,
@@ -136,12 +130,92 @@ export function countActive(filters: FilterState): number {
     filters.audience.length +
     filters.perks.length +
     filters.tier.length +
+    (filters.venue ? 1 : 0) +
+    (filters.publicOnly ? 1 : 0) +
     (filters.format ? 1 : 0) +
     (filters.freeOnly ? 1 : 0) +
     (filters.foodOnly ? 1 : 0)
     // `techOnly` is not counted because it is no longer part of `FilterState` at all — see the
     // note above the interface. Counting it would have shown "1 filter active" on a completely
     // unfiltered feed, next to a Clear button that could not clear it.
+  );
+}
+
+/** Use the API parser so a shared link and its first page of results agree. */
+export function readFilters(params: URLSearchParams): FilterState {
+  const parsed = parseEventParams(params);
+  const filters = {
+    categories: parsed.category ?? [],
+    areas: parsed.area ?? [],
+    companies: parsed.company ?? [],
+    audience: parsed.audience ?? [],
+    perks: parsed.perks ?? [],
+    tier: parsed.tier ?? [],
+    venue: parsed.venue ?? '',
+    publicOnly: params.get('publicOnly') === 'true',
+    format: parsed.format ?? '',
+    freeOnly: parsed.isFree === true,
+    foodOnly: parsed.hasFood === 'yes',
+  };
+  // Keep identity on an unfiltered visit to avoid a duplicate load on hydration.
+  return countActive(filters) ? filters : EMPTY_FILTERS;
+}
+
+const listFilters = {
+  categories: 'category', areas: 'area', companies: 'company',
+  audience: 'audience', perks: 'perks', tier: 'tier',
+} as const;
+
+type ListKey = keyof typeof listFilters;
+const listKeys = Object.keys(listFilters) as ListKey[];
+
+/** Both the address bar and every page, facet and schedule request use this. */
+export function writeFilters(params: URLSearchParams, filters: FilterState) {
+  for (const key of listKeys) {
+    if (key === 'companies') writeCompanyFilter(params, filters.companies);
+    else if (filters[key].length) params.set(listFilters[key], filters[key].join(','));
+  }
+  if (filters.venue) params.set('venue', filters.venue);
+  if (filters.publicOnly) params.set('publicOnly', 'true');
+  if (filters.format) params.set('format', filters.format);
+  if (filters.freeOnly) params.set('isFree', 'true');
+  if (filters.foodOnly) params.set('hasFood', 'yes');
+}
+
+/** A selection must remain removable even if its bucket disappears at zero matches. */
+export function ActiveFilters({ filters, onChange }: {
+  filters: FilterState;
+  onChange: (next: FilterState) => void;
+}) {
+  const chips: Array<{ key: string; label: string; patch: Partial<FilterState> }> = [];
+  for (const key of listKeys) {
+    for (const value of new Set(filters[key])) {
+      chips.push({
+        key: key + ':' + value,
+        label: ['tier', 'audience', 'perks'].includes(key) ? vocabLabel(value) : value,
+        patch: { [key]: filters[key].filter(item => item !== value) },
+      });
+    }
+  }
+  if (filters.venue) chips.push({ key: 'venue', label: filters.venue, patch: { venue: '' } });
+  if (filters.publicOnly) chips.push({ key: 'public', label: 'Public events', patch: { publicOnly: false } });
+  if (filters.format) {
+    const label = FORMAT_OPTIONS.find(option => option.value === filters.format)?.label ?? filters.format;
+    chips.push({ key: 'format', label, patch: { format: '' } });
+  }
+  if (filters.freeOnly) chips.push({ key: 'free', label: 'Free', patch: { freeOnly: false } });
+  if (filters.foodOnly) chips.push({ key: 'food', label: 'Food', patch: { foodOnly: false } });
+  if (!chips.length) return null;
+  return (
+    <div role="group" aria-label="Active filters" className="mb-3 flex flex-wrap gap-2">
+      {chips.map(({ key, label, patch }) => (
+        <Chip key={key} aria-label={`Remove ${label} filter`} className="max-w-full"
+          onClick={() => onChange({ ...filters, ...patch })}>
+          <span className="truncate">{label}</span>
+          <span className="material-symbols-outlined text-[16px]" aria-hidden="true">close</span>
+        </Chip>
+      ))}
+    </div>
   );
 }
 
@@ -183,6 +257,9 @@ export default function FilterRail({
   const categories = Object.entries(counts);
   const companies = Object.entries(facets?.companies || {}).sort((a, b) => b[1] - a[1]);
   const areas = Object.entries(facets?.areas || {}).sort((a, b) => b[1] - a[1]);
+  const venues = Object.entries(facets?.venues || {})
+    .filter(([name, count]) => count > 0 || name === filters.venue)
+    .sort(([a], [b]) => a.localeCompare(b));
   const formats = facets?.formats || {};
   const totals = facets?.totals;
   /*
@@ -306,6 +383,20 @@ export default function FilterRail({
           })}
         </div>
       </section>
+
+      {(venues.length > 0 || filters.venue) && (
+        <label className="flex flex-col gap-2">
+          <span className={RAIL_HEADING}>Venue</span>
+          <select value={filters.venue} onChange={event => onChange({ ...filters, venue: event.target.value })}
+            className="min-h-11 w-full cursor-pointer r-touch border border-[var(--control-border)] bg-[var(--surface)] px-2 text-[14px]">
+            <option value="">Any venue</option>
+            {filters.venue && !venues.some(([name]) => name === filters.venue) && (
+              <option value={filters.venue}>{filters.venue}</option>
+            )}
+            {venues.map(([name, count]) => <option key={name} value={name}>{name} ({count})</option>)}
+          </select>
+        </label>
+      )}
 
       {/* Categories, grouped by the two axes the taxonomy actually mixes.
           A single count-sorted list put "Community/Social (335)" and

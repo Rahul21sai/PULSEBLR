@@ -133,7 +133,7 @@ export const MEETUP_KEYWORDS = [
  * Only distinctive names are used: querying "Intel" or "Target" would return
  * results about intelligence and targets.
  */
-const COMPANY_KEYWORDS = COMPANIES.filter(c => c.strength === 'distinctive').map(c => c.name);
+const COMPANY_KEYWORDS = COMPANIES.filter(c => c.strength === 'distinctive' && !c.rotate).map(c => c.name);
 
 function findUrl(keyword: string): string {
   const params = new URLSearchParams({

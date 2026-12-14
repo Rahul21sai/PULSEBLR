@@ -4,6 +4,8 @@ import Source from '../models/Source';
 import { NormalizedEvent } from './normalizer';
 import { reviewedEditionFor, sameOrganizerOccurrence } from './adapters/reviewed-events';
 import { resolveCompanies } from '../companies/resolve';
+import { connectionScore } from '../events/connection-score';
+import { cancelledGidsEdition, technicalSeries } from '../llm/technical-series';
 import {
   NEAR_TWIN_QUERY_WINDOW_MS,
   isDateOnlyStart,
@@ -258,7 +260,23 @@ function mergeInto(existing: IEvent, incoming: NormalizedEvent): boolean {
   const incomingConfidence = incoming.tagConfidence ?? 0.6;
   const EPSILON = 0.05;
 
-  if (incomingConfidence > existingConfidence + EPSILON) {
+  // Replaying a corrected reviewed edition or the publisher's own listing can
+  // repair an earlier keyword pass at the same confidence. A near twin cannot
+  // supply this authority, and a fallback must not erase a better model pass.
+  const sameListing = existing.source === incoming.source &&
+    (existing.sourceUrl === incoming.sourceUrl ||
+      (!!incoming.sourceEventId && existing.sourceEventId === incoming.sourceEventId));
+  const reviewed = incoming.source === 'company' && incoming.sourceEventId?.startsWith('reviewed:');
+  const series = technicalSeries({ ...incoming, rawFormat: incoming.format });
+  const publisher = series === 'flagship' || series === 'community';
+  const refresh = sameListing && incomingConfidence >= existingConfidence - EPSILON;
+  if (refresh && existing.tier !== 'advert' && existing.tier !== incoming.tier &&
+      (reviewed || publisher || incoming.tier === 'advert' ||
+        (series === 'excluded' && existing.tier === 'flagship'))) {
+    existing.tier = incoming.tier;
+    changed = true;
+  }
+  if (incomingConfidence > existingConfidence + EPSILON || (refresh && (reviewed || publisher))) {
     if (existing.category.join('|') !== incoming.category.join('|')) {
       existing.category = incoming.category;
       changed = true;
@@ -267,7 +285,7 @@ function mergeInto(existing: IEvent, incoming: NormalizedEvent): boolean {
       existing.isTechEvent = incoming.isTechEvent;
       changed = true;
     }
-    existing.tagConfidence = incomingConfidence;
+    existing.tagConfidence = Math.max(existingConfidence, incomingConfidence);
   } else if (incomingConfidence >= existingConfidence - EPSILON) {
     const mergedCategories = [
       ...new Set([...existing.category, ...incoming.category]),
@@ -279,6 +297,13 @@ function mergeInto(existing: IEvent, incoming: NormalizedEvent): boolean {
   }
   // Lower confidence: leave category / isTechEvent / tagConfidence untouched.
 
+  // A stale platform or model result cannot reopen a cancelled occurrence.
+  if (cancelledGidsEdition(existing) && (existing.isTechEvent || existing.tier === 'flagship')) {
+    existing.isTechEvent = false;
+    if (existing.tier === 'flagship') existing.tier = undefined;
+    changed = true;
+  }
+
   // Unconditional cap. The confidence gate above deliberately skips the category
   // branch when the incoming pass knows less — which also meant a legacy document
   // carrying 4+ categories (from before the union was capped) could never be
@@ -286,6 +311,12 @@ function mergeInto(existing: IEvent, incoming: NormalizedEvent): boolean {
   // Enforcing the invariant here makes it hold regardless of which branch ran.
   if (existing.category.length > MAX_CATEGORIES) {
     existing.category = existing.category.slice(0, MAX_CATEGORIES);
+    changed = true;
+  }
+
+  const mergedTags = [...new Set([...(existing.tags || []), ...incoming.tags])].slice(0, 12);
+  if (mergedTags.length !== (existing.tags || []).length) {
+    existing.tags = mergedTags;
     changed = true;
   }
 
@@ -328,12 +359,6 @@ function mergeInto(existing: IEvent, incoming: NormalizedEvent): boolean {
     changed = true;
   }
 
-  const mergedTags = [...new Set([...(existing.tags || []), ...incoming.tags])].slice(0, 12);
-  if (mergedTags.length !== (existing.tags || []).length) {
-    existing.tags = mergedTags;
-    changed = true;
-  }
-
   // Provenance: record every platform that reported this event.
   const sources = [...new Set([...(existing.seenInSources || []), ...incoming.seenInSources])];
   if (sources.length !== (existing.seenInSources || []).length) {
@@ -344,6 +369,12 @@ function mergeInto(existing: IEvent, incoming: NormalizedEvent): boolean {
   // Food/format only upgrade away from the "don't know" value.
   if (existing.hasFood === 'unknown' && incoming.hasFood !== 'unknown') {
     existing.hasFood = incoming.hasFood;
+    changed = true;
+  }
+
+  const score = connectionScore(existing);
+  if (existing.connectionScore !== score) {
+    existing.connectionScore = score;
     changed = true;
   }
 
@@ -476,18 +507,19 @@ export async function ingestEvents(events: NormalizedEvent[]): Promise<Ingestion
           existing.clusterKey = event.clusterKey;
           matchedBy = 'occurrence';
         }
-        if (wasReviewed && reviewed && event.sourceEventId === existing.sourceEventId) {
+        const sameReview = wasReviewed && reviewed && event.sourceEventId === existing.sourceEventId;
+        if (sameReview) {
           existing.sourceUrl = event.sourceUrl;
           existing.applyLink = event.applyLink;
           existing.venue = event.venue;
+          existing.organizer = event.organizer;
           existing.description = event.description;
           existing.endDateTime = event.endDateTime;
         }
-        const changed = mergeInto(existing, event) || existing.isModified();
 
         // A source-id match means the organiser edited the listing; the incoming
-        // title/time are authoritative for that platform's own record.
-        if (matchedBy === 'sourceId' || (wasReviewed && reviewed && event.sourceEventId === existing.sourceEventId) || (matchedBy === 'hash' && event.source === 'allevents' && event.sourceEventId?.startsWith('allevents:'))) {
+        // title/time must be applied before recomputing companies and score.
+        if (matchedBy === 'sourceId' || sameReview || (matchedBy === 'hash' && event.source === 'allevents' && event.sourceEventId?.startsWith('allevents:'))) {
           // A date-only re-sighting must not undo a precise time a merge already adopted for the
           // same IST day — that would put "05:30" back on a card that had its real start.
           const keepsUpgradedTime =
@@ -503,13 +535,10 @@ export async function ingestEvents(events: NormalizedEvent[]): Promise<Ingestion
             }
             existing.dedupHash = event.dedupHash;
             existing.clusterKey = event.clusterKey;
-            existing.lastSeenAt = new Date();
-            await existing.save();
-            result.updated++;
-            continue;
           }
         }
 
+        const changed = mergeInto(existing, event) || existing.isModified();
         existing.lastSeenAt = new Date();
         await existing.save();
 

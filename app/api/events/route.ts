@@ -38,6 +38,9 @@ import { toEventDetail } from '@/lib/events/serialize';
  *   from,to    explicit ISO date range
  *   category   comma-separated
  *   area       comma-separated
+ *   company    comma-separated canonical names
+ *   companyName repeat for names containing commas
+ *   venue      single venue name or alias, including multi-word names
  *   source     comma-separated
  *   format     online | offline | hybrid
  *   hasFood    yes | no | unknown

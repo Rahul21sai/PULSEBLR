@@ -10,6 +10,7 @@ import {
   type EventTier,
 } from '../event-types';
 import { isRateLimited, retryAfterMs, BATCH_BACKOFF_CAP_MS } from './throttle';
+import { cancelledGidsEdition, technicalSeries } from './technical-series';
 
 export interface TaggingResult {
   categories: string[];
@@ -38,6 +39,12 @@ export interface TaggingResult {
 export interface TaggingInput {
   title: string;
   description: string;
+  /** Used locally to match first-party series. Never sent to a model. */
+  sourceUrl?: string;
+  city?: string;
+  startDateTime?: Date;
+  rawFormat?: string;
+  soldOut?: boolean;
   venue?: string;
   onlineLink?: string;
   /** Adapter-supplied hints (Devfolio themes, Bevy event types, Meetup keywords). */
@@ -45,14 +52,7 @@ export interface TaggingInput {
   /*
    * ── FIELDS BELOW ARE FOR `tier` AND ARE ALL OPTIONAL ────────────────────────────
    *
-   * `tier` is specified (spec §2.3) as coming from venue class, host company,
-   * attendee count, the `Conference` category and price — and only the first of
-   * those was already on this input. They are optional rather than required
-   * because `lib/scrapers/normalizer.ts#toTaggingInput` does not pass them today,
-   * so at INGEST `tier` is derived from title/description/venue alone while
-   * `scripts/backfill-card-metadata.ts`, which reads whole stored documents, has
-   * the full set. `deriveCardMetadata()` therefore has to work with any subset,
-   * and a run of the backfill is what sharpens an ingest-time verdict.
+   * Adapters and stored documents provide different subsets of this evidence.
    */
   organizer?: string;
   attendeeCount?: number;
@@ -488,7 +488,7 @@ async function callOpenAICompatible(userPrompt: string, opts: ProviderConfig): P
           // request first so that loop has a live response to inspect.
           response = await call(MODELS_REQUIRING_TEMP_1.has(model) ? 1 : 0.2);
         } else {
-          throw new Error(`${provider} error 400: ${errText.slice(0, 300)}`);
+          throw new Error(`${provider} error 400`);
         }
       }
 
@@ -496,23 +496,18 @@ async function callOpenAICompatible(userPrompt: string, opts: ProviderConfig): P
        * THE THROTTLE LOOP. A rate limit is transient, so it retries the SAME model — the model is
        * not what is wrong, and moving to the fallback would spend a second request proving that.
        *
-       * It reads the body to decide, which means the body is consumed; on the last attempt that
-       * text is carried into the error so the log still names the real cause instead of a bare
-       * status. Bounded by RATE_LIMIT_ATTEMPTS so a persistently throttled account degrades to the
+       * Only inspect bodies for throttle detection. Gateways can echo credentials or request
+       * text, so never propagate response bodies into logs. Bounded retries degrade to the
        * keyword floor — which is intact and documented — rather than stalling a scrape that has
        * hundreds of batches left to run.
        */
       for (let attempt = 0; attempt < RATE_LIMIT_ATTEMPTS; attempt++) {
-        if (response.ok) break;
+        if (response.ok || response.status === 401 || response.status === 403) break;
         const body = await response.text();
-        if (!isRateLimited(response.status, body)) {
-          // Not a throttle: hand it to the status handling below with the body intact.
-          response = new Response(body, { status: response.status, headers: response.headers });
-          break;
-        }
+        if (!isRateLimited(response.status, body)) break;
         if (attempt === RATE_LIMIT_ATTEMPTS - 1) {
           throw new Error(
-            `${provider} rate-limited after ${RATE_LIMIT_ATTEMPTS} attempts: ${body.slice(0, 200)}`
+            `${provider} rate-limited after ${RATE_LIMIT_ATTEMPTS} attempts (HTTP ${response.status})`
           );
         }
         const wait = retryAfterMs(response.headers.get('retry-after'), attempt, BATCH_BACKOFF_CAP_MS);
@@ -539,15 +534,12 @@ async function callOpenAICompatible(userPrompt: string, opts: ProviderConfig): P
         // Retire the whole provider rather than pay TRIP_AFTER round-trips per
         // tagEvents() call to relearn it. Throwing (not `continue`) is deliberate —
         // trying the fallback model would waste one more request on the same key.
-        const body = (await response.text()).slice(0, 200);
         disableProviderForAuth(provider, response.status, credentialEnv);
-        throw new Error(`${provider} error ${response.status}: ${body}`);
+        throw new Error(`${provider} credentials rejected (HTTP ${response.status})`);
       }
 
       if (!response.ok) {
-        throw new Error(
-          `${provider} error ${response.status}: ${(await response.text()).slice(0, 300)}`
-        );
+        throw new Error(`${provider} error ${response.status}`);
       }
 
       const data = await response.json();
@@ -588,6 +580,7 @@ async function callAnthropic(userPrompt: string): Promise<string> {
     const status = (error as { status?: number })?.status;
     if (status === 401 || status === 403) {
       disableProviderForAuth('Anthropic', status, 'ANTHROPIC_API_KEY');
+      throw new Error(`Anthropic credentials rejected (HTTP ${status})`);
     }
     throw error;
   }
@@ -681,7 +674,7 @@ function coerceVocabulary(
  * can prevent and only a live measurement can detect. See the header of
  * `scripts/diag-card-metadata.ts` for why that measurement is currently impossible.
  */
-function coerce(raw: unknown, fallback: TaggingResult, title: string): TaggingResult {
+function coerce(raw: unknown, fallback: TaggingResult, input: TaggingInput): TaggingResult {
   if (!raw || typeof raw !== 'object') return fallback;
   const obj = raw as Record<string, unknown>;
 
@@ -699,7 +692,16 @@ function coerce(raw: unknown, fallback: TaggingResult, title: string): TaggingRe
   const rawTier = typeof obj.tier === 'string' ? obj.tier.trim().toLowerCase() : '';
   // "unknown" is a value the prompt explicitly invites, and it is not in EVENT_TIERS.
   // It lands here as an invalid string and correctly leaves the keyword verdict alone.
-  const tier = VALID_TIERS.has(rawTier) ? (rawTier as EventTier) : fallback.tier;
+  const modelTier = VALID_TIERS.has(rawTier) ? (rawTier as EventTier) : fallback.tier;
+  // A model can flag an advert, but cannot turn a sponsor, hotel or side event into
+  // the conference itself. A verified edition survives a weak model response.
+  let tier = modelTier;
+  if (modelTier === 'flagship' || fallback.tier === 'flagship') tier = fallback.tier;
+  if (fallback.tier === 'advert' || modelTier === 'advert') tier = 'advert';
+  const series = technicalSeries(input);
+  const confirmed = tier !== 'advert' && (series === 'flagship' || series === 'community');
+  const modelCategories = [...new Set(categories)].slice(0, 3);
+  const keepTopics = confirmed && !modelCategories.some(c => TECH_CATEGORIES.has(c));
 
   const statedFood = VALID_FOOD.includes(obj.hasFood as TaggingResult['hasFood'])
     ? (obj.hasFood as TaggingResult['hasFood'])
@@ -716,11 +718,11 @@ function coerce(raw: unknown, fallback: TaggingResult, title: string): TaggingRe
   const hasFood = statedFood === 'unknown' ? (hasFoodFromPerks(perks) ?? 'unknown') : statedFood;
 
   return {
-    categories: categories.length > 0 ? [...new Set(categories)].slice(0, 3) : fallback.categories,
+    categories: modelCategories.length && !keepTopics ? modelCategories : fallback.categories,
     format,
     hasFood,
-    isTechEvent: !looksLikeBusinessGathering(title) &&
-      (typeof obj.isTechEvent === 'boolean' ? obj.isTechEvent : fallback.isTechEvent),
+    isTechEvent: !cancelledGidsEdition(input) && !looksLikeBusinessGathering(input.title) &&
+      (confirmed || (typeof obj.isTechEvent === 'boolean' ? obj.isTechEvent : fallback.isTechEvent)),
     confidence: typeof obj.confidence === 'number' ? obj.confidence : 0.8,
     audience,
     perks,
@@ -828,12 +830,11 @@ export async function tagEvents(inputs: TaggingInput[]): Promise<TaggingResult[]
           clearProviderStrikes(provider.name); // a success clears the record
           break;
         }
-        // Show what actually came back the first time this happens. A bare
-        // "unusable" line gave no way to tell truncation from malformed JSON.
+        // The response can include echoed request data. Only report its size.
         if (!loggedSample) {
           loggedSample = true;
           console.warn(
-            `[${provider.name}] unparseable batch response (first 240 chars): ${text.slice(0, 240).replace(/\s+/g, ' ')}`
+            `[${provider.name}] unparseable batch response (${text.length} chars)`
           );
         }
         recordProviderStrike(provider.name);
@@ -874,7 +875,7 @@ export async function tagEvents(inputs: TaggingInput[]): Promise<TaggingResult[]
         const eventNumber = typeof raw === 'number' ? raw : Number.parseInt(String(raw ?? ''), 10);
         if (!Number.isInteger(eventNumber) || eventNumber < 1 || eventNumber > batch.length) continue;
         const target = offset + eventNumber - 1;
-        results[target] = coerce(item, fallbacks[target], inputs[target].title);
+        results[target] = coerce(item, fallbacks[target], inputs[target]);
         applied++;
         mappedByIndex++;
       }
@@ -885,7 +886,7 @@ export async function tagEvents(inputs: TaggingInput[]): Promise<TaggingResult[]
       // authoritative-looking tags belonging to a different event.
       if (mappedByIndex === 0 && parsed.length === batch.length) {
         parsed.forEach((item, index) => {
-          results[offset + index] = coerce(item, fallbacks[offset + index], inputs[offset + index].title);
+          results[offset + index] = coerce(item, fallbacks[offset + index], inputs[offset + index]);
         });
         applied = parsed.length;
       }
@@ -941,7 +942,7 @@ export const CATEGORY_KEYWORDS: Array<[string, RegExp]> = [
   // ── Tech topics ──
   ['AI/ML', /\b(ai|a\.i\.|artificial intelligence|machine learning|\bml\b|deep learning|neural|llm|gpt|genai|generative|transformer|nlp|computer vision|agentic|rag|mlops)\b/i],
   ['Data/Analytics', /\b(data|analytics|big data|data science|data engineering|warehouse|spark|iceberg|dbt|kafka|airflow|visualization|\bbi\b|sql|postgres|mysql|clickhouse)\b/i],
-  ['Cloud/DevOps', /\b(cloud|devops|aws|azure|gcp|kubernetes|k8s|docker|terraform|ci\/cd|sre|platform engineering|observability|serverless|helm)\b/i],
+  ['Cloud/DevOps', /\b(cloud|devops|aws|azure|gcp|kubernetes|k8s|docker|terraform|ci\/cd|sre|platform engineering|observability|serverless|helm|distributed (?:systems?|workflows?)|workflow orchestration|durable execution)\b/i],
   ['Web/Mobile', /\b(web|frontend|front-end|backend|react|next\.?js|angular|vue|svelte|flutter|android|ios|react native|wordpress|javascript|typescript|node\.?js|django|rails|laravel|php)\b/i],
   ['Cybersecurity', /\b(security|cyber|infosec|pentest|penetration testing|owasp|ctf|capture the flag|vulnerabilit|appsec|devsecops|threat|malware)\b/i],
   ['Open Source', /\b(open source|open-source|oss\b|foss|linux|apache|cncf|contributor|upstream|maintainer|hacktoberfest|gsoc|copyleft|licen[cs]e)\b/i],
@@ -1442,27 +1443,29 @@ function deriveTier(input: TaggingInput): EventTier | undefined {
 
   if (ADVERT_PATTERN.test(text)) return 'advert';
 
-  const marqueeName = FLAGSHIP_TITLE_PATTERN.test(title);
-  const bigVenue = FLAGSHIP_VENUE_PATTERN.test(`${input.venue || ''} ${input.organizer || ''}`);
+  const series = technicalSeries(input);
+  const community = COMMUNITY_TITLE_PATTERN.test(title) || categories.some(c => COMMUNITY_CATEGORIES.has(c));
+  if (series === 'excluded' || looksLikeBusinessGathering(title)) {
+    return community ? 'community' : undefined;
+  }
+  if (series) return series;
+  if (FLAGSHIP_TITLE_PATTERN.test(title)) return 'flagship';
+
+  // Require technical subject matter in the title before considering size or
+  // venue. Sponsor names in the description and platform tags are too noisy.
+  const engineering = /\b(?:developers?|software|platform engineering|chip design|photonics)\b/i.test(title)
+    || /\b(?:annual )?engineering conference\b/i.test(title)
+    || CATEGORY_KEYWORDS.some(([category, pattern]) => TECH_CATEGORIES.has(category) && pattern.test(title));
+  const bigVenue = FLAGSHIP_VENUE_PATTERN.test(input.venue || '');
   const isConference = categories.includes('Conference');
   const pricey = input.isFree === false && (input.price ?? 0) >= FLAGSHIP_PRICE;
 
-  // A marquee name is the ONLY single-signal route: IndiaFOSS is IndiaFOSS at any RSVP
-  // count, and the name is checked against a hand list rather than a noun a mountain
-  // also has. See FLAGSHIP_ATTENDEES_MODERATE for the count-alone rule that was removed.
-  if (marqueeName) return 'flagship';
-  // Everything else takes two signals, so that neither a top-quartile RSVP count nor a
-  // Conference tag alone — the tag a trek earns from the word "summit" — is enough.
   const supporting = [isConference, bigVenue, pricey, going >= FLAGSHIP_ATTENDEES_MODERATE].filter(
     Boolean
   ).length;
-  if (supporting >= 2) return 'flagship';
+  if (engineering && supporting >= 2) return 'flagship';
 
-  if (COMMUNITY_TITLE_PATTERN.test(title) || categories.some(c => COMMUNITY_CATEGORIES.has(c))) {
-    return 'community';
-  }
-
-  return undefined;
+  return community ? 'community' : undefined;
 }
 
 /**
@@ -1483,8 +1486,13 @@ export function keywordTagging(input: TaggingInput): TaggingResult {
     if (pattern.test(text)) categories.push(category);
   }
 
-  // Keep the three strongest signals; the list is ordered most-specific first.
+  // A multidisciplinary engineering programme can be technical without evidence
+  // for a narrower topic. Never invent a technology from an employer's name.
+  const series = technicalSeries(input);
   const chosen = categories.slice(0, 3);
+  if (series === 'flagship' && !chosen.includes('Conference') && !chosen.includes('Hackathon')) {
+    chosen.splice(2, 1, 'Conference');
+  }
   if (chosen.length === 0) chosen.push('Meetup');
 
   const hasVenue = Boolean(input.venue?.trim());
@@ -1499,6 +1507,7 @@ export function keywordTagging(input: TaggingInput): TaggingResult {
   // did not supply any — which is how a keyword-only run still gets the Conference
   // and Meetup signals `deriveTier` reads.
   const card = deriveCardMetadata({ ...input, categories: chosen });
+  const confirmed = card.tier !== 'advert' && (series === 'flagship' || series === 'community');
 
   /*
    * `hasFood` upgrade-only, through `hasFoodFromPerks()` — the ONE definition of
@@ -1516,7 +1525,8 @@ export function keywordTagging(input: TaggingInput): TaggingResult {
     categories: chosen,
     format,
     hasFood,
-    isTechEvent: !looksLikeBusinessGathering(input.title) && chosen.some(c => TECH_CATEGORIES.has(c)),
+    isTechEvent: !cancelledGidsEdition(input) && !looksLikeBusinessGathering(input.title) &&
+      (confirmed || chosen.some(c => TECH_CATEGORIES.has(c))),
     confidence: 0.6,
     audience: card.audience,
     perks: card.perks,

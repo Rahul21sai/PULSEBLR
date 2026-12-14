@@ -617,14 +617,14 @@ export async function extractEventsFromText(input: {
     let response = await call();
 
     for (let attempt = 0; attempt < RATE_LIMIT_ATTEMPTS; attempt++) {
-      if (response.ok) break;
+      if (response.ok || response.status === 401 || response.status === 403) break;
       const body = await response.text();
       if (!isRateLimited(response.status, body)) {
-        return fail(`${provider.name} error ${response.status}: ${body.slice(0, 300)}`);
+        return fail(`${provider.name} error ${response.status}`);
       }
       if (attempt === RATE_LIMIT_ATTEMPTS - 1) {
         return fail(
-          `${provider.name} rate-limited after ${RATE_LIMIT_ATTEMPTS} attempts: ${body.slice(0, 200)}`
+          `${provider.name} rate-limited after ${RATE_LIMIT_ATTEMPTS} attempts (HTTP ${response.status})`
         );
       }
       const wait = retryAfterMs(response.headers.get('retry-after'), attempt, BATCH_BACKOFF_CAP_MS);
@@ -637,7 +637,7 @@ export async function extractEventsFromText(input: {
     }
 
     if (!response.ok) {
-      return fail(`${provider.name} error ${response.status}: ${(await response.text()).slice(0, 300)}`);
+      return fail(`${provider.name} error ${response.status}`);
     }
 
     const data = (await response.json()) as {

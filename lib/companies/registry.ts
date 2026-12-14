@@ -24,6 +24,8 @@
 // Adding a company is a one-line entry. Getting `strength` wrong is the one way to
 // do real damage, so when in doubt choose 'ambiguous'.
 
+import localEmployers from './local-employers.json';
+
 export type CompanyStrength = 'distinctive' | 'ambiguous';
 
 export type CompanySector =
@@ -43,6 +45,8 @@ export interface Company {
   name: string;
   sector: CompanySector;
   strength: CompanyStrength;
+  /** Use the rotating public search rather than a daily platform query. */
+  rotate?: boolean;
   /**
    * Extra strings that mean this company. The canonical `name` is always matched,
    * so aliases only need to cover what it doesn't (legal names, product brands,
@@ -62,7 +66,7 @@ export const COMPANIES: Company[] = [
   { name: 'Meta', sector: 'Big Tech', strength: 'ambiguous', aliases: ['Facebook', 'Meta India'] },
   { name: 'Apple', sector: 'Big Tech', strength: 'ambiguous' },
   { name: 'NVIDIA', sector: 'Big Tech', strength: 'distinctive', aliases: ['Nvidia India'] },
-  { name: 'IBM', sector: 'Big Tech', strength: 'distinctive', aliases: ['IBM Consulting', 'Red Hat'] },
+  { name: 'IBM', sector: 'Big Tech', strength: 'distinctive', aliases: ['IBM Consulting'] },
   { name: 'Oracle', sector: 'Big Tech', strength: 'distinctive' },
   { name: 'Intel', sector: 'Big Tech', strength: 'ambiguous' },
   { name: 'Qualcomm', sector: 'Big Tech', strength: 'distinctive' },
@@ -87,7 +91,7 @@ export const COMPANIES: Company[] = [
   { name: 'Twilio', sector: 'Developer Tools', strength: 'distinctive' },
   { name: 'Grafana', sector: 'Developer Tools', strength: 'distinctive', aliases: ['Grafana Labs'] },
   { name: 'ServiceNow', sector: 'SaaS', strength: 'distinctive' },
-  { name: 'VMware', sector: 'Developer Tools', strength: 'distinctive', aliases: ['Broadcom'] },
+  { name: 'VMware', sector: 'Developer Tools', strength: 'distinctive' },
 
   // ── Data & AI ─────────────────────────────────────────────────────────────
   { name: 'MongoDB', sector: 'Data & AI', strength: 'distinctive', aliases: ['IndiaMongoDB'] },
@@ -575,12 +579,80 @@ export const COMPANIES: Company[] = [
   // ambiguous: 'Newton' is the SI unit of force and a common surname, and the phrase 'Newton School' also names unrelated schools; sector set to Community to matc…
   { name: 'Newton School', sector: 'Community', strength: 'ambiguous', aliases: ['Newton School of Technology', 'NewtonSchool'], website: 'https://www.newtonschool.co' },
   // ambiguous: "open source India" is a phrase that appears constantly in ordinary event copy and titles.
-  { name: 'Open Source India', sector: 'Community', strength: 'ambiguous', aliases: ['OSI Days', 'EFY Group', 'Open Source India Conference'] },
+  { name: 'Open Source India', sector: 'Community', strength: 'ambiguous', aliases: ['OSI Days', 'Open Source India Conference'] },
+  { name: 'EFY Group', sector: 'Community', strength: 'distinctive', rotate: true },
+  { name: 'Forum of Incident Response and Security Teams', sector: 'Community', strength: 'ambiguous', rotate: true },
   { name: 'PGConf India', sector: 'Community', strength: 'distinctive', aliases: ['PGConf.IN'], website: 'https://pgconf.in' },
   { name: 'ProductTank Bangalore', sector: 'Community', strength: 'distinctive', aliases: ['ProductTank Bengaluru', 'Mind the Product Bangalore'] },
   { name: 'Rust Bangalore', sector: 'Community', strength: 'distinctive', aliases: ['Rust Bengaluru', 'Rust Bangalore Meetup'] },
   { name: 'TiE Bangalore', sector: 'Community', strength: 'distinctive', aliases: ['TiE Bengaluru', 'TiE Bangalore Chapter'] },
   { name: 'YourStory', sector: 'Community', strength: 'distinctive', aliases: ['TechSparks', 'YourStory Media'], website: 'https://yourstory.com' },
+
+  // Public brand names selected from the hiring research. Only the company
+  // name is a search lead. Job boards, career pages and contacts stay out.
+  { name: 'Appwrite', sector: 'Developer Tools', strength: 'distinctive', rotate: true },
+  { name: 'CircleCI', sector: 'Developer Tools', strength: 'distinctive', rotate: true },
+  { name: 'CodeSandbox', sector: 'Developer Tools', strength: 'distinctive', rotate: true },
+  { name: 'Datadog', sector: 'Developer Tools', strength: 'distinctive', rotate: true },
+  { name: 'GitKraken', sector: 'Developer Tools', strength: 'distinctive', rotate: true },
+  { name: 'Hashnode', sector: 'Developer Tools', strength: 'distinctive', rotate: true },
+  { name: 'LambdaTest', sector: 'Developer Tools', strength: 'distinctive', rotate: true },
+  { name: 'Netlify', sector: 'Developer Tools', strength: 'distinctive', rotate: true },
+  { name: 'New Relic', sector: 'Developer Tools', strength: 'distinctive', rotate: true },
+  { name: 'PagerDuty', sector: 'Developer Tools', strength: 'distinctive', rotate: true },
+  { name: 'PlanetScale', sector: 'Developer Tools', strength: 'distinctive', rotate: true },
+  { name: 'PostHog', sector: 'Developer Tools', strength: 'distinctive', rotate: true },
+  { name: 'Pulumi', sector: 'Developer Tools', strength: 'distinctive', rotate: true },
+  { name: 'Sauce Labs', sector: 'Developer Tools', strength: 'distinctive', rotate: true },
+  { name: 'Snyk', sector: 'Developer Tools', strength: 'distinctive', rotate: true },
+  { name: 'Sourcegraph', sector: 'Developer Tools', strength: 'distinctive', rotate: true },
+  { name: 'Splunk', sector: 'Developer Tools', strength: 'distinctive', rotate: true },
+  { name: 'Supabase', sector: 'Developer Tools', strength: 'distinctive', rotate: true },
+  { name: 'Tailscale', sector: 'Developer Tools', strength: 'distinctive', rotate: true },
+  { name: 'Appian', sector: 'Developer Tools', strength: 'distinctive', rotate: true },
+  { name: 'OutSystems', sector: 'Developer Tools', strength: 'distinctive', rotate: true },
+  { name: 'Replit', sector: 'Developer Tools', strength: 'distinctive', rotate: true },
+  { name: 'Backblaze', sector: 'Developer Tools', strength: 'distinctive', rotate: true },
+  { name: 'Cockroach Labs', sector: 'Developer Tools', strength: 'distinctive', rotate: true, aliases: ['CockroachDB'] },
+  { name: 'Civo', sector: 'Developer Tools', strength: 'distinctive', rotate: true },
+  { name: 'Acceldata', sector: 'Data & AI', strength: 'distinctive', rotate: true },
+  { name: 'Algolia', sector: 'Data & AI', strength: 'distinctive', rotate: true },
+  { name: 'Alteryx', sector: 'Data & AI', strength: 'distinctive', rotate: true },
+  { name: 'AssemblyAI', sector: 'Data & AI', strength: 'distinctive', rotate: true },
+  { name: 'Gnani.ai', sector: 'Data & AI', strength: 'distinctive', rotate: true },
+  { name: 'Hevo Data', sector: 'Data & AI', strength: 'distinctive', rotate: true },
+  { name: 'Hugging Face', sector: 'Data & AI', strength: 'distinctive', rotate: true },
+  { name: 'Mistral AI', sector: 'Data & AI', strength: 'distinctive', rotate: true },
+  { name: 'Perplexity AI', sector: 'Data & AI', strength: 'distinctive', rotate: true },
+  { name: 'RunPod', sector: 'Data & AI', strength: 'distinctive', rotate: true },
+  { name: 'SingleStore', sector: 'Data & AI', strength: 'distinctive', rotate: true },
+  { name: 'Weaviate', sector: 'Data & AI', strength: 'distinctive', rotate: true },
+  { name: 'ZenML', sector: 'Data & AI', strength: 'distinctive', rotate: true },
+  { name: 'Qure.ai', sector: 'Data & AI', strength: 'distinctive', rotate: true },
+  { name: 'Leena.ai', sector: 'Data & AI', strength: 'distinctive', rotate: true },
+  { name: 'Snorkel AI', sector: 'Data & AI', strength: 'distinctive', rotate: true },
+  { name: 'CleverTap', sector: 'SaaS', strength: 'distinctive', rotate: true },
+  { name: 'Druva', sector: 'SaaS', strength: 'distinctive', rotate: true },
+  { name: 'WebEngage', sector: 'SaaS', strength: 'distinctive', rotate: true },
+  { name: 'Rocketlane', sector: 'SaaS', strength: 'distinctive', rotate: true },
+  { name: 'Zendesk', sector: 'SaaS', strength: 'distinctive', rotate: true },
+  { name: 'Sprinklr', sector: 'SaaS', strength: 'distinctive', rotate: true },
+  { name: 'Kissflow', sector: 'SaaS', strength: 'distinctive', rotate: true },
+  { name: 'Contentful', sector: 'SaaS', strength: 'distinctive', rotate: true },
+  { name: 'Skyroot Aerospace', sector: 'Hardware & Semiconductor', strength: 'distinctive', rotate: true },
+  { name: 'Niqo Robotics', sector: 'Hardware & Semiconductor', strength: 'distinctive', rotate: true },
+  { name: 'Garuda Aerospace', sector: 'Hardware & Semiconductor', strength: 'distinctive', rotate: true },
+  { name: 'Agnikul Cosmos', sector: 'Hardware & Semiconductor', strength: 'distinctive', rotate: true },
+  { name: 'VVDN Technologies', sector: 'Hardware & Semiconductor', strength: 'distinctive', rotate: true },
+  { name: 'National Instruments', sector: 'Hardware & Semiconductor', strength: 'distinctive', rotate: true },
+  { name: 'Adyen', sector: 'Fintech', strength: 'distinctive', rotate: true },
+  { name: 'BharatPe', sector: 'Fintech', strength: 'distinctive', rotate: true },
+  { name: 'Coinbase', sector: 'Fintech', strength: 'distinctive', rotate: true },
+  { name: 'Revolut', sector: 'Fintech', strength: 'distinctive', rotate: true },
+  { name: 'The Gen Academy', sector: 'Data & AI', strength: 'distinctive', rotate: true },
+  { name: 'Indian Exhibition Services', sector: 'Services & GCC', strength: 'distinctive', rotate: true },
+  { name: 'Platformatory', sector: 'Developer Tools', strength: 'distinctive', rotate: true },
+  { name: 'VLSID', sector: 'Community', strength: 'ambiguous', rotate: true },
 
 ];
 
@@ -590,15 +662,6 @@ export function companySlug(name: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
-}
-
-/** Canonical names, for validation and UI lists. */
-export const COMPANY_NAMES: string[] = COMPANIES.map(c => c.name);
-
-const BY_SLUG = new Map(COMPANIES.map(c => [companySlug(c.name), c]));
-
-export function companyBySlug(slug: string): Company | undefined {
-  return BY_SLUG.get(slug);
 }
 
 export const COMPANY_SECTORS: CompanySector[] = [
@@ -613,3 +676,24 @@ export const COMPANY_SECTORS: CompanySector[] = [
   'Investor',
   'Community',
 ];
+
+// Preserve reviewed strengths and aliases. Directory-only additions require
+// direct host evidence so generic names cannot claim unrelated events.
+const knownNames = new Set(COMPANIES.map(company => companySlug(company.name)));
+for (const row of localEmployers) {
+  const slug = companySlug(row.name);
+  if (knownNames.has(slug)) continue;
+  const sector = COMPANY_SECTORS.find(value => value === row.sector);
+  if (!sector) throw new Error(`Missing company sector for ${row.name}`);
+  COMPANIES.push({ name: row.name, strength: 'ambiguous', sector, rotate: true });
+  knownNames.add(slug);
+}
+
+/** Canonical names, for validation and UI lists. */
+export const COMPANY_NAMES: string[] = COMPANIES.map(c => c.name);
+
+const BY_SLUG = new Map(COMPANIES.map(c => [companySlug(c.name), c]));
+
+export function companyBySlug(slug: string): Company | undefined {
+  return BY_SLUG.get(slug);
+}

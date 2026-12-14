@@ -93,6 +93,27 @@ describe('attributedEventsMatch — the per-company counts, cover image and next
   });
 });
 
+describe('the directory linked from Discover', () => {
+  for (const [build, baseDocument] of [
+    [attributedEventsMatch, attributed.legacy],
+    [unmatchedHostsMatch, unattributed.legacy],
+  ] as const) {
+    it(`${build.name} matches the public tech feed including ongoing events`, () => {
+      const match = matches(build(NOW, true));
+      const tech = { ...baseDocument, isTechEvent: true };
+      expect(match(tech)).toBe(true);
+      expect(match({ ...tech, startDateTime: new Date(NOW.getTime() - 3600000), endDateTime: LATER })).toBe(true);
+      expect(match(baseDocument)).toBe(false);
+      expect(match({ ...tech, visibility: 'private' })).toBe(false);
+      expect(match({ ...tech, visibility: 'pending' })).toBe(false);
+      expect(match({ ...tech, deletedAt: EARLIER })).toBe(false);
+      expect(match({ ...tech, city: 'Mumbai' })).toBe(false);
+      expect(match({ ...tech, tags: ['__cancelled'] })).toBe(false);
+      expect(match({ ...tech, tags: ['__postponed'] })).toBe(false);
+    });
+  }
+});
+
 describe('the shape: the shared scope, imported, composed without collision', () => {
   for (const [name, build] of [
     ['attributedEventsMatch', attributedEventsMatch],
@@ -126,7 +147,7 @@ describe('app/api/companies/route.ts builds every $match from the scoped builder
   it('every aggregation opens with a builder-made $match, and there is no other Event read', () => {
     // The "fifth call site" guard: a new aggregation written with an inline filter fails here.
     const aggregations = route.match(/Event\.aggregate\(/g) ?? [];
-    const scoped = route.match(/Event\.aggregate\(\[\s*\{\s*\$match:\s*(attributedEventsMatch|unmatchedHostsMatch)\(now\)\s*\}/g) ?? [];
+    const scoped = route.match(/Event\.aggregate\(\[\s*\{\s*\$match:\s*(attributedEventsMatch|unmatchedHostsMatch)\(now, techOnly\)\s*\}/g) ?? [];
     expect(aggregations.length).toBe(2);
     expect(scoped.length).toBe(aggregations.length);
     expect(route).not.toMatch(/Event\.(find|findOne|countDocuments|distinct|exists)\(/);

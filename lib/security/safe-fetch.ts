@@ -220,7 +220,7 @@ export interface SafeFetchResult {
  */
 export async function safeFetch(
   raw: string,
-  opts: { timeoutMs?: number; accept?: string } = {}
+  opts: { timeoutMs?: number; accept?: string; allowRedirect?: (url: URL) => boolean } = {}
 ): Promise<SafeFetchResult> {
   const timeoutMs = opts.timeoutMs ?? 8000;
   let current = await assertSafeUrl(raw);
@@ -239,7 +239,11 @@ export async function safeFetch(
       const location = res.headers.get('location');
       if (!location) throw new UnsafeUrlError('Redirect without a Location header');
       // Resolve relative redirects against the current URL, then re-validate.
-      current = await assertSafeUrl(new URL(location, current).toString());
+      const next = new URL(location, current);
+      if (opts.allowRedirect && !opts.allowRedirect(next)) {
+        throw new UnsafeUrlError('Redirect outside the approved source');
+      }
+      current = await assertSafeUrl(next.toString());
       continue;
     }
 
