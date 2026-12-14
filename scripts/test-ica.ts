@@ -8,31 +8,12 @@
  * Usage: npx tsx scripts/test-ica.ts
  */
 import './load-env';
+import { checkIcaCatalogue } from '../lib/llm/ica-catalogue';
 import { appendFileSync } from 'node:fs';
 
 function report(line: string) {
   console.log(line);
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, line + '\n\n');
-}
-
-// A catalogue match alone cannot prove chat access. Only use this to narrow
-// down a failed sample, without printing keys, endpoint, models or response text.
-async function checkCatalogue(base: URL, key: string, model: string) {
-  try {
-    const url = new URL(base);
-    url.pathname = url.pathname.replace(/\/+$/, '') + '/models';
-    const response = await fetch(url, {
-      headers: { Authorization: 'Bearer ' + key }, redirect: 'error', signal: AbortSignal.timeout(15_000),
-    });
-    if (!response.ok) return report('ICA model catalogue returned HTTP ' + response.status + '.');
-    const body = await response.json();
-    if (Array.isArray(body?.data) && body.data.some((row: { id?: string }) => typeof row?.id === 'string')) {
-      const found = body.data.some((row: { id?: string }) => row?.id === model);
-      return report(found ? 'The configured model appears in the ICA catalogue.'
-        : 'The ICA catalogue does not list the configured model. Check ICA_MODEL for this environment.');
-    }
-  } catch { /* The original tagging failure is still the primary signal. */ }
-  report('ICA catalogue check was inconclusive.');
 }
 
 async function main() {
@@ -74,12 +55,21 @@ async function main() {
       report('The legacy beta endpoint is configured. Confirm the key and base URL belong to the same environment.');
     }
     if (/HTTP (400|404|410)/.test(reason) && !/rate limited|credentials/.test(reason)) {
-      await checkCatalogue(endpoint, process.env.ICA_API_KEY.trim(), process.env.ICA_MODEL.trim());
+      const check = await checkIcaCatalogue(
+        process.env.ICA_BASE_URL.trim(), process.env.ICA_API_KEY.trim(), process.env.ICA_MODEL.trim()
+      );
+      if (check.listed === false) {
+        report('The configured model is missing from this ICA catalogue. Check ICA_MODEL for this environment.');
+        if (!check.alternative) report('No supported replacement on the same model tier was found.');
+      } else if (check.listed) report('The configured model appears in the ICA catalogue.');
+      else report('ICA catalogue check was inconclusive' + (check.status ? ' (HTTP ' + check.status + ')' : '') + '.');
     }
     process.exitCode = 1;
     return;
   }
-  report('ICA verified with one sample event. No database access.');
+  report(summary.icaFallback
+    ? 'ICA verified with one sample on a same-tier fallback. Update ICA_MODEL to a listed model.'
+    : 'ICA verified with one sample on the configured model. No database access.');
 }
 
 main().catch(() => {

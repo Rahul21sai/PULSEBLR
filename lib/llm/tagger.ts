@@ -10,6 +10,7 @@ import {
   type EventTier,
 } from '../event-types';
 import { isRateLimited, retryAfterMs, BATCH_BACKOFF_CAP_MS } from './throttle';
+import { checkIcaCatalogue, icaConfigId, supportsIcaFallback } from './ica-catalogue';
 import { technicalSeries } from './technical-series';
 import { cancelledGidsEdition } from '../events/withdrawn-editions';
 
@@ -46,6 +47,8 @@ export interface TaggingSummary {
   /** Last failed batch per provider, limited to fixed labels and HTTP statuses. */
   errors: Record<string, string>;
   disabled: string[];
+  /** At least one event was tagged by a catalogue-verified replacement. */
+  icaFallback?: boolean;
 }
 
 export interface TaggingInput {
@@ -259,14 +262,18 @@ const MODELS_REQUIRING_TEMP_1 = new Set<string>();
 // Only errors constructed from these fixed labels may reach Actions. SDK,
 // transport and JSON parser exceptions can contain credentials or echoed copy.
 class TaggingError extends Error {}
+class ModelUnavailable extends TaggingError {}
 
 function httpFailure(status: number, body = ''): TaggingError {
   let cause = '';
   if (status === 401 || status === 403 ||
       (status === 400 && /unknown icakey|access denied|not authorized|(?:api.?key|token).{0,24}(?:expired|invalid)|invalid api.?key/i.test(body))) {
     cause = 'credentials or access';
-  } else if (status === 404 || status === 410 ||
-             (status === 400 && /model.{0,32}(?:not found|does not exist|unavailable|not supported)|invalid model/i.test(body))) {
+  } else if (status === 404 ||
+             (status === 400 && !/temperature|context length|max[_ ]tokens/i.test(body) &&
+               /model.{0,32}(?:not found|does not exist|unavailable|not supported)|invalid model/i.test(body))) {
+    return new ModelUnavailable(`HTTP ${status} (model or endpoint)`);
+  } else if (status === 410) {
     cause = 'model or endpoint';
   } else if (isRateLimited(status, body)) {
     cause = 'rate limited';
@@ -463,7 +470,7 @@ async function callOpenAICompatible(userPrompt: string, opts: ProviderConfig): P
   let lastError: Error | undefined;
 
   for (const model of chain) {
-    const modelId = `${provider}:${model}`;
+    const modelId = provider === 'IBM ICA' ? icaConfigId(baseUrl, apiKey, model) : `${provider}:${model}`;
     if (DEAD_MODELS.has(modelId)) continue;
     let temperature = provider === 'IBM ICA' || MODELS_REQUIRING_TEMP_1.has(modelId) ? 1 : 0.2;
     const call = () =>
@@ -727,9 +734,44 @@ function coerce(raw: unknown, fallback: TaggingResult, input: TaggingInput): Tag
   };
 }
 
+interface TaggingProvider {
+  name: string;
+  run: (prompt: string) => Promise<string>;
+  usedIcaFallback?: boolean;
+}
+
+const replacements = new Map<string, string>();
+
+// Do not switch on latency, quota, bad credentials or unparseable output.
+// A failed chat request AND confirmed catalogue absence are both required.
+function icaProvider(opts: ProviderConfig): TaggingProvider {
+  const { baseUrl, apiKey, model } = opts;
+  const id = icaConfigId(baseUrl, apiKey, model);
+  return {
+    name: 'IBM ICA',
+    async run(prompt) {
+      let replacement = replacements.get(id);
+      if (!replacement) {
+        try {
+          return await callOpenAICompatible(prompt, opts);
+        } catch (error) {
+          if (!(error instanceof ModelUnavailable) || !supportsIcaFallback(model)) throw error;
+          const check = await checkIcaCatalogue(baseUrl, apiKey, model);
+          if (check.listed !== false || !check.alternative) throw error;
+          replacement = check.alternative;
+          replacements.set(id, replacement);
+          console.warn('[IBM ICA] Configured model absent from catalogue. Trying a version on the same tier.');
+        }
+      }
+      this.usedIcaFallback = true;
+      return callOpenAICompatible(prompt, { ...opts, model: replacement });
+    },
+  };
+}
+
 /** Providers configured in this environment, in priority order. */
-function activeProviders(): Array<{ name: string; run: (prompt: string) => Promise<string> }> {
-  const providers: Array<{ name: string; run: (prompt: string) => Promise<string> }> = [];
+function activeProviders(): TaggingProvider[] {
+  const providers: TaggingProvider[] = [];
 
   // Legacy opt-out for scripts. The scraper also has a per-call skipLlm option.
   if (process.env.PULSEBLR_SKIP_LLM === '1') return providers;
@@ -738,17 +780,13 @@ function activeProviders(): Array<{ name: string; run: (prompt: string) => Promi
   const icaBase = process.env.ICA_BASE_URL?.trim();
   const icaModel = process.env.ICA_MODEL?.trim();
   if (icaKey && icaBase && icaModel) {
-    providers.push({
-      name: 'IBM ICA',
-      run: prompt =>
-        callOpenAICompatible(prompt, {
-          apiKey: icaKey,
-          baseUrl: icaBase,
-          model: icaModel,
-          provider: 'IBM ICA',
-          credentialEnv: 'ICA_API_KEY',
-        }),
-    });
+    providers.push(icaProvider({
+      apiKey: icaKey,
+      baseUrl: icaBase,
+      model: icaModel,
+      provider: 'IBM ICA',
+      credentialEnv: 'ICA_API_KEY',
+    }));
   }
   if (process.env.NVIDIA_API_KEY) {
     providers.push({
@@ -831,6 +869,7 @@ export async function tagEventsWithReport(
         // Try the next provider, keeping keywords if none can classify.
         if (!applied.size) throw new TaggingError('invalid classification response');
         clearProviderStrikes(provider.name);
+        if (provider.usedIcaFallback) summary.icaFallback = true;
         summary.providers[provider.name] += applied.size;
         summary.llm += applied.size;
         summary.keywords -= applied.size;
