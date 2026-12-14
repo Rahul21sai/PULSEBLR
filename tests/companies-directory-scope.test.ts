@@ -51,6 +51,19 @@ const attributed = {
   past: { ...base, startDateTime: EARLIER, companies: ['Razorpay'] },
 };
 
+describe('withdrawn editions already present in the public directory', () => {
+  it.each([true, false])('omits both GIDS dates and keeps other events (techOnly=%s)', techOnly => {
+    const listed = matches(attributedEventsMatch(NOW, techOnly));
+    const row = { title: 'Great International Developer Summit (GIDS)', companies: ['GIDS'],
+      isTechEvent: true, tier: 'flagship', startDateTime: new Date('2027-04-25T18:30:00Z') };
+    expect(listed(row)).toBe(false);
+    expect(listed({ ...row, startDateTime: new Date('2027-04-27T00:00:00Z') })).toBe(false);
+    expect(listed({ ...row, startDateTime: new Date('2027-04-30T18:30:00Z') })).toBe(true);
+    expect(listed({ ...row, title: 'Other conference' })).toBe(true);
+    expect(listed({ ...row, startDateTime: new Date('2028-04-27T00:00:00Z') })).toBe(true);
+  });
+});
+
 describe('unmatchedHostsMatch — the stage that leaked', () => {
   const m = matches(unmatchedHostsMatch(NOW));
 

@@ -5,7 +5,8 @@ import { NormalizedEvent } from './normalizer';
 import { reviewedEditionFor, sameOrganizerOccurrence } from './adapters/reviewed-events';
 import { resolveCompanies } from '../companies/resolve';
 import { connectionScore } from '../events/connection-score';
-import { cancelledGidsEdition, technicalSeries } from '../llm/technical-series';
+import { technicalSeries } from '../llm/technical-series';
+import { cancelledGidsEdition } from '../events/withdrawn-editions';
 import {
   NEAR_TWIN_QUERY_WINDOW_MS,
   isDateOnlyStart,

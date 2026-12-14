@@ -2,7 +2,7 @@ import { load } from 'cheerio';
 import { BENGALURU_COMPANIES, lookupCompany } from '../../companies/bengaluru';
 import { BENGALURU_VENUES } from '../../companies/venues';
 import { companySlug } from '../../companies/registry';
-import { cancelledGidsEdition } from '../../llm/technical-series';
+import { cancelledGidsEdition } from '../../events/withdrawn-editions';
 import { safeFetch } from '../../security/safe-fetch';
 import { istDayKey, rawOccurrenceKey } from '../core/event-match';
 import { isBengaluru, offCityReason } from '../core/geo';

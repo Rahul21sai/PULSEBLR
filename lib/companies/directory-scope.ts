@@ -24,6 +24,7 @@
  * narrowing it. `tests/companies-directory-scope.test.ts` pins both halves.
  */
 import { buildEventFilter, publicEventScope } from '@/lib/events/query';
+import { withdrawnGids } from '@/lib/events/withdrawn-editions';
 
 type Match = Record<string, unknown>;
 
@@ -31,7 +32,7 @@ function directoryClauses(now: Date, techOnly: boolean): Match[] {
   // Directory links open Discover. Its public scope excludes cancellations and
   // other cities and keeps in-progress events. Retain the API's original default.
   if (techOnly) return [buildEventFilter({ techOnly, includeOngoing: true }, null, now)];
-  return [publicEventScope(null), { startDateTime: { $gte: now } }];
+  return [publicEventScope(null), { startDateTime: { $gte: now } }, { $nor: [withdrawnGids] }];
 }
 
 /** Events attributed to at least one registry company — the per-company counts. */

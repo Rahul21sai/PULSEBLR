@@ -10,7 +10,8 @@ import {
   type EventTier,
 } from '../event-types';
 import { isRateLimited, retryAfterMs, BATCH_BACKOFF_CAP_MS } from './throttle';
-import { cancelledGidsEdition, technicalSeries } from './technical-series';
+import { technicalSeries } from './technical-series';
+import { cancelledGidsEdition } from '../events/withdrawn-editions';
 
 export interface TaggingResult {
   categories: string[];
