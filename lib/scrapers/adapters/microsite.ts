@@ -51,6 +51,7 @@
 // ═════════════════════════════════════════════════════════════════════════════════════════════
 
 import * as crypto from 'crypto';
+import { load } from 'cheerio';
 import { fetchText, mapPool } from '../core/http';
 import { rawEventsFromHtml } from '../core/jsonld';
 import { stripHtml, absoluteUrl } from '../core/text';
@@ -192,37 +193,30 @@ export type MicrositePlatform =
   | 'hasgeek'
   | 'explara';
 
+type MicrositeSource = DiscoveredSource & { kind: 'luma-calendar' | 'meetup-group' };
+
 export interface PlatformHit {
   platform: MicrositePlatform;
   /** The exact substring that identified it, for a report a human can check. */
   evidence: string;
   /** Absolute URL on the platform, when the marker carried one. */
   handleUrl?: string;
-  /**
-   * The `Source.kind` this platform maps to, when an adapter here already scrapes it.
-   * `undefined` means "recognised, not yet supported" — which is still worth reporting, because
-   * it says the page is machine-readable by someone and the work is an adapter, not a model.
-   */
-  sourceKind?: string;
+  /** Only set together for feeds the pipeline can load from Source. */
+  sourceKind?: MicrositeSource['kind'];
+  handle?: string;
 }
 
 interface PlatformRule {
   platform: MicrositePlatform;
-  /** Capture group 1, when present, is the handle URL (absolute or relative). */
   pattern: RegExp;
-  sourceKind?: string;
 }
 
-/**
- * Ordered most-specific first. `lu.ma` before a generic embed check, because an embedded Luma
- * checkout on a bespoke page means the event IS a Luma event and `luma.ts` already reads it
- * perfectly.
- */
+// Review evidence only. A Luma event link, a Bevy script or a Devfolio embed alone
+// gives us no handle that the pipeline can use to subscribe to future events.
 const PLATFORM_RULES: PlatformRule[] = [
   {
     platform: 'luma',
     pattern: /https?:\/\/(?:www\.)?(?:lu\.ma|luma\.com)\/([A-Za-z0-9_-]+)/i,
-    sourceKind: 'luma-calendar',
   },
   {
     platform: 'eventbrite',
@@ -240,17 +234,41 @@ const PLATFORM_RULES: PlatformRule[] = [
   {
     platform: 'devfolio',
     pattern: /https?:\/\/([A-Za-z0-9-]+)\.devfolio\.co/i,
-    sourceKind: 'devfolio',
   },
   {
     platform: 'meetup',
-    pattern: /https?:\/\/(?:www\.)?meetup\.com\/([A-Za-z0-9_-]+)\//i,
-    sourceKind: 'meetup-group',
+    pattern: /https?:\/\/(?:www\.)?meetup\.com\/[A-Za-z0-9_-]+\/?/i,
   },
-  { platform: 'bevy', pattern: /https?:\/\/([A-Za-z0-9-]+\.community\.dev)/i, sourceKind: 'bevy' },
+  { platform: 'bevy', pattern: /https?:\/\/([A-Za-z0-9-]+\.community\.dev)/i },
   { platform: 'hasgeek', pattern: /https?:\/\/(?:www\.)?hasgeek\.com\/([A-Za-z0-9_-]+)/i },
   { platform: 'explara', pattern: /https?:\/\/(?:www\.)?explara\.com\/e\/([A-Za-z0-9_-]+)/i },
 ];
+
+// A bare Meetup path can be a directory or account page. Require its group events route
+// and the same slug shape as the Meetup adapter. Luma host slugs need a separate lookup
+// to resolve their calendar API IDs. Only explicit IDs matching our seed format qualify.
+const MEETUP_EVENTS = /^https:\/\/(?:www\.)?meetup\.com\/([a-z0-9][a-z0-9-]{2,60})\/events(?:\/(?:\d{6,}|ical))?\/?$/i;
+const RESERVED_MEETUP = new Set(['find', 'topics', 'cities', 'members', 'help', 'blog', 'home', 'events', 'groups']);
+const LUMA_CALENDAR = /^https:\/\/(?:www\.)?(?:lu\.ma|luma\.com)\/calendar\/(cal-[A-Za-z0-9]{15})\/?$/;
+
+function platformFeed(html: string, pageUrl: string): PlatformHit | undefined {
+  if (!/(?:meetup\.com|lu\.ma|luma\.com)\//i.test(html)) return undefined;
+  const $ = load(html);
+  // Match the entire link, never a prefix, a nested redirect or a string inside a script.
+  for (const el of $('a[href], iframe[src]')) {
+    const link = $(el).attr(el.tagName === 'a' ? 'href' : 'src');
+    const evidence = link?.trim().split(/[?#]/, 1)[0];
+    if (!evidence) continue;
+    const calendar = LUMA_CALENDAR.exec(evidence)?.[1];
+    if (calendar && !sameHost(evidence, pageUrl)) {
+      return { platform: 'luma', evidence, handleUrl: evidence, sourceKind: 'luma-calendar', handle: calendar };
+    }
+    const group = MEETUP_EVENTS.exec(evidence)?.[1].toLowerCase();
+    if (group && !RESERVED_MEETUP.has(group) && !sameHost(evidence, pageUrl)) {
+      return { platform: 'meetup', evidence, handleUrl: evidence, sourceKind: 'meetup-group', handle: group };
+    }
+  }
+}
 
 /**
  * Which platform, if any, is behind this page.
@@ -260,6 +278,8 @@ const PLATFORM_RULES: PlatformRule[] = [
  * why this function takes the raw document.
  */
 export function detectPlatform(html: string, pageUrl: string): PlatformHit | undefined {
+  const feed = platformFeed(html, pageUrl);
+  if (feed) return feed;
   for (const rule of PLATFORM_RULES) {
     const match = rule.pattern.exec(html);
     if (!match) continue;
@@ -270,7 +290,6 @@ export function detectPlatform(html: string, pageUrl: string): PlatformHit | und
       platform: rule.platform,
       evidence,
       handleUrl: absoluteUrl(match[0], pageUrl),
-      ...(rule.sourceKind ? { sourceKind: rule.sourceKind } : {}),
     };
   }
   return undefined;
@@ -498,7 +517,7 @@ export interface MicrositeOutcome {
   /** JSON-LD events from step 1. These are ordinary scraped events and DO join the public path. */
   structuredEvents: RawEvent[];
   /** Platform handles worth registering as real sources. */
-  discovered: DiscoveredSource[];
+  discovered: MicrositeSource[];
   reports: MicrositePageReport[];
   errors: string[];
 }
@@ -634,7 +653,7 @@ export async function scrapeMicrosites(opts: MicrositeOptions = {}): Promise<Mic
       report: MicrositePageReport;
       candidates: MicrositeCandidate[];
       structured: RawEvent[];
-      discovered: DiscoveredSource[];
+      discovered: MicrositeSource[];
     } = { report, candidates: [], structured: [], discovered: [] };
 
     let html: string;
@@ -703,17 +722,14 @@ export async function scrapeMicrosites(opts: MicrositeOptions = {}): Promise<Mic
     // so stopping there would have handed back "platform: eventbrite" and zero events — a page
     // routed away from the only path that could read it, by a nine-year-old hyperlink.
     //
-    // So a platform WITH an adapter still stops the cascade: the handle is permanent, exact supply
-    // and an extraction would be a paid guess at data we can fetch properly. A platform WITHOUT one
-    // is RECORDED and the cascade continues — the report still says the page is machine-readable by
-    // somebody, which is the signal that the work is an adapter rather than a model.
+    // Only a reusable feed stops the cascade. Otherwise retain the platform marker for review.
     const platform = detectPlatform(html, entry.url);
     if (platform) {
       report.platform = platform;
-      if (platform.sourceKind && platform.handleUrl) {
+      if (platform.sourceKind && platform.handle) {
         local.discovered.push({
           kind: platform.sourceKind,
-          handle: platform.handleUrl,
+          handle: platform.handle,
           label: `${entry.organizer} — via ${platform.platform}`,
         });
         report.via = 'platform';

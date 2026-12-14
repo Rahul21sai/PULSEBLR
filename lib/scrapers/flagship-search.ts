@@ -1,6 +1,7 @@
 import { BENGALURU_COMPANIES } from '../companies/bengaluru';
 import { BENGALURU_VENUES } from '../companies/venues';
 import { dayKeyIST } from '../format';
+import { retryAfterMs } from '../llm/throttle';
 
 type SearchOptions = { now: Date; company?: string; venue?: string };
 type SearchTarget = { name: string; aliases?: string[] };
@@ -104,7 +105,26 @@ export function cleanSearchUrl(value: string): string | undefined {
   }
 }
 
-async function searchPage(query: string, key: string | undefined): Promise<string[]> {
+type SearchFailure = {
+  reason: string;
+  action: 'stop' | 'skip' | 'retry';
+  delayMs?: number;
+};
+
+function httpFailure(res: Response): SearchFailure {
+  const reason = 'HTTP ' + res.status;
+  // A bad query need not spoil unrelated searches. Credentials, throttles
+  // and other permanent provider errors should stop the run for this API.
+  if (res.status === 400 || res.status === 422) return { reason, action: 'skip' };
+  if (res.status === 408 || res.status >= 500) {
+    // Never shorten a long Retry-After just to fit this runner's budget.
+    const delayMs = retryAfterMs(res.headers.get('retry-after'), 0, 20_001);
+    if (delayMs <= 20_000) return { reason, action: 'retry', delayMs };
+  }
+  return { reason, action: 'stop' };
+}
+
+async function searchPage(query: string, key: string | undefined): Promise<string[] | SearchFailure> {
   const headers: Record<string, string> = { Accept: 'application/json' };
   let url: URL;
   if (key) {
@@ -122,16 +142,36 @@ async function searchPage(query: string, key: string | undefined): Promise<strin
 
   // Fixed API hosts only. Never forward a subscription header on redirect,
   // and stop on throttling instead of applying the scraper's usual retries.
-  const res = await fetch(url, { headers, redirect: 'error', signal: AbortSignal.timeout(8000) });
-  if (!res.ok) throw new Error('Search provider unavailable');
-  const body = await res.json();
+  // GDELT full-text searches can exceed 8s. Keep the existing request cap
+  // and stop after two consecutive failures, even with the longer deadline.
+  const res = await fetch(url, { headers, redirect: 'error', signal: AbortSignal.timeout(key ? 8000 : 15000) });
+  if (!res.ok) {
+    await res.body?.cancel().catch(() => {});
+    return httpFailure(res);
+  }
+  const text = await res.text();
+  let body;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    // GDELT can respond with plain text and HTTP 200. Only return fixed
+    // labels. Never put a response body, query or thrown message into logs.
+    if (!key && /limit requests|rate limit|too many requests/i.test(text)) {
+      return { reason: 'rate limited', action: 'stop' };
+    }
+    if (!key && /query|keyword|phrase|syntax/i.test(text)) {
+      return { reason: 'query rejected', action: 'skip' };
+    }
+    return { reason: 'non-JSON response', action: 'skip' };
+  }
   // GDELT can return {} for no matches. Brave may omit the web section
   // while echoing the original query. Neither should end the day's rotation.
-  if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error('Invalid search response');
+  const invalid: SearchFailure = { reason: 'invalid search response', action: 'skip' };
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return invalid;
   if (!key && Object.keys(body).length === 0) return [];
   if (key && body.type === 'search' && body.query?.original === query && body.web == null) return [];
   const results = key ? body?.web?.results : body?.articles;
-  if (!Array.isArray(results)) throw new Error('Invalid search response');
+  if (!Array.isArray(results)) return invalid;
   const urls: string[] = [];
   for (const row of results.slice(0, MAX_RESULTS)) {
     if (typeof row?.url !== 'string' || (key && row.url.includes(key))) continue;
@@ -147,20 +187,42 @@ export async function searchFlagships(options: SearchOptions) {
   const provider = key ? 'brave' : 'gdelt';
   const interval = key ? 1100 : 5200;
   const urls = new Set<string>();
+  const searchErrors: string[] = [];
   let attempted = 0;
-  let failed = 0;
+  let retries = 0;
+  let consecutiveFailures = 0;
   let nextStart = 0;
-  for (const query of queries.slice(0, MAX_QUERIES)) {
+  async function request(query: string): Promise<string[] | SearchFailure> {
     const wait = nextStart - Date.now();
     if (wait > 0) await new Promise(resolve => setTimeout(resolve, wait));
     nextStart = Date.now() + interval;
-    attempted++;
     try {
-      for (const url of await searchPage(query, key)) urls.add(url);
-    } catch {
-      failed++;
-      break;
+      const page = await searchPage(query, key);
+      if (!Array.isArray(page) && page.delayMs) nextStart = Math.max(nextStart, Date.now() + page.delayMs);
+      return page;
+    } catch (err) {
+      const timeout = err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError');
+      return { reason: timeout ? 'timeout' : 'network error', action: 'retry' };
     }
   }
-  return { provider, attempted, planned: queries.length, failed, urls: [...urls] };
+
+  for (const query of queries.slice(0, MAX_QUERIES)) {
+    attempted++;
+    let page = await request(query);
+    // One paced retry per transient failure, at most two in a run. Preserve
+    // the 20-request budget and a slot for every planned query.
+    if (!Array.isArray(page) && page.action === 'retry' && retries < Math.min(2, MAX_QUERIES - queries.length)) {
+      retries++;
+      page = await request(query);
+    }
+    if (!Array.isArray(page)) {
+      searchErrors.push('query ' + attempted + ': ' + page.reason);
+      consecutiveFailures++;
+      if (page.action === 'stop' || consecutiveFailures >= 2) break;
+      continue;
+    }
+    consecutiveFailures = 0;
+    for (const url of page) urls.add(url);
+  }
+  return { provider, attempted, planned: queries.length, failed: searchErrors.length, urls: [...urls], searchErrors, retries };
 }

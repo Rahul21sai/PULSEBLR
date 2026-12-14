@@ -39,13 +39,14 @@
 
 import { rawOccurrenceKey } from '../core/event-match';
 import { RawEvent, ScrapeResult } from '../core/types';
-import { fetchText, mapPool } from '../core/http';
+import { fetchText, HttpError, mapPool } from '../core/http';
 import { collectEventNodes, extractJsonLdBlocks, rawEventsFromHtml, extractNextData } from '../core/jsonld';
 import { rawEventsFromIcs } from '../core/ics';
 import { isBengaluru, offCityReason } from '../core/geo';
 import { CLOSED, UNKNOWN_VENUE } from '../core/public-edition';
 import { stripHtml, truncate } from '../core/text';
 import { COMPANIES } from '../../companies/registry';
+import { dayKeyIST } from '../../format';
 import { COMMUNITY_MEETUP_GROUPS as LOCAL_CHAPTERS } from '../community-calendars';
 
 const MEETUP_SOURCE = 'meetup';
@@ -53,7 +54,7 @@ const MEETUP_SOURCE = 'meetup';
 // AICamp and staaake syndicate listings across cities. Apply the same
 // physical-venue rule to direct seeds, keyword search and second-pass results.
 function groupFromEvent(url: string) {
-  return /^https:\/\/(?:www\.)?meetup\.com\/([\w-]+)\/events\/\d+\/?$/i.exec(url)?.[1]?.toLowerCase();
+  return /^https:\/\/(?:www\.)?meetup\.com\/([\w-]+)\/events\/\d+\/?(?:[?#].*)?$/i.exec(url)?.[1]?.toLowerCase();
 }
 
 export function acceptsMeetupOccurrence(slug: string, event: RawEvent): boolean {
@@ -73,7 +74,7 @@ export function acceptsMeetupOccurrence(slug: string, event: RawEvent): boolean 
 export const MEETUP_ICS_CAP = 10;
 
 /**
- * Keywords fanned out across Meetup's city search.
+ * Keywords rotated through Meetup's city search.
  *
  * Chosen to span the whole event landscape, not just tech: the goal is every
  * Bengaluru event. Each keyword costs one request and yields a different slice,
@@ -141,6 +142,76 @@ export const MEETUP_KEYWORDS = [
  */
 const COMPANY_KEYWORDS = COMPANIES.filter(c => c.strength === 'distinctive' && !c.rotate).map(c => c.name);
 
+// On Dec 14, 2026, both runs hit sustained 503s near search #105 of 353. The
+// group sweep that followed returned nothing. Leave room for the group feeds
+// and rotate the long tail in IST so later companies also get a turn.
+const DAILY_TOPICS = ['technology', 'ai', 'machine learning', 'cloud', 'open source', 'hardware', 'meetup', 'hackathon'];
+
+export function planMeetupKeywords(now: Date, includeCompanyKeywords = true): string[] {
+  const day = Date.parse(dayKeyIST(now) + 'T00:00:00Z') / 86_400_000;
+  const scheduled = (items: string[], days: number) =>
+    items.filter((_, index) => index % days === day % days);
+  return [
+    ...DAILY_TOPICS,
+    ...scheduled(MEETUP_KEYWORDS.filter(word => !DAILY_TOPICS.includes(word)), 5),
+    ...(includeCompanyKeywords ? scheduled(COMPANY_KEYWORDS, 14) : []),
+  ];
+}
+
+/** One instance per run. A host refusal also applies to later stages and nested detail fetches. */
+export class MeetupRequests {
+  private consecutiveFailures = 0;
+  private searchOutages = 0;
+  private calendarCheckAt?: number;
+  paused?: string;
+
+  async read(url: string, timeoutMs: number): Promise<string> {
+    if (this.paused) throw new Error(this.paused);
+    try {
+      const body = await fetchText(url, { timeoutMs, retries: 1 });
+      this.consecutiveFailures = 0;
+      this.searchOutages = 0;
+      return body;
+    } catch (err) {
+      const status = err instanceof HttpError ? err.status : undefined;
+      // An individual dead group may 404. Repeated network failures or service
+      // errors can otherwise burn the entire workflow timeout one group at a time.
+      const outage = status === undefined || status === 403 || status >= 500;
+      this.consecutiveFailures = outage ? this.consecutiveFailures + 1 : 0;
+      const search503 = status === 503 && url.startsWith('https://www.meetup.com/find/?');
+      this.searchOutages = search503 ? this.searchOutages + 1 : 0;
+      // A late response from an in-flight search must never undo a refusal.
+      if (status === 429 || (err instanceof HttpError && err.retryAfter)) {
+        this.paused = 'Meetup paused after HTTP ' + status;
+        this.calendarCheckAt = undefined;
+      } else if (!this.paused && this.consecutiveFailures >= 3) {
+        this.paused = status ? 'Meetup paused after HTTP ' + status : 'Meetup paused after network failures';
+        if (this.searchOutages >= 3) this.calendarCheckAt = Date.now() + 30_000;
+      } else if (this.paused && !search503) {
+        this.calendarCheckAt = undefined;
+      }
+      throw err;
+    }
+  }
+
+  // On 2026-12-15 IST three /find/ failures skipped all 62 group feeds.
+  // After a search-only 503 burst, wait before trying ONE scheduled calendar
+  // serially. Count it once, even on failure. Never resume keyword searches.
+  async firstCalendarAfterOutage(slug: string, unavailable?: Set<string>) {
+    if (!this.paused || !this.calendarCheckAt) return;
+    const pause = this.paused;
+    const wait = this.calendarCheckAt - Date.now();
+    this.calendarCheckAt = undefined;
+    if (wait > 0) await new Promise(resolve => setTimeout(resolve, wait));
+    this.paused = undefined;
+    this.consecutiveFailures = 0;
+    this.searchOutages = 0;
+    const first = await scrapeMeetupGroup(slug, unavailable, this);
+    if (first.errors.length) this.paused ??= pause;
+    return first;
+  }
+}
+
 function findUrl(keyword: string): string {
   const params = new URLSearchParams({
     keywords: keyword,
@@ -167,12 +238,13 @@ function harvestGroupSlugs(html: string): string[] {
 }
 
 /**
- * Scrape Meetup's Bengaluru city search across every keyword.
+ * Scrape Meetup's Bengaluru city search across today's keywords.
  * Returns the events found plus the group slugs discovered along the way.
  */
 export async function scrapeMeetupCity(
-  concurrency = 4,
-  includeCompanyKeywords = true
+  concurrency = 2,
+  includeCompanyKeywords = true,
+  requests = new MeetupRequests()
 ): Promise<ScrapeResult> {
   const startedAt = new Date();
   const result: ScrapeResult = {
@@ -188,19 +260,22 @@ export async function scrapeMeetupCity(
   const groups = new Set<string>();
   const byUrl = new Map<string, RawEvent>();
 
-  const keywords = includeCompanyKeywords
-    ? [...MEETUP_KEYWORDS, ...COMPANY_KEYWORDS]
-    : MEETUP_KEYWORDS;
+  const keywords = planMeetupKeywords(startedAt, includeCompanyKeywords);
+  let skipped = 0;
 
   await mapPool(keywords, concurrency, async keyword => {
+    if (requests.paused) {
+      skipped++;
+      return null;
+    }
     const url = findUrl(keyword);
     try {
-      const html = await fetchText(url, { timeoutMs: 25000, retries: 2 });
+      const html = await requests.read(url, 25000);
       for (const slug of harvestGroupSlugs(html)) groups.add(slug);
 
       for (const event of rawEventsFromHtml(html, { baseUrl: url, source: MEETUP_SOURCE })) {
         const slug = groupFromEvent(event.sourceUrl);
-        if (slug && !acceptsMeetupOccurrence(slug, event)) continue;
+        if (!slug || !acceptsMeetupOccurrence(slug, event)) continue;
         // Keyword fan-out returns heavy overlap; collapse on canonical URL here so
         // downstream stages see each event once.
         const key = rawOccurrenceKey(event);
@@ -215,6 +290,10 @@ export async function scrapeMeetupCity(
     return null;
   });
 
+  if (skipped) result.errors.push(requests.paused + ' — skipped ' + skipped + ' keyword searches');
+  if (!result.errors.length && !groups.size && !byUrl.size) {
+    result.errors.push('No Meetup events or group links recognized across all city searches');
+  }
   result.events = [...byUrl.values()];
   result.discovered = [...groups].map(slug => ({
     kind: 'meetup-group',
@@ -227,7 +306,11 @@ export async function scrapeMeetupCity(
 }
 
 /** Scrape one Meetup group's ICS feed. */
-export async function scrapeMeetupGroup(slug: string, unavailable?: Set<string>): Promise<ScrapeResult & { icsCount: number }> {
+export async function scrapeMeetupGroup(
+  slug: string,
+  unavailable?: Set<string>,
+  requests = new MeetupRequests()
+): Promise<ScrapeResult & { icsCount: number }> {
   const startedAt = new Date();
   const groupUrl = `https://www.meetup.com/${slug}/`;
   const result: ScrapeResult & { icsCount: number } = {
@@ -241,10 +324,10 @@ export async function scrapeMeetupGroup(slug: string, unavailable?: Set<string>)
   };
 
   try {
-    const ics = await fetchText(`https://www.meetup.com/${slug}/events/ical/`, {
-      timeoutMs: 20000,
-      retries: 2,
-    });
+    const ics = (await requests.read(groupUrl + 'events/ical/', 20000)).trim();
+    if (!/^BEGIN:VCALENDAR[\r\n]/i.test(ics) || !/[\r\n]END:VCALENDAR$/i.test(ics)) {
+      throw new Error('Meetup returned an invalid iCalendar feed');
+    }
     const events = rawEventsFromIcs(ics, {
       source: MEETUP_SOURCE,
       fallbackUrl: groupUrl,
@@ -289,7 +372,7 @@ export async function scrapeMeetupGroup(slug: string, unavailable?: Set<string>)
     if (LOCAL_CHAPTERS.includes(slug)) {
       // Meetup's ICS omits physical venue fields. The public event pages carry them.
       const eventPages = result.events.filter(event => groupFromEvent(event.sourceUrl) === slug);
-      await enrichMeetupEvents(eventPages, MEETUP_ICS_CAP, 2, unavailable);
+      await enrichMeetupEvents(eventPages, MEETUP_ICS_CAP, 1, unavailable, requests, result.errors);
       result.events = eventPages.filter(event => acceptsMeetupOccurrence(slug, event));
     }
   } catch (err) {
@@ -597,13 +680,13 @@ export type PageRenderer = (url: string) => Promise<string | null>;
  */
 export async function scrapeMeetupGroupPage(
   slug: string,
-  opts: { render?: PageRenderer; now?: Date } = {}
+  opts: { render?: PageRenderer; now?: Date; requests?: MeetupRequests } = {}
 ): Promise<MeetupPageParse & { via: 'fetch' | 'render' | 'empty'; error?: string }> {
   const url = `https://www.meetup.com/${slug}/events/`;
   let error: string | undefined;
 
   try {
-    const html = await fetchText(url, { timeoutMs: 25000, retries: 2 });
+    const html = await (opts.requests ?? new MeetupRequests()).read(url, 25000);
     const parsed = meetupEventsFromGroupPage(html, { slug, now: opts.now });
     if (parsed.events.length > 0 || parsed.upstreamTotal === 0) {
       // `upstreamTotal === 0` is a real answer ("this group has nothing on"), not a failure, so
@@ -614,7 +697,10 @@ export async function scrapeMeetupGroupPage(
     error = err instanceof Error ? err.message : String(err);
   }
 
-  if (!opts.render) return { events: [], offCountry: 0, hasMore: false, via: 'empty', error };
+  // Rendering can recover a missing data island on a readable page. Respect a refused request.
+  if (error || !opts.render || opts.requests?.paused) {
+    return { events: [], offCountry: 0, hasMore: false, via: 'empty', error };
+  }
 
   const rendered = await opts.render(url);
   if (!rendered) return { events: [], offCountry: 0, hasMore: false, via: 'empty', error };
@@ -705,6 +791,8 @@ export type SecondPassOutcome =
 
 export interface MeetupGroupOutcome {
   slug: string;
+  /** No calendar request was made. Do not stamp this group as scraped or quiet. */
+  skipped?: boolean;
   events: RawEvent[];
   errors: string[];
   /** Rows the ICS feed returned, before merging. The truncation signal. */
@@ -748,6 +836,7 @@ export interface MeetupSweepSummary {
 }
 
 export interface MeetupSweepOptions {
+  requests?: MeetupRequests;
   /** Exact public pages marked closed during this run, shared with the cross-post gate. */
   unavailable?: Set<string>;
   /** Run the second pass at all. Off ⇒ pure ICS behaviour, unchanged. */
@@ -771,8 +860,8 @@ export interface MeetupSweepOptions {
  * Scrape every group: ICS for all of them, then a page pass for the ones sitting on the cap.
  *
  * TWO PHASES, NOT ONE PER-GROUP UNIT, and the reason is cost shape rather than tidiness: the ICS
- * pass is one cheap request per group and runs 8-wide, the page pass is a heavier request for
- * ~28% of groups and runs 5-wide under its own cap. Interleaving them would force one concurrency
+ * pass is one cheap request per group, the page pass is a heavier request for
+ * ~28% of groups under its own cap. Interleaving them would force one concurrency
  * number onto two different costs.
  *
  * Results are returned PER GROUP so the caller can record per-group health with exactly ONE
@@ -785,20 +874,27 @@ export async function scrapeMeetupGroupsSweep(
   opts: MeetupSweepOptions = {}
 ): Promise<{ outcomes: MeetupGroupOutcome[]; summary: MeetupSweepSummary }> {
   const startedAt = Date.now();
-  const icsConcurrency = opts.icsConcurrency ?? 8;
-  const pageConcurrency = opts.pageConcurrency ?? 5;
+  const requests = opts.requests ?? new MeetupRequests();
+  const icsConcurrency = opts.icsConcurrency ?? 3;
+  const pageConcurrency = opts.pageConcurrency ?? 3;
   const maxSecondPass = opts.maxSecondPass ?? Number.POSITIVE_INFINITY;
 
   // ── Phase A: ICS for every group ────────────────────────────────────────────────────────────
-  const icsResults = await mapPool(slugs, icsConcurrency, slug => scrapeMeetupGroup(slug, opts.unavailable));
+  const first = slugs.length ? await requests.firstCalendarAfterOutage(slugs[0], opts.unavailable) : undefined;
+  const icsResults = await mapPool(first ? slugs.slice(1) : slugs, icsConcurrency, async slug => {
+    if (requests.paused) return { skipped: true, events: [], icsCount: 0, errors: [requests.paused] };
+    return scrapeMeetupGroup(slug, opts.unavailable, requests);
+  });
+  if (first) icsResults.unshift(first);
 
   const outcomes: MeetupGroupOutcome[] = slugs.map((slug, index) => {
     const one = icsResults[index];
     const events = one?.events ?? [];
     return {
       slug,
+      skipped: !!one && 'skipped' in one,
       events,
-      errors: one?.errors ?? [],
+      errors: one?.errors ?? ['Meetup calendar read failed'],
       icsCount: one?.icsCount ?? 0,
       gained: 0,
       truncated: (one?.icsCount ?? 0) >= MEETUP_ICS_CAP,
@@ -825,6 +921,7 @@ export async function scrapeMeetupGroupsSweep(
 
     await mapPool(due, pageConcurrency, async outcome => {
       const page = await scrapeMeetupGroupPage(outcome.slug, {
+        requests,
         render: opts.render,
         now: opts.now,
       });
@@ -862,7 +959,7 @@ export async function scrapeMeetupGroupsSweep(
 /** Scrape many Meetup groups concurrently, merging into one result. */
 export async function scrapeMeetupGroups(
   slugs: string[],
-  concurrency = 6
+  concurrency = 3
 ): Promise<ScrapeResult> {
   const startedAt = new Date();
   const result: ScrapeResult = {
@@ -874,7 +971,8 @@ export async function scrapeMeetupGroups(
     durationMs: 0,
   };
 
-  const results = await mapPool(slugs, concurrency, slug => scrapeMeetupGroup(slug));
+  const requests = new MeetupRequests();
+  const results = await mapPool(slugs, concurrency, slug => scrapeMeetupGroup(slug, undefined, requests));
   for (const one of results) {
     if (!one) continue;
     result.events.push(...one.events);
@@ -898,30 +996,32 @@ export async function scrapeMeetupGroups(
 export async function enrichMeetupEvents(
   events: RawEvent[],
   budget: number,
-  concurrency = 8,
-  unavailable?: Set<string>
+  concurrency = 3,
+  unavailable?: Set<string>,
+  requests = new MeetupRequests(),
+  errors?: string[]
 ): Promise<number> {
   const candidates = events
-    .filter(e => e.source === MEETUP_SOURCE && !e.venue && !e.imageUrl)
+    .filter(e => e.source === MEETUP_SOURCE && !e.venue && !e.imageUrl && groupFromEvent(e.sourceUrl))
     .sort((a, b) => a.startDateTime.getTime() - b.startDateTime.getTime())
     .slice(0, budget);
 
   let enriched = 0;
   await mapPool(candidates, concurrency, async event => {
     try {
-      const html = await fetchText(event.sourceUrl, { timeoutMs: 15000, retries: 1 });
-      const [parsed] = rawEventsFromHtml(html, {
+      const html = await requests.read(event.sourceUrl, 15000);
+      const key = eventUrlKey(event.sourceUrl);
+      const parsed = rawEventsFromHtml(html, {
         baseUrl: event.sourceUrl,
         source: MEETUP_SOURCE,
-      });
+      }).find(row => eventUrlKey(row.sourceUrl) === key);
 
       // The generic parser omits canceled rows. Retain that negative signal
       // so the group feed cannot resurrect an event from a stale keyword hit.
       if (unavailable && (!parsed || parsed.soldOut)) {
-        const key = event.sourceUrl.replace(/\/$/, '');
-        const closed = parsed?.soldOut ? parsed.sourceUrl.replace(/\/$/, '') === key :
+        const closed = parsed?.soldOut ||
           collectEventNodes(extractJsonLdBlocks(html)).some(node =>
-            String(node.url).replace(/\/$/, '') === key && /cancel|postpon/i.test(String(node.eventStatus)));
+            eventUrlKey(String(node.url)) === key && /cancel|postpon/i.test(String(node.eventStatus)));
         if (closed) unavailable.add(key);
       }
 
@@ -965,8 +1065,9 @@ export async function enrichMeetupEvents(
       }
 
       if (changed) enriched++;
-    } catch {
-      // Best-effort by design.
+    } catch (err) {
+      // Most groups keep their ICS rows. Mandatory venue checks on local chapters need the failure.
+      errors?.push(err instanceof HttpError ? 'Meetup detail HTTP ' + err.status : 'Meetup detail unavailable');
     }
     return null;
   });

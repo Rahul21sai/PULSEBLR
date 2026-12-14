@@ -85,6 +85,7 @@ describe('Bengaluru organizer discovery', () => {
     const article = 'https://news.example.org/summit';
     vi.mocked(searchFlagships).mockResolvedValue({
       provider: 'gdelt', attempted: 1, planned: 1, failed: 0, urls: [article, edition],
+      retries: 0, searchErrors: [],
     });
     vi.mocked(safeFetch).mockImplementation(async (url, options) => {
       expect(options?.allowRedirect?.(new URL('https://www.ibm.com.external.org/'))).toBe(false);
@@ -96,5 +97,20 @@ describe('Bengaluru organizer discovery', () => {
     expect(vi.mocked(safeFetch).mock.calls.map(call => call[0])).toEqual([calendar, edition]);
     expect(result.events).toHaveLength(1);
     expect(report.review).toEqual([article]);
+  });
+
+  it('keeps official editions and reports provider errors when public search is unavailable', async () => {
+    vi.mocked(searchFlagships).mockResolvedValue({
+      provider: 'gdelt', attempted: 1, planned: 1, failed: 1, urls: [],
+      retries: 1, searchErrors: ['query 1: HTTP 503'],
+    });
+    vi.mocked(safeFetch).mockImplementation(async url => ({
+      body: url === calendar ? '<a href="' + edition + '">Bengaluru</a>' : jsonld(symposium),
+      finalUrl: url, status: 200, truncated: false, contentType: 'text/html',
+    }));
+    const { result, report } = await discoverFlagships(now, { company: 'IBM' }, () => true);
+    expect(result.events).toHaveLength(1);
+    expect(report).toMatchObject({ failed: 1, searchErrors: ['query 1: HTTP 503'], retries: 1 });
+    expect(result.errors).toContain('Incomplete public search coverage (query 1: HTTP 503)');
   });
 });

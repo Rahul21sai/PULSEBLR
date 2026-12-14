@@ -12,7 +12,7 @@ import { RawEvent } from './core/types';
 import { allEventsListingId } from './core/event-match';
 import { resolveArea } from './core/geo';
 import { slugify, truncate, stripHtml, decodeEntities } from './core/text';
-import { tagEvents, TaggingInput, TaggingResult } from '../llm/tagger';
+import { tagEventsWithReport, TaggingInput, TaggingResult } from '../llm/tagger';
 import { isTargetCompanyEvent, hasRecruiterMention } from '../helpers/phase6';
 import { resolveCompanies } from '../companies/resolve';
 import { connectionScore } from '../events/connection-score';
@@ -203,6 +203,7 @@ function assemble(raw: RawEvent, tagged: TaggingResult): NormalizedEvent {
   const tags = [...new Set((raw.tags || []).filter(t => !t.startsWith('__') && !t.startsWith('kw:')))]
     .slice(0, 12);
 
+  const hasFood = raw.rawHasFood === 'yes' ? 'yes' : (hasFoodFromPerks(tagged.perks) ?? tagged.hasFood);
   return {
     title,
     description,
@@ -224,10 +225,7 @@ function assemble(raw: RawEvent, tagged: TaggingResult): NormalizedEvent {
      * `hasFood` (the feed filter and `connectionScore`'s bonus), which is why it
      * survives alongside `perks` instead of being replaced by it.
      */
-    hasFood:
-      raw.rawHasFood === 'yes'
-        ? 'yes'
-        : (hasFoodFromPerks(tagged.perks) ?? tagged.hasFood),
+    hasFood,
     isFree: pricing.isFree,
     price: pricing.price,
     priceMax: pricing.priceMax,
@@ -272,7 +270,7 @@ function assemble(raw: RawEvent, tagged: TaggingResult): NormalizedEvent {
     // Derived last, because it depends on the resolved format/companies/food above.
     connectionScore: connectionScore({
       format,
-      hasFood: raw.rawHasFood === 'yes' ? 'yes' : tagged.hasFood,
+      hasFood,
       attendeeCount: raw.attendeeCount,
       capacity: raw.capacity,
       category: tagged.categories,
@@ -291,13 +289,16 @@ function assemble(raw: RawEvent, tagged: TaggingResult): NormalizedEvent {
 /**
  * Normalize a batch of raw events, tagging them in bulk.
  *
- * Bulk tagging is the point: it turns N LLM round-trips into N/8, which is what
- * makes a 400-event run finish in minutes rather than tens of minutes.
+ * Keep provider counts with this batch. A fast run must never change tagging
+ * for a simultaneous or later request in the same process.
  */
+export async function normalizeWithReport(rawEvents: RawEvent[], skipLlm = false) {
+  const { results, summary } = await tagEventsWithReport(rawEvents.map(toTaggingInput), { skipLlm });
+  return { events: rawEvents.map((raw, index) => assemble(raw, results[index])), summary };
+}
+
 export async function normalizeEvents(rawEvents: RawEvent[]): Promise<NormalizedEvent[]> {
-  if (rawEvents.length === 0) return [];
-  const tagged = await tagEvents(rawEvents.map(toTaggingInput));
-  return rawEvents.map((raw, index) => assemble(raw, tagged[index]));
+  return (await normalizeWithReport(rawEvents)).events;
 }
 
 /** Normalize one event (used by the manual add-event path). */

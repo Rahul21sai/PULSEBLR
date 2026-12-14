@@ -163,6 +163,8 @@ export interface FlagshipReport {
   planned: number;
   attempted: number;
   failed: number;
+  searchErrors?: string[];
+  retries?: number;
   calendars: number;
   failedCalendars: number;
   unavailable: string[];
@@ -227,13 +229,16 @@ export async function discoverFlagships(now: Date, focus: Focus, enabled: (url: 
   const unavailable = calendars.filter((_, index) => !pages[index]).map(source => source.name);
   const failedCalendars = unavailable.length;
   const failedEditions = editions.filter(page => !page).length;
-  const { provider, attempted, planned, failed } = results;
+  const { provider, attempted, planned, failed, searchErrors, retries } = results;
   const report: FlagshipReport = {
-    provider, attempted, planned, failed, calendars: calendars.length, failedCalendars, unavailable,
+    provider, attempted, planned, failed, searchErrors, retries,
+    calendars: calendars.length, failedCalendars, unavailable,
     editions: editions.length, failedEditions, review: [...review].sort(),
   };
   const errors: string[] = [];
-  if (report.failed || report.attempted < report.planned) errors.push('Incomplete public search coverage');
+  if (report.failed || report.attempted < report.planned) {
+    errors.push('Incomplete public search coverage' + (searchErrors?.length ? ' (' + searchErrors.join(', ') + ')' : ''));
+  }
   if (failedCalendars) errors.push(failedCalendars + ' unavailable organizer calendars');
   if (failedEditions) errors.push(failedEditions + ' unavailable edition pages');
   const result: ScrapeResult = {

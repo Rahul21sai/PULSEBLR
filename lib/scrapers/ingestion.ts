@@ -38,6 +38,8 @@ export interface IngestionResult {
 export interface SourceHealth {
   eventCount: number;
   error?: string;
+  /** A failed request says nothing about the number of events on the calendar. */
+  fetchFailed?: boolean;
 }
 
 /**
@@ -59,42 +61,46 @@ export interface UnhealthySource {
  * Update or create a source record, recording scrape health so silent breakage
  * becomes observable (and shows up in the daily digest):
  *  - lastEventCount           events this source returned this run
- *  - consecutiveEmptyScrapes  rises while a source returns nothing; resets on any
+ *  - consecutiveEmptyScrapes  rises only on a successful empty fetch, resets on a yield
  *  - lastError / lastErrorAt  most recent failure, cleared on a clean scrape
  *
- * Fail-open: a DB hiccup here is logged, never fatal to the scrape.
+ * The caller aggregates failed writes, skips pruning and marks the run failed.
  */
 export async function updateSource(
   name: string,
   type: string,
   url: string,
   health?: SourceHealth
-): Promise<void> {
+): Promise<boolean> {
   try {
     await connectDB();
 
-    // A Meetup group may have a human name supplied by an admin. Its slug
-    // identifies the same feed even on a focused run without discovery.
+    // Match the discovery upsert's unique index. Older unkeyed health
+    // records can share a URL, and an admin can change the display name.
     const meetup = /^https:\/\/www\.meetup\.com\/([\w-]+)\/$/.exec(url);
-    const identity = meetup ? { url } : { name, url };
+    const luma = /^https:\/\/luma\.com\/calendar\/([\w-]+)$/.exec(url);
+    const identity = meetup && meetup[1] !== 'find'
+      ? { kind: 'meetup-group', handle: meetup[1] }
+      : luma ? { kind: 'luma-calendar', handle: luma[1] } : { name, url };
     const update: Record<string, unknown> = {
       type,
       url,
-      lastScrapedAt: new Date(),
+      // lastErrorAt records failed attempts. Advancing lastScrapedAt on a
+      // 503 would restart a quiet calendar's entire 7- or 30-day wait.
+      ...(!health?.fetchFailed ? { lastScrapedAt: new Date() } : {}),
       $setOnInsert: {
         name, enabled: true, scrapeFrequency: 'daily',
-        ...(meetup && meetup[1] !== 'find' ? { kind: 'meetup-group', handle: meetup[1] } : {}),
       },
     };
 
     if (health) {
-      const existing = (await Source.findOne(identity)
-        .select('consecutiveEmptyScrapes')
-        .lean()) as { consecutiveEmptyScrapes?: number } | null;
-      const prevEmpty = existing?.consecutiveEmptyScrapes ?? 0;
-
-      update.lastEventCount = health.eventCount;
-      update.consecutiveEmptyScrapes = health.eventCount > 0 ? 0 : prevEmpty + 1;
+      // Retain the previous yield and empty streak during outages. One
+      // atomic write also avoids a read and a lost increment on concurrent runs.
+      if (!health.fetchFailed) {
+        update.lastEventCount = health.eventCount;
+        if (health.eventCount > 0) update.consecutiveEmptyScrapes = 0;
+        else update.$inc = { consecutiveEmptyScrapes: 1 };
+      }
 
       if (health.error) {
         update.lastError = health.error.slice(0, 500);
@@ -108,10 +114,10 @@ export async function updateSource(
       upsert: true,
       returnDocument: 'after',
     });
-  } catch (error) {
-    console.warn(
-      `Could not record source health for ${name}: ${error instanceof Error ? error.message : String(error)}`
-    );
+    return true;
+  } catch {
+    // The pipeline reports a count without logging database error bodies.
+    return false;
   }
 }
 

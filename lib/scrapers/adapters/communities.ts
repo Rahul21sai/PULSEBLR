@@ -16,7 +16,13 @@ const MAX_EDITIONS = 8;
 
 // Valid public pages with incomplete details need another check, not a
 // network outage alert. Messages are fixed here, never taken from the page.
-class NeedsReview extends Error {}
+export class NeedsReview extends Error {}
+
+/** A disabled calendar or edition stays disabled across trailing-slash redirects. */
+export function communityUrlEnabled(url: string, enabled: (url: string) => boolean) {
+  const key = url.replace(/\/$/, '');
+  return enabled(key) && enabled(key + '/');
+}
 
 async function readPage(url: string, accept = 'text/html'): Promise<string> {
   const page = await safeFetch(url, {
@@ -130,33 +136,62 @@ function publicCopy(text: string) {
     .replace(/[ \t]+/g, ' ').trim(), 2000);
 }
 
+// Schema.org enums may be written as URLs or JSON-LD node references.
+function term(value: unknown): string {
+  if (Array.isArray(value)) return value.map(term).join(' ');
+  if (value && typeof value === 'object' && '@id' in value) return String(value['@id']);
+  return typeof value === 'string' ? value : '';
+}
+
 function structuredEdition(source: Calendar, html: string, url: string, now: Date): RawEvent | null | undefined {
+  // Respect publication settings before reporting ambiguous details. Even a
+  // review entry would expose the edition URL in a public Actions summary.
+  const props = source.kind === 'azure' ? undefined : pageData(html);
+  const bevy = props?.eventData;
+  const luma = props?.initialData?.data;
+  if (source.kind === 'bevy') {
+    if (bevy?.is_hidden || bevy?.hide_location) return null;
+    if (!bevy?.id || !Number.isSafeInteger(bevy.id) || bevy.id < 1 ||
+        bevyEditionLink(bevy.url ?? '', url)?.replace(/\/$/, '') !== url.replace(/\/$/, '')) {
+      throw new Error('Chapter edition details missing');
+    }
+    if (bevy.status !== 'Published') return null;
+    if (!['IN_PERSON', 'HYBRID'].includes(bevy.audience_type ?? '')) return;
+  } else if (source.kind === 'luma-host') {
+    if (luma?.event?.visibility !== 'public' || luma.event.location_type === 'online' ||
+        !luma.hosts?.some(host => host.username && source.url === 'https://luma.com/user/' + host.username)) return;
+    if (luma.sold_out || luma.waitlist_active || luma.registration_availability !== 'open') return null;
+  }
   const nodes = collectEventNodes(extractJsonLdBlocks(html));
   if (!nodes.length) throw new Error('Missing edition data');
   if (nodes.length > 1) throw new NeedsReview('Multiple events on one page');
   const node = nodes[0];
-  if (/cancel|postpon|movedonline/i.test(String(node.eventStatus))) return null;
+  if (/cancel|postpon|movedonline/i.test(term(node.eventStatus))) return null;
+  if ([node.startDate, node.endDate].some(date => Array.isArray(date) && date.length > 1)) {
+    throw new NeedsReview('Multiple dates on one edition');
+  }
   if (Array.isArray(node.location)) {
-    const physical = node.location.filter(place => place?.['@type'] !== 'VirtualLocation');
+    const physical = node.location.filter(place => !/VirtualLocation/i.test(term(place?.['@type'])));
     if (!physical.length) return;
     if (physical.length > 1) throw new NeedsReview('Multiple locations need a Bengaluru date');
-    if (node.location.length > 1 && !/Mixed/i.test(String(node.eventAttendanceMode))) return;
+    if (node.location.length > 1 && !/Mixed/i.test(term(node.eventAttendanceMode))) return;
     node.location = physical[0];
   }
   const offers = Array.isArray(node.offers) ? node.offers : node.offers ? [node.offers] : [];
-  if (offers.length && offers.every(offer => /(?:SoldOut|OutOfStock|Discontinued)$/i.test(offer?.availability) ||
-      (offer?.validThrough && Date.parse(offer.validThrough) <= +now))) return null;
+  if (offers.length) {
+    const available = offers.filter(offer => offer && !/\b(?:SoldOut|OutOfStock|Discontinued)\b/i.test(term(offer.availability)) &&
+      !(offer.validThrough && Date.parse(offer.validThrough) <= +now));
+    if (!available.length) return null;
+    node.offers = available; // Expired ticket tiers cannot establish the current price.
+  }
   const event = eventNodeToRawEvent(node, { baseUrl: url, source: 'company' });
   if (!event || cleanSearchUrl(event.sourceUrl)?.replace(/\/$/, '') !== url.replace(/\/$/, '')) {
     throw new Error('Edition identity mismatch');
   }
   event.organizer = source.label;
 
-  if (source.kind === 'bevy') {
-    const data = pageData(html)?.eventData;
-    if (!data?.id || !Number.isSafeInteger(data.id) || data.url !== url) throw new Error('Chapter edition details missing');
-    if (data.is_hidden || data.hide_location || data.status !== 'Published' ||
-        !['IN_PERSON', 'HYBRID'].includes(data.audience_type ?? '')) return;
+  if (source.kind === 'bevy' && bevy) {
+    const data = bevy;
     if (data.total_capacity && data.total_capacity > 0) {
       if ((data.total_attendees ?? 0) >= data.total_capacity) return null;
       event.capacity = data.total_capacity;
@@ -171,12 +206,9 @@ function structuredEdition(source: Calendar, html: string, url: string, now: Dat
     if (data.audience_type === 'HYBRID') event.rawFormat = 'hybrid';
     if (data.description_short) event.description = data.description_short;
   } else if (source.kind === 'luma-host') {
-    const data = pageData(html)?.initialData?.data;
-    if (data?.event?.visibility !== 'public' || data.event.location_type === 'online' ||
-        !data.hosts?.some(host => host.username && source.url === 'https://luma.com/user/' + host.username)) return;
-    if (data.sold_out || data.waitlist_active || data.registration_availability !== 'open') return null;
     event.source = 'luma';
-    event.sourceEventId = data.event.api_id;
+    const id = luma?.event?.api_id;
+    event.sourceEventId = id && /^evt-[a-z0-9_-]+$/i.test(id) ? id : undefined;
   }
   return event;
 }
@@ -210,7 +242,8 @@ export async function readCommunityEdition(
   }
 
   if (event === undefined) return;
-  if (event === null || event.soldOut || CLOSED.test(event.title + ' ' + event.description)) {
+  if (event === null || event.soldOut || event.tags?.some(tag => tag === '__cancelled' || tag === '__postponed') ||
+      CLOSED.test(event.title + ' ' + event.description)) {
     unavailable.add(url.replace(/\/$/, ''));
     return;
   }
@@ -225,6 +258,8 @@ export async function readCommunityEdition(
   if (/@|https?:|www\.|\+91[\s-]*\d/i.test([event.title, event.organizer, event.venue, event.address].join(' '))) return;
   return {
     ...event, description: publicCopy(event.description) || event.title,
+    // Generic JSON-LD @id and iCal UID can include query tokens or email addresses.
+    sourceEventId: event.source === 'company' ? url : event.sourceEventId,
     sourceUrl: url, applyLink: url, onlineLink: undefined, isFree: event.isFree ?? null,
     imageUrl: event.imageUrl ? cleanSearchUrl(event.imageUrl) : undefined,
   };
@@ -240,7 +275,8 @@ export async function scrapeCommunity(
   const events: RawEvent[] = [];
   try {
     const candidates = await upcomingLinks(source, await readPage(source.url), errors);
-    const links = [...new Set(candidates)].filter(enabled);
+    const links = [...new Set(candidates)].filter(link =>
+      communityUrlEnabled(link, enabled) && !seen.has(link.replace(/\/$/, '')));
     if (links.length > MAX_EDITIONS) errors.push('Additional editions beyond the 8-page limit need review');
     // The outer pool runs four calendars at once. Keep each chapter sequential.
     for (const url of links.slice(0, MAX_EDITIONS)) {

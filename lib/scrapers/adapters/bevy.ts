@@ -41,7 +41,8 @@
 
 import type { ScrapeResult } from '../core/types';
 import { fetchJson, mapPool } from '../core/http';
-import { bevyEditionLink, readCommunityEdition } from './communities';
+import { bevyEditionLink, communityUrlEnabled, NeedsReview, readCommunityEdition } from './communities';
+import { absoluteUrl } from '../core/text';
 import { isBengaluru } from '../core/geo';
 
 interface BevyResult {
@@ -134,7 +135,7 @@ export function bevyCandidate(item: BevyResult, host: string, now: Date) {
 
 export async function scrapeBevy(
   enabled: (url: string) => boolean = () => true,
-  seen: ReadonlySet<string> = new Set(),
+  seen: Set<string> = new Set(),
   unavailable: Set<string> = new Set()
 ): Promise<ScrapeResult> {
   const startedAt = new Date();
@@ -147,7 +148,7 @@ export async function scrapeBevy(
     durationMs: 0,
   };
 
-  const candidates = new Map<string, BevyResult>();
+  const candidates = new Map<string, { url: string; item: BevyResult }>();
 
   for (const host of BEVY_HOSTS) {
     for (const query of QUERIES) {
@@ -162,10 +163,14 @@ export async function scrapeBevy(
           if (rows.length === 0) break;
 
           for (const item of rows) {
-            if (item.chapter_url && !enabled(item.chapter_url)) continue;
+            const chapter = absoluteUrl(item?.chapter_url, host);
+            if (!item || (chapter && !communityUrlEnabled(chapter, enabled))) continue;
             const edition = bevyCandidate(item, host, startedAt);
-            if (edition && enabled(edition) && !seen.has(edition.replace(/\/$/, ''))) candidates.set(edition, item);
+            if (!edition || !communityUrlEnabled(edition, enabled)) continue;
+            const key = edition.replace(/\/$/, '');
+            if (!seen.has(key) && !candidates.has(key)) candidates.set(key, { url: edition, item });
           }
+          if (page === 1 && data.count === rows.length) break;
 
           /*
            * SAY SO WHEN THE PAGE CAP BITES, rather than stopping quietly.
@@ -190,9 +195,16 @@ export async function scrapeBevy(
   const limit = 24;
   if (candidates.size > limit) result.errors.push('Additional Bevy editions beyond the 24-page limit need review');
   const editions = [...candidates].slice(0, limit);
-  const details = await mapPool(editions, 4, async ([url, item]) => {
+  const details = await mapPool(editions, 4, async ([key, { url, item }]) => {
+    seen.add(key);
     const label = item.chapter_title || 'Bevy';
-    const event = await readCommunityEdition({ kind: 'bevy', label, url }, url, startedAt, unavailable);
+    let event;
+    try {
+      event = await readCommunityEdition({ kind: 'bevy', label, url }, url, startedAt, unavailable);
+    } catch (error) {
+      if (error instanceof NeedsReview) return error.message + ' — ' + url;
+      throw error;
+    }
     if (event) {
       event.lat ??= item._geoloc?.lat;
       event.lng ??= item._geoloc?.lng;
@@ -201,7 +213,8 @@ export async function scrapeBevy(
     return event;
   });
   for (const [index, event] of details.entries()) {
-    if (event === null) result.errors.push('Check Bevy edition details: ' + editions[index][0]);
+    if (event === null) result.errors.push('Check Bevy edition details: ' + editions[index][1].url);
+    else if (typeof event === 'string') (result.review ??= []).push(event);
     else if (event) result.events.push(event);
   }
   result.durationMs = Date.now() - startedAt.getTime();

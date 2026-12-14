@@ -46,7 +46,7 @@
 // The evergreen guard is kept anyway, because a dated slug can still point at a season pass.
 
 import { ScrapeResult, RawEvent } from '../core/types';
-import { fetchText, mapPool } from '../core/http';
+import { fetchText, HttpError, mapPool } from '../core/http';
 import { rawEventsFromHtml } from '../core/jsonld';
 import { isBengaluru } from '../core/geo';
 
@@ -103,24 +103,29 @@ export function districtSlugDate(url: string): Date | null {
 /** Bengaluru under either spelling, as it appears in a District slug. */
 const BLR_SLUG = /(?:^|-)(bengaluru|bangalore)(?:-|$)/i;
 
+/** Only public District pages are valid scrape targets, even if the sitemap links elsewhere. */
+function districtLocations(xml: string, pattern: RegExp): string[] {
+  const urls = new Set<string>();
+  for (const match of xml.matchAll(/<loc>([^<]+)<\/loc>/gi)) {
+    const value = match[1].trim();
+    if (pattern.test(value)) urls.add(value);
+  }
+  return [...urls];
+}
+
 async function collectEventUrls(errors: string[]): Promise<{ all: string[]; blr: string[]; dated: string[] }> {
   const index = await fetchText(SITEMAP_INDEX, { timeoutMs: 25000, retries: 2 });
-  const children = [...index.matchAll(/<loc>([^<]+\.xml)<\/loc>/g)].map(m => m[1]);
 
   // Only the detail-pages sitemap holds events; artist pages are bios and venue-guide pages
   // are editorial. Named rather than "all children" so a new sitemap cannot quietly enter.
-  const detail = children.find(c => /event-detail-pages\.xml$/.test(c));
+  const [detail] = districtLocations(index, /^https:\/\/(?:cdn|www)\.district\.in\/(?:[\w-]+\/)*event-detail-pages\.xml$/);
   if (!detail) {
-    errors.push(
-      `sitemap index has no event-detail-pages.xml (found: ${children.map(c => c.split('/').pop()).join(', ') || 'nothing'})`
-    );
+    errors.push('sitemap index has no trusted District event-detail-pages.xml');
     return { all: [], blr: [], dated: [] };
   }
 
   const body = await fetchText(detail, { timeoutMs: 30000, retries: 2 });
-  const all = [...body.matchAll(/<loc>([^<]+)<\/loc>/g)]
-    .map(m => m[1].trim())
-    .filter(u => u && !u.endsWith('.xml'));
+  const all = districtLocations(body, /^https:\/\/www\.district\.in\/events\/[^\/\s\\?#]+$/);
 
   const blr = all.filter(u => BLR_SLUG.test(u.split('/').pop() || ''));
 
@@ -149,7 +154,7 @@ export async function scrapeDistrict(): Promise<ScrapeResult> {
     const { all, blr, dated } = await collectEventUrls(result.errors);
 
     if (all.length === 0) {
-      result.errors.push('sitemap returned no event URLs');
+      if (!result.errors.length) result.errors.push('sitemap returned no event URLs');
       result.durationMs = Date.now() - startedAt.getTime();
       return result;
     }
@@ -175,17 +180,25 @@ export async function scrapeDistrict(): Promise<ScrapeResult> {
     /** Guards against the same event appearing under several JSON-LD nodes on one page. */
     const seen = new Set<string>();
 
+    let refused: number | undefined;
+    let skipped = 0;
+    let failed = 0;
     const perPage = await mapPool(targets, CONCURRENCY, async url => {
+      if (refused) {
+        skipped++;
+        return [];
+      }
       try {
-        const html = await fetchText(url, { timeoutMs: 25000, retries: 2 });
+        const html = await fetchText(url, { timeoutMs: 25000, retries: 1 });
         return rawEventsFromHtml(html, { baseUrl: url, source: DISTRICT_SOURCE });
       } catch (err) {
-        // One dead page must not cost the source. Not pushed to errors: with ~27 pages a
-        // couple of 404s from a stale sitemap is normal and would drown the real signals.
-        void err;
+        // Stale listings can 404 individually. Respect a host refusing further requests.
+        failed++;
+        if (err instanceof HttpError && [403, 429].includes(err.status)) refused = err.status;
         return [] as RawEvent[];
       }
     });
+    if (refused) result.errors.push('District details HTTP ' + refused + ' — skipped ' + skipped + ' pages');
 
     let rejectedSpan = 0;
     let rejectedEvergreen = 0;
@@ -247,7 +260,7 @@ export async function scrapeDistrict(): Promise<ScrapeResult> {
     if (result.events.length === 0) {
       result.errors.push(
         `${targets.length} dated pages yielded no usable events ` +
-          `(span ${rejectedSpan}, evergreen ${rejectedEvergreen}, non-Bengaluru ${rejectedGeo})`
+          `(failed ${failed}, span ${rejectedSpan}, evergreen ${rejectedEvergreen}, non-Bengaluru ${rejectedGeo})`
       );
     }
   } catch (err) {

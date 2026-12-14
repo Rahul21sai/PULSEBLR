@@ -1,4 +1,5 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+import * as http from '@/lib/scrapers/core/http';
 import {
   parseExtraction,
   parseIsoInstant,
@@ -7,6 +8,7 @@ import {
 } from '@/lib/llm/extract-event';
 import {
   detectPlatform,
+  scrapeMicrosites,
   contentFingerprint,
   parseContentSignal,
   isBengaluruCandidate,
@@ -382,18 +384,70 @@ describe('buildExtractionPrompt', () => {
 
 describe('detectPlatform — prefer the platform over the model', () => {
   it.each([
-    ['luma', '<a href="https://lu.ma/razorpay-rize">Register</a>', 'luma-calendar'],
-    ['meetup', '<a href="https://www.meetup.com/docker-bangalore/events/">Join</a>', 'meetup-group'],
-    ['devfolio', '<iframe src="https://hackblr.devfolio.co/"></iframe>', 'devfolio'],
-    ['bevy', '<script src="https://gdg.community.dev/x.js"></script>', 'bevy'],
-  ])('finds %s and maps it to a source kind an adapter already scrapes', (platform, html, kind) => {
-    const hit = detectPlatform(html, 'https://example.test/events/');
-    expect(hit?.platform).toBe(platform);
-    expect(hit?.sourceKind).toBe(kind);
-    expect(hit?.handleUrl).toBeTruthy();
+    ['luma', 'https://lu.ma/calendar/cal-ReqeSF7s9AJd2sQ', 'luma-calendar', 'cal-ReqeSF7s9AJd2sQ'],
+    ['luma', 'https://luma.com/calendar/cal-nFRgTPChtz8gLju/', 'luma-calendar', 'cal-nFRgTPChtz8gLju'],
+    ['meetup', 'https://www.meetup.com/Docker-Bangalore/events/', 'meetup-group', 'docker-bangalore'],
+    ['meetup', 'https://meetup.com/Docker-Bangalore/events/123456789/', 'meetup-group', 'docker-bangalore'],
+  ])('registers the adapter handle for %s at %s', async (platform, url, kind, handle) => {
+    const html = `<a href="https://lu.ma/one-off">Archive</a><a href="${url}?utm_source=test">Join</a>`;
+    const fetch = vi.spyOn(http, 'fetchText').mockResolvedValue(html);
+    try {
+      const entry = { organizer: 'Example', url: 'https://example.test/events/' };
+      const result = await scrapeMicrosites({ entries: [entry] });
+      expect(result.discovered).toEqual([{ kind, handle, label: `Example — via ${platform}` }]);
+      expect(result.reports[0]).toMatchObject({
+        via: 'platform', platform: { platform, sourceKind: kind, handle, handleUrl: url, evidence: url },
+      });
+      expect(fetch).toHaveBeenCalledTimes(1);
+    } finally {
+      fetch.mockRestore();
+    }
   });
 
   it.each([
+    'https://www.meetup.com/find/events/',
+    'https://www.meetup.com/members/events/123456789/',
+    'https://www.meetup.com/group-1/events/123456789/extra',
+    'https://www.meetup.com/group-1/events/123456789%2F',
+    'https://example.test/?next=https://meetup.com/other/events/',
+    'https://luma.com/calendar/cal-short',
+    'https://luma.com/calendar/cal-ReqeSF7s9AJd2sQ/edit',
+    'https://luma.com/calendar/cal-ReqeSF7s9AJd2sQ.bad',
+  ])('does not subscribe to a reserved route, nested URL or prefix in %s', url => {
+    expect(detectPlatform(`<a href="${url}">Join</a>`, 'https://example.test/')?.sourceKind).toBeUndefined();
+  });
+
+  it('keeps one-off links in the report and proceeds through the content policy gate', async () => {
+    const fetch = vi.spyOn(http, 'fetchText')
+      .mockResolvedValueOnce('<a href="https://lu.ma/one-off">Register</a>')
+      .mockResolvedValueOnce('Content-Signal: ai-input=no');
+    try {
+      const result = await scrapeMicrosites({ entries: [{ organizer: 'Example', url: 'https://policy.test/' }] });
+      expect(result.discovered).toEqual([]);
+      expect(result.reports[0]).toMatchObject({
+        via: 'policy-refused', platform: { platform: 'luma', handleUrl: 'https://lu.ma/one-off' },
+      });
+    } finally {
+      fetch.mockRestore();
+    }
+  });
+
+  it('ignores script strings that happen to look like valid calendars', () => {
+    const html = '<script>const url = "https://lu.ma/calendar/cal-ReqeSF7s9AJd2sQ"</script>';
+    const hit = detectPlatform(html, 'https://example.test/events/');
+    expect(hit?.sourceKind).toBeUndefined();
+  });
+
+  it('accepts calendar embeds from other hosts only', () => {
+    const html = '<iframe src="https://lu.ma/calendar/cal-ReqeSF7s9AJd2sQ"></iframe>';
+    expect(detectPlatform(html, 'https://example.test/')?.handle).toBe('cal-ReqeSF7s9AJd2sQ');
+    expect(detectPlatform(html, 'https://lu.ma/other')).toBeUndefined();
+  });
+
+  it.each([
+    ['luma', '<a href="https://lu.ma/razorpay-rize">Register</a>'],
+    ['devfolio', '<iframe src="https://hackblr.devfolio.co/"></iframe>'],
+    ['bevy', '<script src="https://gdg.community.dev/x.js"></script>'],
     ['zoho-backstage', '<form action="https://www.zohobackstage.com/gids2026/tickets">'],
     ['konfhub', '<a href="https://konfhub.com/gids-2026">Tickets</a>'],
     ['airmeet', '<script src="https://www.airmeet.com/e/abc123"></script>'],
@@ -401,7 +455,7 @@ describe('detectPlatform — prefer the platform over the model', () => {
     ['cvent', '<a href="https://web.cvent.com/event/abc-123/summary">'],
     ['townscript', '<a href="https://www.townscript.com/e/gids-2026">'],
     ['explara', '<a href="https://www.explara.com/e/blr-summit">'],
-  ])('recognises %s even with no adapter behind it yet', (platform, html) => {
+  ])('recognises %s even without a usable calendar handle', (platform, html) => {
     // Reporting a platform we cannot scrape is still worth doing: it says the page IS
     // machine-readable by somebody, so the work is an adapter rather than a model.
     const hit = detectPlatform(html, 'https://example.test/events/');

@@ -47,6 +47,7 @@ import {
 } from './adapters/luma';
 import {
   scrapeMeetupCity,
+  MeetupRequests,
   scrapeMeetupGroupsSweep,
   enrichMeetupEvents,
   MEETUP_ICS_CAP,
@@ -68,7 +69,7 @@ import { scrapeDistrict, DISTRICT_SOURCE_URL } from './adapters/district';
 import { readReviewedEvents, REVIEWED_EVENTS_URL } from './adapters/reviewed-events';
 import { scrapeCompanyPage, COMPANY_EVENT_PAGES } from './adapters/universal';
 import { discoverFlagships, type FlagshipReport, type Focus } from './adapters/flagship';
-import { scrapeCommunity } from './adapters/communities';
+import { scrapeCommunity, communityUrlEnabled } from './adapters/communities';
 import { COMMUNITY_CALENDARS, COMMUNITY_MEETUP_GROUPS } from './community-calendars';
 import {
   scrapeMicrosites,
@@ -82,7 +83,9 @@ import {
   type MicrositeCandidate,
 } from './adapters/microsite';
 import { offCityReason } from './core/geo';
-import { normalizeEvents } from './normalizer';
+import { normalizeEvents, normalizeWithReport } from './normalizer';
+import type { TaggingSummary } from '../llm/tagger';
+import { toLogLine } from '../security/control-chars';
 import { ingestEvents, IngestionResult, updateSource } from './ingestion';
 import {
   PRUNE_BATCH_SIZE,
@@ -93,6 +96,8 @@ import {
 } from './prune-selection';
 
 export interface PipelineOptions {
+  /** Audit public sources with in-memory seeds, keyword tags and no database access. */
+  dryRun?: boolean;
   /** Skip the LLM and use keyword tagging only (fast local runs). */
   skipLlm?: boolean;
   /** Max Luma event pages fetched for descriptions. */
@@ -266,10 +271,17 @@ export interface SkippedSource {
 }
 
 export interface PipelineResult {
+  dryRun: boolean;
+  tagging: TaggingSummary;
+  pruneAttempted: boolean;
+  pruneFailed: boolean;
+  sourceStorageErrors: number;
+  unavailableEditions: number;
   flagship?: FlagshipReport;
   totalScraped: number;
   uniqueRaw: number;
   totalNormalized: number;
+  liveRows: number;
   ingestion: IngestionResult;
   sources: SourceReport[];
   discovered: { lumaCalendars: number; meetupGroups: number };
@@ -401,6 +413,7 @@ export function sourceSchedule(
  * that mirrors the value it checks eventually checks the mirror.
  */
 export const DEFAULTS: Required<PipelineOptions> = {
+  dryRun: false,
   skipLlm: false,
   // Budgets sized from a measured run: ~90 Luma and ~480 Meetup events arrive per
   // day, and Meetup's ICS supplies neither venue nor image, so it needs the larger
@@ -450,7 +463,7 @@ export const DEFAULTS: Required<PipelineOptions> = {
   ignoreBackoff: false,
 };
 
-/** URLs the user has switched off in Settings. Fail-open: unknown ⇒ enabled. */
+/** An unreadable disable list must never re-enable every disabled source. */
 async function disabledUrls(): Promise<Set<string>> {
   try {
     await connectDB();
@@ -461,16 +474,13 @@ async function disabledUrls(): Promise<Set<string>> {
       if (row.handle) set.add(row.handle);
     }
     return set;
-  } catch (error) {
-    console.warn(
-      `Could not load disabled sources (scraping all): ${error instanceof Error ? error.message : String(error)}`
-    );
-    return new Set();
+  } catch {
+    throw new Error('Could not read source controls. No sources were fetched.');
   }
 }
 
 /** Persist newly discovered sources so later runs scrape them directly. */
-async function persistDiscovered(discovered: DiscoveredSource[]): Promise<number> {
+async function persistDiscovered(discovered: DiscoveredSource[], errors: string[]): Promise<number> {
   if (discovered.length === 0) return 0;
   await connectDB();
 
@@ -499,8 +509,9 @@ async function persistDiscovered(discovered: DiscoveredSource[]): Promise<number
         { upsert: true }
       );
       if (outcome.upsertedCount > 0) added++;
-    } catch {
+    } catch (error) {
       // A racing upsert on the unique (kind,handle) index is harmless.
+      if ((error as { code?: number })?.code !== 11000) errors.push('Could not save a discovered source');
     }
   }
   return added;
@@ -545,24 +556,25 @@ interface DiscoveredLoad {
 
 async function loadDiscovered(
   kind: string,
-  options: { ignoreBackoff?: boolean; now?: Date } = {}
+  options: { ignoreBackoff?: boolean; now?: Date; errors: string[] }
 ): Promise<DiscoveredLoad> {
   try {
     await connectDB();
     const rows = await Source.find({ kind, enabled: true })
-      .select('name handle lastScrapedAt lastEventCount consecutiveEmptyScrapes')
+      .select('name handle lastScrapedAt lastErrorAt lastEventCount consecutiveEmptyScrapes')
       .lean();
 
     type Row = {
       name?: string;
       handle?: string;
       lastScrapedAt?: Date;
+      lastErrorAt?: Date;
       lastEventCount?: number;
       consecutiveEmptyScrapes?: number;
     };
 
     const rank = (row: Row): number => {
-      if (!row.lastScrapedAt) return 0; // never scraped
+      if (!row.lastScrapedAt && !row.lastErrorAt) return 0; // never attempted
       if ((row.lastEventCount ?? 0) > 0) return 1; // productive
       return 2; // empty last time
     };
@@ -597,6 +609,7 @@ async function loadDiscovered(
     }
     return { due, skipped };
   } catch {
+    options.errors.push('Could not read discovered sources for ' + kind);
     return { due: [], skipped: [] };
   }
 }
@@ -1283,11 +1296,11 @@ async function runSource(
  * distinguishes "upstream had none" (no note) from "12 rows, all Chennai" (a note naming the
  * city gate and one title).
  *
- * Concurrency 8 because `updateSource` is two round trips per row and there are ~400 rows; the
+ * Concurrency 8 because there can be hundreds of per-source updates in one run. The
  * serial version added ~20s to every run.
  */
-async function flushHealth(collector: Collector, ledger: GateLedger): Promise<void> {
-  await mapPool(collector.health, 8, async pending => {
+async function flushHealth(collector: Collector, ledger: GateLedger, errors: string[]): Promise<void> {
+  const saved = await mapPool(collector.health, 8, async pending => {
     const kept = Math.max(0, pending.scraped - ledger.countableLoss(pending.key));
     // Only record an error when the source contributed NOTHING. A source that returned 40 events
     // and logged one bad record is healthy, and flagging it would train the reader to ignore the
@@ -1296,9 +1309,11 @@ async function flushHealth(collector: Collector, ledger: GateLedger): Promise<vo
       kept === 0
         ? pending.firstError ?? gateSummary(ledger.byHealthKey.get(pending.key), pending.scraped)
         : undefined;
-    await updateSource(pending.name, pending.type, pending.url, { eventCount: kept, error });
-    return null;
+    return updateSource(pending.name, pending.type, pending.url, {
+      eventCount: kept, error, fetchFailed: pending.scraped === 0 && !!pending.firstError,
+    });
   });
+  for (const ok of saved) if (!ok) errors.push('Could not record source health');
 }
 
 /**
@@ -1362,8 +1377,22 @@ async function pruneStale(): Promise<number> {
   return deleted;
 }
 
+/** Only a full pass that actually ingested rows can age out unseen listings. */
+export function shouldPrune(options: PipelineOptions, normalized: number, errors: number): boolean {
+  return !options.dryRun && options.prune !== false && !options.onlySources?.length &&
+    !options.flagshipFocus?.company && !options.flagshipFocus?.venue &&
+    options.includeEventbrite !== false && options.includeCompanyPages !== false &&
+    normalized > 0 && errors === 0;
+}
+
 export async function runPipeline(options: PipelineOptions = {}): Promise<PipelineResult> {
   const opts = { ...DEFAULTS, ...options };
+  if (opts.dryRun) {
+    console.log('Dry run: public seeds and current discoveries only. Database access and model calls disabled.');
+    opts.skipLlm = true;
+  }
+  if (opts.skipLlm) opts.micrositeCandidates = false;
+  const meetupRequests = new MeetupRequests();
   const startedAt = Date.now();
   const timestamp = new Date();
 
@@ -1381,7 +1410,8 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
   const unavailable = new Set<string>();
   const backoffSkipped: SkippedSource[] = [];
 
-  const disabled = await disabledUrls();
+  const storageErrors: string[] = [];
+  const disabled = opts.dryRun ? new Set<string>() : await disabledUrls();
   const isEnabled = (...keys: string[]) => !keys.some(key => disabled.has(key));
 
   /**
@@ -1407,7 +1437,7 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
   if (wants('meetup-city') && isEnabled('https://www.meetup.com/find/')) {
     await runSource(
       { id: 'meetup-city', label: 'Meetup — Bengaluru search', type: 'scrape', url: 'https://www.meetup.com/find/' },
-      () => scrapeMeetupCity(),
+      () => scrapeMeetupCity(2, true, meetupRequests),
       collector
     );
   }
@@ -1416,24 +1446,21 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
   // run benefits from every calendar/group ever discovered.
   // Seed the verified company/community calendars before loading, so they persist
   // and get scraped even when they have nothing in the current city window.
-  if (wants('luma-calendars')) {
-    await persistDiscovered(
-      LUMA_SEED_CALENDARS.map(c => ({ kind: 'luma-calendar', handle: c.handle, label: c.label }))
-    );
+  const seedsLuma = wants('luma-calendars')
+    ? LUMA_SEED_CALENDARS.map(c => ({ kind: 'luma-calendar', ...c })) : [];
+  if (!opts.dryRun) await persistDiscovered(seedsLuma, storageErrors);
+  const newlyDiscovered = opts.dryRun ? 0 : await persistDiscovered(collector.discovered, storageErrors);
+  async function loadFeeds(id: string, kind: string): Promise<DiscoveredLoad> {
+    if (!wants(id)) return { due: [], skipped: [] };
+    if (!opts.dryRun) return loadDiscovered(kind, { ignoreBackoff: opts.ignoreBackoff, now: timestamp, errors: storageErrors });
+    const handles = [...seedsLuma, ...collector.discovered].filter(row => row.kind === kind);
+    return { due: [...new Map(handles.map(row => [row.handle, row])).values()], skipped: [] };
   }
-  const newlyDiscovered = await persistDiscovered(collector.discovered);
-  const backoff = { ignoreBackoff: opts.ignoreBackoff, now: timestamp };
-
-  const lumaLoad = wants('luma-calendars')
-    ? await loadDiscovered('luma-calendar', backoff)
-    : { due: [], skipped: [] };
-  const meetupLoad = wants('meetup-groups')
-    ? await loadDiscovered('meetup-group', backoff)
-    : { due: [], skipped: [] };
-  backoffSkipped.push(...lumaLoad.skipped, ...meetupLoad.skipped);
+  const lumaLoad = await loadFeeds('luma-calendars', 'luma-calendar');
+  const meetupLoad = await loadFeeds('meetup-groups', 'meetup-group');
 
   const lumaCalendars = applyCap(
-    lumaLoad.due,
+    lumaLoad.due.filter(row => isEnabled(row.handle, `https://luma.com/calendar/${row.handle}`)),
     opts.maxLumaCalendars,
     'Luma calendars',
     collector.errors
@@ -1459,8 +1486,12 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
     collector.errors
   );
 
+  // A seed can be scheduled even when its persisted row would have been deferred.
+  const scheduledGroups = new Set(meetupSlugs);
+  backoffSkipped.push(...lumaLoad.skipped, ...meetupLoad.skipped.filter(s => !scheduledGroups.has(s.handle)));
+
   console.log(
-    `Discovery: ${newlyDiscovered} new source(s); scraping ${lumaCalendars.length} Luma calendars + ${meetupSlugs.length} Meetup groups`
+    `Discovery: ${opts.dryRun ? 'in memory' : newlyDiscovered + ' new source(s)'}; scraping ${lumaCalendars.length} Luma calendars + ${meetupSlugs.length} Meetup groups`
   );
   if (backoffSkipped.length > 0) {
     const weekly = backoffSkipped.filter(s => s.cadence === 'weekly').length;
@@ -1503,20 +1534,18 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
     );
     return one;
   });
-  let calendarEvents = 0;
-  let calendarErrors = 0;
-  for (const result of calendarResults) {
-    if (!result) continue;
-    calendarEvents += result.events.length;
-    calendarErrors += result.errors.length;
+  if (lumaCalendars.length) {
+    const errors = calendarResults.flatMap(result => result?.errors ?? ['Calendar read failed']);
+    collector.errors.push(...errors.map(error => 'Luma calendar: ' + error));
+    collector.reports.push({
+      sourceId: 'luma-calendars',
+      label: `Luma — ${lumaCalendars.length} host calendars`,
+      events: calendarResults.reduce((sum, result) => sum + (result?.events.length ?? 0), 0),
+      errors: errors.length,
+      firstError: errors[0],
+      durationMs: 0,
+    });
   }
-  collector.reports.push({
-    sourceId: 'luma-calendars',
-    label: `Luma — ${lumaCalendars.length} host calendars`,
-    events: calendarEvents,
-    errors: calendarErrors,
-    durationMs: 0,
-  });
 
   let meetupTruncation: MeetupTruncationReport = { ...EMPTY_TRUNCATION };
   if (meetupSlugs.length > 0) {
@@ -1551,8 +1580,10 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
         durationMs: 0,
       },
     };
+    let sweepError: string | undefined;
     try {
       sweep = await scrapeMeetupGroupsSweep(meetupSlugs, {
+        requests: meetupRequests,
         unavailable,
         secondPass: opts.meetupSecondPass,
         maxSecondPass: opts.maxMeetupSecondPass,
@@ -1562,6 +1593,7 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
+      sweepError = message;
       collector.errors.push(`Meetup groups: ${message}`);
       console.warn(`  ! Meetup group sweep failed entirely: ${message}`);
     } finally {
@@ -1573,7 +1605,10 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
       if (note) console.log(`Meetup second pass: ${note}`);
     }
 
+    const skipped = sweep.outcomes.filter(row => row.skipped).length;
+    if (skipped) collector.errors.push(`Meetup skipped ${skipped} groups after host refusal`);
     for (const outcome of sweep.outcomes) {
+      if (outcome.skipped) continue;
       claim(
         collector,
         {
@@ -1591,10 +1626,11 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
     }
 
     const groupEvents = sweep.outcomes.reduce((sum, o) => sum + o.events.length, 0);
-    const groupErrors = sweep.outcomes.reduce((sum, o) => sum + o.errors.length, 0);
+    const groupErrors = sweep.outcomes.reduce((sum, o) => sum + o.errors.length, sweepError ? 1 : 0);
     collector.reports.push({
       sourceId: 'meetup-groups',
-      label: `Meetup — ${meetupSlugs.length} groups`,
+      label: `Meetup — ${meetupSlugs.length} groups` + (skipped ? ` (${skipped} skipped)` : ''),
+      firstError: sweepError ?? sweep.outcomes.find(o => o.errors.length)?.errors[0],
       events: groupEvents,
       errors: groupErrors,
       durationMs: sweep.summary.durationMs,
@@ -1609,7 +1645,7 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
   const seenEditions = new Set<string>();
   const available = (url: string) => isEnabled(url) && !seenEditions.has(url.replace(/\/$/, ''));
   if (wants('communities')) {
-    const chapters = COMMUNITY_CALENDARS.filter(source => isEnabled(source.url));
+    const chapters = COMMUNITY_CALENDARS.filter(source => communityUrlEnabled(source.url, isEnabled));
     await mapPool(chapters, 4, async source => {
       await runSource(
         { id: source.url, label: source.label, url: source.url, type: 'scrape' },
@@ -1683,18 +1719,15 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
       })
     );
 
-    let companyEvents = 0;
-    let workingPages = 0;
-    for (const result of results) {
-      if (!result) continue;
-      companyEvents += result.events.length;
-      if (result.events.length > 0) workingPages++;
-    }
+    const errors = results.flatMap(result => result?.errors ?? ['Company calendar read failed']);
+    const yielding = results.filter(result => result?.events.length).length;
+    collector.errors.push(...errors.map(error => 'Company page: ' + error));
     collector.reports.push({
       sourceId: 'company-pages',
-      label: `Company pages (${workingPages}/${pages.length} yielding)`,
-      events: companyEvents,
-      errors: pages.length - workingPages,
+      label: `Company pages (${yielding}/${pages.length} yielding)`,
+      events: results.reduce((sum, result) => sum + (result?.events.length ?? 0), 0),
+      errors: errors.length,
+      firstError: errors[0],
       durationMs: 0,
     });
   }
@@ -1744,7 +1777,7 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
    * the PUBLIC path because the site published it and no model touched it, while every extracted
    * row is quarantined as `pending` for a human.
    */
-  const microsite: MicrositeReport = { ...EMPTY_MICROSITE_REPORT };
+  const microsite: MicrositeReport = structuredClone(EMPTY_MICROSITE_REPORT);
   if (wants('microsites')) {
     const llmExtraction = Boolean(opts.micrositeCandidates);
     // Only launched when the model half is on. `loadRenderer(false)` returns the no-op handle, so
@@ -1760,7 +1793,7 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
             : 'LLM extraction OFF (pass --microsites-llm to arm it)')
       );
 
-      const known = await loadMicrositeFingerprints(entries.map(entry => entry.url));
+      const known = llmExtraction ? await loadMicrositeFingerprints(entries.map(entry => entry.url)) : new Map<string, string>();
       const outcome = await scrapeMicrosites({
         entries,
         // Withheld when the model half is off — this is the switch for step 3.
@@ -1809,10 +1842,10 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
       if (outcome.discovered.length > 0) {
         // A platform handle is permanent supply for one request a night, which is worth far more
         // than any extraction — see the cascade note in the adapter.
-        collector.discovered.push(...outcome.discovered);
+        if (!opts.dryRun) await persistDiscovered(outcome.discovered, storageErrors);
       }
 
-      await landMicrositeCandidates(outcome.candidates, microsite);
+      if (!opts.dryRun) await landMicrositeCandidates(outcome.candidates, microsite);
 
       collector.reports.push({
         sourceId: 'microsites',
@@ -1827,7 +1860,10 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       collector.errors.push(`microsites: ${message}`);
-      console.warn(`  ! microsite pass failed entirely: ${message}`);
+      collector.reports.push({
+        sourceId: 'microsites', label: 'Microsites', events: 0, errors: 1, firstError: message, durationMs: 0,
+      });
+      console.warn(`  ! microsite pass failed entirely: ${toLogLine(message, 120)}`);
     } finally {
       await renderer.close();
       const note = renderer.describe();
@@ -1842,7 +1878,13 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
   const lumaDescriptions = await enrichLumaDescriptions(
     collector.events.filter(event => !seenEditions.has(event.sourceUrl.replace(/\/$/, ''))), opts.lumaEnrichBudget
   );
-  const meetupEnriched = await enrichMeetupEvents(collector.events, opts.meetupEnrichBudget, 8, unavailable);
+  const enrichmentErrors: string[] = [];
+  const meetupEnriched = await enrichMeetupEvents(
+    collector.events, opts.meetupEnrichBudget, 3, unavailable, meetupRequests, enrichmentErrors
+  );
+  if (enrichmentErrors.length) {
+    collector.errors.push(`Meetup enrichment: ${enrichmentErrors.length} missing details (${enrichmentErrors[0]})`);
+  }
   console.log(
     `Enriched ${lumaDescriptions} Luma descriptions, ${meetupEnriched} Meetup events`
   );
@@ -1935,7 +1977,7 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
     // Deliberately NOT pushed to collector.errors: off-city rejections happen on every run, and
     // a permanent entry in the error list is how a health report gets ignored.
     console.log(`Rejected ${offCity.length} off-city listing(s):`);
-    for (const entry of offCity.slice(0, 12)) console.log(`  ! ${entry.slice(0, 110)}`);
+    for (const entry of offCity.slice(0, 12)) console.log(`  ! ${toLogLine(entry, 110)}`);
     if (offCity.length > 12) console.log(`  ! … and ${offCity.length - 12} more`);
   }
   collector.events = inCity;
@@ -1971,7 +2013,8 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
   // what the adapter returned. Before, so a failure in the LLM or ingest stages cannot leave the
   // run with no health recorded at all — which is what deferring the write past stage 8 would
   // risk, and it would be strictly worse than the immediate write this replaced.
-  await flushHealth(collector, ledger);
+  if (!opts.dryRun) await flushHealth(collector, ledger, storageErrors);
+  collector.errors.push(...storageErrors);
 
   const gateLoss = GATE_REASONS.reduce((sum, r) => sum + (ledger.totals[r]?.count ?? 0), 0);
   if (gateLoss > 0) {
@@ -1985,22 +2028,26 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
 
   // ── 7. Normalize + tag ────────────────────────────────────────────────────
   console.log('Normalizing and tagging…');
-  if (opts.skipLlm) {
-    // The tagger reads this and returns keyword tagging only.
-    process.env.PULSEBLR_SKIP_LLM = '1';
-  }
-  const normalized = await normalizeEvents(uniqueRaw);
+  const { events: normalized, summary: tagging } = await normalizeWithReport(uniqueRaw, opts.skipLlm);
 
   // ── 8. Ingest ─────────────────────────────────────────────────────────────
-  console.log(`Ingesting ${normalized.length} events…`);
-  const ingestion = await ingestEvents(normalized);
+  if (!opts.dryRun) console.log(`Ingesting ${normalized.length} events…`);
+  const ingestion: IngestionResult = opts.dryRun
+    ? { total: 0, inserted: 0, updated: 0, duplicates: 0, crossSourceMerged: 0, errors: 0, errorDetails: [] }
+    : await ingestEvents(normalized);
 
   // ── 9. Prune ──────────────────────────────────────────────────────────────
   let pruned = 0;
-  if (opts.prune) {
+  let pruneFailed = false;
+  // The checked-in reviewed file can still yield dozens of rows during a
+  // total network outage. It alone is never evidence of a live scrape.
+  const liveRows = normalized.filter(row => !row.sourceEventId?.startsWith('reviewed:')).length;
+  const pruneAttempted = !storageErrors.length && shouldPrune(opts, liveRows, ingestion.errors);
+  if (pruneAttempted) {
     try {
       pruned = await pruneStale();
     } catch (error) {
+      pruneFailed = true;
       collector.errors.push(
         `prune failed: ${error instanceof Error ? error.message : String(error)}`
       );
@@ -2008,10 +2055,17 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
   }
 
   const result: PipelineResult = {
+    dryRun: opts.dryRun,
+    sourceStorageErrors: storageErrors.length,
+    unavailableEditions: unavailable.size,
+    tagging,
+    pruneAttempted,
+    pruneFailed,
     flagship,
     totalScraped,
     uniqueRaw: uniqueRaw.length,
     totalNormalized: normalized.length,
+    liveRows,
     ingestion,
     sources: collector.reports
       .map(report => {
@@ -2046,10 +2100,10 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
 function printReport(result: PipelineResult): void {
   console.log('\n───────────────── SCRAPE REPORT ─────────────────');
   for (const source of result.sources) {
-    const mark = source.events > 0 ? 'ok  ' : source.errors > 0 ? 'FAIL' : 'none';
+    const mark = source.errors ? (source.events ? 'WARN' : 'FAIL') : source.events ? 'ok  ' : 'none';
     console.log(
       `  [${mark}] ${String(source.events).padStart(4)} events  ${source.label}` +
-        (source.events === 0 && source.firstError ? `\n           ↳ ${source.firstError.slice(0, 120)}` : '')
+        (source.firstError ? `\n           ↳ ${toLogLine(source.firstError, 140)}` : '')
     );
     // The line this whole ledger exists for. `[none] 0 events  Devfolio` used to be the end of
     // the story; it is now followed by whether the gates are the reason.
@@ -2059,7 +2113,7 @@ function printReport(result: PipelineResult): void {
         if (!tally) continue;
         console.log(
           `           ↳ ${reason} rejected ${tally.count}` +
-            (tally.examples.length ? `  e.g. ${tally.examples.map(t => `"${t}"`).join(', ')}` : '')
+            (tally.examples.length ? `  e.g. ${tally.examples.map(t => `"${toLogLine(t, 96)}"`).join(', ')}` : '')
         );
       }
     }
@@ -2119,7 +2173,7 @@ function printReport(result: PipelineResult): void {
     );
     if (micro.platformsFound > 0) {
       console.log(
-        `                 ${micro.platformsFound} page(s) front a known platform — register the handle, do not extract`
+        `                 ${micro.platformsFound} page(s) link to a known platform. Only validated feeds qualify for discovery.`
       );
     }
     if (micro.created > 0) {
@@ -2132,7 +2186,7 @@ function printReport(result: PipelineResult): void {
   console.log(`  cross-source   ${ingestion.crossSourceMerged} merged`);
   console.log(`  duplicates     ${ingestion.duplicates}`);
   console.log(`  errors         ${ingestion.errors}`);
-  console.log(`  pruned         ${result.pruned}`);
+  console.log(`  pruned         ${result.pruneFailed ? "failed" : result.pruneAttempted ? result.pruned : "skipped"}`);
   console.log(`  duration       ${(result.durationMs / 1000).toFixed(1)}s`);
   console.log('─────────────────────────────────────────────────\n');
 }

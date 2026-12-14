@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { safeFetch } from '@/lib/security/safe-fetch';
 import { COMMUNITY_CALENDARS } from '@/lib/scrapers/community-calendars';
 import { scrapeCommunity } from '@/lib/scrapers/adapters/communities';
-import { bevyCandidate } from '@/lib/scrapers/adapters/bevy';
+import { bevyCandidate, scrapeBevy } from '@/lib/scrapers/adapters/bevy';
+import { fetchJson } from '@/lib/scrapers/core/http';
 import { acceptsMeetupOccurrence } from '@/lib/scrapers/adapters/meetup';
 import { linksToUnavailable } from '@/lib/scrapers/core/public-edition';
 import { ingestEvents, updateSource } from '@/lib/scrapers/ingestion';
@@ -12,14 +13,18 @@ import Source from '@/lib/models/Source';
 import type { TaggingInput } from '@/lib/llm/tagger';
 
 vi.mock('@/lib/security/safe-fetch', () => ({ safeFetch: vi.fn() }));
+vi.mock('@/lib/scrapers/core/http', async original => ({
+  ...await original<typeof import('@/lib/scrapers/core/http')>(), fetchJson: vi.fn(),
+}));
 vi.mock('@/lib/mongodb', () => ({ default: async () => undefined }));
 vi.mock('@/lib/llm/tagger', async original => {
   const tagger = await original<typeof import('@/lib/llm/tagger')>();
-  return { ...tagger, tagEvents: async (inputs: TaggingInput[]) => inputs.map(tagger.keywordTagging) };
+  return { ...tagger, tagEventsWithReport: (inputs: TaggingInput[]) => tagger.tagEventsWithReport(inputs, { skipLlm: true }) };
 });
 afterEach(() => {
   vi.restoreAllMocks();
   vi.resetAllMocks();
+  vi.useRealTimers();
 });
 
 const now = new Date('2026-12-14T10:00:00+05:30');
@@ -86,8 +91,11 @@ describe('verified community calendars', () => {
 
   it.each([
     { eventStatus: 'https://schema.org/EventCancelled' },
+    { eventStatus: { '@id': 'https://schema.org/EventCancelled' } },
+    { eventStatus: { '@id': 'https://schema.org/EventPostponed' } },
     { offers: { availability: 'https://schema.org/SoldOut' } },
     { offers: { availability: 'https://schema.org/OutOfStock' } },
+    { offers: { availability: { '@id': 'https://schema.org/OutOfStock' } } },
     { offers: { validThrough: '2026-12-10T12:00:00Z' } },
     { name: 'Placeholder (agenda under discussion)' },
     { description: 'Invite-only meeting' },
@@ -98,6 +106,58 @@ describe('verified community calendars', () => {
   ])('holds or skips unsupported editions %j', async change => {
     pages({ [gdg.url]: list([url]), [url]: json({ ...node, ...change }) + next({ eventData: data }) });
     expect((await scrapeCommunity(gdg, now)).events).toHaveLength(0);
+  });
+
+  it('keeps unpublished editions out of the review list and suppresses cancelled reposts', async () => {
+    const hidden = url.replace('cloud-day', 'hidden');
+    const cancelled = url.replace('cloud-day', 'cancelled');
+    pages({
+      [gdg.url]: list([hidden, cancelled]),
+      [hidden]: next({ eventData: { ...data, url: hidden, is_hidden: true } }) + json(node) + json(node),
+      [cancelled]: next({ eventData: { ...data, url: cancelled, status: 'Cancelled' } }) + json(node),
+    });
+    const unavailable = new Set<string>();
+    const result = await scrapeCommunity(gdg, now, new Set(), () => true, unavailable);
+    expect(result).toMatchObject({ events: [], review: [], errors: [] });
+    expect(unavailable.has(cancelled.slice(0, -1))).toBe(true);
+  });
+
+  it('prices an open ticket tier independently of expired and sold-out offers', async () => {
+    pages({
+      [gdg.url]: list([url]),
+      [url]: next({ eventData: data }) + json({ ...node, offers: [
+        { price: 0, validThrough: '2026-12-10T12:00:00Z' },
+        { price: 250, availability: 'https://schema.org/SoldOut' },
+        { price: 500, availability: 'https://schema.org/InStock' },
+      ] }),
+    });
+    const result = await scrapeCommunity(gdg, now);
+    expect(result.events[0]).toMatchObject({ isFree: false, price: 500, soldOut: false });
+    expect(result.events[0].priceMax).toBeUndefined();
+  });
+
+  it('keeps Bevy search and direct edition review consistent across URL spelling variants', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(now);
+    const ambiguous = url.replace('cloud-day', 'other');
+    const disabled = url.replace('cloud-day', 'disabled');
+    const hit = { venue_city: 'Bengaluru', start_date_iso: node.startDate };
+    vi.mocked(fetchJson).mockImplementation(async request =>
+      request.startsWith('https://gdg.community.dev/') && request.endsWith('page=1')
+        ? { results: [url, url.slice(0, -1), ambiguous, disabled].map(link => ({ ...hit, url: link })) }
+        : { results: [] });
+    pages({
+      [url]: next({ eventData: data }) + json(node),
+      [ambiguous]: next({ eventData: { ...data, url: ambiguous, id: 56 } }) +
+        json({ ...node, startDate: [node.startDate, '2026-12-20T08:00:00Z'] }),
+    });
+    const seen = new Set<string>();
+    const result = await scrapeBevy(link => link !== disabled.slice(0, -1), seen);
+    expect(result.events).toHaveLength(1);
+    expect(result.review).toEqual([expect.stringContaining(ambiguous)]);
+    expect(result.errors).toEqual([]);
+    expect([...seen].sort()).toEqual([url.slice(0, -1), ambiguous.slice(0, -1)].sort());
+    expect(safeFetch).toHaveBeenCalledTimes(2);
   });
 
   it('checks capacity and uses the local venue for a hybrid even when a virtual link comes first', async () => {
@@ -122,13 +182,15 @@ describe('verified community calendars', () => {
       [azure.url]: '<section><h2>Upcoming events</h2>' + [local, tour, remote].map(link =>
         '<a href="' + link + '">Details</a>').join('') + '</section><section><h2>Past events</h2>' +
         '<a href="https://techskilll.com/event/past">Past</a></section>',
-      [local]: json({ ...node, url: local, eventAttendanceMode: 'MixedEventAttendanceMode', offers: { price: 0 } }),
+      [local]: json({ ...node, url: local, '@id': 'https://example.org/?token=secret',
+        eventAttendanceMode: 'MixedEventAttendanceMode', offers: { price: 0 } }),
       [tour]: json({ ...node, url: tour, location: [node.location, noida] }),
       [remote]: json({ ...node, url: remote, location: noida }),
     });
     const batch = await scrapeCommunity(azure, now);
     expect(batch.events).toHaveLength(1);
     expect(batch.events[0]).toMatchObject({ sourceUrl: local, rawFormat: 'hybrid', isFree: true });
+    expect(JSON.stringify(batch)).not.toContain('secret');
     expect(batch.review).toEqual([expect.stringContaining(tour)]);
     expect(batch.errors).toEqual([]);
   });
@@ -162,12 +224,13 @@ describe('verified community calendars', () => {
     const html = block('Next event', event) + block('Past Events', cnc.url + '/event/old');
     pages({
       [cnc.url]: html, [event]: '<h1>In-person event</h1>',
-      [event + '/calendar.ics']: ['BEGIN:VEVENT','UID:evt123','SUMMARY:Kubernetes Bangalore',
+      [event + '/calendar.ics']: ['BEGIN:VEVENT','UID:events@example.org','SUMMARY:Kubernetes Bangalore',
         'DTSTART;TZID=Asia/Calcutta:20261219T103000','LOCATION:Red Hat\\, Bengaluru',
         'URL:' + event,'STATUS:CONFIRMED','END:VEVENT'].join('\r\n'),
     });
     const batch = await scrapeCommunity(cnc, now);
     expect(batch.events[0]).toMatchObject({ venue: 'Red Hat, Bengaluru', startDateTime: new Date('2026-12-19T05:00:00Z') });
+    expect(JSON.stringify(batch)).not.toContain('events@example.org');
     expect(batch.errors).toEqual([]);
     pages({ [cnc.url]: html, [event]: '<p>In-person event · Sold out</p>' });
     const unavailable = new Set<string>();
@@ -177,6 +240,7 @@ describe('verified community calendars', () => {
     expect(linksToUnavailable(repost, unavailable)).toBe(true);
     expect(linksToUnavailable({ ...repost, description: 'Past event: ' + event }, unavailable)).toBe(false);
     expect(linksToUnavailable({ ...repost, description: 'RSVP: ' + event + '-other' }, unavailable)).toBe(false);
+    expect(linksToUnavailable({ ...repost, description: 'RSVP: ' + event + '?edition=other' }, unavailable)).toBe(false);
     expect(vi.mocked(safeFetch)).toHaveBeenCalledTimes(5);
   });
 
@@ -211,13 +275,11 @@ describe('verified community calendars', () => {
 
   it('tracks the same Meetup source after an admin renames it and clears resolved failures', async () => {
     const group = 'https://www.meetup.com/data-ai-forum/';
-    const select = vi.fn().mockReturnValue({ lean: async () => ({ consecutiveEmptyScrapes: 5 }) });
-    vi.spyOn(Source, 'findOne').mockReturnValue({ select } as unknown as ReturnType<typeof Source.findOne>);
     const write = vi.spyOn(Source, 'findOneAndUpdate').mockResolvedValue(null);
     await updateSource('data ai forum', 'ical', group, { eventCount: 1 });
-    expect(write.mock.calls[0][0]).toEqual({ url: group });
-    expect(write.mock.calls[0][1]).toMatchObject({ consecutiveEmptyScrapes: 0,
-      $setOnInsert: { kind: 'meetup-group', handle: 'data-ai-forum' }, $unset: { lastError: 1, lastErrorAt: 1 } });
+    expect(write.mock.calls[0][0]).toEqual({ kind: 'meetup-group', handle: 'data-ai-forum' });
+    expect(write.mock.calls[0][1]).toMatchObject({ url: group, consecutiveEmptyScrapes: 0,
+      $setOnInsert: { name: 'data ai forum' }, $unset: { lastError: 1, lastErrorAt: 1 } });
     expect(write.mock.calls[0][1]).not.toHaveProperty('name');
   });
 });
