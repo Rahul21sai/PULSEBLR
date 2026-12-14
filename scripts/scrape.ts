@@ -8,6 +8,8 @@
  *   npx tsx scripts/scrape.ts --fast          skip Eventbrite + company sweep
  *   npx tsx scripts/scrape.ts --no-prune      keep stale past events
  *   npx tsx scripts/scrape.ts --only=district,hasgeek   run just those sources
+ *   npm run scrape -- --company=AWS          focus on one company, with pruning disabled
+ *   npm run scrape -- --venue="Conrad Bengaluru"    search one venue
  *   npx tsx scripts/scrape.ts --no-second-pass  skip the Meetup /events/ follow-up
  *   npx tsx scripts/scrape.ts --render          allow a headless browser as the LAST-RESORT
  *   npx tsx scripts/scrape.ts --microsites-llm  arm LLM extraction on the microsite watchlist;
@@ -17,7 +19,7 @@
  * `--only` exists to verify ONE adapter end-to-end without paying for a full run
  * (~700 upstream requests, 5-10 min). It forces pruning off — see PipelineOptions.
  * Source ids: luma-city, luma-calendars, meetup-city, meetup-groups, bevy, devfolio,
- * unstop, allevents, devevents, hasgeek, fossunited, district, eventbrite, company-pages, reviewed-events.
+ * unstop, allevents, devevents, hasgeek, fossunited, district, eventbrite, company-pages, reviewed-events, flagship-search.
  *
  * ── `--render` BELONGS TO THIS SCRIPT AND TO NOWHERE ELSE ────────────────────────────────────
  *
@@ -40,7 +42,9 @@
  */
 
 import './load-env'; // MUST be first — populates process.env before lib/mongodb reads it
+import { appendFileSync } from 'node:fs';
 import { runPipeline, PipelineOptions } from '../lib/scrapers/pipeline';
+import { resolveFocus, type FlagshipReport } from '../lib/scrapers/adapters/flagship';
 
 function parseArgs(): PipelineOptions {
   const argv = process.argv.slice(2);
@@ -55,7 +59,18 @@ function parseArgs(): PipelineOptions {
         .filter(Boolean)
     : [];
 
+  const company = argv.find(arg => arg.startsWith('--company='))?.slice('--company='.length);
+  const venue = argv.find(arg => arg.startsWith('--venue='))?.slice('--venue='.length);
+  if (argv.includes('--company') || argv.includes('--venue')) throw new Error('Use --company=NAME or --venue=NAME');
+  const flagshipFocus = resolveFocus(company, venue);
+  if (flagshipFocus.company || flagshipFocus.venue) {
+    if (fast || onlyArg) throw new Error('Use a company or venue focus on its own');
+    onlySources.push('flagship-search');
+  }
+  if (fast && onlySources.includes('flagship-search')) throw new Error('Remove --fast for flagship search');
   return {
+    includeFlagshipSearch: !fast,
+    flagshipFocus,
     skipLlm: argv.includes('--no-llm'),
     includeEventbrite: !fast,
     includeCompanyPages: !fast,
@@ -88,6 +103,21 @@ function parseArgs(): PipelineOptions {
   };
 }
 
+function printDiscovery(r: FlagshipReport) {
+  const status = [
+    '## Bengaluru company and venue discovery',
+    `${r.provider} searches completed: ${r.attempted - r.failed}/${r.planned}`,
+    `Calendars read: ${r.calendars - r.failedCalendars}/${r.calendars}`,
+    `Edition pages read: ${r.editions - r.failedEditions}/${r.editions}`,
+    `Unverified links for review: ${r.review.length}`,
+  ].join('\n\n');
+  // Only cleaned URLs in a plain text block. Never interpolate page text into Markdown or shell commands.
+  const links = r.review.filter(url => /^https:\/\/[a-z0-9./_~%+-]+$/i.test(url)).join('\n');
+  const output = status + '\n\n```text\n' + links + '\n```\n';
+  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, output);
+  console.log(output);
+}
+
 async function main() {
   console.log('='.repeat(60));
   console.log('PulseBLR Event Scraper');
@@ -95,6 +125,7 @@ async function main() {
 
   try {
     const result = await runPipeline(parseArgs());
+    if (result.flagship) printDiscovery(result.flagship);
 
     if (result.errors.length > 0) {
       console.log(`Warnings/errors (${result.errors.length}):`);

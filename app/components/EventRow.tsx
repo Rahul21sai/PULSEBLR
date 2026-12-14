@@ -128,7 +128,7 @@ export function EventFactsLine({ event, className = '', showVenue = false }: {
 }) {
   const area = event.area && event.area !== 'Other' ? event.area : null;
   let place = event.format === 'online' ? 'Online' : (area ?? locationLabel({ ...event, area: undefined }));
-  if (showVenue && event.format !== 'online') {
+  if ((showVenue || event.tier === 'flagship') && event.format !== 'online') {
     place = event.venue
       ? locationLabel({ ...event, area })
       : ['Venue TBA', area].filter(Boolean).join(' · ');
@@ -138,6 +138,7 @@ export function EventFactsLine({ event, className = '', showVenue = false }: {
     : 'Price unlisted';
   const availability = registrationStatus(event);
   const details: string[] = [];
+  if (event.tier === 'flagship') details.push('Flagship');
   if (event.organizer) details.push(displayOrganizer(event.organizer));
   else if (showVenue) details.push('Organizer unlisted');
   if (typeof event.attendeeCount === 'number' && event.attendeeCount > 0) {

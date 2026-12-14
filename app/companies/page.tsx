@@ -1,279 +1,261 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
-import { DesktopNav, MobileBottomNav } from '../components/NavBar';
+import { useSearchParams } from 'next/navigation';
+import { useSession } from 'next-auth/react';
+import { Suspense, useEffect, useState } from 'react';
+import { loginHref } from '@/lib/auth-callback-url';
 import { COMPANY_SECTORS } from '@/lib/companies/registry';
-import { relativeTime, dayLabelIST } from '@/lib/format';
+import { writeCompanyFilter } from '@/lib/events/query';
+import { fetchJson } from '@/lib/fetch-result';
+import { dayLabelIST } from '@/lib/format';
+import AppShell from '../components/AppShell';
+import { Button, Chip, Skeleton } from '../components/ui';
 
 interface CompanyRow {
   name: string;
   slug: string;
   sector: string;
-  website?: string;
+  aliases?: string[];
+  calendar?: string;
+  presence?: keyof typeof presenceLabels;
+  evidence?: string;
   upcoming: number;
-  techEvents: number;
+  flagships: number;
   nextEventAt: string | null;
-  imageUrl: string | null;
 }
 
 interface CompaniesResponse {
   companies: CompanyRow[];
-  totals: { withEvents: number; inRegistry: number; attributedEvents: number };
+  totals: { withEvents: number; inRegistry: number };
   unmatchedHosts: Array<{ name: string; events: number }>;
 }
 
-/**
- * Browse the companies running events in Bengaluru.
- *
- * The page deliberately shows two things most directories hide:
- *  1. Companies we track that have NOTHING scheduled — absence is information, and
- *     silently omitting them makes the list look arbitrary.
- *  2. Hosts carrying events that the registry doesn't recognise yet, so the gap in
- *     coverage is visible instead of invisible.
- */
-export default function CompaniesPage() {
-  const [data, setData] = useState<CompaniesResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [search, setSearch] = useState('');
-  const [sector, setSector] = useState('');
-  const [showEmpty, setShowEmpty] = useState(false);
+const filters = {
+  all: 'All companies',
+  events: 'With events',
+  flagships: 'Flagships',
+  calendars: 'Official calendars',
+};
 
-  /**
-   * READ `?q=` FROM THE URL. Every event detail page links here as `/companies?q=<name>` from each
-   * company it names, and that deep link is the STATED reason this route stays public and unguarded
-   * after Companies left the nav (CLAUDE.md section 4). The parameter was never read, so every one
-   * of those links landed on an unfiltered directory of 375 companies — the link worked, and did
-   * nothing.
-   *
-   * `showEmpty` is forced ON when a name arrives, and that is the non-obvious half. Only 44 of 375
-   * companies have anything scheduled, so the default (hide the quiet ones) would answer a deep
-   * link for a company with no upcoming events with "No companies match" — which reads as "we have
-   * never heard of them" rather than "they have nothing on". The button still toggles it back.
-   *
-   * Deferred a tick and read once, exactly like the feed's `?company=` handling: the filter model
-   * stays the single source of truth, and reading the URL after hydration avoids a server/client
-   * mismatch on the toggle's `aria-pressed`.
-   */
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      const q = new URLSearchParams(window.location.search).get('q');
-      if (!q) return;
-      setSearch(q);
-      setShowEmpty(true);
-    }, 0);
-    return () => clearTimeout(timer);
-  }, []);
+type View = keyof typeof filters;
 
-  useEffect(() => {
-    let active = true;
-    const timer = setTimeout(async () => {
-      setLoading(true);
-      setError(null);
-      try {
-        const res = await fetch('/api/companies?includeEmpty=true');
-        if (!res.ok) throw new Error('Could not load companies');
-        const json = (await res.json()) as CompaniesResponse;
-        if (active) setData(json);
-      } catch (err) {
-        if (active) setError(err instanceof Error ? err.message : 'Something went wrong');
-      } finally {
-        if (active) setLoading(false);
-      }
-    }, 0);
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, []);
+const presenceLabels = {
+  headquarters: 'Bengaluru HQ',
+  office: 'Bengaluru office',
+  listed: 'Local listing',
+};
 
-  const visible = useMemo(() => {
-    if (!data) return [];
-    const query = search.trim().toLowerCase();
-    return data.companies.filter(company => {
-      if (query && !company.name.toLowerCase().includes(query)) return false;
-      if (sector && company.sector !== sector) return false;
-      if (!showEmpty && company.upcoming === 0) return false;
-      return true;
-    });
-  }, [data, search, sector, showEmpty]);
+const PAGE_SIZE = 48;
 
-  const active = data?.companies.filter(c => c.upcoming > 0).length ?? 0;
-  const quiet = (data?.companies.length ?? 0) - active;
+const control = 'h-11 w-full min-w-0 r-touch bg-[var(--surface)] border border-[var(--control-border)] text-[16px] sm:text-[14px] focus-visible:outline-2 focus-visible:outline-[var(--accent)]';
+const action = 'inline-flex min-h-11 items-center gap-1 text-[13px] font-semibold text-[var(--accent)] hover:underline';
+
+function CompanyListing({ company, member, query }: { company: CompanyRow; member: boolean; query: string }) {
+  const params = new URLSearchParams({ publicOnly: 'true' });
+  writeCompanyFilter(params, [company.name]);
+  const feed = '/?' + params;
+  const flagships = feed + '&tier=flagship';
+  // Show why a brand search such as AWS returned its parent company.
+  const matchedAlias = query && !company.name.toLowerCase().includes(query)
+    ? company.aliases?.find(alias => alias.toLowerCase().includes(query))
+    : null;
 
   return (
-    <div className="min-h-screen bg-[var(--paper)]">
-      <DesktopNav />
-
-      <header className="md:hidden fixed top-0 w-full h-14 bg-[var(--surface)]/96 glass-nav z-50 border-b border-[var(--rule)] flex items-center justify-between px-5">
-        <Link href="/" className="text-lg font-bold tracking-tight text-[var(--ink)]">
-          PulseBLR
-        </Link>
-        <span className="text-[var(--ink-2)] text-label-md font-semibold">Companies</span>
-      </header>
-
-      <main className="pt-14 pb-24 md:pb-10">
-        <div className="max-w-[1100px] mx-auto px-4 md:px-8 pt-6">
-          {/* `.t-display` was serif at up to 40px. "Companies" is the app naming a view, so sans —
-              a company's own NAME on the cards below is the serif side of the split. */}
-          <div className="rule-b mb-5 pb-[var(--s-4)]">
-            <h1 className="ty-section text-[var(--ink)]">
-              Companies
-            </h1>
-            <p className="ty-meta mt-[var(--s-1)]">
-              {loading
-                ? 'Loading…'
-                : `${active} companies have events coming up · ${data?.totals.attributedEvents ?? 0} events attributed`}
-            </p>
-          </div>
-
-          {/* Controls */}
-          <div className="flex flex-wrap items-center gap-2 mb-5">
-            <div className="relative flex-1 min-w-[200px]">
-              <span aria-hidden="true" className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-[18px] text-[var(--ink-3)] pointer-events-none">
-                search
-              </span>
-              <input
-                type="search"
-                value={search}
-                onChange={e => setSearch(e.target.value)}
-                placeholder="Search companies"
-                aria-label="Search companies"
-                className="w-full h-10 pl-10 pr-3 rounded-full bg-[var(--surface)] border border-[var(--rule)] text-[14px] focus:outline-none focus:border-[var(--accent)]"
-              />
-            </div>
-            <label className="shrink-0">
-              <span className="sr-only">Filter by sector</span>
-              <select
-                value={sector}
-                onChange={e => setSector(e.target.value)}
-                className="h-10 px-4 rounded-full bg-[var(--surface)] border border-[var(--rule)] text-[13px] font-semibold text-[var(--ink)] focus:outline-none focus:border-[var(--accent)] cursor-pointer"
-              >
-                <option value="">All sectors</option>
-                {COMPANY_SECTORS.map(s => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button
-              type="button"
-              onClick={() => setShowEmpty(v => !v)}
-              aria-pressed={showEmpty}
-              className={`h-10 px-4 rounded-full text-[13px] font-semibold border transition-colors ${
-                showEmpty
-                  ? 'bg-[var(--ink)] text-[var(--accent-ink)] border-[var(--ink)]'
-                  : 'bg-[var(--surface)] text-[var(--ink)] border-[var(--rule)] hover:bg-[var(--paper)]'
-              }`}
-            >
-              {showEmpty ? 'Hiding nothing' : `Show ${quiet} with no events`}
-            </button>
-          </div>
-
-          {loading ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {Array.from({ length: 9 }, (_, i) => (
-                <div key={i} className="skeleton h-[92px] rounded-[var(--r-flat)]" />
-              ))}
-            </div>
-          ) : error ? (
-            <div className="rounded-[var(--r-flat)] border border-[var(--rule)] py-14 text-center">
-              <span aria-hidden="true" className="material-symbols-outlined text-[40px] text-[var(--ink-3)] block mb-2">
-                cloud_off
-              </span>
-              <p className="text-[15px] font-semibold text-[var(--ink)]">{error}</p>
-            </div>
-          ) : visible.length === 0 ? (
-            <div className="rounded-[var(--r-flat)] border border-[var(--rule)] py-14 text-center px-6">
-              <span aria-hidden="true" className="material-symbols-outlined text-[40px] text-[var(--ink-3)] block mb-2">
-                domain_disabled
-              </span>
-              <p className="text-[15px] font-semibold text-[var(--ink)]">No companies match</p>
-              <p className="text-[13px] text-[var(--ink-2)] mt-1">
-                Try clearing the sector filter or searching a different name.
-              </p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {visible.map(company => {
-                const hasEvents = company.upcoming > 0;
-                return (
-                  <Link
-                    key={company.slug}
-                    href={hasEvents ? `/?company=${encodeURIComponent(company.name)}` : '/companies'}
-                    aria-disabled={!hasEvents}
-                    className={`group rounded-[var(--r-flat)] border border-[var(--rule)] p-4 flex flex-col gap-2 transition-[transform,box-shadow] ${
-                      hasEvents
-                        ? ''
-                        : 'opacity-55 pointer-events-none'
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="text-[15px] font-semibold text-[var(--ink)] truncate group-hover:text-[var(--accent)] transition-colors">
-                          {company.name}
-                        </p>
-                        <p className="text-[11.5px] uppercase tracking-widest text-[var(--ink-2)] mt-0.5">
-                          {company.sector}
-                        </p>
-                      </div>
-                      <span
-                        className={`tnum shrink-0 text-[13px] font-bold rounded-full px-2.5 py-1 ${
-                          hasEvents ? 'bg-[var(--accent)]/10 text-[var(--accent)]' : 'bg-[var(--paper)] text-[var(--ink-2)]'
-                        }`}
-                      >
-                        {company.upcoming}
-                      </span>
-                    </div>
-
-                    <p className="text-[12.5px] text-[var(--ink-2)] mt-auto">
-                      {hasEvents && company.nextEventAt ? (
-                        <>
-                          Next {dayLabelIST(company.nextEventAt)} ·{' '}
-                          <span className="text-[var(--accent)] font-semibold">
-                            {relativeTime(company.nextEventAt)}
-                          </span>
-                        </>
-                      ) : (
-                        'Nothing scheduled right now'
-                      )}
-                    </p>
-                  </Link>
-                );
-              })}
-            </div>
-          )}
-
-          {/* Coverage gap — shown on purpose. */}
-          {!loading && data && data.unmatchedHosts.length > 0 && (
-            <section className="mt-10">
-              <h2 className="text-[15px] font-bold text-[var(--ink)]">
-                Hosts we haven’t matched to a company yet
-              </h2>
-              <p className="text-[12.5px] text-[var(--ink-2)] mt-1 mb-3">
-                These organisers have events in the feed but aren’t in the company registry.
-                They’re listed so the gap is visible rather than hidden.
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {data.unmatchedHosts.map(host => (
-                  <span
-                    key={host.name}
-                    className="pill pill-quiet"
-                    title={`${host.events} event${host.events === 1 ? '' : 's'}`}
-                  >
-                    {host.name.slice(0, 40)}
-                    <span className="tnum text-[var(--ink-2)] ml-1">{host.events}</span>
-                  </span>
-                ))}
-              </div>
-            </section>
+    <li className="flex min-w-0 flex-col gap-x-4 border-b border-[var(--rule)] py-4 transition-colors sm:flex-row sm:items-center">
+      <div className="min-w-0 flex-1">
+        <h2 className="ty-row-title break-words text-[var(--ink)]">
+          {company.name}
+          {matchedAlias && <span className="ty-meta ml-2">{matchedAlias}</span>}
+        </h2>
+        <div className="ty-meta flex flex-wrap items-center gap-x-3">
+          <span>{company.sector}</span>
+          {company.presence && company.evidence && (
+            <a href={company.evidence} target="_blank" rel="noopener noreferrer"
+              className="inline-flex min-h-11 items-center gap-1 hover:underline"
+              aria-label={`${company.name} · ${presenceLabels[company.presence]} source, opens in a new tab`}>
+              {presenceLabels[company.presence]}
+              <span aria-hidden="true" className="material-symbols-outlined text-[14px]">north_east</span>
+            </a>
           )}
         </div>
-      </main>
+      </div>
+      <div className="flex flex-wrap items-center gap-x-4 sm:w-[40%]">
+        {company.upcoming ? (
+          <Link href={member ? feed : loginHref(feed)} className={action}
+            aria-label={`${member ? 'View' : 'Sign in to view'} ${company.name} events`} prefetch={false}>
+            {company.upcoming} {company.upcoming === 1 ? 'event' : 'events'}
+            {company.nextEventAt && <span className="font-medium text-[var(--ink-2)]"> · {dayLabelIST(company.nextEventAt)}</span>}
+            <span aria-hidden="true" className="material-symbols-outlined text-[16px]">arrow_forward</span>
+          </Link>
+        ) : <span className="ty-meta mt-1 sm:mt-0">No upcoming events listed</span>}
+        {company.flagships > 0 && (
+          <Link href={member ? flagships : loginHref(flagships)} className={action}
+            aria-label={`${member ? 'View' : 'Sign in to view'} ${company.name} flagships`} prefetch={false}>
+            {company.flagships} {company.flagships === 1 ? 'flagship' : 'flagships'}
+          </Link>
+        )}
+      </div>
+      <div className="sm:w-40 sm:text-right empty:hidden sm:empty:block">
+        {company.calendar && (
+          <a href={company.calendar} rel="noopener noreferrer" target="_blank" className={action}
+            aria-label={`${company.name} official calendar, opens in a new tab`}>
+            Official calendar
+            <span aria-hidden="true" className="material-symbols-outlined text-[16px]">north_east</span>
+          </a>
+        )}
+      </div>
+    </li>
+  );
+}
 
-      <MobileBottomNav />
+function LoadingList() {
+  return <div role="status" aria-label="Loading companies" className="grid gap-3">
+    {Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-16 w-full" />)}
+  </div>;
+}
+
+function CompanyDirectory() {
+  const { data: session, status } = useSession();
+  const params = useSearchParams();
+  const [search, setSearch] = useState(params.get('q') ?? '');
+  const [sector, setSector] = useState(params.get('sector') ?? '');
+  const [presence, setPresence] = useState(params.get('presence') ?? '');
+  const [limit, setLimit] = useState(PAGE_SIZE);
+  const [view, setView] = useState<View>(() => {
+    const value = params.get('view');
+    return value === 'events' || value === 'flagships' || value === 'calendars' ? value : 'all';
+  });
+  const [data, setData] = useState<CompaniesResponse | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    async function load() {
+      const result = await fetchJson<CompaniesResponse>('/api/companies?includeEmpty=true&techOnly=true', {
+        signal: controller.signal,
+      });
+      if (controller.signal.aborted) return;
+      if (result.kind === 'ok' && Array.isArray(result.data?.companies)) setData(result.data);
+      else setFailed(true);
+    }
+    void load();
+    return () => controller.abort();
+  }, [attempt]);
+
+  // Keep company links from event details working even for quiet organisers.
+  useEffect(() => {
+    const next = new URLSearchParams();
+    if (search) next.set('q', search);
+    if (sector) next.set('sector', sector);
+    if (presence) next.set('presence', presence);
+    if (view !== 'all') next.set('view', view);
+    const url = window.location.pathname + (next.size ? '?' + next : '') + window.location.hash;
+    window.history.replaceState(null, '', url);
+  }, [search, sector, presence, view]);
+
+  if (failed) return <div role="status" className="mt-6">
+    <p className="ty-body mb-3">Couldn’t load the company directory.</p>
+    <Button tone="quiet" onClick={() => { setFailed(false); setAttempt(value => value + 1); }}>Try again</Button>
+  </div>;
+  if (!data) return <LoadingList />;
+
+  const query = search.trim().toLowerCase();
+  const matches = data.companies.filter(company => {
+    if (sector && company.sector !== sector) return false;
+    if (presence === 'local' && !company.presence) return false;
+    if (presence && presence !== 'local' && company.presence !== presence) return false;
+    return !query || [company.name, ...(company.aliases ?? [])].some(name => name.toLowerCase().includes(query));
+  });
+  const groups = {
+    all: matches,
+    events: matches.filter(company => company.upcoming > 0),
+    flagships: matches.filter(company => company.flagships > 0),
+    calendars: matches.filter(company => company.calendar),
+  };
+  const visible = groups[view];
+  return <>
+    <p className="ty-meta mb-5">
+      {data.totals.withEvents} of {data.totals.inRegistry} companies have public tech events in Bengaluru.
+      {status === 'unauthenticated' && ' Sign in to open event listings.'}
+    </p>
+    <div className="grid grid-cols-2 gap-2 md:grid-cols-[1fr_auto_auto]">
+      <label className="relative col-span-2 min-w-0 md:col-span-1">
+        <span aria-hidden="true" className="material-symbols-outlined pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-[19px] text-[var(--ink-2)]">search</span>
+        <input type="search" value={search} onChange={event => { setSearch(event.target.value); setLimit(PAGE_SIZE); }}
+          aria-label="Search by company or brand" placeholder="Search by company or brand"
+          className={control + ' pl-10 pr-3 placeholder:text-[var(--ink-2)]'} />
+      </label>
+      <select aria-label="Filter by sector" value={sector} onChange={event => { setSector(event.target.value); setLimit(PAGE_SIZE); }}
+        className={control + ' cursor-pointer px-3'}>
+        <option value="">All sectors</option>
+        {COMPANY_SECTORS.map(name => <option key={name} value={name}>{name}</option>)}
+      </select>
+      <select aria-label="Filter by Bengaluru presence" value={presence}
+        onChange={event => { setPresence(event.target.value); setLimit(PAGE_SIZE); }}
+        className={control + ' cursor-pointer px-3'}>
+        <option value="">Any presence</option>
+        <option value="local">All local employers</option>
+        {Object.entries(presenceLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+      </select>
     </div>
+    <div role="group" aria-label="Company listings" className="mt-3 mb-4 flex flex-wrap gap-2">
+      {(Object.keys(filters) as View[]).map(key => (
+        <Chip key={key} pressed={view === key} count={groups[key].length}
+          onClick={() => { setView(key); setLimit(PAGE_SIZE); }}>{filters[key]}</Chip>
+      ))}
+    </div>
+    <p role="status" className="sr-only">{visible.length} matching companies</p>
+    {visible.length ? (
+      <ul className="border-t border-[var(--rule)]">
+        {visible.slice(0, limit).map(company => <CompanyListing key={company.slug} company={company}
+          member={Boolean(session?.user?.id)} query={query} />)}
+      </ul>
+    ) : (
+      <div className="border-t border-[var(--rule)] py-10 text-center">
+        <p className="ty-body mx-auto mb-3">No companies match these filters.</p>
+        <Button tone="secondary" onClick={() => {
+          setSearch('');
+          setSector('');
+          setPresence('');
+          setView('all');
+          setLimit(PAGE_SIZE);
+        }}>
+          Clear filters
+        </Button>
+      </div>
+    )}
+    {visible.length > limit && (
+      <Button tone="secondary" className="mt-5" onClick={() => setLimit(value => value + PAGE_SIZE)}>
+        Show more companies ({visible.length - limit} remaining)
+      </Button>
+    )}
+    {!query && !sector && !presence && view === 'all' && data.unmatchedHosts.length > 0 && (
+      <section className="mt-8">
+        <h2 className="mb-3 font-semibold">Other event organisers</h2>
+        <ul className="flex flex-wrap gap-2">
+          {data.unmatchedHosts.map(host => <li key={host.name} className="pill pill-quiet max-w-full">
+            <span className="truncate">{host.name}</span>
+            <span className="tnum ml-1 text-[var(--ink-2)]">{host.events}</span>
+          </li>)}
+        </ul>
+      </section>
+    )}
+  </>;
+}
+
+export default function CompaniesPage() {
+  return (
+    <AppShell title="Companies">
+      <div className="mx-auto max-w-[1056px] px-4 pt-6 md:px-8">
+        <Link href="/" className={action}>
+          <span aria-hidden="true" className="material-symbols-outlined text-[17px]">arrow_back</span>
+          Discover events
+        </Link>
+        <h1 className="ty-section mb-2">Companies</h1>
+        <Suspense fallback={<LoadingList />}><CompanyDirectory /></Suspense>
+      </div>
+    </AppShell>
   );
 }

@@ -10,6 +10,13 @@ on:
   
   # Allow manual trigger
   workflow_dispatch:
+    inputs:
+      company:
+        description: 'Optional company name or alias for a focused search'
+        type: string
+      venue:
+        description: 'Optional venue name for a focused search'
+        type: string
 
 concurrency:
   group: pulseblr-event-ingestion
@@ -93,11 +100,21 @@ jobs:
           ICA_BASE_URL: ${{ secrets.ICA_BASE_URL }}
           ICA_MODEL: ${{ secrets.ICA_MODEL }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          BRAVE_SEARCH_API_KEY: ${{ secrets.BRAVE_SEARCH_API_KEY }}
+          SEARCH_COMPANY: ${{ inputs.company }}
+          SEARCH_VENUE: ${{ inputs.venue }}
         # `--render` arms the browser fallback described above. The Meetup second pass itself is on
         # by default and does not depend on it.
         run: |
           if [ "$GITHUB_EVENT_NAME" = "push" ]; then
             npm run scrape -- --only=reviewed-events --no-prune
+          elif [ -n "$SEARCH_COMPANY" ] && [ -n "$SEARCH_VENUE" ]; then
+            echo "Choose one company or one venue"
+            exit 1
+          elif [ -n "$SEARCH_COMPANY" ]; then
+            npm run scrape -- "--company=$SEARCH_COMPANY"
+          elif [ -n "$SEARCH_VENUE" ]; then
+            npm run scrape -- "--venue=$SEARCH_VENUE"
           else
             npm run scrape -- --render
           fi

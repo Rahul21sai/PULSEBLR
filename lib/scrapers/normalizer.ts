@@ -124,8 +124,13 @@ function toTaggingInput(raw: RawEvent): TaggingInput {
   // Resolved once: `resolvePricing` is pure but not free, and it is read twice below.
   const pricing = resolvePricing(raw);
   return {
-    title: raw.title,
-    description: raw.description,
+    title: decodeEntities(raw.title).trim(),
+    description: stripHtml(raw.description || ''),
+    sourceUrl: raw.sourceUrl,
+    city: raw.city,
+    startDateTime: raw.startDateTime,
+    rawFormat: raw.rawFormat,
+    soldOut: raw.soldOut,
     venue: raw.venue,
     onlineLink: raw.onlineLink,
     hints: [...(raw.rawCategory || []), ...(raw.tags || [])].filter(
@@ -262,7 +267,7 @@ function assemble(raw: RawEvent, tagged: TaggingResult): NormalizedEvent {
      */
     audience: tagged.audience,
     perks: tagged.perks,
-    tier: tagged.tier,
+    tier: format === 'online' && tagged.tier === 'flagship' ? undefined : tagged.tier,
     companies,
     // Derived last, because it depends on the resolved format/companies/food above.
     connectionScore: connectionScore({

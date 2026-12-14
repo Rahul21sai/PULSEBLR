@@ -1,0 +1,241 @@
+import { load } from 'cheerio';
+import { BENGALURU_COMPANIES, lookupCompany } from '../../companies/bengaluru';
+import { BENGALURU_VENUES } from '../../companies/venues';
+import { companySlug } from '../../companies/registry';
+import { cancelledGidsEdition } from '../../llm/technical-series';
+import { safeFetch } from '../../security/safe-fetch';
+import { istDayKey, rawOccurrenceKey } from '../core/event-match';
+import { isBengaluru, offCityReason } from '../core/geo';
+import { mapPool } from '../core/http';
+import { rawEventsFromHtml } from '../core/jsonld';
+import type { RawEvent, ScrapeResult } from '../core/types';
+import { cleanSearchUrl, searchFlagships } from '../flagship-search';
+
+const CITY = /bengaluru|bangalore|\bblr\b/i;
+const TECH = /\b(?:ai|ml|cloud|data|developers?|devcon|software|devops|tech(?:nology)?|security|cybersecurity|engineering|startup[s]?|founders?|fintech|hardware|semiconductors?|robotics|open source|infrastructure|networking|platform|database|machine learning|artificial intelligence|vlsi|embedded|automation|digital|3d printing)\b/i;
+const CLOSED = /\b(?:invitation[- ]only|invite[- ]only|by invitation|private (?:event|dinner|roundtable)|closed[- ]door|(?:employees?|staff|members?|partners?|customers?)[- ]only|internal event|sold[- ]out|fully booked|cancelled|canceled|postponed|registration(?:s)? (?:is |are )?closed|waitlist only|register (?:your )?interest)\b/i;
+const UNKNOWN_VENUE = /^(?:bengaluru|bangalore|blr)(?:,?\s*(?:karnataka|india))*$|\b(?:tba|tbd|online|virtual|undisclosed|to be (?:announced|confirmed)|shared (?:on|after)|secret location)\b/i;
+
+// Allow individual cross-host editions explicitly. Never infer ownership from
+// a common parent domain (e.g. tenant or publishing platforms).
+const editionHosts: Record<string, string[]> = {
+  Amazon: ['reinvent.awsevents.com'],
+  Atlassian: ['events.atlassian.com'],
+  'Analytics India Magazine': ['mlds.analyticsindiamag.com', 'des.analyticsindiamag.com'],
+  'EFY Group': ['aidevcon.in'],
+  Google: ['io.google', 'cloud.google.com', 'cloudonair.withgoogle.com'],
+  GitHub: ['githubuniverse.com'],
+  IBM: ['events.ibm.com'],
+  'Indian Exhibition Services': ['aiindiaexpo.com', 'chipconindiaexpo.com', 'dccindiaexpo.com', '3dprintxpo.com', 'indiainventsexpo.com'],
+  Microsoft: ['aitour.microsoft.com', 'developer.microsoft.com', 'ignite.microsoft.com'],
+  'Red Hat': ['events.redhat.com'],
+  Snowflake: ['events.snowflake.com'],
+  Splunk: ['discover.splunk.com'],
+  Zscaler: ['info.zscaler.com'],
+};
+
+export interface Focus {
+  company?: string;
+  venue?: string;
+}
+
+export function resolveFocus(company?: string, venue?: string): Focus {
+  if (company !== undefined && venue !== undefined) throw new Error('Choose one company or venue');
+  if (company !== undefined) {
+    const match = lookupCompany(company);
+    if (!match) throw new Error('Unknown or ambiguous company. Use a name in the company directory.');
+    return { company: match.name };
+  }
+  if (venue !== undefined) {
+    const matches = BENGALURU_VENUES.filter(v =>
+      [v.name, ...(v.aliases ?? [])].some(value => companySlug(value) === companySlug(venue))
+    );
+    if (matches.length !== 1) throw new Error('Choose a unique venue name from the Bengaluru directory.');
+    return { venue: matches[0].name };
+  }
+  return {};
+}
+
+interface Source {
+  name: string;
+  calendar?: string;
+  hosts: Set<string>;
+}
+
+function host(url: URL): string {
+  return url.hostname.replace(/^www\./, '');
+}
+
+const sources: Source[] = BENGALURU_COMPANIES.map(company => {
+  const website = company.website;
+  const hosts = new Set(editionHosts[company.name] ?? []);
+  if (company.calendar) hosts.add(host(new URL(company.calendar)));
+  if (website && website.startsWith('https://') && new URL(website).pathname === '/') {
+    hosts.add(host(new URL(website)));
+  }
+  return { name: company.name, calendar: company.calendar, hosts };
+});
+
+function trusted(source: Source, url: string): boolean {
+  const parsed = new URL(url);
+  if (!source.hosts.has(host(parsed))) return false;
+  if (host(parsed) === 'github.com') return parsed.pathname.startsWith('/resources/events/');
+  return true;
+}
+
+function cleanLink(value: string, base: string) {
+  try {
+    return cleanSearchUrl(new URL(value, base).href);
+  } catch {
+    return undefined;
+  }
+}
+
+function key(value: string) {
+  return value.replace(/\/$/, '');
+}
+
+async function readPage(source: Source, url: string) {
+  const response = await safeFetch(url, {
+    timeoutMs: 6500,
+    allowRedirect: next => trusted(source, next.href) && cleanSearchUrl(next.href) === next.href,
+  });
+  if (response.status !== 200 || response.truncated || !/html/i.test(response.contentType)) {
+    throw new Error('Incomplete organizer response');
+  }
+  if (!trusted(source, response.finalUrl)) throw new Error('Unexpected organizer host');
+  return { url: response.finalUrl, html: response.body };
+}
+
+// A city from a different card on a global tour is never evidence for this link.
+export function calendarLinks(html: string, base: string): string[] {
+  const urls = new Set<string>();
+  function add(href: string, nearby: string) {
+    const url = cleanLink(href, base);
+    if (!url || key(url) === key(base.split('?')[0]) || CLOSED.test(nearby)) return;
+    if (CITY.test(url) || CITY.test(nearby)) urls.add(url);
+  }
+  const $ = load(html);
+  $('a[href]').each((_, el) => {
+    const anchor = $(el);
+    const card = anchor.closest('article,li,tr,.card,.event,.event-card,[data-event]');
+    const context = card.text().trim();
+    add(anchor.attr('href')!, context.length && context.length < 900 ? context : anchor.text());
+  });
+  for (const event of rawEventsFromHtml(html, { baseUrl: base, source: 'company' })) {
+    if (event.soldOut || isBengaluru(event) !== true || offCityReason(event)) continue;
+    add(event.sourceUrl, event.title + ' Bengaluru');
+  }
+  return [...urls];
+}
+
+// A result or calendar card supplies only the URL. The event must stand on
+// its own on the official edition page. Unstructured pages go to review.
+export function readEdition(html: string, url: string, now: Date): RawEvent[] {
+  const $ = load(html);
+  $('script,style,nav,footer,noscript').remove();
+  if (CLOSED.test($('body').text().replace(/\s+/g, ' '))) return [];
+  const events = rawEventsFromHtml(html, { baseUrl: url, source: 'company' });
+  const matches = new Map<string, RawEvent>();
+  for (const event of events) {
+    const canonical = cleanLink(event.sourceUrl, url);
+    if (!canonical || key(canonical) !== key(url)) continue;
+    if (!event.organizer || event.soldOut || event.rawFormat === 'online' || cancelledGidsEdition(event)) continue;
+    if (!event.venue?.trim() || UNKNOWN_VENUE.test(event.venue.trim())) continue;
+    if (!isBengaluru(event) || offCityReason(event)) continue;
+    if (istDayKey(event.startDateTime) <= istDayKey(now)) continue;
+    if (event.endDateTime && event.endDateTime < event.startDateTime) continue;
+    const copy = event.title + ' ' + event.description;
+    if (!TECH.test(copy) || CLOSED.test(copy)) continue;
+    if (/@|https?:|www\.|\+91[\s-]*\d/i.test([copy, event.venue, event.organizer, event.address].join(' '))) continue;
+    matches.set(rawOccurrenceKey(event), {
+      ...event, sourceUrl: url, sourceEventId: undefined, applyLink: url,
+      onlineLink: undefined, imageUrl: undefined, isFree: event.isFree ?? null,
+    });
+  }
+  // Ambiguous multi-session pages need a human to select the right occurrence.
+  return matches.size === 1 ? [...matches.values()] : [];
+}
+
+export interface FlagshipReport {
+  provider: string;
+  planned: number;
+  attempted: number;
+  failed: number;
+  calendars: number;
+  failedCalendars: number;
+  editions: number;
+  failedEditions: number;
+  review: string[];
+}
+
+export async function discoverFlagships(now: Date, focus: Focus, enabled: (url: string) => boolean) {
+  const startedAt = new Date();
+  const active = sources.filter(s => (!focus.company || s.name === focus.company) &&
+    (!s.calendar || enabled(s.calendar)));
+  const calendars = active.filter(s => s.calendar && !focus.venue);
+  const review = new Set<string>();
+  const pending = new Map<string, Source>();
+  function queue(url: string, source?: Source) {
+    if (!enabled(url)) return;
+    if (source && trusted(source, url)) pending.set(url, source);
+    else review.add(url);
+  }
+
+  const [pages, results] = await Promise.all([
+    mapPool(calendars, 5, async source => {
+      const page = await readPage(source, source.calendar!);
+      return calendarLinks(page.html, page.url);
+    }),
+    searchFlagships({ now, ...focus }),
+  ]);
+  for (const [i, links] of pages.entries()) {
+    let followed = 0;
+    for (const link of links ?? []) {
+      if (trusted(calendars[i], link) && followed++ < 4) queue(link, calendars[i]);
+      else if (enabled(link)) review.add(link);
+    }
+  }
+  // Search result hosts outside the manually reviewed set never trigger HTTP.
+  let budget = 20;
+  for (const url of results.urls) {
+    const source = active.find(s => trusted(s, url));
+    if (source?.calendar && key(url) === key(source.calendar)) continue;
+    if (source && budget > 0) {
+      queue(url, source);
+      budget--;
+    } else if (enabled(url)) review.add(url);
+  }
+
+  const jobs = [...pending];
+  const editions = await mapPool(jobs, 5, async ([url, source]) => {
+    const page = await readPage(source, url);
+    if (!enabled(page.url) || (source.calendar && key(page.url) === key(source.calendar))) return [];
+    return readEdition(page.html, page.url, now);
+  });
+  const events = new Map<string, RawEvent>();
+  for (const [i, rows] of editions.entries()) {
+    const url = jobs[i][0];
+    if (!rows?.length) review.add(url);
+    else {
+      review.delete(url);
+      for (const row of rows) events.set(rawOccurrenceKey(row), row);
+    }
+  }
+  const failedCalendars = pages.filter(page => !page).length;
+  const failedEditions = editions.filter(page => !page).length;
+  const { provider, attempted, planned, failed } = results;
+  const report: FlagshipReport = {
+    provider, attempted, planned, failed, calendars: calendars.length, failedCalendars,
+    editions: editions.length, failedEditions, review: [...review].sort(),
+  };
+  const errors: string[] = [];
+  if (report.failed || report.attempted < report.planned) errors.push('Incomplete public search coverage');
+  if (failedCalendars) errors.push(failedCalendars + ' unavailable organizer calendars');
+  if (failedEditions) errors.push(failedEditions + ' unavailable edition pages');
+  const result: ScrapeResult = {
+    sourceId: 'flagship-search', label: 'Company and venue discovery',
+    startedAt, durationMs: Date.now() - startedAt.getTime(), events: [...events.values()], errors,
+  };
+  return { result, report };
+}

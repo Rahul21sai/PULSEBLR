@@ -22,6 +22,9 @@ import FilterRail, {
   FilterState,
   EMPTY_FILTERS,
   countActive,
+  ActiveFilters,
+  readFilters,
+  writeFilters,
   type FacetsWithCardMeta,
 } from './components/FilterRail';
 import EventShelf from './components/shelves/EventShelf';
@@ -222,11 +225,6 @@ const FEED_SECTION =
   'mb-[var(--s-8)] lg:grid lg:grid-cols-[128px_minmax(0,1fr)] lg:gap-x-[var(--s-8)]';
 const FEED_FRAME = 'max-w-[1240px] mx-auto px-4 md:px-8 flex gap-8';
 const FILTER_COLUMN = 'hidden lg:block w-[248px] shrink-0';
-
-/** Same members in the same order. Used to keep `filters` identity stable — see below. */
-function sameList(a: string[], b: string[]): boolean {
-  return a.length === b.length && a.every((v, i) => v === b[i]);
-}
 
 /** `id` of the mobile filter dialog, so its trigger can carry `aria-controls`. */
 const FILTER_SHEET_ID = 'feed-filter-sheet';
@@ -582,55 +580,7 @@ function MemberEventDirectory() {
       const f = p.get('feed');
       if (f !== null && FEED_TABS.some(t => t.id === f)) setFeed(f as FeedMode);
 
-      const company = p.get('company');
-      const category = p.get('category');
-      const area = p.get('area');
-      const format = p.get('format');
-      /**
-       * `techOnly` IS NO LONGER READ FROM THE URL, and that is the point of removing the toggle.
-       *
-       * It used to accept an explicit `?techOnly=false`. With the control gone from the rail, still
-       * honouring the parameter would leave the escape hatch fully working for anyone who typed the
-       * URL or followed an old link — the feed would quietly become 74% concerts and treks again,
-       * with nothing on screen to explain why or to turn it back off. A UI decision that a query
-       * string can override is not a decision.
-       *
-       * The parameter still exists on `/api/events` and in `buildEventFilter`, where /admin uses
-       * it. This is the reader's feed choosing not to expose it.
-       */
-
-      /*
-       * RETURN `prev` UNCHANGED WHEN NOTHING CAME FROM THE URL. This spread used to run
-       * unconditionally, which produced a NEW object every time even on a bare "/" where no
-       * param exists — and object identity is load-bearing here: `buildParams` depends on
-       * `filters`, `load` depends on `buildParams`, and the fetching effect depends on `load`.
-       * So a fresh-but-identical `filters` re-ran the whole chain and fired the feed query a
-       * SECOND time with byte-identical params.
-       *
-       * Measured on a production build (so not StrictMode's double-invoke): 6 API requests per
-       * page load where 3 would do — `/api/events` twice and `/api/events/facets` twice. Both
-       * are the expensive ones: the feed query and the facet aggregation. Every visitor paid
-       * double, and it was invisible because the second response is identical to the first.
-       */
-      setFilters(prev => {
-        const next = {
-          ...prev,
-          companies: company ? company.split(',').filter(Boolean) : prev.companies,
-          categories: category ? category.split(',').filter(Boolean) : prev.categories,
-          areas: area ? area.split(',').filter(Boolean) : prev.areas,
-          format: format ?? prev.format,
-          freeOnly: p.get('isFree') === 'true' ? true : prev.freeOnly,
-          foodOnly: p.get('hasFood') === 'yes' ? true : prev.foodOnly,
-        };
-        const unchanged =
-          next.format === prev.format &&
-          next.freeOnly === prev.freeOnly &&
-          next.foodOnly === prev.foodOnly &&
-          sameList(next.companies, prev.companies) &&
-          sameList(next.categories, prev.categories) &&
-          sameList(next.areas, prev.areas);
-        return unchanged ? prev : next;
-      });
+      setFilters(readFilters(p));
 
       // Only now may the URL be written back.
       hydratedFromUrl.current = true;
@@ -699,12 +649,7 @@ function MemberEventDirectory() {
     if (sort !== 'connections') p.set('sort', sort);
     if (view !== 'rail') p.set('view', view);
     if (feed !== DEFAULT_FEED) p.set('feed', feed);
-    if (filters.categories.length) p.set('category', filters.categories.join(','));
-    if (filters.areas.length) p.set('area', filters.areas.join(','));
-    if (filters.companies.length) p.set('company', filters.companies.join(','));
-    if (filters.format) p.set('format', filters.format);
-    if (filters.freeOnly) p.set('isFree', 'true');
-    if (filters.foodOnly) p.set('hasFood', 'yes');
+    writeFilters(p, filters);
     // Never serialised. It is unconditional now, so writing it would only produce a parameter
     // that looks like a choice and is not one — and a shared link carrying `techOnly=false`
     // would be a promise the feed no longer keeps.
@@ -834,12 +779,7 @@ function MemberEventDirectory() {
       } else if (when) {
         params.set('when', when);
       }
-      if (filters.categories.length) params.set('category', filters.categories.join(','));
-      if (filters.areas.length) params.set('area', filters.areas.join(','));
-      if (filters.companies.length) params.set('company', filters.companies.join(','));
-      if (filters.format) params.set('format', filters.format);
-      if (filters.freeOnly) params.set('isFree', 'true');
-      if (filters.foodOnly) params.set('hasFood', 'yes');
+      writeFilters(params, filters);
       /*
        * UNCONDITIONAL, and this is the single place that decides it. It used to read
        * `filters.techOnly`, which meant any state path that produced `false` — notably the two
@@ -1324,6 +1264,8 @@ function MemberEventDirectory() {
   }, [events]);
 
   const activeCount = countActive(filters);
+  const flagshipOnly = filters.tier.length === 1 && filters.tier[0] === 'flagship';
+  const flagshipCount = eventScopeReady ? facets?.tier?.flagship : undefined;
   const total = pagination?.total ?? 0;
 
   /**
@@ -1793,7 +1735,7 @@ function MemberEventDirectory() {
           <header className="feed-intro discovery-intro">
             <h1 className="ty-h1"><span>Bengaluru</span>{' '}<span>tech events</span></h1>
             <p className="ty-lede mt-2 hidden text-[var(--ink-2)] sm:block">
-              Meetups, workshops and conferences for the city’s tech community.
+              Find company summits, workshops and meetups across the city.
             </p>
             <div className="discovery-counts ty-meta flex flex-wrap items-center gap-x-4 gap-y-1">
               {eventScopeReady && !loading && !error && (
@@ -1803,9 +1745,17 @@ function MemberEventDirectory() {
                 <span className="discovery-live font-semibold text-[var(--live)]">{liveNow.length} happening now</span>
               )}
             </div>
-            <ButtonLink href="/add-event" icon="add_circle" tone="quiet" className="min-h-11 self-start">
-              Add event
-            </ButtonLink>
+            <div className="mb-2 flex flex-wrap items-center gap-2">
+              {(flagshipOnly || Boolean(flagshipCount)) && (
+                <Button size="sm" tone={flagshipOnly ? 'primary' : 'secondary'}
+                  aria-pressed={flagshipOnly}
+                  onClick={() => setFilters({ ...filters, tier: flagshipOnly ? [] : ['flagship'] })}>
+                  Flagships
+                  {flagshipCount !== undefined && <span className="tnum">{flagshipCount}</span>}
+                </Button>
+              )}
+              <ButtonLink href="/companies" icon="domain" tone="secondary" size="sm">Companies</ButtonLink>
+            </div>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
               <div
                 role="group"
@@ -1829,6 +1779,9 @@ function MemberEventDirectory() {
                 ))}
               </div>
 
+              <ButtonLink href="/add-event" icon="add_circle" tone="quiet" size="sm">
+                Add event
+              </ButtonLink>
               {/* WHAT THE PERSONALISED TAB IS ACTUALLY DOING, in one line.
                   Four states, and the two "not yet" ones both say that the ORDINARY ranking is what
                   is showing. Without that sentence a reader on `For you` with no preferences would
@@ -2071,6 +2024,7 @@ function MemberEventDirectory() {
           </aside>
 
           <div className="flex-1 min-w-0">
+            <ActiveFilters filters={filters} onChange={setFilters} />
             {/* ── THE PAGE HAD TWO DISPLAY TITLES SAYING THE SAME THING, FOUR SECTIONS APART. ────
                 This was `Tech events in Bengaluru` at `.t-display` — 28px on a phone, 40px on a
                 laptop — sitting under a hero H1 reading `Bengaluru tech events, ranked by who you'll

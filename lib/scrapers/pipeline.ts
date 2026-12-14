@@ -66,6 +66,7 @@ import { scrapeFossUnited } from './adapters/fossunited';
 import { scrapeDistrict, DISTRICT_SOURCE_URL } from './adapters/district';
 import { readReviewedEvents, REVIEWED_EVENTS_URL } from './adapters/reviewed-events';
 import { scrapeCompanyPage, COMPANY_EVENT_PAGES } from './adapters/universal';
+import { discoverFlagships, type FlagshipReport, type Focus } from './adapters/flagship';
 import {
   scrapeMicrosites,
   candidateToRawEvent,
@@ -138,6 +139,9 @@ export interface PipelineOptions {
   includeEventbrite?: boolean;
   /** Include the company-page sweep via the universal adapter. */
   includeCompanyPages?: boolean;
+  /** Daily runner only. The public search rate limits exceed serverless budgets. */
+  includeFlagshipSearch?: boolean;
+  flagshipFocus?: Focus;
   /**
    * Run the company-MICROSITE pass: render a hand-curated watchlist and, where no cheaper path
    * answers, read the rendered text with a frontier model and land the result as
@@ -256,6 +260,7 @@ export interface SkippedSource {
 }
 
 export interface PipelineResult {
+  flagship?: FlagshipReport;
   totalScraped: number;
   uniqueRaw: number;
   totalNormalized: number;
@@ -428,6 +433,8 @@ export const DEFAULTS: Required<PipelineOptions> = {
   renderCappedGroups: false,
   includeEventbrite: true,
   includeCompanyPages: true,
+  includeFlagshipSearch: false,
+  flagshipFocus: {},
   // OFF. Needs a browser, spends a frontier model, and creates a review queue somebody has to
   // work through. See the option's own docblock for why each of those alone is disqualifying as a
   // default.
@@ -1665,6 +1672,19 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
     });
   }
 
+  let flagship: FlagshipReport | undefined;
+  const discovery = {
+    id: 'flagship-search', label: 'Company and venue discovery',
+    type: 'scrape', url: 'https://pulseblr.local/flagship-search',
+  };
+  if (opts.includeFlagshipSearch && wants(discovery.id) && isEnabled(discovery.url)) {
+    await runSource(discovery, async () => {
+      const batch = await discoverFlagships(timestamp, opts.flagshipFocus, isEnabled);
+      flagship = batch.report;
+      return batch.result;
+    }, collector);
+  }
+
   // ── 4b. Company MICROSITES ────────────────────────────────────────────────
   //
   // The one stage that can write a row a reader cannot see. Its own renderer, opened and closed
@@ -1955,6 +1975,7 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
   }
 
   const result: PipelineResult = {
+    flagship,
     totalScraped,
     uniqueRaw: uniqueRaw.length,
     totalNormalized: normalized.length,

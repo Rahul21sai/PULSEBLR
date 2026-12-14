@@ -23,27 +23,30 @@
  * is what keeps the ~1500 legacy documents public, and omitting it empties this page rather than
  * narrowing it. `tests/companies-directory-scope.test.ts` pins both halves.
  */
-import { publicEventScope } from '@/lib/events/query';
+import { buildEventFilter, publicEventScope } from '@/lib/events/query';
 
 type Match = Record<string, unknown>;
 
-function directoryClauses(now: Date): Match[] {
+function directoryClauses(now: Date, techOnly: boolean): Match[] {
+  // Directory links open Discover. Its public scope excludes cancellations and
+  // other cities and keeps in-progress events. Retain the API's original default.
+  if (techOnly) return [buildEventFilter({ techOnly, includeOngoing: true }, null, now)];
   return [publicEventScope(null), { startDateTime: { $gte: now } }];
 }
 
 /** Events attributed to at least one registry company — the per-company counts. */
-export function attributedEventsMatch(now: Date): Match {
-  return { $and: [...directoryClauses(now), { companies: { $ne: [] } }] };
+export function attributedEventsMatch(now: Date, techOnly = false): Match {
+  return { $and: [...directoryClauses(now, techOnly), { companies: { $ne: [] } }] };
 }
 
 /**
  * Events with a named organiser and NO company attribution — the coverage-gap list. Covers both
  * shapes of unattributed: an explicitly empty array, and documents that predate the field.
  */
-export function unmatchedHostsMatch(now: Date): Match {
+export function unmatchedHostsMatch(now: Date, techOnly = false): Match {
   return {
     $and: [
-      ...directoryClauses(now),
+      ...directoryClauses(now, techOnly),
       { organizer: { $nin: [null, ''] } },
       { $or: [{ companies: { $size: 0 } }, { companies: { $exists: false } }] },
     ],

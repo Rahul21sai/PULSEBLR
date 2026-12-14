@@ -9,6 +9,7 @@
 // module drags into a client bundle. See its header for why the personalised score is a separate
 // object from `connectionScore` rather than a replacement for it.
 import { NON_BENGALURU_CITY_VALUE } from '../scrapers/core/geo';
+import { BENGALURU_VENUES } from '../companies/venues';
 import { discoveryRankExpr, discoverySort } from './discovery-order';
 import { relevanceRankExpr, type RelevanceContext } from './relevance';
 
@@ -24,6 +25,8 @@ export interface EventQueryParams {
   q?: string;
   category?: string[];
   area?: string[];
+  /** One physical venue, including any aliases from the Bengaluru venue directory. */
+  venue?: string;
   source?: string[];
   /** Canonical company names (see lib/companies/registry.ts). */
   company?: string[];
@@ -111,6 +114,15 @@ export interface EventQueryParams {
   includeDeleted?: boolean;
 }
 
+/** Keep legacy comma lists readable, including when a canonical name itself contains a comma. */
+export function writeCompanyFilter(params: URLSearchParams, names: string[]) {
+  if (names.some(name => name.includes(','))) {
+    for (const name of names) params.append('companyName', name);
+  } else if (names.length) {
+    params.set('company', names.join(','));
+  }
+}
+
 /** Parse the querystring into a normalized parameter object. */
 export function parseEventParams(searchParams: URLSearchParams): EventQueryParams {
   const list = (key: string): string[] | undefined => {
@@ -120,12 +132,14 @@ export function parseEventParams(searchParams: URLSearchParams): EventQueryParam
     return values.length > 0 ? values : undefined;
   };
 
+  const companies = [...(list('company') ?? []), ...searchParams.getAll('companyName').map(v => v.trim()).filter(Boolean)];
   const params: EventQueryParams = {
     q: searchParams.get('q')?.trim() || undefined,
     category: list('category'),
     area: list('area'),
+    venue: searchParams.get('venue')?.trim() || undefined,
     source: list('source'),
-    company: list('company'),
+    company: companies.length ? companies : undefined,
     // `followedCompanies` is ABSENT from this list on purpose — see its note on `EventQueryParams`.
     // A querystring-supplied list would make "companies you follow" indistinguishable from
     // "companies you typed into the URL", and the shelf's heading asserts the first.
@@ -361,16 +375,52 @@ export function publicEventScope(viewerId: string | null): EventFilter {
   return { ...visibilityClause(viewerId), ...notDeletedClause() };
 }
 
+// An organiser may put the ballroom before the hotel, or use its former name.
+// Match a whole name anywhere in the venue field. Unlike $text, words joined
+// by spaces stay together and never match the event description or title.
+function venuePattern(names: string[], registered = false): RegExp {
+  const terms = names.map(name => {
+    const literal = name.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    // Hotel names often omit punctuation before the city. Only expand curated names.
+    return registered ? literal.replace(/[\s,-]+/g, '[\\s,-]+') : literal.replace(/\s+/g, '\\s+');
+  });
+  return new RegExp(`(?:^|\\W)(?:${terms.join('|')})(?=$|\\W)`, 'i');
+}
+
+const venues = BENGALURU_VENUES.map(venue => {
+  const names = [venue.name, ...(venue.aliases ?? [])];
+  return {
+    name: venue.name,
+    keys: names.map(name => name.toLowerCase()),
+    pattern: venuePattern(names, true),
+  };
+});
+
+/** Group at the database first, then match aliases once per distinct venue string. */
+export function venueFacetCounts(rows: Array<{ _id: string; count: number }>): Record<string, number> {
+  return Object.fromEntries(venues.map(({ name, pattern }) => {
+    const count = rows.reduce((sum, row) => pattern.test(row._id) ? sum + row.count : sum, 0);
+    return [name, count];
+  }));
+}
+
 export function buildEventFilter(
   params: EventQueryParams,
   /** The signed-in user, or `null` for an anonymous visitor. Required — see `visibilityClause`. */
-  viewerId: string | null
+  viewerId: string | null,
+  now = new Date()
 ): EventFilter {
   const filter: EventFilter = {};
   const and: EventFilter[] = [visibilityClause(viewerId)];
 
   if (params.category?.length) filter.category = { $in: params.category };
   if (params.area?.length) filter.area = { $in: params.area };
+  const venue = params.venue?.trim();
+  if (venue) {
+    const known = venues.find(row => row.keys.includes(venue.toLowerCase()));
+    // Malformed or oversized URL values cannot generate unsupported BSON regular expressions.
+    filter.venue = venue.length > 180 || venue.includes('\0') ? { $in: [] } : known?.pattern ?? venuePattern([venue]);
+  }
   if (params.source?.length) filter.source = { $in: params.source };
   if (params.company?.length) filter.companies = { $in: params.company };
   /*
@@ -414,7 +464,6 @@ export function buildEventFilter(
   // `$or` to collide with, unlike the visibility clause.
   if (!params.includeDeleted) Object.assign(filter, notDeletedClause());
 
-  const now = new Date();
   const lowerBound = params.from ?? (params.includePast ? undefined : now);
 
   if (lowerBound) {

@@ -89,9 +89,12 @@ const MATCHERS: Array<{ company: Company; pattern: RegExp; venuePattern: RegExp 
  * that no company runs, and must not be filled in with a guess.
  */
 export function resolveCompanies(input: CompanyResolveInput, limit = 4): string[] {
-  const organizer = (input.organizer || '').trim();
+  const host = (input.organizer || '').trim();
+  // "FIRST" and "AIM" are ordinary words in other organisers' names.
+  const organizer = host === 'FIRST' ? 'Forum of Incident Response and Security Teams'
+    : host === 'AIM' ? 'Analytics India Magazine' : host;
   const title = (input.title || '').trim();
-  const tags = (input.tags || []).join(' ');
+  const tags = (input.tags || []).filter(tag => !/^kw:/i.test(tag)).join(' ');
   const venue = (input.venue || '').trim();
 
   // Score by where the match landed, so the strongest attribution sorts first.
@@ -118,7 +121,7 @@ export function resolveCompanies(input: CompanyResolveInput, limit = 4): string[
     // to prevent — "Target" or "Apple" appearing in a mall or address would attribute an
     // unrelated event to a company that has nothing to do with it.
     else if (company.strength === 'distinctive' && venue && venuePattern.test(venue)) score = 70;
-    else if (tags && pattern.test(tags)) score = 60;
+    else if (tags && (!company.rotate || company.strength === 'distinctive') && pattern.test(tags)) score = 60;
     // A title naming a company is a real claim of involvement
     // ("Razorpay x Cartesia x TPF Presents…").
     else if (company.strength === 'distinctive' && title && pattern.test(title)) score = 50;

@@ -110,10 +110,16 @@ export default function GuestEventPreview() {
           </div>
         ))}
 
-        <Link href="/digest" className="mt-2 inline-flex min-h-11 items-center gap-2 text-[13px] font-semibold text-[var(--accent)] hover:underline">
-          <span aria-hidden="true" className="material-symbols-outlined text-[18px]">mail</span>
-          Read the event digest
-        </Link>
+        <div className="mt-2 flex flex-wrap gap-x-5">
+          <Link href="/companies" className="inline-flex min-h-11 items-center gap-2 text-[13px] font-semibold text-[var(--accent)] hover:underline">
+            <span aria-hidden="true" className="material-symbols-outlined text-[18px]">domain</span>
+            Browse companies
+          </Link>
+          <Link href="/digest" className="inline-flex min-h-11 items-center gap-2 text-[13px] font-semibold text-[var(--accent)] hover:underline">
+            <span aria-hidden="true" className="material-symbols-outlined text-[18px]">mail</span>
+            Read the event digest
+          </Link>
+        </div>
       </div>
     </AppShell>
   );
