@@ -39,32 +39,25 @@
 // No date filter is honoured: `result_types=upcoming`, `upcoming=true`, `order=start_date` and
 // `start_date__gte` were each probed and all returned the identical unfiltered page.
 
-import { RawEvent, ScrapeResult } from '../core/types';
-import { fetchJson } from '../core/http';
-import { stripHtml, truncate } from '../core/text';
+import type { ScrapeResult } from '../core/types';
+import { fetchJson, mapPool } from '../core/http';
+import { bevyEditionLink, communityUrlEnabled, NeedsReview, readCommunityEdition } from './communities';
+import { absoluteUrl } from '../core/text';
 import { isBengaluru } from '../core/geo';
 
-const BEVY_SOURCE = 'bevy';
-
 interface BevyResult {
-  id?: number | string;
-  title?: string;
-  description_short?: string;
   start_date_iso?: string;
-  end_date_iso?: string;
   url?: string;
   relative_url?: string;
-  picture_url?: string;
-  cropped_banner_url?: string;
-  banner?: string;
   venue_name?: string;
   venue_address?: string;
   venue_city?: string;
   chapter_title?: string;
-  chapter_city?: string;
-  event_timezone?: string;
+  chapter_url?: string;
+  chapter_is_private?: boolean;
+  hide_location?: boolean;
+  audience_type?: string;
   event_type_title?: string;
-  virtual_event_type?: string | null;
   _geoloc?: { lat?: number; lng?: number };
 }
 
@@ -123,51 +116,31 @@ const BEVY_PAGE_SIZE = 500;
  * Three is deliberate and evidence-based, not a round number: only `q=india` exceeds one page at
  * all, GDG stops serving rows after page 2 regardless of its `count: 8931`, and UiPath's 836 rows
  * fit in two. Three leaves one page of headroom while keeping the worst case at 45 requests for the
- * whole source. Raising it is cheap if the cap ever starts appearing in the run report.
+ * search stage, followed by at most 24 public edition pages.
  */
 const MAX_PAGES = 3;
 
-function toRawEvent(item: BevyResult, host: string): RawEvent | null {
-  if (!item.title || !item.start_date_iso) return null;
-
-  const startDateTime = new Date(item.start_date_iso);
-  if (Number.isNaN(startDateTime.getTime())) return null;
-
-  const endDateTime = item.end_date_iso ? new Date(item.end_date_iso) : undefined;
-  const isOnline = Boolean(item.virtual_event_type);
-
-  const url = item.url || (item.relative_url ? `${host}${item.relative_url}` : host);
-  const description = stripHtml(item.description_short || item.title);
-
-  return {
-    title: item.title.trim(),
-    description: truncate(description, 4000),
-    sourceUrl: url,
-    source: BEVY_SOURCE,
-    sourceEventId: item.id !== undefined ? `bevy-${item.id}` : url,
-    organizer: item.chapter_title,
-    venue: isOnline ? undefined : item.venue_name || item.venue_address,
-    address: isOnline ? undefined : item.venue_address,
-    city: item.venue_city || item.chapter_city,
-    lat: item._geoloc?.lat,
-    lng: item._geoloc?.lng,
-    onlineLink: isOnline ? url : undefined,
-    startDateTime,
-    endDateTime: endDateTime && !Number.isNaN(endDateTime.getTime()) ? endDateTime : undefined,
-    timezone: item.event_timezone,
-    imageUrl: item.cropped_banner_url || item.picture_url || item.banner,
-    // GDG/CNCF chapter events are free essentially without exception.
-    isFree: true,
-    applyLink: url,
-    rawFormat: isOnline ? 'online' : 'offline',
-    tags: item.event_type_title ? [item.event_type_title] : undefined,
-  };
+// 14 Dec 2026, q=bengaluru: 133/229 GDG in-person records AND all 14 hybrids
+// include a virtual provider. Only audience_type says where attendance happens.
+// Search narrows the fan-out. The edition page owns status, timing and price.
+export function bevyCandidate(item: BevyResult, host: string, now: Date) {
+  if (item.chapter_is_private || item.hide_location || item.audience_type === 'Virtual') return;
+  if (!item.start_date_iso || !(new Date(item.start_date_iso) > now)) return;
+  if (!isBengaluru({
+    venue: item.venue_name, address: item.venue_address, city: item.venue_city,
+    lat: item._geoloc?.lat, lng: item._geoloc?.lng,
+  })) return;
+  return bevyEditionLink(item.url || item.relative_url || '', host);
 }
 
-export async function scrapeBevy(): Promise<ScrapeResult> {
+export async function scrapeBevy(
+  enabled: (url: string) => boolean = () => true,
+  seen: Set<string> = new Set(),
+  unavailable: Set<string> = new Set()
+): Promise<ScrapeResult> {
   const startedAt = new Date();
   const result: ScrapeResult = {
-    sourceId: 'bevy-communities',
+    sourceId: 'bevy',
     label: 'Bevy — GDG / CNCF chapters',
     events: [],
     errors: [],
@@ -175,8 +148,7 @@ export async function scrapeBevy(): Promise<ScrapeResult> {
     durationMs: 0,
   };
 
-  const byId = new Map<string, RawEvent>();
-  const now = Date.now();
+  const candidates = new Map<string, { url: string; item: BevyResult }>();
 
   for (const host of BEVY_HOSTS) {
     for (const query of QUERIES) {
@@ -184,35 +156,21 @@ export async function scrapeBevy(): Promise<ScrapeResult> {
         for (let page = 1; page <= MAX_PAGES; page++) {
           const url = `${host}/api/search/event/?q=${encodeURIComponent(query)}&page=${page}`;
           const data = await fetchJson<BevySearchResponse>(url, { timeoutMs: 25000, retries: 2 });
-          const rows = data.results || [];
+          if (!Array.isArray(data.results)) throw new Error('Missing Bevy results');
+          const rows = data.results;
 
           // An empty page is the real end of the set, whatever `count` claimed.
           if (rows.length === 0) break;
 
           for (const item of rows) {
-            const event = toRawEvent(item, host);
-            if (!event) continue;
-
-            // The search index includes past events; the feed is upcoming-only.
-            const effectiveEnd = (event.endDateTime ?? event.startDateTime).getTime();
-            if (effectiveEnd < now) continue;
-
-            // A text search for "bangalore" also matches chapters merely named after
-            // it while meeting elsewhere, so re-verify geography.
-            const verdict = isBengaluru({
-              venue: event.venue,
-              address: event.address,
-              city: event.city,
-              lat: event.lat,
-              lng: event.lng,
-            });
-            const isOnline = event.rawFormat === 'online';
-            if (verdict === false) continue;
-            if (verdict === null && !isOnline) continue;
-
-            const key = event.sourceEventId || event.sourceUrl;
-            if (!byId.has(key)) byId.set(key, event);
+            const chapter = absoluteUrl(item?.chapter_url, host);
+            if (!item || (chapter && !communityUrlEnabled(chapter, enabled))) continue;
+            const edition = bevyCandidate(item, host, startedAt);
+            if (!edition || !communityUrlEnabled(edition, enabled)) continue;
+            const key = edition.replace(/\/$/, '');
+            if (!seen.has(key) && !candidates.has(key)) candidates.set(key, { url: edition, item });
           }
+          if (page === 1 && data.count === rows.length) break;
 
           /*
            * SAY SO WHEN THE PAGE CAP BITES, rather than stopping quietly.
@@ -228,14 +186,37 @@ export async function scrapeBevy(): Promise<ScrapeResult> {
             );
           }
         }
-      } catch (err) {
-        // A Bevy tenant that doesn't exist or blocks us shouldn't fail the source.
-        result.errors.push(`${host} q=${query}: ${err instanceof Error ? err.message : String(err)}`);
+      } catch {
+        result.errors.push(`${host} q=${query}: search unavailable`);
       }
     }
   }
 
-  result.events = [...byId.values()];
+  const limit = 24;
+  if (candidates.size > limit) result.errors.push('Additional Bevy editions beyond the 24-page limit need review');
+  const editions = [...candidates].slice(0, limit);
+  const details = await mapPool(editions, 4, async ([key, { url, item }]) => {
+    seen.add(key);
+    const label = item.chapter_title || 'Bevy';
+    let event;
+    try {
+      event = await readCommunityEdition({ kind: 'bevy', label, url }, url, startedAt, unavailable);
+    } catch (error) {
+      if (error instanceof NeedsReview) return error.message + ' — ' + url;
+      throw error;
+    }
+    if (event) {
+      event.lat ??= item._geoloc?.lat;
+      event.lng ??= item._geoloc?.lng;
+      if (item.event_type_title) event.tags = [item.event_type_title];
+    }
+    return event;
+  });
+  for (const [index, event] of details.entries()) {
+    if (event === null) result.errors.push('Check Bevy edition details: ' + editions[index][1].url);
+    else if (typeof event === 'string') (result.review ??= []).push(event);
+    else if (event) result.events.push(event);
+  }
   result.durationMs = Date.now() - startedAt.getTime();
   return result;
 }

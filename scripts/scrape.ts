@@ -3,6 +3,7 @@
  * Scraper runner.
  *
  * Usage:
+ *   npm run scrape -- --dry-run     public sources only, no database or model calls
  *   npm run scrape                  full run (LLM tagging, all sources)
  *   npx tsx scripts/scrape.ts --no-llm        keyword tagging only (fast)
  *   npx tsx scripts/scrape.ts --fast          skip Eventbrite + company sweep
@@ -18,7 +19,7 @@
  *
  * `--only` exists to verify ONE adapter end-to-end without paying for a full run
  * (~700 upstream requests, 5-10 min). It forces pruning off — see PipelineOptions.
- * Source ids: luma-city, luma-calendars, meetup-city, meetup-groups, bevy, devfolio,
+ * Source ids: luma-city, luma-calendars, meetup-city, meetup-groups, communities, bevy, devfolio,
  * unstop, allevents, devevents, hasgeek, fossunited, district, eventbrite, company-pages, reviewed-events, flagship-search.
  *
  * ── `--render` BELONGS TO THIS SCRIPT AND TO NOWHERE ELSE ────────────────────────────────────
@@ -44,11 +45,24 @@
 import './load-env'; // MUST be first — populates process.env before lib/mongodb reads it
 import { appendFileSync } from 'node:fs';
 import { runPipeline, PipelineOptions } from '../lib/scrapers/pipeline';
-import { resolveFocus, type FlagshipReport } from '../lib/scrapers/adapters/flagship';
+import { scrapeReport } from './scrape-report';
+import { toLogLine } from '../lib/security/control-chars';
+import { resolveFocus } from '../lib/scrapers/adapters/flagship';
 
 function parseArgs(): PipelineOptions {
   const argv = process.argv.slice(2);
   const fast = argv.includes('--fast');
+  const dryRun = argv.includes('--dry-run');
+  const flags = new Set(['--fast', '--dry-run', '--no-prune', '--no-llm', '--no-second-pass', '--render', '--microsites-llm']);
+  if (argv.some(arg => !flags.has(arg) && !/^--(?:company|venue|only)=.+/.test(arg))) {
+    throw new Error('Invalid option. Use --only=SOURCE, --company=NAME or --venue=NAME for partial runs.');
+  }
+  for (const name of ['--only=', '--company=', '--venue=']) {
+    if (argv.filter(arg => arg.startsWith(name)).length > 1) throw new Error('Duplicate source selection');
+  }
+  if (argv.includes('--microsites-llm') && (dryRun || argv.includes('--no-llm'))) {
+    throw new Error('Microsite model extraction requires a write run with model calls enabled');
+  }
 
   const onlyArg = argv.find(a => a.startsWith('--only='));
   const onlySources = onlyArg
@@ -56,25 +70,30 @@ function parseArgs(): PipelineOptions {
         .slice('--only='.length)
         .split(',')
         .map(s => s.trim())
-        .filter(Boolean)
     : [];
 
+  const valid = new Set(['luma-city', 'luma-calendars', 'meetup-city', 'meetup-groups', 'communities',
+    'bevy', 'devfolio', 'unstop', 'allevents', 'devevents', 'hasgeek', 'fossunited', 'district',
+    'eventbrite', 'company-pages', 'reviewed-events', 'flagship-search', 'microsites']);
+  if (onlySources.some(id => !valid.has(id))) throw new Error('Unknown or empty source in --only');
   const company = argv.find(arg => arg.startsWith('--company='))?.slice('--company='.length);
   const venue = argv.find(arg => arg.startsWith('--venue='))?.slice('--venue='.length);
-  if (argv.includes('--company') || argv.includes('--venue')) throw new Error('Use --company=NAME or --venue=NAME');
   const flagshipFocus = resolveFocus(company, venue);
   if (flagshipFocus.company || flagshipFocus.venue) {
     if (fast || onlyArg) throw new Error('Use a company or venue focus on its own');
     onlySources.push('flagship-search');
   }
-  if (fast && onlySources.includes('flagship-search')) throw new Error('Remove --fast for flagship search');
+  if (fast && onlySources.some(id => ['flagship-search', 'eventbrite', 'company-pages'].includes(id))) {
+    throw new Error('Remove --fast to include that source');
+  }
   return {
+    dryRun,
     includeFlagshipSearch: !fast,
     flagshipFocus,
-    skipLlm: argv.includes('--no-llm'),
+    skipLlm: dryRun || argv.includes('--no-llm'),
     includeEventbrite: !fast,
     includeCompanyPages: !fast,
-    prune: !argv.includes('--no-prune'),
+    prune: !dryRun && !fast && !onlySources.length && !argv.includes('--no-prune'),
     // Default ON — see the header. `--fast` deliberately does NOT switch it off: the whole point
     // of `--fast` is to skip the two SLOW sweeps (Eventbrite, company pages), and the second pass
     // is ~74 plain requests that roughly double the largest source in the corpus.
@@ -103,34 +122,25 @@ function parseArgs(): PipelineOptions {
   };
 }
 
-function printDiscovery(r: FlagshipReport) {
-  const status = [
-    '## Bengaluru company and venue discovery',
-    `${r.provider} searches completed: ${r.attempted - r.failed}/${r.planned}`,
-    `Calendars read: ${r.calendars - r.failedCalendars}/${r.calendars}`,
-    ...(r.unavailable.length ? [`Unavailable calendars: ${r.unavailable.join(', ')}`] : []),
-    `Edition pages read: ${r.editions - r.failedEditions}/${r.editions}`,
-    `Unverified links for review: ${r.review.length}`,
-  ].join('\n\n');
-  // Only cleaned URLs in a plain text block. Never interpolate page text into Markdown or shell commands.
-  const links = r.review.filter(url => /^https:\/\/[a-z0-9./_~%+-]+$/i.test(url)).join('\n');
-  const output = status + '\n\n```text\n' + links + '\n```\n';
-  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, output);
-  console.log(output);
-}
-
 async function main() {
   console.log('='.repeat(60));
   console.log('PulseBLR Event Scraper');
   console.log('='.repeat(60));
 
   try {
-    const result = await runPipeline(parseArgs());
-    if (result.flagship) printDiscovery(result.flagship);
+    const options = parseArgs();
+    const result = await runPipeline(options);
+    const report = scrapeReport(result, options);
+    if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, report.markdown);
+    console.log(report.markdown);
+    if (process.env.GITHUB_ACTIONS === 'true') {
+      for (const message of report.warnings) console.warn('::warning::' + message);
+      for (const message of report.failures) console.error('::error::' + message);
+    }
 
     if (result.errors.length > 0) {
       console.log(`Warnings/errors (${result.errors.length}):`);
-      result.errors.slice(0, 25).forEach((error, i) => console.log(`  ${i + 1}. ${error}`));
+      result.errors.slice(0, 25).forEach((error, i) => console.log(`  ${i + 1}. ${toLogLine(error, 240)}`));
       if (result.errors.length > 25) console.log(`  … and ${result.errors.length - 25} more`);
       console.log('');
     }
@@ -139,17 +149,14 @@ async function main() {
       console.log('Ingestion errors:');
       result.ingestion.errorDetails
         .slice(0, 15)
-        .forEach((error, i) => console.log(`  ${i + 1}. ${error}`));
+        .forEach((error, i) => console.log(`  ${i + 1}. ${toLogLine(error, 240)}`));
       console.log('');
     }
 
-    // Only a genuine ingestion failure is a non-zero exit. Per-source warnings are
-    // expected in normal operation (a group with no upcoming events, a company page
-    // that publishes no structured data) and must not fail the scheduled workflow.
-    process.exit(result.ingestion.errors > 0 ? 1 : 0);
+    process.exit(report.failures.length ? 1 : 0);
   } catch (error) {
     console.error('\nFatal error running scrapers:');
-    console.error(error);
+    console.error(toLogLine(error instanceof Error ? error.message : 'Scrape failed', 240));
     process.exit(1);
   }
 }

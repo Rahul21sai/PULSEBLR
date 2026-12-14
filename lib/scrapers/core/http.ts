@@ -13,7 +13,7 @@ const DEFAULT_UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
 
 export class HttpError extends Error {
-  constructor(readonly status: number, readonly url: string) {
+  constructor(readonly status: number, readonly url: string, readonly retryAfter?: string | null) {
     super(`HTTP ${status} for ${url}`);
     this.name = 'HttpError';
   }
@@ -64,8 +64,9 @@ export async function fetchText(url: string, opts: FetchOptions = {}): Promise<s
       if (!res.ok) {
         // A 404 will never become a 200 — fail fast so a dead URL is reported
         // as dead instead of burning three timeouts per run.
-        if (!RETRYABLE.has(res.status)) throw new HttpError(res.status, url);
-        lastError = new HttpError(res.status, url);
+        const failure = new HttpError(res.status, url, res.headers?.get('retry-after'));
+        if (!RETRYABLE.has(res.status)) throw failure;
+        lastError = failure;
       } else {
         return await res.text();
       }

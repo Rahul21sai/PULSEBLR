@@ -11,7 +11,7 @@
 
 import { rawOccurrenceKey } from '../core/event-match';
 import { RawEvent, ScrapeResult } from '../core/types';
-import { fetchText } from '../core/http';
+import { fetchText, HttpError } from '../core/http';
 import { rawEventsFromHtml } from '../core/jsonld';
 import { isBengaluru } from '../core/geo';
 
@@ -60,19 +60,24 @@ export async function scrapeEventbrite(maxPagesPerCategory = 6): Promise<ScrapeR
   };
 
   const byUrl = new Map<string, RawEvent>();
+  let parsed = 0;
 
-  for (const category of CATEGORIES) {
+  categories: for (const category of CATEGORIES) {
     for (let page = 1; page <= maxPagesPerCategory; page++) {
       const url = `${BASE}/${category}/${page > 1 ? `?page=${page}` : ''}`;
       let html: string;
       try {
-        html = await fetchText(url, { timeoutMs: 25000, retries: 2 });
+        html = await fetchText(url, { timeoutMs: 25000, retries: 1 });
       } catch (err) {
         result.errors.push(`${category} p${page}: ${err instanceof Error ? err.message : String(err)}`);
-        break; // A failed page usually means we've walked past the end.
+        // A refusal on the public browse endpoint is different from the end of a category.
+        // Keep any previous pages and wait until the next run before contacting the host.
+        if (err instanceof HttpError && [403, 405, 429].includes(err.status)) break categories;
+        break;
       }
 
       const events = rawEventsFromHtml(html, { baseUrl: url, source: EVENTBRITE_SOURCE });
+      parsed += events.length;
       let added = 0;
       for (const event of events) {
         // Eventbrite city pages sometimes bleed in nearby/online listings.
@@ -101,6 +106,9 @@ export async function scrapeEventbrite(maxPagesPerCategory = 6): Promise<ScrapeR
     }
   }
 
+  if (maxPagesPerCategory > 0 && !parsed && !result.errors.length) {
+    result.errors.push('No Eventbrite listings recognized across all category pages');
+  }
   result.events = [...byUrl.values()];
   result.durationMs = Date.now() - startedAt.getTime();
   return result;

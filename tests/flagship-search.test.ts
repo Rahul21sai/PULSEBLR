@@ -6,6 +6,13 @@ import { cleanSearchUrl, planFlagshipQueries, searchFlagships } from '@/lib/scra
 const now = new Date('2026-12-24T18:30:00Z');
 
 describe('flagship search planning', () => {
+  it('gives each local employer one owner across canonical names and aliases', () => {
+    for (const name of ['Siemens EDA', 'Siemens Healthineers', 'Saankhya Labs']) {
+      expect(BENGALURU_COMPANIES.filter(row => row.name === name || row.aliases?.includes(name))
+        .map(row => row.name)).toEqual([name]);
+    }
+  });
+
   it('covers the whole directory and all venue aliases in 14 daily batches across New Year', () => {
     const days = Array.from({ length: 14 }, (_, offset) =>
       planFlagshipQueries({ now: new Date(+now + offset * 86_400_000) }));
@@ -16,6 +23,7 @@ describe('flagship search planning', () => {
       expect(queries.some(query => query.includes('roadshow') && !/20\d\d/.test(query))).toBe(true);
       for (const query of queries) {
         expect(query.length).toBeLessThanOrEqual(245);
+        expect(query.split(/\s+/).length).toBeLessThanOrEqual(50); // Brave Search word limit
         expect(query).toContain('(Bengaluru OR Bangalore OR BLR)');
         const selector = query.split(' (Bengaluru OR')[0];
         for (const name of selector.replace(/[()"]/g, '').split(' OR ')) terms.add(name);
@@ -103,6 +111,7 @@ describe('flagship search providers', () => {
     await vi.advanceTimersByTimeAsync(1);
     expect(await result).toEqual({
       provider: 'gdelt', planned: planFlagshipQueries({ now }).length, attempted: 2, failed: 1, urls: [url],
+      searchErrors: ['query 2: HTTP 429'], retries: 0,
     });
   });
 
@@ -121,7 +130,97 @@ describe('flagship search providers', () => {
     expect(request.href).not.toContain('fake-secret');
     expect(init.headers['X-Subscription-Token']).toBe('fake-secret');
     expect(init.redirect).toBe('error');
-    expect(result).toEqual({ provider: 'brave', planned: 1, attempted: 1, failed: 0, urls: [url] });
+    expect(result).toEqual({
+      provider: 'brave', planned: 1, attempted: 1, failed: 0, urls: [url], searchErrors: [], retries: 0,
+    });
+  });
+
+  it('retries a transient error at the later of the provider interval and Retry-After', async () => {
+    vi.useFakeTimers();
+    vi.stubEnv('BRAVE_SEARCH_API_KEY', '');
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(null, { status: 503, headers: { 'Retry-After': '7' } }))
+      .mockResolvedValueOnce(Response.json({ articles: [{ url: 'https://example.org/summit' }] }));
+    vi.stubGlobal('fetch', fetchMock);
+    const result = searchFlagships({ now, company: 'Amazon' });
+    await vi.advanceTimersByTimeAsync(6999);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await result).toMatchObject({
+      attempted: 1, failed: 0, retries: 1, searchErrors: [], urls: ['https://example.org/summit'],
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('stops on a long Retry-After instead of sending more requests before it expires', async () => {
+    vi.stubEnv('BRAVE_SEARCH_API_KEY', '');
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, {
+      status: 503, headers: { 'Retry-After': '60' },
+    })));
+    expect(await searchFlagships({ now })).toMatchObject({
+      attempted: 1, failed: 1, retries: 0, searchErrors: ['query 1: HTTP 503'],
+    });
+  });
+
+  it('continues after one rejected query and stops on a plain text GDELT throttle', async () => {
+    vi.useFakeTimers();
+    vi.stubEnv('BRAVE_SEARCH_API_KEY', '');
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response('The following keyword is too short: ABC'))
+      .mockResolvedValueOnce(Response.json({ articles: [{ url: 'https://example.org/summit' }] }))
+      .mockResolvedValueOnce(new Response('Please limit requests to one every five seconds'));
+    vi.stubGlobal('fetch', fetchMock);
+    const result = searchFlagships({ now });
+    await vi.runAllTimersAsync();
+    expect(await result).toMatchObject({
+      attempted: 3, failed: 2, retries: 0, urls: ['https://example.org/summit'],
+      searchErrors: ['query 1: query rejected', 'query 3: rate limited'],
+    });
+  });
+
+  it('does not count retries as searches or exhaust the whole budget during an outage', async () => {
+    vi.useFakeTimers();
+    vi.stubEnv('BRAVE_SEARCH_API_KEY', 'fake-secret');
+    const fetchMock = vi.fn().mockRejectedValue(new Error('network failure with fake-secret'));
+    vi.stubGlobal('fetch', fetchMock);
+    const result = searchFlagships({ now });
+    await vi.runAllTimersAsync();
+    expect(await result).toMatchObject({
+      attempted: 2, failed: 2, retries: 2, urls: [],
+      searchErrors: ['query 1: network error', 'query 2: network error'],
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
+
+  it('reserves a request for every planned query before retrying intermittent errors', async () => {
+    vi.useFakeTimers();
+    vi.stubEnv('BRAVE_SEARCH_API_KEY', 'fake-secret');
+    const days = Array.from({ length: 14 }, (_, i) => ({ now: new Date(+now + i * 86_400_000) }));
+    const [busiest] = days.sort((a, b) => planFlagshipQueries(b).length - planFlagshipQueries(a).length);
+    const planned = planFlagshipQueries(busiest);
+    const seen = new Set<string>();
+    let requests = 0;
+    vi.stubGlobal('fetch', vi.fn(async (url: URL) => {
+      seen.add(url.searchParams.get('q')!);
+      return requests++ % 3 === 0 ? new Response(null, { status: 503 }) : Response.json({ web: { results: [] } });
+    }));
+    const result = searchFlagships(busiest);
+    await vi.runAllTimersAsync();
+    const report = await result;
+    expect([...seen]).toEqual(planned);
+    expect(requests).toBeLessThanOrEqual(20);
+    expect(report.attempted).toBe(planned.length);
+    expect(report.retries).toBe(requests - planned.length);
+  });
+
+  it('does not retry or expose a rejected Brave credential or upstream body', async () => {
+    vi.stubEnv('BRAVE_SEARCH_API_KEY', 'fake-secret');
+    const fetchMock = vi.fn().mockResolvedValue(new Response('invalid fake-secret', { status: 403 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const result = await searchFlagships({ now });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(result).toMatchObject({ provider: 'brave', attempted: 1, failed: 1, retries: 0, searchErrors: ['query 1: HTTP 403'] });
+    expect(JSON.stringify(result)).not.toContain('fake-secret');
   });
 
   it.each([

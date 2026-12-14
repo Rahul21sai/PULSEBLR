@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import sift from 'sift';
 import {
   PRUNE_GRACE_MS,
   PRUNE_REFERRERS,
@@ -46,13 +47,49 @@ const C = 'cccccccccccccccccccccccc';
 const NOW = new Date('2026-09-27T02:30:00Z');
 const CUTOFF = new Date(NOW.getTime() - 7 * 24 * 3600 * 1000);
 
-describe('staleEventFilter — the predicate the pruner always used, unchanged', () => {
-  it('is start AND last-seen before the cutoff, scraped rows only', () => {
-    expect(staleEventFilter(NOW)).toEqual({
-      startDateTime: { $lt: CUTOFF },
-      lastSeenAt: { $lt: CUTOFF },
-      createdByUserId: { $exists: false },
-    });
+const old = {
+  _id: A, source: 'company',
+  startDateTime: new Date('2026-09-10T04:00:00Z'),
+  lastSeenAt: new Date('2026-09-09T04:00:00Z'),
+};
+
+describe('staleEventFilter — public scraped events only', () => {
+  const matches = sift<Record<string, unknown>>(staleEventFilter(NOW));
+
+  it('keeps explicit public and pre-visibility records eligible with or without an end', () => {
+    expect(matches(old)).toBe(true);
+    expect(matches({ ...old, endDateTime: null, visibility: 'public' })).toBe(true);
+    expect(matches({ ...old, endDateTime: new Date('2026-09-19T18:29:59Z') })).toBe(true);
+  });
+
+  it('protects user, manual, pending, private, soft-deleted and unidentified events', () => {
+    for (const fields of [
+      { createdByUserId: 'owner', visibility: 'public' }, { source: 'manual' },
+      { visibility: 'pending' }, { visibility: 'private' }, { deletedAt: NOW }, { source: null },
+    ]) {
+      expect(matches({ ...old, ...fields })).toBe(false);
+    }
+    expect(matches({ startDateTime: old.startDateTime, lastSeenAt: old.lastSeenAt })).toBe(false);
+  });
+
+  it('retains ongoing and recently ended multi-day events, even with an old last sighting', () => {
+    expect(matches({ ...old, endDateTime: new Date('2026-09-30T10:00:00Z') })).toBe(false);
+    expect(matches({ ...old, endDateTime: new Date('2026-09-25T10:00:00Z') })).toBe(false);
+    expect(matches({ ...old, lastSeenAt: CUTOFF })).toBe(false);
+    expect(matches({ ...old, lastSeenAt: new Date(+CUTOFF - 1) })).toBe(true);
+  });
+
+  it('waits for seven complete IST days after the last date, including legacy date-only rows', () => {
+    const firstInstant = new Date('2026-09-19T18:30:00Z'); // 20 September, 00:00 IST
+    const explicit = { ...old, dateOnlyStart: true, startDateTime: firstInstant };
+    const legacy = { ...old, source: 'devevents', endDateTime: new Date('2026-09-20T00:00:00Z') };
+    const midnight = new Date('2026-09-27T18:30:00Z'); // 28 September, 00:00 IST
+    const before = sift<Record<string, unknown>>(staleEventFilter(new Date(+midnight - 1)));
+    const after = sift<Record<string, unknown>>(staleEventFilter(midnight));
+    for (const row of [explicit, legacy]) {
+      expect(before(row)).toBe(false);
+      expect(after(row)).toBe(true);
+    }
   });
 
   it('keeps its seven-day grace', () => {
@@ -67,9 +104,7 @@ describe('staleDeleteFilter — the delete repeats the stale predicate', () => {
    */
   it('is every stale arm AND the checked ids, at the same cutoff', () => {
     expect(staleDeleteFilter(NOW, [A, B])).toEqual({
-      startDateTime: { $lt: CUTOFF },
-      lastSeenAt: { $lt: CUTOFF },
-      createdByUserId: { $exists: false },
+      ...staleEventFilter(NOW),
       _id: { $in: [A, B] },
     });
   });

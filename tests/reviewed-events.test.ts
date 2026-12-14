@@ -12,7 +12,8 @@ import type { TaggingInput } from '../lib/llm/tagger';
 vi.mock('../lib/mongodb', () => ({ default: async () => undefined }));
 vi.mock('../lib/llm/tagger', async importOriginal => {
   const tagger = await importOriginal<typeof import('../lib/llm/tagger')>();
-  return { ...tagger, tagEvents: async (inputs: TaggingInput[]) => inputs.map(tagger.keywordTagging) };
+  return { ...tagger, tagEventsWithReport: (inputs: TaggingInput[]) =>
+    tagger.tagEventsWithReport(inputs, { skipLlm: true }) };
 });
 
 const now = new Date('2026-11-29T12:00:00+05:30');
