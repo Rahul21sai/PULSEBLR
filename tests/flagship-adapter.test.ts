@@ -39,14 +39,15 @@ describe('Bengaluru organizer discovery', () => {
     expect(calendarLinks(
       '<article>Delhi <a href="/events/cloud">Tech conference</a></article>' +
       '<article>Bangalore <a href="/events/local?utm_source=social">Data forum</a></article>' +
+      '<div><h3>Bengaluru</h3><a href="/events/embedded">Embedded conference</a></div>' +
       '<li>BLR <a href="/events/staff">Employees only</a></li>' +
       '<li>Bengaluru <a href="/events/private?token=abc">Data forum</a></li>', calendar
-    )).toEqual([calendar + 'local']);
+    )).toEqual([calendar + 'local', calendar + 'embedded']);
   });
 
   it('preserves unknowns and keeps only the edition URL even when offers contain unrelated links', () => {
     const rows = readEdition(jsonld({
-      ...symposium, offers: { url: 'https://unknown.org/tickets/personal' },
+      ...symposium, offers: { price: 'TBA', url: 'https://unknown.org/tickets/personal' },
       image: 'https://unknown.org/pixel', '@id': 'some-id',
     }), edition, now);
     expect(rows).toHaveLength(1);

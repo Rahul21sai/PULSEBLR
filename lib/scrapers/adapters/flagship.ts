@@ -118,8 +118,10 @@ export function calendarLinks(html: string, base: string): string[] {
   const $ = load(html);
   $('a[href]').each((_, el) => {
     const anchor = $(el);
-    const card = anchor.closest('article,li,tr,.card,.event,.event-card,[data-event]');
-    const context = card.text().trim();
+    const card = anchor.closest('article,li,tr,.card,.event,.event-card,.event-item,.event-listing,[data-event]');
+    const parent = anchor.parent();
+    const context = card.length ? card.text().trim()
+      : parent.is('div,p,section') && parent.find('a[href]').length === 1 ? parent.text().trim() : '';
     add(anchor.attr('href')!, context.length && context.length < 900 ? context : anchor.text());
   });
   for (const event of rawEventsFromHtml(html, { baseUrl: base, source: 'company' })) {
@@ -164,6 +166,7 @@ export interface FlagshipReport {
   failed: number;
   calendars: number;
   failedCalendars: number;
+  unavailable: string[];
   editions: number;
   failedEditions: number;
   review: string[];
@@ -222,11 +225,12 @@ export async function discoverFlagships(now: Date, focus: Focus, enabled: (url: 
       for (const row of rows) events.set(rawOccurrenceKey(row), row);
     }
   }
-  const failedCalendars = pages.filter(page => !page).length;
+  const unavailable = calendars.filter((_, index) => !pages[index]).map(source => source.name);
+  const failedCalendars = unavailable.length;
   const failedEditions = editions.filter(page => !page).length;
   const { provider, attempted, planned, failed } = results;
   const report: FlagshipReport = {
-    provider, attempted, planned, failed, calendars: calendars.length, failedCalendars,
+    provider, attempted, planned, failed, calendars: calendars.length, failedCalendars, unavailable,
     editions: editions.length, failedEditions, review: [...review].sort(),
   };
   const errors: string[] = [];

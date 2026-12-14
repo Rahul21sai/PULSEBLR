@@ -54,6 +54,11 @@ describe('Discover filters', () => {
     expect(matches({ venue: name, tier: 'flagship', visibility: 'private' })).toBe(false);
   });
 
+  it('recognizes an organizer venue followed by its street instead of the city', () => {
+    const counts = venueFacetCounts([{ _id: 'Artezia Hotel, 56 Palace Road', count: 1 }]);
+    expect(counts['Artezia Bengaluru']).toBe(1);
+  });
+
   it('treats free-form venue input as a literal phrase, including regex characters', () => {
     const { venue } = buildEventFilter({ venue: 'Hall (A).*' }, null);
     expect(venue).toBeInstanceOf(RegExp);

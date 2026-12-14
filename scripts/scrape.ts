@@ -108,6 +108,7 @@ function printDiscovery(r: FlagshipReport) {
     '## Bengaluru company and venue discovery',
     `${r.provider} searches completed: ${r.attempted - r.failed}/${r.planned}`,
     `Calendars read: ${r.calendars - r.failedCalendars}/${r.calendars}`,
+    ...(r.unavailable.length ? [`Unavailable calendars: ${r.unavailable.join(', ')}`] : []),
     `Edition pages read: ${r.editions - r.failedEditions}/${r.editions}`,
     `Unverified links for review: ${r.review.length}`,
   ].join('\n\n');

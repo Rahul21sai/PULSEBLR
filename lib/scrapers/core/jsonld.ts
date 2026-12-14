@@ -93,7 +93,10 @@ function scalar(value: unknown): string | undefined {
 function numeric(value: unknown): number | undefined {
   const text = scalar(value);
   if (text === undefined) return undefined;
-  const parsed = Number(String(text).replace(/[^0-9.]/g, ''));
+  // An offer such as "TBA" has no digits. Number('') would label it free.
+  const digits = String(text).replace(/[^0-9.]/g, '');
+  if (!digits) return undefined;
+  const parsed = Number(digits);
   return Number.isFinite(parsed) ? parsed : undefined;
 }
 
