@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { claimCuratedOccurrence, curatedOccurrenceKey } from '@/lib/events/curated-occurrence';
 import { buildEventFilter, buildSort, visibilityClause } from '@/lib/events/query';
+import { withdrawnGids } from '@/lib/events/withdrawn-editions';
 import { NON_BENGALURU_CITY_VALUE } from '@/lib/scrapers/core/geo';
 
 describe('curated discovery', () => {
@@ -34,6 +35,7 @@ describe('curated discovery', () => {
         visibilityClause(null),
         { $or: [
           { tags: { $in: ['__cancelled', '__postponed'] } },
+          withdrawnGids,
           { city: NON_BENGALURU_CITY_VALUE },
         ] },
       ],

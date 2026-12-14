@@ -1,4 +1,4 @@
-import { dayKeyIST } from '../format';
+import { cancelledGidsEdition } from '../events/withdrawn-editions';
 
 /**
  * Named engineering programmes with first-party publishing evidence. A calendar,
@@ -64,16 +64,6 @@ interface SeriesInput {
   soldOut?: boolean;
   city?: string;
   startDateTime?: Date;
-}
-
-// https://developersummit.com/ paused the Apr 27–30 Bengaluru edition. The
-// old organizer JSON-LD started a day early (see scrapers/core/event-match.ts).
-export function cancelledGidsEdition(input: Pick<SeriesInput, 'title' | 'city' | 'startDateTime'>): boolean {
-  if (!/\b(?:gids|great (?:indian|international) developer summit)\b/i.test(input.title)) return false;
-  if (input.city && !/\b(?:bengaluru|bangalore|blr)\b/i.test(input.city)) return false;
-  if (!input.startDateTime || !Number.isFinite(+input.startDateTime)) return /\b2027\b/.test(input.title);
-  const day = dayKeyIST(input.startDateTime);
-  return day >= '2027-04-26' && day <= '2027-04-30';
 }
 
 /** 'excluded' vetoes flagship promotion. An unrelated event can use the generic rules. */
