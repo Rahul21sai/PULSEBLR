@@ -86,6 +86,26 @@ describe('published cross-posts', () => {
     expect(isNearTwin(meetup, { ...luma, city: 'Mumbai' })).toBe(false);
   });
 
+  it('matches a date-only KTPO cross-post and keeps the precise organizer start', () => {
+    const title = 'Grace Hopper Celebration India 2027';
+    const organizer = {
+      ...s(title, '2027-01-20T03:30:00Z', 'company'),
+      venue: 'Karnataka Trade Promotion Organisation (KTPO), Whitefield',
+    };
+    const listing = {
+      ...s(title, '2027-01-20T13:30:00Z', 'allevents', 'Bangalore'),
+      venue: 'KARNATAKA TRADE PROMOTION ORGANISATION', dateOnlyStart: true,
+    };
+    expect(pickNearTwin(organizer, [listing])).toBe(listing);
+    expect(pickNearTwin(listing, [organizer])).toBe(organizer);
+    expect(isNearTwin(organizer, { ...listing, venue: 'KTPO, Whitefield' })).toBe(true);
+    expect(preciseTimingUpgrade(listing, organizer)?.startDateTime).toEqual(organizer.startDateTime);
+    expect(preciseTimingUpgrade(organizer, listing)).toBeNull();
+    expect(isNearTwin(organizer, { ...listing, dateOnlyStart: false })).toBe(false);
+    expect(isNearTwin(organizer, { ...listing, venue: 'KTPO, Hall A' })).toBe(false);
+    expect(isNearTwin({ ...organizer, venue: 'KTPO, Hall A' }, { ...listing, venue: 'KTPO, Hall B' })).toBe(false);
+  });
+
   const original: MatchSighting = {
     ...s('5-year bet: Long horizon roadmapping when you can’t push an update', '2026-12-20T13:30:00Z', 'eventbrite'),
     dateOnlyStart: true, venue: 'CMR Institute of Technology',

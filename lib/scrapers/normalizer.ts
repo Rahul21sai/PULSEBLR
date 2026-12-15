@@ -9,7 +9,7 @@
 
 import Event from '../models/Event';
 import { RawEvent } from './core/types';
-import { allEventsListingId } from './core/event-match';
+import { allEventsListingId, meetupEventUid } from './core/event-match';
 import { resolveArea } from './core/geo';
 import { slugify, truncate, stripHtml, decodeEntities } from './core/text';
 import { tagEventsWithReport, TaggingInput, TaggingResult } from '../llm/tagger';
@@ -208,7 +208,7 @@ function assemble(raw: RawEvent, tagged: TaggingResult): NormalizedEvent {
     description,
     source: raw.source,
     sourceUrl: raw.sourceUrl,
-    sourceEventId: raw.sourceEventId,
+    sourceEventId: meetupEventUid(raw) ?? raw.sourceEventId,
     slug: slugify(title) || 'event',
     organizer: raw.organizer?.trim(),
     hostAvatarUrl: raw.hostAvatarUrl,

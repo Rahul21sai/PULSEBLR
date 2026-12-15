@@ -32,7 +32,7 @@ function AdminOnlyNotice() {
         </p>
         <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
           <Link
-            href="/"
+            href="/events"
             className="pressable inline-flex h-11 items-center justify-center rounded-full bg-[var(--accent)] px-6 text-[13.5px] font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent)]"
           >
             Back to events

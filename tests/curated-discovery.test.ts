@@ -29,7 +29,7 @@ describe('curated discovery', () => {
     expect(curatedOccurrenceKey({ ...launch, dateOnlyStart: true })).toBeNull();
   });
 
-  it('limits precise off-city and cancellation suppression to shared listings', () => {
+  it('limits duplicate, off-city and cancellation suppression to shared listings', () => {
     const filter = buildEventFilter({ techOnly: true, includeOngoing: true }, 'owner');
     expect(filter.$and).toContainEqual({ $nor: [{
       $and: [
@@ -37,6 +37,7 @@ describe('curated discovery', () => {
         { $or: [
           { tags: { $in: ['__cancelled', '__postponed'] } },
           withdrawnGids,
+          { supersededBy: { $ne: null } },
           offTopicScrapedListing,
           { city: NON_BENGALURU_CITY_VALUE },
         ] },

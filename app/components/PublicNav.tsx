@@ -8,6 +8,7 @@ import InstallPrompt from './InstallPrompt';
 import Logo from './Logo';
 import ThemeToggle from './ThemeToggle';
 import { SignInLink } from './NavBar';
+import { useEventReturnLink } from './EventReturn';
 import styles from './PublicNav.module.css';
 
 export function Arrow() {
@@ -21,6 +22,7 @@ export function Arrow() {
 
 export function PublicHeader() {
   const pathname = usePathname();
+  const directory = useEventReturnLink('directory');
   const events = pathname === '/events' || pathname.startsWith('/events/');
 
   return (
@@ -29,7 +31,7 @@ export function PublicHeader() {
         <span><Logo /></span>PulseBLR
       </Link>
       <nav aria-label="Explore PulseBLR">
-        <Link href="/events" aria-current={events ? 'location' : undefined}>Events</Link>
+        <Link href="/events" {...directory} aria-current={events ? 'location' : undefined}>Events</Link>
         <Link href="/companies" aria-current={pathname === '/companies' ? 'page' : undefined}>Companies</Link>
         <Link href="/digest" aria-current={pathname === '/digest' ? 'page' : undefined}>
           <span className={styles.wide}>Weekly digest</span><span className={styles.compact}>Digest</span>

@@ -15,6 +15,12 @@ export function looksLikeBusinessGathering(title: string | null | undefined): bo
 const ADMISSIONS_TITLE_RE = /\b(?:m\.?tech|mba|b\.?tech|degree|masters?|university|college)\b.{0,110}\b(?:admissions? (?:fair|open|drive)|entrance (?:test|exam))\b/i;
 const BATCH = /\b(?:new|next|weekend|weekday|online|offline) batch(?:es)?\b/i;
 const PLACEMENT = /\b(?:placement (?:assistance|support|guarantee)|job guarantee|guaranteed placement|100% placements?)\b/i;
+// Require a matching role and explicit job-preparation copy. A talk about
+// conducting engineering interviews or a Scrum retrospective is still eligible.
+const SCRUM_COACHING = {
+  title: /\bscrum master\b/i,
+  description: /\b(?:scrum master interview tips|scrum master resume|interview questions.{0,55}career paths|how can i crack scrum)\b/i,
+};
 const NON_ENGINEERING_PROGRAMMES = [
   { title: /^founders[’']? day\b/i, description: /\bpitching,? networking\b/i },
   { title: /\bhealth year[- ]end meetup\b/i, description: /\bventure fund\b/i },
@@ -24,7 +30,7 @@ const NON_ENGINEERING_PROGRAMMES = [
 export const offTopicScrapedListing = {
   // Event creation always forces 'manual'. Public searches never need an owner predicate.
   source: { $exists: true, $ne: 'manual' },
-  $or: [{ title: BUSINESS_GATHERING_TITLE_RE }, { title: ADMISSIONS_TITLE_RE }, ...NON_ENGINEERING_PROGRAMMES],
+  $or: [{ title: BUSINESS_GATHERING_TITLE_RE }, { title: ADMISSIONS_TITLE_RE }, SCRUM_COACHING, ...NON_ENGINEERING_PROGRAMMES],
 };
 
 // Keep these narrower than the advert tier. Limited seats, a demo or a crash
@@ -45,7 +51,8 @@ export function offTopicReason(input: {
       NON_ENGINEERING_PROGRAMMES.some(rule => rule.title.test(title) && rule.description.test(lead))) {
     return 'business-networking';
   }
-  if (ADMISSIONS_TITLE_RE.test(title) || (BATCH.test(intro) && PLACEMENT.test(intro))) {
+  if ((SCRUM_COACHING.title.test(title) && SCRUM_COACHING.description.test(lead)) ||
+      ADMISSIONS_TITLE_RE.test(title) || (BATCH.test(intro) && PLACEMENT.test(intro))) {
     return 'course-promotion';
   }
 

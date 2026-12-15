@@ -56,6 +56,14 @@ registration, month and agenda scope, contact drafts and the admin guard.
 The shared palette in `app/globals.css` also governs the offline screen,
 launcher artwork and the Android shell. Earlier palette notes are historical.
 
+## Signed-in discovery, 16 December 2026
+
+Keep Home (the member feed at `/`) and Events (the directory at `/events`)
+visible in both navigation bars. When someone opens a directory result,
+the Events tab and the detail page’s Back link return to the same page and
+filters. From other sources Back returns to the original list, while Events
+always opens the directory.
+
 ## Guest event discovery, 15 December 2026
 
 Show up to six upcoming Bengaluru tech events on the landing page. Give Spotlight

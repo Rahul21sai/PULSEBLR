@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import ThemeToggle from './ThemeToggle';
+import { useEventReturnLink } from './EventReturn';
 import Logo from './Logo';
 import { currentPageTarget, loginHref } from '@/lib/auth-callback-url';
 import { Suspense, type MouseEvent, type ReactNode } from 'react';
@@ -99,7 +100,8 @@ type NavLink = {
 };
 
 const NAV_LINKS: NavLink[] = [
-  { href: '/', label: 'Events', icon: 'explore', mobile: true },
+  { href: '/', label: 'Home', icon: 'home', mobile: true },
+  { href: '/events', label: 'Events', icon: 'explore', mobile: true },
   /**
    * The member bar keeps Companies off the main row. PublicHeader links to
    * the public company directory for visitors exploring event hosts.
@@ -152,7 +154,7 @@ const MOBILE_NAV_LINKS = NAV_LINKS.filter(link => link.mobile);
 
 function useIsActive() {
   const pathname = usePathname();
-  return (href: string) => href === '/' ? pathname === '/' : pathname.startsWith(href);
+  return (href: string) => pathname === href || (href !== '/' && pathname.startsWith(href + '/'));
 }
 
 function BrandLink() {
@@ -166,19 +168,21 @@ function BrandLink() {
 
 export function DesktopNav() {
   const isActive = useIsActive();
+  const directory = useEventReturnLink('directory');
   const { data: session } = useSession();
 
   return (
     <nav aria-label="Main navigation" className="masthead hidden md:flex fixed top-0 w-full h-14 z-50">
       <div className="flex justify-between items-center gap-3 w-full max-w-[1240px] mx-auto px-4 lg:px-8">
         <BrandLink />
-        <div className="flex items-center gap-2.5 lg:gap-5">
+        <div className="flex items-center gap-2.5 min-[69rem]:gap-5">
           {NAV_LINKS.filter(link => !link.adminOnly || session?.user?.isAdmin).map(link => {
             const active = isActive(link.href);
             return (
               <Link
                 key={link.href}
                 href={link.href}
+                {...(link.href === '/events' ? directory : {})}
                 aria-current={active ? 'page' : undefined}
                 className="masthead-link"
               >
@@ -261,6 +265,7 @@ export function MobileHeader({ title }: { title?: string }) {
 
 export function MobileBottomNav() {
   const isActive = useIsActive();
+  const directory = useEventReturnLink('directory');
 
   return (
     <nav
@@ -275,6 +280,7 @@ export function MobileBottomNav() {
           <Link
             key={link.href}
             href={link.href}
+            {...(link.href === '/events' ? directory : {})}
             aria-current={active ? 'page' : undefined}
             className="pocket-link"
           >

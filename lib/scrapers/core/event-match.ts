@@ -38,8 +38,24 @@
 import { decodeEntities, normalizeTitleForMatch } from './text';
 import type { RawEvent } from './types';
 
+/** City search returns URLs while Meetup's group calendar uses an ICS UID.
+ * Only a numbered event page identifies one occurrence across reschedules.
+ * Preserve explicit recurrence suffixes and any conflicting native IDs. */
+export function meetupEventUid(event: Pick<MatchSighting, 'source' | 'sourceUrl' | 'sourceEventId'>): string | undefined {
+  if (event.source !== 'meetup') return;
+  const page = /^https?:\/\/(?:www\.)?meetup\.com\/[\w-]+\/events\/(\d+)\/?(?:\?[^#]*)?$/i;
+  const id = page.exec(event.sourceUrl ?? '')?.[1];
+  if (!id) return;
+  const uid = 'event_' + id + '@meetup.com';
+  const key = event.sourceEventId;
+  if (key && key !== uid && page.exec(key)?.[1] !== id) return;
+  return uid;
+}
+
 /** A listing page can advertise several talks or distinct performances under a shared URL. */
 export function rawOccurrenceKey(event: RawEvent): string {
+  const uid = meetupEventUid(event);
+  if (uid) return JSON.stringify([event.source, uid]);
   const identity = event.sourceEventId || [event.sourceUrl, decodeEntities(event.title), event.venue ?? ''];
   return JSON.stringify([event.source, identity, +event.startDateTime]);
 }
@@ -140,8 +156,10 @@ export function allEventsListingId(sourceUrl?: string): string | undefined {
 }
 
 function venueKey(venue?: string): string {
-  return (venue || '').toLowerCase().replace(/\b(?:bangalore|bengaluru|india|blr)\b/g, ' ')
+  const key = (venue || '').toLowerCase().replace(/\b(?:bangalore|bengaluru|india|blr)\b/g, ' ')
     .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  // Only the bare KTPO site and its locality are aliases. Keep hall and room names intact.
+  return /^(?:karnataka trade promotion organi[sz]ation(?: ktpo)?|ktpo)(?: whitefield)?$/.test(key) ? 'ktpo' : key;
 }
 
 // A cross-post can append a street address to the other source's venue name.
@@ -177,6 +195,8 @@ function isEventbriteRepost(a: MatchSighting, b: MatchSighting): boolean {
 export function isNearTwin(a: MatchSighting, b: MatchSighting): boolean {
   if (a.createdByUserId || b.createdByUserId || a.source === 'manual' || b.source === 'manual') return false;
 
+  const meetup = meetupEventUid(a);
+  if (meetup && meetup === meetupEventUid(b)) return true;
   const aid = a.source === 'allevents' && allEventsListingId(a.sourceUrl);
   const bid = b.source === 'allevents' && allEventsListingId(b.sourceUrl);
   if (aid && bid && aid === bid && +a.startDateTime === +b.startDateTime) return true;

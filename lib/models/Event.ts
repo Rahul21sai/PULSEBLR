@@ -216,6 +216,8 @@ export interface IEvent extends Document {
   sourceEventId?: string;
   /** Stable review ID retained when a live platform takes over the listing. */
   reviewedEditionId?: string;
+  /** A verified duplicate keeps its own ID for saved links and points to the preferred listing. */
+  supersededBy?: mongoose.Types.ObjectId;
   slug?: string;
   organizer?: string;
   hostAvatarUrl?: string;
@@ -335,6 +337,7 @@ const EventSchema = new Schema<IEvent>(
     sourceUrl: { type: String, required: true },
     sourceEventId: { type: String, trim: true },
     reviewedEditionId: { type: String, unique: true, sparse: true },
+    supersededBy: { type: Schema.Types.ObjectId, ref: 'Event' },
     slug: { type: String, trim: true },
     organizer: { type: String, trim: true },
     hostAvatarUrl: { type: String, trim: true },

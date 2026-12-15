@@ -26,6 +26,15 @@ describe('scraper moderation on subsequent sightings', () => {
     expect(stored.save).toHaveBeenCalledOnce();
   });
 
+  it('cannot republish a confirmed duplicate on a fresh model pass', async () => {
+    const stored = { ...trip, supersededBy: 'preferred-id', save: vi.fn() };
+    findOne.mockResolvedValueOnce(stored);
+    expect(await ingestEvents([{ ...trip, isTechEvent: true, tagConfidence: 1 }]))
+      .toMatchObject({ duplicates: 1, errors: 0 });
+    expect(stored.save).not.toHaveBeenCalled();
+    expect(create).not.toHaveBeenCalled();
+  });
+
   it('leaves removed documents untouched for undo and avoids re-insertion', async () => {
     const stored = { ...trip, deletedAt: new Date(), save: vi.fn() };
     findOne.mockResolvedValueOnce(stored);

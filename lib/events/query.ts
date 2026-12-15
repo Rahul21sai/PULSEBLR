@@ -452,6 +452,7 @@ export function buildEventFilter(
           { $or: [
             { tags: { $in: ['__cancelled', '__postponed'] } },
             withdrawnGids,
+            { supersededBy: { $ne: null } },
             offTopicScrapedListing,
             { city: NON_BENGALURU_CITY_VALUE },
           ] },
