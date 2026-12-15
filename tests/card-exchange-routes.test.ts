@@ -9,6 +9,8 @@ vi.mock('@/lib/cards/exchange', () => ({
 }));
 import { POST as issue } from '../app/api/exchanges/route';
 import { GET, POST, DELETE } from '../app/api/exchanges/[token]/route';
+import { PUT as publish } from '../app/api/me/card/route';
+import { NextRequest } from 'next/server';
 
 const root = 'https://pulseblr.example/api/exchanges';
 const token = 'i'.repeat(43);
@@ -35,6 +37,11 @@ describe('card exchange boundaries', () => {
     for (const mutate of mutations) expect((await mutate(request({ accept: true }, 'previous-owner'))).status).toBe(412);
     const staleRead = await GET(request(null, 'previous-owner'), params);
     expect(staleRead.status).toBe(412);
+    const stalePublish = new NextRequest('https://pulseblr.example/api/me/card', {
+      method: 'PUT', headers: { 'X-PulseBLR-Owner': 'previous-owner' }, body: JSON.stringify({ enabled: true }),
+    });
+    expect((await publish(stalePublish)).status).toBe(412);
+    expect(stalePublish.bodyUsed).toBe(false);
     expect([create, accept, revoke, preview].every(fn => fn.mock.calls.length === 0)).toBe(true);
   });
   it('requires explicit consent and never accepts supplied contact fields or an owner ID', async () => {
@@ -54,6 +61,25 @@ describe('card exchange boundaries', () => {
     expect(response.headers.get('cache-control')).toBe('private, no-store');
     expect(preview).toHaveBeenCalledWith(token, null);
     expect(accept).not.toHaveBeenCalled();
+  });
+  it('allows a guest to keep published fields without consuming or exporting the invitation', async () => {
+    auth.mockResolvedValue(null);
+    preview.mockResolvedValue({ state: 'open', card: { displayName: 'Ava Rao', email: 'public@example.test', phone: null },
+      event: { title: 'Test event' } });
+    const guest = new Request(root + '/' + token + '?format=vcf');
+    const response = await GET(guest, params);
+    expect(response.headers.get('content-type')).toContain('text/vcard');
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+    expect(response.headers.get('referrer-policy')).toBe('no-referrer');
+    const text = await response.text();
+    expect(text).toContain('FN:Ava Rao');
+    expect(text).toContain('EMAIL;TYPE=INTERNET:public@example.test');
+    expect(text).not.toContain(token);
+    expect(text).not.toMatch(/Test event|TEL;|URL:/);
+    expect(accept).not.toHaveBeenCalled();
+    preview.mockResolvedValue({ state: 'accepted', card: null });
+    expect((await GET(guest, params)).status).toBe(410);
+    expect(preview).toHaveBeenCalledTimes(2);
   });
   it('uses the authenticated viewer for acceptance', async () => {
     auth.mockResolvedValue({ user: { id: 'recipient' } });

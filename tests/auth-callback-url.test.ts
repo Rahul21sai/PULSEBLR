@@ -30,6 +30,13 @@ function receivedBy(loginPageLink: string): string | null {
 }
 
 describe('sign-in destinations for capture and people', () => {
+  it.each([
+    '/exchange/' + 'i'.repeat(43),
+    '/c/' + 'c'.repeat(22) + '?event=' + 'e'.repeat(22),
+    '/card?startExchange=1&returnTo=%2Fpeople&eventId=507f1f77bcf86cd799439011',
+  ])('returns to the exact QR review after login for %s', target => {
+    expect(safeCallbackUrl(receivedBy(loginHref(target)))).toBe(target);
+  });
   it('preserves typed capture and its nested feed filters through both callback guards', () => {
     const feed = '/?q=React%20hooks&company=R%26D#workspace-events';
     const scan = `/scan?${new URLSearchParams({ mode: 'type', returnTo: encodeURIComponent(feed) })}`;

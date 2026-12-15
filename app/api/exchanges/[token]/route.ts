@@ -1,6 +1,7 @@
 import { auth } from '@/auth';
 import { acceptExchange, previewExchange, revokeExchange } from '@/lib/cards/exchange';
 import { exchangeFailure, exchangeJson, exchangeOwner } from '@/lib/cards/exchange-http';
+import { buildPublicCardVCard } from '@/lib/contacts/vcf';
 
 type Context = { params: Promise<{ token: string }> };
 
@@ -12,7 +13,19 @@ export async function GET(request: Request, { params }: Context) {
     if (expected !== null && viewer !== expected) {
       return exchangeJson({ error: 'Your account changed. Reload before exchanging cards.' }, 412);
     }
-    return exchangeJson(await previewExchange((await params).token, viewer));
+    const preview = await previewExchange((await params).token, viewer);
+    if (new URL(request.url).searchParams.get('format') === 'vcf') {
+      // Recheck expiry/revocation at download time. Neither the temporary invitation
+      // nor the issuer's reusable card URL belongs in the recipient's address book.
+      if (!preview.card) return exchangeJson({ error: 'Invitation unavailable.' }, 410);
+      return new Response(buildPublicCardVCard(preview.card), { headers: {
+        'Cache-Control': 'private, no-store',
+        'Referrer-Policy': 'no-referrer',
+        'Content-Type': 'text/vcard; charset=utf-8',
+        'Content-Disposition': 'attachment; filename="contact.vcf"',
+      } });
+    }
+    return exchangeJson(preview);
   } catch (error) {
     return exchangeFailure(error);
   }

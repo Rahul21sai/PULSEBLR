@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useSession } from 'next-auth/react';
 import { useCallback, useEffect, useState } from 'react';
 import QrCode, { downloadQrPng } from '../components/QrCode';
 import { Banner, Button, ButtonLink } from '../components/ui';
@@ -13,6 +14,13 @@ import { safeCallbackUrl } from '@/lib/auth-callback-url';
 import type { MyCardDTO } from '@/lib/contacts/types';
 
 export default function CardPage() {
+  const { data: session } = useSession();
+  const ownerId = session?.user?.id;
+  return ownerId ? <OwnerCard key={ownerId} ownerId={ownerId} />
+    : <main data-pulseblr-route="card" role="status" className="p-6 ty-meta">Checking your account…</main>;
+}
+
+function OwnerCard({ ownerId }: { ownerId: string }) {
   const [card, setCard] = useState<MyCardDTO | null>(null);
   const [loading, setLoading] = useState(true);
   const [publishing, setPublishing] = useState(false);
@@ -31,12 +39,12 @@ export default function CardPage() {
   const load = useCallback(async () => {
     setLoading(true); setError(null);
     try {
-      const response = await fetch('/api/me/card', { cache: 'no-store' });
+      const response = await fetch('/api/me/card', { cache: 'no-store', headers: { 'X-PulseBLR-Owner': ownerId } });
       if (!response.ok) throw new Error();
       setCard((await response.json()).card);
     } catch { setError('Could not load your card. Try again.'); }
     finally { setLoading(false); }
-  }, []);
+  }, [ownerId]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -80,7 +88,7 @@ export default function CardPage() {
   async function enable() {
     setPublishing(true);
     try {
-      const response = await fetch('/api/me/card', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled: true }) });
+      const response = await fetch('/api/me/card', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-PulseBLR-Owner': ownerId }, body: JSON.stringify({ enabled: true }) });
       if (!response.ok) throw new Error();
       await load();
     } catch { setError('Could not turn your card on. Try again.'); }
@@ -121,14 +129,14 @@ export default function CardPage() {
           {selection ? <div className={`${styles.stock} ${styles.split}`}>
             <figure className={styles.qr}>
               <QrCode value={selection.url} size={264} ariaLabel="Your selected PulseBLR card QR code" />
-              <figcaption className="ty-meta">Scan with your phone camera</figcaption>
+              <figcaption className="ty-meta">Scan to save this card. No sign-in needed.</figcaption>
             </figure>
             <CardIdentity card={selection.card} compact />
           </div>
             : <div className="max-w-[360px]"><Banner tone="error">That event code is unavailable. It may have been stopped or archived.</Banner><Button tone="quiet" className="mt-4 min-h-11" onClick={() => choose()}>Show base code</Button></div>}
           {selection && <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--rule)] pt-4">
             <div className="min-w-0 flex-1"><h2 className="ty-section">Exchange in person</h2>
-              <p className="ty-meta mt-1">Create a one-use code to save each other in People.</p></div>
+              <p className="ty-meta mt-1">Use a one-time invite to save both cards in People.</p></div>
             <ExchangeCardsButton initialOpen={exchangeStart} returnTo={returnTo} eventId={exchangeEventId} />
           </div>}
         </>}

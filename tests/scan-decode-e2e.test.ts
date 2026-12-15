@@ -138,6 +138,13 @@ describe('event badge and ticket QRs', () => {
 /* ─────────────── Contact-card formats ─────────────── */
 
 describe('vCard and MECARD codes', () => {
+  it('reads a guest reply QR with a UTF-8 name and only the chosen fields', async () => {
+    const { buildVCard } = await import('@/lib/contacts/vcf');
+    const reply = buildVCard({ name: 'ಕಿರಣ Rao', email: 'kiran@example.test' });
+    const parsed = await scan(reply, 576);
+    expect(parsed).toMatchObject({ isPerson: true, person: { name: 'ಕಿರಣ Rao', email: 'kiran@example.test' } });
+    expect(reply).not.toMatch(/TEL;|URL:|NOTE:/);
+  }, 30_000);
   it('reads a full vCard from a real code', async () => {
     const vcard = [
       'BEGIN:VCARD',

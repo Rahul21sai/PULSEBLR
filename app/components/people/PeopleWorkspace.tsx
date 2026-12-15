@@ -578,7 +578,7 @@ export default function PeopleWorkspace({ embedded = false, eventContext = null,
           <div className="mt-3 flex flex-wrap gap-2">
             <ButtonLink href={`/card?returnTo=${encodeURIComponent(closeHref)}`} tone="quiet" size="sm" icon="qr_code_2" className="min-h-11">My card</ButtonLink>
             <WorkspaceCapture key={`qr:${eventContext?.id ?? 'all'}`} eventContext={eventContext} returnTo={closeHref} label="Scan LinkedIn or card" className="min-h-11" />
-            <ExchangeCardsButton eventId={exchangeEventId} eventLabel={eventTitle ?? undefined} returnTo={closeHref} />
+            <ExchangeCardsButton eventId={exchangeEventId} eventLabel={eventTitle ?? undefined} returnTo={closeHref} onExchanged={load} />
             <WorkspaceCapture key={`type:${eventContext?.id ?? 'all'}`} eventContext={eventContext} returnTo={closeHref} mode="type" label="Add person" tone="quiet" className="min-h-11" />
             <ButtonLink href={viewHref} tone="quiet" size="sm" className="min-h-11">Full People view</ButtonLink>
           </div>
@@ -595,7 +595,7 @@ export default function PeopleWorkspace({ embedded = false, eventContext = null,
           <div className={styles.captureActions}>
             <WorkspaceCapture eventContext={scanContext} folderId={folderId ?? undefined} returnTo={closeHref}
               label="Scan a card" ariaLabel="Scan a card — LinkedIn QR or business card" className="min-h-11 px-4" />
-            <ExchangeCardsButton eventId={exchangeEventId} eventLabel={eventTitle ?? undefined} returnTo={closeHref} />
+            <ExchangeCardsButton eventId={exchangeEventId} eventLabel={eventTitle ?? undefined} returnTo={closeHref} onExchanged={load} />
           </div>
           <DirectoryActions key={userId} onAdd={() => manualCapture.current?.start()} addDisabled={status === 'loading'}
             canSelect={!resultsLoading && people.length > 0} selecting={selecting}
