@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from 'react';
 import QrCode, { downloadQrPng } from '../components/QrCode';
 import { Banner, Button, ButtonLink } from '../components/ui';
 import CardIdentity from '../components/cards/CardIdentity';
+import GuestRepliesToggle from '../components/cards/GuestRepliesToggle';
 import ExchangeCardsButton from '../components/people/ExchangeCardsButton';
 import { exchangeSettingsHref } from '../components/people/ExchangeConsent';
 import styles from '../components/cards/CardDesign.module.css';
@@ -85,13 +86,17 @@ function OwnerCard({ ownerId }: { ownerId: string }) {
     await copyLink();
   }
 
-  async function enable() {
+  async function updateCard(body: { enabled: true } | { allowGuestReplies: boolean }) {
     setPublishing(true);
+    setNotice(null);
     try {
-      const response = await fetch('/api/me/card', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-PulseBLR-Owner': ownerId }, body: JSON.stringify({ enabled: true }) });
+      const response = await fetch('/api/me/card', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-PulseBLR-Owner': ownerId }, body: JSON.stringify(body) });
       if (!response.ok) throw new Error();
-      await load();
-    } catch { setError('Could not turn your card on. Try again.'); }
+      setCard((await response.json()).card);
+    } catch {
+      if ('enabled' in body) setError('Could not turn your card on. Try again.');
+      else setNotice({ tone: 'error', text: 'Could not change guest replies. Try again.' });
+    }
     finally { setPublishing(false); }
   }
 
@@ -117,27 +122,32 @@ function OwnerCard({ ownerId }: { ownerId: string }) {
         : !card?.enabled ? <section className={`${styles.stock} p-6 sm:p-8`}>
           <h2 className="ty-section">Your card is off</h2>
           <p className="ty-meta mt-3">Turn it on so someone can scan your code and save the details you choose to publish.</p>
-          <div className="mt-5 flex flex-wrap gap-2"><Button onClick={enable} disabled={publishing} className="min-h-11">{publishing ? 'Turning on…' : 'Turn on my card'}</Button><ButtonLink href={settingsHref} tone="quiet" className="min-h-11">Fill in my details first</ButtonLink></div>
+          <div className="mt-5 flex flex-wrap gap-2"><Button onClick={() => void updateCard({ enabled: true })} disabled={publishing} className="min-h-11">{publishing ? 'Turning on…' : 'Turn on my card'}</Button><ButtonLink href={settingsHref} tone="quiet" className="min-h-11">Fill in my details first</ButtonLink></div>
         </section> : <>
-          <label className="mb-3 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5">
+          {(contexts.length > 0 || eventToken !== undefined) && <label className="mb-3 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5">
             <span className="text-[13px] font-semibold text-[var(--ink)]">Code to share</span>
             <select value={eventToken ?? '__base__'} onChange={event => choose(event.target.value === '__base__' ? undefined : event.target.value)} className="min-h-11 min-w-0 max-w-full flex-1 r-touch border border-[var(--rule)] bg-[var(--surface)] px-3 text-base text-[var(--ink)] sm:flex-none">
             <option value="__base__">Base code</option>
             {eventToken !== undefined && !contexts.some(item => item.token === eventToken) && <option value={eventToken} disabled>Event code unavailable</option>}
             {contexts.map(item => <option key={item.token} value={item.token}>{item.folderName}</option>)}
-          </select></label>
+          </select></label>}
           {selection ? <div className={`${styles.stock} ${styles.split}`}>
+            <CardIdentity card={selection.card} compact />
             <figure className={styles.qr}>
               <QrCode value={selection.url} size={264} ariaLabel="Your selected PulseBLR card QR code" />
-              <figcaption className="ty-meta">Scan to save this card. No sign-in needed.</figcaption>
+              <figcaption className="ty-meta">
+                {card.allowGuestReplies ? 'Scan to exchange details.' : 'Scan to save this card.'} No sign-in needed.
+              </figcaption>
             </figure>
-            <CardIdentity card={selection.card} compact />
           </div>
             : <div className="max-w-[360px]"><Banner tone="error">That event code is unavailable. It may have been stopped or archived.</Banner><Button tone="quiet" className="mt-4 min-h-11" onClick={() => choose()}>Show base code</Button></div>}
-          {selection && <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--rule)] pt-4">
-            <div className="min-w-0 flex-1"><h2 className="ty-section">Exchange in person</h2>
-              <p className="ty-meta mt-1">Use a one-time invite to save both cards in People.</p></div>
-            <ExchangeCardsButton initialOpen={exchangeStart} returnTo={returnTo} eventId={exchangeEventId} />
+          {selection && <div className="mt-4">
+            <GuestRepliesToggle enabled={!!card.allowGuestReplies} busy={publishing}
+              onChange={allowGuestReplies => void updateCard({ allowGuestReplies })} />
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--rule)] pt-4">
+              <ExchangeCardsButton initialOpen={exchangeStart} returnTo={returnTo} eventId={exchangeEventId} />
+              <ButtonLink href="/people?view=cards" tone="quiet" className="min-h-11">View cards in People</ButtonLink>
+            </div>
           </div>}
         </>}
       </div>

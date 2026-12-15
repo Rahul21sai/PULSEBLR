@@ -26,6 +26,9 @@ import {
  * point of having one — but it means the UI has to say so before rotating.
  */
 export interface IUserCard {
+  cardStyle?: 'jade' | 'ink' | 'ivory';
+  location?: string;
+  allowGuestReplies?: boolean;
   profileId?: string;
   /** Overrides the Google account name on the card only. */
   displayName?: string;
@@ -207,6 +210,9 @@ const UserCardSchema = new Schema<IUserCard>(
     phone: { type: String, trim: true },
     photoUrl: { type: String, trim: true, maxlength: 2048 },
     activeFolderId: { type: Schema.Types.ObjectId, ref: 'Folder', default: null },
+    cardStyle: { type: String, enum: ['jade', 'ink', 'ivory'], default: 'jade' },
+    location: { type: String, trim: true, maxlength: 80 },
+    allowGuestReplies: { type: Boolean, default: false },
     revealPhone: { type: Boolean, default: false },
     enabled: { type: Boolean, default: false },
     token: { type: String, required: true },

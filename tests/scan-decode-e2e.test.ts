@@ -60,6 +60,18 @@ beforeAll(async () => {
 /* ─────────────── The primary path: a person's LinkedIn QR ─────────────── */
 
 describe('a LinkedIn profile QR, end to end', () => {
+  it('decodes the business card format without creating a profile slug from the QR token', async () => {
+    // Same token length and alphabet as the December 2026 card, using synthetic data only.
+    const url = 'https://www.linkedin.com/qr/' + 'Aa_9-ZqW1'.repeat(11) + '?trkCode=abc12';
+    const result = await scan(url, 300);
+    expect(result.kind).toBe('linkedin');
+    expect(result.actionLabel).toBe('Open LinkedIn business card');
+    expect(result.actionUrl).toBe(url);
+    expect(result.person.linkedin).toBe(url);
+    expect(result.person.linkedinSlug).toBeUndefined();
+    expect(result.person.name).toBeUndefined();
+  });
+
   it(
     'decodes and identifies the person from the real payload shape',
     async () => {
@@ -138,7 +150,7 @@ describe('event badge and ticket QRs', () => {
 /* ─────────────── Contact-card formats ─────────────── */
 
 describe('vCard and MECARD codes', () => {
-  it('reads a guest reply QR with a UTF-8 name and only the chosen fields', async () => {
+  it('still reads a legacy guest reply QR with a UTF-8 name and only the chosen fields', async () => {
     const { buildVCard } = await import('@/lib/contacts/vcf');
     const reply = buildVCard({ name: 'ಕಿರಣ Rao', email: 'kiran@example.test' });
     const parsed = await scan(reply, 576);

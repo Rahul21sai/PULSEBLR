@@ -1,0 +1,55 @@
+.panel, .form, .form fieldset {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: .85rem;
+}
+.panel p { font-size: .92rem; line-height: 1.55; color: var(--ink-2); }
+.panel strong { color: var(--ink); }
+.panel h3 {
+  font: 650 1.27rem/1.25 var(--font-sans);
+  letter-spacing: -.025em;
+  scroll-margin-block-start: 1.5rem;
+  outline: none;
+}
+.panel .success { display: flex; gap: .5rem; align-items: center; color: var(--accent); }
+.success span { border-radius: 50%; border: 1px solid; padding: 4px; font-size: 20px; }
+.download, .login, .secondary a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  min-height: 44px;
+  color: var(--accent);
+  font-size: .88rem;
+  font-weight: 650;
+}
+.download { border: 1px solid var(--control-border); border-radius: var(--r-touch); min-height: 48px; }
+.download[data-received="true"] { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+.download span { font-size: 19px; }
+.form label, .form summary { font-size: .86rem; font-weight: 600; min-width: 0; }
+.form label { display: grid; gap: .38rem; }
+.form summary { cursor: pointer; color: var(--accent); padding-block: .75rem; }
+.form summary span { font-weight: 450; color: var(--ink-2); }
+.form details label + label { margin-top: .85rem; }
+.form input:not([type=checkbox]) {
+  font-size: 1rem;
+  font-weight: 450;
+  width: 100%;
+  min-width: 0;
+  padding: .65rem .75rem;
+  min-height: 46px;
+  background: var(--paper);
+  border: 1px solid var(--control-border);
+  border-radius: var(--r-touch);
+  color: var(--ink);
+}
+.form .consent { grid-template-columns: auto 1fr; gap: .7rem; padding-block: .3rem; font-weight: 450; }
+.consent input { width: 1.25rem; height: 1.25rem; accent-color: var(--accent); }
+.secondary { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; }
+.secondary a { font-size: .8rem; }
+.form .error { color: var(--live); }
+@media (prefers-reduced-motion: no-preference) {
+  .success span { animation: checked .3s var(--ease); }
+}
+@keyframes checked { from { transform: scale(.75); opacity: .4; } }

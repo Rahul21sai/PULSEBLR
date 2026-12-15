@@ -5,14 +5,16 @@ import { safeCallbackUrl } from '@/lib/auth-callback-url';
 import QrCode, { downloadQrPng } from '../components/QrCode';
 import CardIdentity from '../components/cards/CardIdentity';
 import CardLinks from '../components/cards/CardLinks';
+import GuestRepliesToggle from '../components/cards/GuestRepliesToggle';
+import styles from '../components/cards/CardDesign.module.css';
 import { Banner, Button, ButtonLink } from '../components/ui';
 import { resolveCardPresentation } from '@/lib/cards/public-card';
 import { MAX_CARD_LINKS, MAX_CARD_LINK_LABEL } from '@/lib/cards/input';
 import { eventTokenFromCardUrl } from '@/lib/cards/share';
 import type { CardLink, CardPresentationDTO, FolderDTO, MyCardDTO, PublicCardDTO } from '@/lib/contacts/types';
 
-const FIELD_CLASS = 'mt-1.5 min-h-11 w-full rounded-[var(--r-touch)] bg-[var(--paper)] px-3.5 py-2 text-[15px] text-[var(--ink)] outline-none focus:shadow-[inset_0_0_0_2px_var(--blue)]';
-const BASE_FIELDS = ['displayName', 'headline', 'company', 'role', 'linkedin', 'instagram', 'x', 'github', 'website', 'email', 'phone', 'photoUrl'] as const;
+const FIELD_CLASS = 'mt-1.5 min-h-11 w-full rounded-[var(--r-touch)] bg-[var(--paper)] px-3.5 py-2 text-[16px] text-[var(--ink)] outline-none focus:shadow-[inset_0_0_0_2px_var(--blue)]';
+const BASE_FIELDS = ['displayName', 'headline', 'company', 'role', 'location', 'linkedin', 'instagram', 'x', 'github', 'website', 'email', 'phone', 'photoUrl'] as const;
 type BaseField = typeof BASE_FIELDS[number];
 type BaseDraft = Record<BaseField, string>;
 type LinkDraft = CardLink & { key: string };
@@ -45,6 +47,7 @@ export default function MyCardSection() {
   const [card, setCard] = useState<MyCardDTO | null>(null);
   const [exchangeReturn, setExchangeReturn] = useState('');
   const [draft, setDraft] = useState<BaseDraft | null>(null);
+  const [cardStyle, setCardStyle] = useState<NonNullable<MyCardDTO['cardStyle']>>('jade');
   const [links, setLinks] = useState<LinkDraft[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -66,6 +69,7 @@ export default function MyCardSection() {
       const data: { card: MyCardDTO } = await res.json();
       setCard(data.card);
       setDraft(baseDraft(data.card));
+      setCardStyle(data.card.cardStyle ?? 'jade');
       setLinks(linkDrafts(data.card));
       setSelectedId(data.card.activeFolderId ?? '');
       setEventDraft(presentationDraft(data.card.presentations?.find(item => item.folderId === data.card.activeFolderId)));
@@ -96,6 +100,7 @@ export default function MyCardSection() {
       setCard(data.card);
       if (BASE_FIELDS.some(key => key in body)) setDraft(baseDraft(data.card));
       if ('links' in body) setLinks(linkDrafts(data.card));
+      if ('cardStyle' in body) setCardStyle(data.card.cardStyle ?? 'jade');
       setStatus({ tone: 'ok', text: message });
       setConfirmRotate(false);
     } catch (error) {
@@ -160,7 +165,7 @@ export default function MyCardSection() {
     if (key === 'headline') return <BioInput label={label} value={draft?.headline ?? ''} disabled={saving} placeholder={placeholder}
       onChange={value => setDraft(current => current ? { ...current, headline: value } : current)} />;
     return <label className="block"><span className="ty-meta text-[var(--ink)]">{label}</span>
-      <input type={type} value={draft?.[key] ?? ''} disabled={saving} placeholder={placeholder}
+      <input type={type} value={draft?.[key] ?? ''} disabled={saving} placeholder={placeholder} maxLength={key === 'location' ? 80 : undefined}
         onChange={event => setDraft(current => current ? { ...current, [key]: event.target.value } : current)} className={FIELD_CLASS} />
     </label>;
   }
@@ -168,22 +173,25 @@ export default function MyCardSection() {
   if (loading) return <section id="my-card" className="border border-[var(--rule)] p-5" aria-label="Loading your card"><div className="skeleton h-5 w-1/3" /><div className="skeleton mt-4 h-24" /></section>;
   if (!card || !draft) return <section id="my-card" className="border border-[var(--rule)] p-5"><Banner tone="error">{status?.text ?? 'Could not load your card.'}</Banner><Button onClick={() => void load()} className="mt-3 min-h-11">Try again</Button></section>;
 
-  const previewBase = selectedId ? card : draft;
-  const preview: PublicCardDTO = {
-    profileId: card.profileId ?? null,
-    displayName: previewBase.displayName || card.displayName || 'Your card', role: previewBase.role, company: previewBase.company,
-    linkedin: previewBase.linkedin, instagram: previewBase.instagram, website: previewBase.website, x: previewBase.x, github: previewBase.github,
-    email: previewBase.email, phone: card.revealPhone ? previewBase.phone : null,
-    links: selectedId ? card.links : links.map(link => ({ label: link.label, url: link.url })),
-    ...resolveCardPresentation(previewBase, selectedId ? { ...eventDraft, enabled: true } : undefined),
-  };
+  function preview(base: MyCardDTO | BaseDraft, event?: PresentationDraft): PublicCardDTO {
+    return {
+      displayName: base.displayName?.trim() || card?.displayName || 'Your card',
+      role: base.role, company: base.company, location: base.location, cardStyle: event ? card?.cardStyle : cardStyle,
+      linkedin: base.linkedin, instagram: base.instagram, website: base.website, x: base.x, github: base.github,
+      email: base.email, phone: card?.revealPhone ? base.phone : null,
+      links: event ? card?.links : links.map(link => ({ label: link.label, url: link.url })),
+      ...resolveCardPresentation(base, event ? { ...event, enabled: true } : undefined),
+    };
+  }
+  const basePreview = preview(draft);
+  const eventPreview = selected && preview(card, eventDraft);
   const active = card.presentations?.find(item => item.folderId === card.activeFolderId && item.enabled && !item.archived);
 
   return (
     <section id="my-card" className="border border-[var(--rule)] p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1"><h2 className="ty-section text-[var(--ink)]">My card</h2>
-          <p className="ty-meta mt-1">One QR for the details you choose to share.</p></div>
+          <p className="ty-meta mt-1">{card.enabled ? 'Your saved details are visible to anyone with your link.' : 'Prepare your card privately, then publish it.'}</p></div>
         <label className="inline-flex min-h-11 items-center gap-3 ty-meta text-[var(--ink)]">
           Card {card.enabled ? 'on' : 'off'}
           <span className="toggle-wrap"><input type="checkbox" aria-label="Publish my card" checked={card.enabled} disabled={saving}
@@ -195,25 +203,38 @@ export default function MyCardSection() {
           : <p className="ty-meta">Turn on your card to continue the exchange.</p>}
       </div>}
       {status && <div className="mt-4" role="status"><Banner tone={status.tone}>{status.text}</Banner></div>}
-      <p className="ty-meta mt-4">{card.enabled ? `Your base QR always shows your base card.${active ? ` Active event: ${active.folderName}. Share its separate code below.` : ''}` : 'Your card link is off. Prepare your details, then turn it on.'}</p>
-      {card.url && <div className="mt-4 flex flex-col items-center gap-4 bg-[var(--paper)] p-4 sm:flex-row sm:items-start">
-        <QrCode value={card.url} size={132} ariaLabel="Your stable card QR code" />
-        <div className="min-w-0 flex-1"><code className="block break-all text-[11px] text-[var(--ink-2)]">{card.url}</code>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <ButtonLink href="/card" tone="primary" className="min-h-11">Show my QR</ButtonLink>
-            <Button tone="quiet" onClick={copyLink} className="min-h-11">Copy link</Button>
-            <Button tone="quiet" onClick={() => void downloadQrPng(card.url!, 'pulseblr-card.png').catch(() => setStatus({ tone: 'error', text: 'Could not save the image. Try a screenshot.' }))} className="min-h-11">Save image</Button>
+      <form className="mt-5 space-y-4" onSubmit={event => { event.preventDefault(); void patch({ ...draft, cardStyle, links: links.map(link => ({ label: link.label, url: link.url })) }, 'Base card saved.'); }}>
+        <div className="grid gap-5 md:grid-cols-2">
+          <div className="min-w-0">
+            <div className={styles.stock} role="group" aria-label="Base card preview"><CardIdentity card={basePreview} compact /></div>
+            <fieldset disabled={saving} className="mt-4">
+              <legend className="ty-meta text-[var(--ink)]">Card style</legend>
+              <div className={styles.choices}>
+                {(['jade', 'ink', 'ivory'] as const).map(style => (
+                  <label key={style} className={styles.choice}>
+                    <input type="radio" name="cardStyle" value={style} checked={style === cardStyle} onChange={() => setCardStyle(style)} />
+                    <span aria-hidden="true" data-stock={style} className={styles.swatch}>
+                      {style === cardStyle && <svg width="14" height="14" viewBox="0 0 16 16" fill="none"
+                        stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m3 8 3 3 7-7" /></svg>}
+                    </span>
+                    {style[0].toUpperCase() + style.slice(1)}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <p className="ty-meta mt-2">Save your base card to apply this style to all your card links.</p>
+          </div>
+          <div className="space-y-3">
+            {field('displayName', 'Name on the card')}
+            {field('role', 'Role')}
+            {field('company', 'Company')}
+            {field('location', 'Location', 'text', 'City or region (optional)')}
           </div>
         </div>
-      </div>}
-
-      <form className="mt-6 space-y-4" onSubmit={event => { event.preventDefault(); void patch({ ...draft, links: links.map(link => ({ label: link.label, url: link.url })) }, 'Base card saved.'); }}>
-        <h3 className="ty-section text-[var(--ink)]">Base card</h3>
-        {field('displayName', 'Name on the card')}
         {field('headline', 'Bio')}
         {field('photoUrl', 'Photo URL', 'url', 'https://…')}
         <p className="ty-meta">Use a public HTTPS image URL you choose to share. Your account photo stays private. Photos load from their host and may remain available after you turn your card off.</p>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{field('company', 'Company')}{field('role', 'Role')}</div>
+        <h3 className="ty-section text-[var(--ink)]">Contact details</h3>
         {field('linkedin', 'LinkedIn', 'text', 'linkedin.com/in/… or your handle')}
         {field('instagram', 'Instagram', 'text', 'instagram.com/… or your handle')}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{field('x', 'X handle')}{field('github', 'GitHub handle')}</div>
@@ -243,8 +264,29 @@ export default function MyCardSection() {
           <span className="toggle-wrap shrink-0"><input type="checkbox" aria-label="Show my phone number" checked={card.revealPhone} disabled={saving}
             onChange={event => void patch({ revealPhone: event.target.checked }, 'Phone visibility saved.')} /><span className="toggle-track" /></span>
         </label>
+        <details>
+          <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-[var(--ink)]">Preview contact links</summary>
+          <CardLinks card={basePreview} />
+        </details>
         <Button type="submit" disabled={saving} className="min-h-11">{saving ? 'Saving…' : 'Save base card'}</Button>
       </form>
+
+      <div className="mt-6 space-y-4 border-t border-[var(--rule)] pt-5">
+        <h3 className="ty-section text-[var(--ink)]">Sharing</h3>
+        <GuestRepliesToggle enabled={!!card.allowGuestReplies} busy={saving}
+          onChange={allowGuestReplies => void patch({ allowGuestReplies }, allowGuestReplies ? 'Guest replies on.' : 'Guest replies off.')} />
+        {card.url && <div className="flex flex-col items-center gap-4 bg-[var(--paper)] p-4 sm:flex-row">
+          <QrCode value={card.url} size={132} ariaLabel="Your stable card QR code" />
+          <div className="min-w-0 flex-1"><code className="block break-all text-[11px] text-[var(--ink-2)]">{card.url}</code>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <ButtonLink href="/card" tone="primary" className="min-h-11">Show my QR</ButtonLink>
+              <Button tone="quiet" onClick={copyLink} className="min-h-11">Copy link</Button>
+              <Button tone="quiet" onClick={() => void downloadQrPng(card.url!, 'pulseblr-card.png').catch(() => setStatus({ tone: 'error', text: 'Could not save the image. Try a screenshot.' }))} className="min-h-11">Save image</Button>
+            </div>
+          </div>
+        </div>}
+        {card.enabled && active && <p className="ty-meta">This QR always shows your base card. Share the separate code for {active.folderName} below.</p>}
+      </div>
 
       <div className="mt-6 border-t border-[var(--rule)] pt-5">
         <h3 className="ty-section text-[var(--ink)]">At an event</h3>
@@ -278,7 +320,11 @@ export default function MyCardSection() {
           </label>)}
           <p className="ty-meta">The folder name above is private. Only a published label entered here is shared.</p>
         </div>}
-        <div className="mt-5 border border-[var(--rule)] p-5" aria-label="Card preview"><p className="ty-meta mb-4">Preview before publishing</p><CardIdentity card={preview} compact /><CardLinks card={preview} /></div>
+        {eventPreview && <div className="mt-5" aria-label="Card preview">
+          <p className="ty-meta mb-3">Preview before publishing</p>
+          <div className={styles.stock}><CardIdentity card={eventPreview} compact /></div>
+          <CardLinks card={eventPreview} />
+        </div>}
         <div className="mt-4 flex flex-wrap gap-2">
           {selected ? <>
             <Button disabled={saving || selected.archived} className="min-h-11" onClick={() => void patch({ presentation: { folderId: selected.folderId, ...eventDraft, enabled: true }, enabled: true }, 'Event presentation published. Its sharing code is ready.')}>{card.enabled ? 'Publish event code' : 'Turn card on and publish event'}</Button>

@@ -7,6 +7,7 @@ import AppShell from '../AppShell';
 import FacetRail, { FacetToggle } from '../FacetRail';
 import MergeSheet, { sharedKeyEvidence } from '@/app/people/MergeSheet';
 import PersonPortrait from './PersonPortrait';
+import CollectedCards from '../cards/CollectedCards';
 import rowStyles from './PeopleDirectoryRow.module.css';
 import WorkspaceCapture from './WorkspaceCapture';
 import DirectoryActions from './DirectoryActions';
@@ -131,6 +132,7 @@ export default function PeopleWorkspace({ embedded = false, eventContext = null,
   const [followUpDue, setFollowUpDue] = useState(false);
   const [repeatOnly, setRepeatOnly] = useState(false);
   const [sort, setSort] = useState<Sort>(DEFAULT_SORT);
+  const [cardView, setCardView] = useState(false);
 
   const [total, setTotal] = useState(0);
   const [hasMore, setHasMore] = useState(false);
@@ -177,6 +179,7 @@ export default function PeopleWorkspace({ embedded = false, eventContext = null,
       if (p.get('tag')) setTag(p.get('tag')!.toLowerCase());
       if (p.get('folderId')) setFolderId(p.get('folderId'));
       if (!embedded && p.get('eventId')) setEventId(p.get('eventId'));
+      setCardView(!embedded && p.get('view') === 'cards');
       if (p.get('targetOnly') === 'true') setTargetOnly(true);
       if (p.get('followUpDue') === 'true') setFollowUpDue(true);
       if (p.get('repeatOnly') === 'true') setRepeatOnly(true);
@@ -203,6 +206,7 @@ export default function PeopleWorkspace({ embedded = false, eventContext = null,
     if (tag) p.set('tag', tag);
     if (folderId) p.set('folderId', folderId);
     if (!embedded && eventId) p.set('eventId', eventId);
+    if (!embedded && cardView) p.set('view', 'cards');
     if (targetOnly) p.set('targetOnly', 'true');
     if (followUpDue) p.set('followUpDue', 'true');
     if (repeatOnly) p.set('repeatOnly', 'true');
@@ -219,7 +223,7 @@ export default function PeopleWorkspace({ embedded = false, eventContext = null,
     if (next !== window.location.pathname + window.location.search + window.location.hash) {
       window.history.replaceState(null, '', next);
     }
-  }, [debouncedQ, company, tag, folderId, eventId, targetOnly, followUpDue, repeatOnly, sort, embedded]);
+  }, [debouncedQ, company, tag, folderId, eventId, targetOnly, followUpDue, repeatOnly, sort, embedded, cardView]);
 
   const effectiveEventId = embedded ? eventContext?.id ?? null : eventId;
   const params = useMemo(() => {
@@ -248,7 +252,7 @@ export default function PeopleWorkspace({ embedded = false, eventContext = null,
     (selectedFolder?.eventId === exchangeEventId ? selectedFolder?.eventTitle : undefined);
   const scanContext = effectiveEventId ? { id: effectiveEventId, title: eventTitle ?? 'Selected event' } : null;
   const resultsLoading = status === 'loading' || !ready || loading || loadedFor !== requestKey;
-  const viewHref = `/people?${params}`;
+  const viewHref = `/people?${params}${!embedded && cardView ? '&view=cards' : ''}`;
   const safeReturnTo = safeCallbackUrl(returnTo ?? viewHref);
   const returnUrl = new URL(safeReturnTo, 'https://pulseblr.local');
   const closeHref = embedded
@@ -661,6 +665,21 @@ export default function PeopleWorkspace({ embedded = false, eventContext = null,
           <Button tone={sort === 'recent' && !followUpDue && !repeatOnly ? 'primary' : 'quiet'} size="sm" className="min-h-11" aria-pressed={sort === 'recent' && !followUpDue && !repeatOnly} onClick={() => { setSort('recent'); setFollowUpDue(false); setRepeatOnly(false); }}>Recent</Button>
           <Button tone={followUpDue ? 'primary' : 'quiet'} size="sm" className="min-h-11" aria-pressed={followUpDue} onClick={() => { setSort('followUp'); setFollowUpDue(true); setRepeatOnly(false); }}>Follow-ups</Button>
           <Button tone={repeatOnly ? 'primary' : 'quiet'} size="sm" className="min-h-11" aria-pressed={repeatOnly} onClick={() => { setSort('met'); setRepeatOnly(true); setFollowUpDue(false); }}>Met again</Button>
+          {!embedded && !selecting && <div className="ml-auto flex" role="group" aria-label="People view">
+            <button type="button" className="grid h-11 w-11 place-items-center" aria-pressed={!cardView}
+              aria-label="List view" title="List view" onClick={() => setCardView(false)}>
+              <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                strokeWidth="1.8" strokeLinecap="round"><path d="M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11" /></svg>
+            </button>
+            <button type="button" className="grid h-11 w-11 place-items-center" aria-pressed={cardView}
+              aria-label="Card view" title="Card view" onClick={() => setCardView(true)}>
+              <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                strokeWidth="1.8" strokeLinecap="round">
+                <rect x="2" y="4" width="20" height="16" rx="3" /><circle cx="8" cy="10" r="2" />
+                <path d="M5 16c0-3 6-3 6 0m3-6h5m-5 4h3" />
+              </svg>
+            </button>
+          </div>}
           {embedded && <Button tone="quiet" size="sm" icon="filter_alt" className="min-h-11" aria-haspopup="dialog" onClick={() => setAdvancedOpen(true)}>Filters</Button>}
           {embedded && (debouncedQ || company || tag || folderId || targetOnly || followUpDue || repeatOnly) && <Button tone="quiet" size="sm" className="min-h-11" onClick={clearAll}>Clear filters</Button>}
         </div>
@@ -776,9 +795,8 @@ export default function PeopleWorkspace({ embedded = false, eventContext = null,
               (a button takes phrasing content only), which is also why the card below is built out of
               spans rather than headings.
             */}
-            {/* THE RULED LIST. `rule-t` on the container plus `rule-b` on each row draws one
-                hairline between neighbours and closes the list at both ends; a gap and a card per row
-                is what this replaces. */}
+            {/* Both views share pagination. Bulk actions temporarily use selectable rows. */}
+            {cardView && !embedded && !selecting ? <CollectedCards people={people} returnTo={viewHref} /> :
             <ul aria-label="People" className={embedded ? 'rule-t' : styles.peopleList}>
               {people.map(person => (
                 <li key={person._id} className="rule-b">
@@ -813,7 +831,7 @@ export default function PeopleWorkspace({ embedded = false, eventContext = null,
                   />
                 </li>
               ))}
-            </ul>
+            </ul>}
             {hasMore && (
               <div className="mt-4 flex justify-center">
                 <Button tone="quiet" onClick={() => void loadMore()} disabled={loadingMore}>

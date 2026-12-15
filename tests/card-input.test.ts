@@ -1,6 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { normalizePhotoUrl, parseCardInput } from '../lib/cards/input';
 
+describe('card preferences', () => {
+  it.each(['jade', 'ink', 'ivory'])('validates %s and trims the opt-in location', cardStyle => {
+    expect(parseCardInput({ cardStyle, location: '  Bengaluru ', allowGuestReplies: true }))
+      .toEqual({ ok: true, value: { cardStyle, location: 'Bengaluru', allowGuestReplies: true } });
+    expect(parseCardInput({ allowGuestReplies: false })).toEqual({ ok: true, value: { allowGuestReplies: false } });
+  });
+  it.each([{ cardStyle: 'other' }, { allowGuestReplies: 'false' }, { location: 'x'.repeat(81) },
+    { location: 'City\nEMAIL:fake@example.test' }])('rejects invalid card options %j', input => {
+    expect(parseCardInput(input).ok).toBe(false);
+  });
+});
+
 describe('card photo URL', () => {
   it('accepts an explicit public HTTPS photo', () => {
     expect(normalizePhotoUrl(' https://images.example.com/me.jpg?v=2 ')).toBe('https://images.example.com/me.jpg?v=2');

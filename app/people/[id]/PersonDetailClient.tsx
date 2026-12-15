@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { safeCallbackUrl } from '@/lib/auth-callback-url';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import AppShell from '../../components/AppShell';
 import Sheet from '../../components/Sheet';
@@ -153,6 +154,7 @@ function followUpIso(days: number): string {
 
 export default function PersonDetailClient({ id }: { id: string }) {
   const [data, setData] = useState<Payload | null>(null);
+  const [peopleHref, setPeopleHref] = useState('/people');
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -189,7 +191,11 @@ export default function PersonDetailClient({ id }: { id: string }) {
   // set-state-in-effect` refuses a setState reached synchronously from an effect body, and deferring
   // is what this repo does instead of disabling the rule.
   useEffect(() => {
-    const timer = setTimeout(() => void load(), 0);
+    const timer = setTimeout(() => {
+      const target = safeCallbackUrl(new URLSearchParams(window.location.search).get('returnTo'));
+      setPeopleHref(target.startsWith('/people?') ? target : '/people');
+      void load();
+    }, 0);
     return () => clearTimeout(timer);
   }, [load]);
 
@@ -320,7 +326,7 @@ export default function PersonDetailClient({ id }: { id: string }) {
               The link may be old, or the last time you met them may have been deleted.
             </p>
             <div className="mt-[var(--s-4)]">
-              <ButtonLink href="/people" tone="primary" icon="groups">
+              <ButtonLink href={peopleHref} tone="primary" icon="groups">
                 Back to everyone
               </ButtonLink>
             </div>
@@ -336,7 +342,7 @@ export default function PersonDetailClient({ id }: { id: string }) {
     <AppShell title="Person">
       <div className={styles.profile}>
         <Link
-          href="/people"
+          href={peopleHref}
           className="pressable mb-[var(--s-3)] inline-flex h-11 items-center gap-1 ty-meta font-semibold text-[color:var(--ink-2)] transition-colors hover:text-[var(--ink)]"
         >
           <span aria-hidden="true" className="material-symbols-outlined text-[18px]">

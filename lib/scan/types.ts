@@ -62,6 +62,8 @@ export interface ParsedScan {
   /** Where a "Connect" button should go. Always an https URL, never a custom scheme. */
   actionUrl?: string;
   actionLabel?: string;
+  /** Specific guidance below the action when a link needs manual details. */
+  actionHint?: string;
   /**
    * `high` only when the payload handed us a DURABLE IDENTITY KEY — a LinkedIn slug, an
    * email or a phone number, the three things `deriveContactKey` can key on. A name

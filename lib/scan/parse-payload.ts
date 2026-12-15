@@ -32,7 +32,7 @@
  * can key on? A name alone is not one, because names collide and get retyped.
  */
 import type { ParsedScan, ParsedPerson } from './types';
-import { parseLinkedInUrl, guessNameFromSlug } from './linkedin';
+import { parseLinkedInUrl, guessNameFromSlug, isLinkedInHost } from './linkedin';
 import { looksLikeVCard, parseVCard } from './vcard';
 import { looksLikeMeCard, parseMeCard, meCardUrls } from './mecard';
 import { classifyUrlInto, hostOf, handleFromUrl, isBioLinkHost } from './urls';
@@ -136,9 +136,23 @@ export function parseScanPayload(raw: string): ParsedScan {
         }
         return personResult('linkedin', input, person);
       }
+      if (li.businessCard) {
+        return personResult('linkedin', input, person, {
+          actionLabel: 'Open LinkedIn business card',
+          actionHint: 'This QR shares a link. Enter their name to save the card in People.',
+        });
+      }
       // A LinkedIn URL that is not /in/<slug>: a company page, a post, a shortlink.
       return personResult('linkedin', input, person, {
         reason: "That's a LinkedIn link but not a personal profile — add their name.",
+      });
+    }
+
+    // Reject malformed codes here so the generic website fallback can't turn
+    // a rejected card into a clickable link.
+    if (isLinkedInHost(host)) {
+      return base('not-a-person', input, {
+        reason: 'This LinkedIn link is invalid. Ask for a fresh code.',
       });
     }
 
@@ -246,7 +260,7 @@ function extractEmail(value: string): string | undefined {
   const matmsg = /^MATMSG:TO:([^;]+);/i.exec(value);
   if (matmsg) return matmsg[1].trim();
 
-  if (/^[^\s@]+@[^\s@.]+\.[^\s@]+$/.test(value)) return value;
+  if (!value.includes('://') && /^[^\s@]+@[^\s@.]+\.[^\s@]+$/.test(value)) return value;
   return undefined;
 }
 

@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { loadPublicCard } from '@/lib/cards/service';
@@ -54,6 +53,10 @@ export default async function PublicCardPage({ params, searchParams }: CardPageP
   const card = await loadPublicCard(token, eventToken);
   if (!card) notFound();
   const session = await auth();
+  const eventQuery = eventToken === undefined ? '' : 'event=' + encodeURIComponent(eventToken);
+  const api = '/api/card/' + encodeURIComponent(token);
+  const contactUrl = api + '?format=vcf' + (eventQuery ? '&' + eventQuery : '');
+  const returnTo = '/c/' + encodeURIComponent(token) + (eventQuery ? '?' + eventQuery : '');
 
   return (
     <main className="min-h-screen bg-[var(--paper)] px-3 py-5 sm:px-6 sm:py-12">
@@ -61,39 +64,24 @@ export default async function PublicCardPage({ params, searchParams }: CardPageP
         <section className={styles.stock}>
           <CardIdentity card={card} />
           <div className="p-4 sm:p-6">
-            <a
-              href={`/api/card/${token}?format=vcf${eventToken !== undefined ? `&event=${encodeURIComponent(eventToken)}` : ''}`}
+            {session?.user?.id && <a href={contactUrl}
               className="pressable flex min-h-12 w-full items-center justify-center gap-2 r-touch bg-[var(--accent)] px-4 text-[14px] font-semibold text-[var(--accent-ink)]"
             >
               <span aria-hidden="true" className="material-symbols-outlined text-[18px]">person_add</span>
               Save to contacts
-            </a>
+            </a>}
             <CardLinks card={card} />
           </div>
         </section>
 
-        {/**
-         * THE SWAP. If the visitor also uses PulseBLR they can file this person into one of
-         * their own folders, and then show their own code back.
-         *
-         * Note what this does NOT do: it never writes into the card owner's data. The visitor's
-         * save is the visitor's own row, and the "show them my code" button just opens the
-         * visitor's own card screen. Both writes are self-owned, so there is no cross-user
-         * write and no consent model to get wrong.
-         */}
         {session?.user?.id ? (
           <SaveToFolder key={`${token}:${eventToken ?? ''}`} card={card} />
         ) : (
           <div className={styles.exchangePanel}>
-            <h2 className="ty-section">Share your details back</h2>
-            <p className="ty-meta">Show a QR code they can scan. This reusable card link saves one contact at a time.</p>
-            <GuestReply />
-            <Link
-              href={`/login?callbackUrl=${encodeURIComponent(`/c/${token}${eventToken !== undefined ? `?event=${encodeURIComponent(eventToken)}` : ''}`)}`}
-              className="pressable inline-flex min-h-11 items-center justify-center gap-2 r-touch px-4 text-[13px] font-semibold text-[var(--accent)] hover:underline"
-            >
-              Sign in to save to People
-            </Link>
+            <h2 className="ty-section">{card.allowGuestReplies ? 'Exchange cards' : 'Keep this card'}</h2>
+            <GuestReply key={returnTo} reusable card={card} contactUrl={contactUrl}
+              guestUrl={api + '/guest' + (eventQuery ? '?' + eventQuery : '')}
+              loginUrl={'/login?callbackUrl=' + encodeURIComponent(returnTo)} />
           </div>
         )}
       </div>

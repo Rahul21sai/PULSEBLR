@@ -10,6 +10,14 @@ const owner = {
 };
 
 describe('public card privacy allowlist', () => {
+  it('keeps guest replies opt-in even on a published card and includes only the chosen location', () => {
+    expect(projectPublicCard(owner)).toMatchObject({ allowGuestReplies: false, cardStyle: 'jade', location: null });
+    const source = { ...owner, card: { ...owner.card, allowGuestReplies: true, cardStyle: 'ivory' as const, location: '  Bengaluru  ' } };
+    const card = projectPublicCard(source);
+    expect(card).toMatchObject({ allowGuestReplies: true, cardStyle: 'ivory', location: 'Bengaluru', phone: null });
+    expect(card).not.toHaveProperty('token');
+    expect(projectPublicCard({ ...source, card: { ...source.card, enabled: false } })).toBeNull();
+  });
   it('publishes one independent profile identity across base, context and URL rotation', () => {
     const profileId = 'cp_AbCdEfGhIjKlMnOpQrSt_9';
     const source = { ...owner, card: { ...owner.card, profileId } };

@@ -149,7 +149,13 @@ export interface CardLink {
   url: string;
 }
 
-export interface MyCardDTO {
+export interface CardAppearance {
+  cardStyle?: 'jade' | 'ink' | 'ivory';
+  location?: string | null;
+  allowGuestReplies?: boolean;
+}
+
+export interface MyCardDTO extends CardAppearance {
   profileId?: string | null;
   displayName?: string | null;
   headline?: string | null;
@@ -173,7 +179,7 @@ export interface MyCardDTO {
 }
 
 /** What an anonymous visitor to `/c/<token>` is allowed to see. */
-export interface PublicCardDTO {
+export interface PublicCardDTO extends CardAppearance {
   profileId?: string | null;
   displayName: string;
   headline?: string | null;

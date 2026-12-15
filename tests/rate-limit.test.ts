@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { rateLimit, clientKey, resetRateLimits } from '@/lib/security/rate-limit';
 
 /**
- * `POST /api/intake/[token]` is the app's first and only UNAUTHENTICATED write endpoint — the
+ * `POST /api/intake/[token]` is the app's original unauthenticated write endpoint — the
  * public form behind a folder QR. Before it, the repo had no throttle of any kind outside the
  * scraper's own concurrency pool.
  *

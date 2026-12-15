@@ -14,7 +14,7 @@ import styles from '@/app/components/cards/CardDesign.module.css';
 
 type Data = {
   state: 'open' | 'own' | 'accepted'; event: { id: string; title: string } | null;
-  expiresAt: string; card: PublicCardDTO | null; personId?: string;
+  guest?: boolean; expiresAt: string; card: PublicCardDTO | null; personId?: string;
 };
 
 function Invitation({ token, ownerId }: { token: string; ownerId?: string }) {
@@ -77,8 +77,8 @@ function Invitation({ token, ownerId }: { token: string; ownerId?: string }) {
     {error && <Button tone="secondary" onClick={() => { setError(''); setRetry(n => n + 1); }}>Try again</Button>}
   </section>;
   if (data.state === 'accepted') return <section className={styles.exchangePanel}>
-    <h1 className="ty-section">Cards exchanged</h1>
-    <p className="ty-meta">You’ve both saved each other in People.</p>
+    <h1 className="ty-section">{data.guest ? 'Guest saved to People' : 'Cards exchanged'}</h1>
+    <p className="ty-meta">{data.guest ? 'They received your card and can save it to their phone.' : 'You’ve both saved each other in People.'}</p>
     {data.event && <p className="ty-meta">You met at {data.event.title}.</p>}
     <ButtonLink href={data.personId ? '/people/' + encodeURIComponent(data.personId) : '/people'}>View connection</ButtonLink>
   </section>;
@@ -96,18 +96,10 @@ function Invitation({ token, ownerId }: { token: string; ownerId?: string }) {
       {data.event && <p className="ty-meta">Met at <strong>{data.event.title}</strong></p>}
       {data.state === 'own' ? <p className="ty-meta">Show this invitation to the person you met. They can review your card and choose to share theirs back.</p>
         : <>
-          {!ownerId ? <>
-            <p className="ty-meta">Sign in to save each other in People. You’ll return here to review your card before sharing.</p>
-            <ButtonLink full href={loginHref(returnTo)}>Sign in to exchange</ButtonLink>
-            <div className="grid gap-3 border-t border-[var(--rule)] pt-4">
-              <h3 className="text-sm font-semibold">Prefer to use your phone contacts?</h3>
-              <a href={api + '?format=vcf'} download="contact.vcf"
-                className="pressable inline-flex min-h-11 items-center justify-center gap-2 r-touch border border-[var(--rule)] text-sm font-semibold text-[var(--accent)]">
-                <span className="material-symbols-outlined" aria-hidden="true">person_add</span>Save to contacts
-              </a>
-              <GuestReply />
-            </div>
-          </> : <>
+          {!ownerId ? data.card && (
+            <GuestReply card={data.card} guestUrl={api + '/guest'} contactUrl={api + '?format=vcf'}
+              loginUrl={loginHref(returnTo)} />
+          ) : <>
             <p className="ty-meta">Accepting saves each of you in the other’s People list. Only your published card details are shared.</p>
             <ExchangeConsent key={revision} ownerId={ownerId} returnTo={returnTo}>
               <Button full disabled={busy} onClick={() => void accept()}>{busy ? 'Exchanging…' : 'Accept and share my card'}</Button>

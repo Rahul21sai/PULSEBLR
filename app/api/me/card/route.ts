@@ -18,7 +18,7 @@ const CARD_FIELDS = {
   prefix: 'card.',
   fields: [
     'displayName', 'headline', 'company', 'role', 'linkedin', 'instagram', 'links', 'x', 'github',
-    'website', 'email', 'phone', 'photoUrl', 'revealPhone', 'enabled', 'activeFolderId',
+    'website', 'email', 'phone', 'photoUrl', 'location', 'cardStyle', 'allowGuestReplies', 'revealPhone', 'enabled', 'activeFolderId',
   ],
 };
 
@@ -85,7 +85,7 @@ export async function PUT(request: NextRequest) {
     const session = await auth();
     const user = await ensureOwnerCardIdentity(await ensureUser(gate.userId, session?.user?.email, session?.user?.name));
     const changes: Record<string, unknown> = {};
-    for (const key of ['displayName', 'headline', 'company', 'role', 'linkedin', 'instagram', 'x', 'github', 'website', 'email', 'phone', 'photoUrl'] as const) {
+    for (const key of ['displayName', 'headline', 'company', 'role', 'linkedin', 'instagram', 'x', 'github', 'website', 'email', 'phone', 'photoUrl', 'location', 'cardStyle', 'allowGuestReplies'] as const) {
       if (input[key] !== undefined) changes[`card.${key}`] = input[key];
     }
     if (input.links !== undefined) changes['card.links'] = input.links;

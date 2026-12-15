@@ -131,7 +131,9 @@ describe('privacy policy carries the DPDP notice elements', () => {
     expect(t).toMatch(/does not copy them to its servers/);
     expect(t).toMatch(/Anthropic/);
     expect(t).toContain('Google (Gmail) or Resend');
-    expect(t).toContain('reply QR code without signing in');
+    expect(t).toContain('exchange without signing in');
+    expect(t).toContain('enabled guest replies');
+    expect(t).toContain('No account is created');
   });
 });
 

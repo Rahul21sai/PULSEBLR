@@ -94,6 +94,9 @@ const MUST_REFUSE: Case[] = [
     why: 'bulk-write contacts via the offline outbox drain',
   },
   { method: 'POST', path: '/api/exchanges', body: {}, why: 'issuing an exchange requires the card owner' },
+  // Public guest replies still require the canonical Origin before inspecting visitor details.
+  { method: 'POST', path: '/api/exchanges/unknown/guest', body: {}, why: 'an originless guest exchange must be refused' },
+  { method: 'POST', path: '/api/card/unknown/guest', body: {}, why: 'an originless guest reply must be refused' },
   { method: 'POST', path: '/api/exchanges/unknown', body: { accept: true }, why: 'exchanging requires signed-in consent' },
   { method: 'DELETE', path: '/api/exchanges/unknown', why: 'only the issuer may revoke an exchange' },
   { method: 'GET', path: '/api/me/card', why: 'read a user’s own card, including an unpublished phone number' },
