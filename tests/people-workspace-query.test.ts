@@ -1,9 +1,29 @@
 import { describe, expect, it } from 'vitest';
 import {
   mergeWorkspacePeopleParams,
+  peopleCardView,
+  peopleDirectoryHref,
   preserveWorkspacePeopleParams,
   readWorkspacePeopleParams,
 } from '@/lib/people/workspace-query';
+
+describe('People directory layout', () => {
+  it('defaults to cards, honours old card links and keeps embedded lists compact', () => {
+    for (const query of ['', 'view=cards', 'view=unknown', 'company=Example']) {
+      expect(peopleCardView(new URLSearchParams(query), false)).toBe(true);
+      expect(peopleCardView(new URLSearchParams(query), true)).toBe(false);
+    }
+    expect(peopleCardView(new URLSearchParams('view=list'), false)).toBe(false);
+  });
+
+  it('preserves the chosen view and filters on return without changing the API query', () => {
+    const filters = new URLSearchParams('q=Ada+L&sort=met');
+    expect(peopleDirectoryHref(filters, false)).toBe('/people?q=Ada+L&sort=met&view=list');
+    expect(peopleDirectoryHref(filters, true)).toBe('/people?q=Ada+L&sort=met');
+    expect(filters.has('view')).toBe(false);
+    expect(peopleDirectoryHref(new URLSearchParams('view=cards'), true)).toBe('/people');
+  });
+});
 
 describe('combined workspace People query boundary', () => {
   it('reads only prefixed People filters without reusing public feed search', () => {

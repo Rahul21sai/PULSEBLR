@@ -1,0 +1,26 @@
+@media (prefers-reduced-motion: no-preference) {
+  .tilt {
+    transform: perspective(950px) rotateX(0deg) rotateY(0deg);
+    transition: transform 380ms cubic-bezier(.2, .85, .35, 1);
+  }
+  .tilt::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    background: radial-gradient(ellipse at var(--shine-x, 50%) var(--shine-y, 50%),
+      color-mix(in srgb, var(--accent) 13%, transparent), transparent 64%);
+    transition: opacity 220ms ease;
+  }
+  .tilt[data-tilting] {
+    transform: perspective(950px) rotateX(var(--turn-x)) rotateY(var(--turn-y));
+    transition-duration: 110ms;
+  }
+  .tilt[data-tilting]::after { opacity: 1; }
+  .tilt:active {
+    transform: perspective(950px) rotateX(-1.5deg) scale(.986);
+    transition-duration: 95ms;
+  }
+}

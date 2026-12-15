@@ -124,6 +124,13 @@
   color: var(--accent);
   background: var(--accent-soft);
 }
+.cardPlaceholder {
+  padding: 1.25rem;
+  border-radius: 1rem;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+}
+
 .peopleList {
   border: 1px solid var(--rule);
   border-radius: 16px;
