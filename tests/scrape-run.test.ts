@@ -145,6 +145,7 @@ describe('Actions summary', () => {
     result.sources[0].review = ['Test — https://example.org/public', 'https://example.org/register?token=private'];
     result.flagship = {
       provider: 'gdelt', attempted: 1, failed: 1, planned: 17, retries: 1, searchErrors: ['query 1: HTTP 503'],
+      news: { planned: 4, completed: 4, leads: 2 }, alternateCalendars: ['Datadog'],
       calendars: 55, failedCalendars: 13, editions: 18, failedEditions: 0, review: [], unavailable: [],
     };
     const { markdown, warnings, failures } = scrapeReport(result, {});
@@ -153,6 +154,9 @@ describe('Actions summary', () => {
     expect(markdown).toContain('0/17 searches completed');
     expect(markdown).toContain('16 unattempted');
     expect(markdown).toContain('42/55 calendars');
+    expect(markdown).toContain('4/4 feeds read · 2 additional leads');
+    expect(markdown).toContain('Alternate organizer calendars — Datadog');
+    expect(warnings.join(' ')).not.toContain('No public web searches completed');
     expect(markdown).toContain('HTTP 400 (model or endpoint)');
     expect(markdown).toContain('https://example.org/public');
     expect(markdown).not.toMatch(/non-public text|token=|private/);

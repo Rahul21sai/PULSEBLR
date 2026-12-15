@@ -27,6 +27,8 @@ import { rawEventsFromHtml, extractNextData } from '../core/jsonld';
 import { rawEventsFromIcs, findIcsLink } from '../core/ics';
 import { isBengaluru } from '../core/geo';
 import { absoluteUrl } from '../core/text';
+import { ATLASSIAN_PAGE, NULL_BANGALORE, atlassianCalendar, noLocalEditions, nullBangaloreCalendar } from './company-calendars';
+import { featuredHasgeekEvents } from './hasgeek';
 import { GLOBAL_AI_CHAPTER, scrapeGlobalAiChapter } from './global-ai';
 
 /** Conventional calendar paths worth trying when none is advertised. */
@@ -46,6 +48,8 @@ export interface UniversalOptions {
   geoPolicy?: 'require' | 'accept';
   /** Follow up to N RSS item links looking for JSON-LD. 0 disables step 3. */
   followRssItems?: number;
+  /** Known company calendars have their own source-specific markup. */
+  companyCalendar?: boolean;
 }
 
 /** Pull event-shaped objects out of an embedded Next.js payload. */
@@ -167,7 +171,7 @@ export async function scrapeUrlUniversal(
     const advertised = findIcsLink(html, url);
     const candidates = advertised
       ? [advertised]
-      : ICS_GUESSES.map(path => absoluteUrl(path, url)).filter((u): u is string => Boolean(u));
+      : opts.companyCalendar ? [] : ICS_GUESSES.map(path => absoluteUrl(path, url)).filter((u): u is string => Boolean(u));
 
     for (const icsUrl of candidates) {
       try {
@@ -209,7 +213,16 @@ export async function scrapeUrlUniversal(
     collected.push(...eventsFromNextData(html, url, source));
   }
 
-  if (collected.length === 0) {
+  if (collected.length === 0 && opts.companyCalendar) {
+    try {
+      if (url === 'https://hasgeek.com/') collected.push(...await featuredHasgeekEvents(html, result.errors));
+      else if (url === ATLASSIAN_PAGE) collected.push(...atlassianCalendar(html));
+      else if (url === NULL_BANGALORE) collected.push(...nullBangaloreCalendar(html));
+      else if (!noLocalEditions(html)) result.errors.push('no readable local calendar on ' + result.label);
+    } catch (error) {
+      result.errors.push(error instanceof Error ? error.message : 'invalid company calendar');
+    }
+  } else if (collected.length === 0) {
     result.errors.push('no structured event data found (no JSON-LD, ICS, RSS or embedded JSON)');
   }
 
@@ -256,12 +269,14 @@ export async function scrapeUrlUniversal(
 interface CompanyEventPage {
   url: string;
   organizer: string;
+  /** Honor a disabled source after its publisher changes the canonical URL. */
+  previousUrl?: string;
   scrape?: () => Promise<ScrapeResult>;
 }
 
 /** Keep the daily sweep and the read-only adapter probe on the same extraction path. */
 export function scrapeCompanyPage(page: CompanyEventPage): Promise<ScrapeResult> {
-  return page.scrape ? page.scrape() : scrapeUrlUniversal(page.url, { organizer: page.organizer });
+  return page.scrape ? page.scrape() : scrapeUrlUniversal(page.url, { organizer: page.organizer, companyCalendar: true });
 }
 
 export const COMPANY_EVENT_PAGES: CompanyEventPage[] = [
@@ -272,18 +287,20 @@ export const COMPANY_EVENT_PAGES: CompanyEventPage[] = [
   { url: 'https://developers.google.com/events', organizer: 'Google Developers' },
   { url: 'https://cloud.google.com/events', organizer: 'Google Cloud' },
   { url: 'https://www.redhat.com/en/events', organizer: 'Red Hat' },
-  { url: 'https://events.gitlab.com/', organizer: 'GitLab' },
+  { url: 'https://about.gitlab.com/events/', previousUrl: 'https://events.gitlab.com/', organizer: 'GitLab' },
   { url: 'https://www.docker.com/events/', organizer: 'Docker' },
   { url: 'https://www.databricks.com/events', organizer: 'Databricks' },
   { url: 'https://www.confluent.io/events/', organizer: 'Confluent' },
   { url: 'https://www.mongodb.com/events', organizer: 'MongoDB' },
   { url: 'https://www.nvidia.com/en-in/events/', organizer: 'NVIDIA' },
-  { url: 'https://www.atlassian.com/company/events', organizer: 'Atlassian' },
-  { url: 'https://github.com/events', organizer: 'GitHub' },
+  { url: ATLASSIAN_PAGE, organizer: 'Atlassian' },
+  { url: 'https://github.com/resources/events', previousUrl: 'https://github.com/events', organizer: 'GitHub' },
   { url: 'https://www.elastic.co/events/', organizer: 'Elastic' },
   { url: 'https://developer.microsoft.com/en-us/reactor/', organizer: 'Microsoft Reactor' },
   { url: 'https://razorpay.com/events/', organizer: 'Razorpay' },
   { url: 'https://www.zoho.com/events/', organizer: 'Zoho' },
   { url: 'https://www.freshworks.com/events/', organizer: 'Freshworks' },
-  { url: 'https://www.swiggy.com/careers/events', organizer: 'Swiggy' },
+  // Removed Swiggy's retired /careers/events (HTTP 404, 2026-12-16).
+  // The null security chapter publishes upcoming local OWASP meetups separately from its archive.
+  { url: NULL_BANGALORE, organizer: 'null Bangalore' },
 ];

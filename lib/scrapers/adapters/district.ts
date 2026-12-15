@@ -13,7 +13,8 @@
 // real mechanism in one request.
 //
 // MECHANISM (measured 2026-08-23, scripts/probe-district-round2.ts / -round3.ts):
-//   robots.txt declares  /events/search-sitemap/sitemap-events.xml
+//   robots.txt now points at the CDN event index. The former www search-sitemap
+//   path returned HTTP 403 on the December 15 GitHub run.
 //     └── event-detail-pages.xml   6316 URLs, 365 with Bengaluru in the slug   ← the source
 //     └── event-artist-pages.xml   1646 URLs,   0 Bengaluru                    (artist bios)
 //     └── event-venue-guide-pages.xml 25 URLs,  6 Bengaluru                    (venue guides)
@@ -48,9 +49,13 @@
 import { ScrapeResult, RawEvent } from '../core/types';
 import { fetchText, HttpError, mapPool } from '../core/http';
 import { rawEventsFromHtml } from '../core/jsonld';
-import { isBengaluru } from '../core/geo';
+import { isBengaluru, NON_BENGALURU_CITY_VALUE } from '../core/geo';
+import { isNearTwin } from '../core/event-match';
+import { readReviewedEvents } from './reviewed-events';
 
-const SITEMAP_INDEX = 'https://www.district.in/events/search-sitemap/sitemap-events.xml';
+const SITEMAP_INDEX = 'https://cdn.district.in/sitemap/sitemap-events.xml';
+const CONFERENCES = 'https://www.district.in/events/conferences-in-bengaluru-book-tickets';
+const TICKET_PAGE = /^https:\/\/www\.district\.in\/events\/[^\/\s\\?#]+-buy-tickets\/?$/i;
 const DISTRICT_SOURCE = 'district';
 
 export const DISTRICT_SOURCE_URL = 'https://www.district.in/events';
@@ -91,7 +96,7 @@ export function districtSlugDate(url: string): Date | null {
 
   if (match[2]) {
     const day = Number.parseInt(match[2], 10);
-    if (day < 1 || day > 31) return null;
+    if (day < 1 || day > new Date(Date.UTC(year, month + 1, 0)).getUTCDate()) return null;
     // 18:30 UTC = midnight IST the next day, so a same-day event survives the cutoff for
     // the whole of its IST day.
     return new Date(Date.UTC(year, month, day, 18, 30));
@@ -113,7 +118,7 @@ function districtLocations(xml: string, pattern: RegExp): string[] {
   return [...urls];
 }
 
-async function collectEventUrls(errors: string[]): Promise<{ all: string[]; blr: string[]; dated: string[] }> {
+async function collectEventUrls(errors: string[]) {
   const index = await fetchText(SITEMAP_INDEX, { timeoutMs: 25000, retries: 2, stopOnRateLimit: true });
 
   // Only the detail-pages sitemap holds events; artist pages are bios and venue-guide pages
@@ -121,11 +126,11 @@ async function collectEventUrls(errors: string[]): Promise<{ all: string[]; blr:
   const [detail] = districtLocations(index, /^https:\/\/(?:cdn|www)\.district\.in\/(?:[\w-]+\/)*event-detail-pages\.xml$/);
   if (!detail) {
     errors.push('sitemap index has no trusted District event-detail-pages.xml');
-    return { all: [], blr: [], dated: [] };
+    return { all: [], blr: [], dated: [], hasGenres: false };
   }
 
   const body = await fetchText(detail, { timeoutMs: 30000, retries: 2, stopOnRateLimit: true });
-  const all = districtLocations(body, /^https:\/\/www\.district\.in\/events\/[^\/\s\\?#]+$/);
+  const all = districtLocations(body, TICKET_PAGE);
 
   const blr = all.filter(u => BLR_SLUG.test(u.split('/').pop() || ''));
 
@@ -136,7 +141,26 @@ async function collectEventUrls(errors: string[]): Promise<{ all: string[]; blr:
     return d !== null && d.getTime() >= now && d.getTime() <= horizon;
   });
 
-  return { all, blr, dated };
+  const hasGenres = districtLocations(index, /^https:\/\/cdn\.district\.in\/sitemap\/event-genre-city-pages\.xml$/).length > 0;
+  return { all, blr, dated, hasGenres };
+}
+
+// A current conference can have neither a date nor a city in its ticket slug.
+// The Bengaluru conference page supplies both in an Event ItemList. Unlike a
+// ticket detail, it lists a multi-day conference once, not once per ticket/day.
+async function conferenceEditions(detailUrls: Set<string>): Promise<RawEvent[]> {
+  const html = await fetchText(CONFERENCES, { timeoutMs: 20000, retries: 1 });
+  const editions = rawEventsFromHtml(html, { baseUrl: CONFERENCES, source: DISTRICT_SOURCE });
+  const reviewed = readReviewedEvents().events;
+  return editions.filter(event => {
+    if (!TICKET_PAGE.test(event.sourceUrl) || event.sourceUrl === CONFERENCES ||
+        detailUrls.has(event.sourceUrl) || !event.venue || !event.endDateTime ||
+        event.endDateTime <= event.startDateTime || isBengaluru(event) !== true) return false;
+    // "Grace Hopper Celebration India 2027 | GHCI 27" and the organizer's
+    // full title denote the same edition only if the time and venue agree.
+    const title = event.title.replace(/\s+\|\s+[A-Z]{2,10}\s+\d{2,4}$/, '');
+    return !reviewed.some(row => isNearTwin({ ...event, title }, row));
+  });
 }
 
 export async function scrapeDistrict(): Promise<ScrapeResult> {
@@ -151,7 +175,7 @@ export async function scrapeDistrict(): Promise<ScrapeResult> {
   };
 
   try {
-    const { all, blr, dated } = await collectEventUrls(result.errors);
+    const { all, blr, dated, hasGenres } = await collectEventUrls(result.errors);
 
     if (all.length === 0) {
       if (!result.errors.length) result.errors.push('sitemap returned no event URLs');
@@ -166,8 +190,10 @@ export async function scrapeDistrict(): Promise<ScrapeResult> {
         `no dated Bengaluru slugs among ${blr.length} Bengaluru URLs (${all.length} total) — ` +
           'District may have changed its slug format; see districtSlugDate()'
       );
-      result.durationMs = Date.now() - startedAt.getTime();
-      return result;
+      if (!hasGenres) {
+        result.durationMs = Date.now() - startedAt.getTime();
+        return result;
+      }
     }
 
     const targets = dated.slice(0, MAX_PAGES);
@@ -199,6 +225,13 @@ export async function scrapeDistrict(): Promise<ScrapeResult> {
       }
     });
     if (refused) result.errors.push('District details HTTP ' + refused + ' — skipped ' + skipped + ' pages');
+    if (!refused && hasGenres) {
+      try {
+        perPage.push(await conferenceEditions(new Set(targets)));
+      } catch (err) {
+        result.errors.push('District conference listing failed: ' + (err instanceof Error ? err.message : String(err)));
+      }
+    }
 
     let rejectedSpan = 0;
     let rejectedEvergreen = 0;
@@ -207,9 +240,10 @@ export async function scrapeDistrict(): Promise<ScrapeResult> {
     for (const events of perPage) {
       if (!events) continue;
       for (const event of events) {
+        if (!TICKET_PAGE.test(event.sourceUrl)) continue;
         const start = event.startDateTime.getTime();
         if (!Number.isFinite(start)) continue;
-        if (start > horizon) continue;
+        if (start > horizon || (event.endDateTime?.getTime() ?? start) < now) continue;
 
         // Season passes and year-long "attractions". pipeline.ts rejects these too; doing it
         // here keeps them out of the tagger's token budget.
@@ -228,11 +262,8 @@ export async function scrapeDistrict(): Promise<ScrapeResult> {
 
         // District is national. The slug said Bengaluru; confirm against the JSON-LD address
         // so a Mumbai show with "bangalore" in its tour name cannot slip through.
-        const geo = isBengaluru({
-          address: [event.venue, event.address, event.city].filter(Boolean).join(', '),
-          city: event.city,
-        });
-        if (geo === false) { rejectedGeo++; continue; }
+        const geo = isBengaluru(event);
+        if (geo === false || NON_BENGALURU_CITY_VALUE.test(event.city || '')) { rejectedGeo++; continue; }
 
         const key = `${event.title.toLowerCase().trim()}|${Math.floor(start / 60000)}`;
         if (seen.has(key)) continue;
@@ -252,7 +283,7 @@ export async function scrapeDistrict(): Promise<ScrapeResult> {
           // look populated when it is not. The source already lives in `Event.source`.
           tags: event.tags || [],
           rawFormat: event.rawFormat || 'offline',
-          applyLink: event.applyLink || event.sourceUrl,
+          applyLink: event.applyLink && TICKET_PAGE.test(event.applyLink) ? event.applyLink : event.sourceUrl,
         });
       }
     }

@@ -29,7 +29,9 @@ export function scrapeReport(result: PipelineResult, options: PipelineOptions) {
     warnings.push('Configured models classified zero events. Every event used keywords.');
   } else if (Object.keys(tagging.errors).length) warnings.push('A tagging provider failed at least one batch.');
   if (flagship && flagship.planned && flagship.failed === flagship.attempted) {
-    warnings.push('No public web searches completed. Organizer calendars run independently.');
+    warnings.push(flagship.news?.completed
+      ? 'Primary search unavailable. Backup news feeds supplied narrower coverage.'
+      : 'No public web searches completed. Organizer calendars run independently.');
   }
   const published = result.publishedReviewIds?.filter(id => /^[0-9a-f]{24}$/i.test(id));
   if (published?.length) warnings.push(published.length + ' published events have unavailable links. Check for sold-out or cancelled editions.');
@@ -63,6 +65,9 @@ export function scrapeReport(result: PipelineResult, options: PipelineOptions) {
       `${r.planned - r.attempted} unattempted · ${r.retries ?? 0} retries`,
       `${r.calendars - r.failedCalendars}/${r.calendars} calendars read · ${r.editions - r.failedEditions}/${r.editions} edition pages read`);
     if (r.searchErrors?.length) lines.push(r.searchErrors.join(', '));
+    if (r.news) lines.push('Bing News RSS backup — ' + r.news.completed + '/' + r.news.planned +
+      ' feeds read · ' + r.news.leads + ' additional leads' + (r.news.failure ? ' · ' + r.news.failure : ''));
+    if (r.alternateCalendars?.length) lines.push('Alternate organizer calendars — ' + r.alternateCalendars.join(', '));
     if (r.unavailable.length) lines.push('Unavailable calendars — ' + r.unavailable.join(', '));
   }
   if (published?.length) lines.push('### Check published events in Admin',

@@ -1,13 +1,5 @@
-// Eventbrite adapter.
-//
-// Recon: the public city browse pages carry JSON-LD Event nodes and DO paginate
-// properly (`?page=1` → 20 events, `?page=2` → 18, `?page=5` → 6, tapering to
-// empty). The private `/api/v3/destination/search/` endpoint is CSRF-gated
-// (HTTP 401 "Referer checking failed") so we deliberately do not use it.
-//
-// Strategy: walk category browse pages until a page yields no new events, then
-// stop. Eventbrite is the main source of PAID and professional Bengaluru events,
-// which Luma and Meetup under-represent.
+// Public Eventbrite city and topic directories publish schema.org Event nodes.
+// Follow their pagination hints with a bounded page number on the same directory.
 
 import { rawOccurrenceKey } from '../core/event-match';
 import { RawEvent, ScrapeResult } from '../core/types';
@@ -16,37 +8,30 @@ import { rawEventsFromHtml } from '../core/jsonld';
 import { isBengaluru } from '../core/geo';
 
 const EVENTBRITE_SOURCE = 'eventbrite';
-const BASE = 'https://www.eventbrite.com/d/india--bengaluru';
+// The old /india--bengaluru/all-events/ entry returned 405 on the runner.
+// Eventbrite publishes Bangalore as the canonical city slug (16 Dec 2026).
+const BASE = 'https://www.eventbrite.com/d/india--bangalore';
 
 /**
- * Category paths verified to return DISTINCT Bengaluru result sets.
- *
- * "Distinct" is the whole criterion, and it excludes more than it includes.
- * scripts/probe-eventbrite-categories.ts measured 20 further candidates against what these
- * already return:
- *
- *   ALL DUPLICATES — robotics, engineering, hardware, maker. Each returns 1-39 events and
- *   not one is new. Eventbrite's /d/<city>/<path>/ URL is a relevance search rather than a
- *   filter, so a topic word mostly re-ranks the same inventory. Same trap as AllEvents.in,
- *   where /technology and /music return identical sets.
- *
- *   ZERO RESULTS — iot, semiconductor, and every non-tech category: music,
- *   food-and-drink, arts, health, sports-and-fitness, community, film-and-media, hobbies,
- *   education, travel-and-outdoor, charity-and-causes, fashion. Eventbrite Bengaluru is
- *   almost entirely a paid-professional-events platform; the city's cultural events are
- *   not on it, which is worth knowing before anyone tries to widen coverage here again.
+ * The city directory and these six topics all added distinct Bengaluru listings
+ * in the 16 Dec 2026 probe. Topic pages rank by relevance and overlap heavily.
+ * Use scripts/probe-eventbrite-categories.ts to measure marginal coverage.
  */
-const CATEGORIES = [
-  'all-events',
+export const EVENTBRITE_CATEGORIES = [
+  'events',
   'technology--events',
   'business--events',
   'science-and-tech--events',
   'startup--events',
-  // The only two of 20 candidates that added anything: +4 and +1 events respectively.
-  // Small, but hardware-adjacent, and hardware is the thinnest part of the corpus.
   'drone--events',
   'electronics--events',
-];
+] as const;
+
+export function eventbriteBrowseUrl(category: string, page: number): string {
+  return BASE + '/' + category + '/' + (page > 1 ? '?page=' + page : '');
+}
+
+export const EVENTBRITE_SOURCE_URL = eventbriteBrowseUrl(EVENTBRITE_CATEGORIES[0], 1);
 
 export async function scrapeEventbrite(maxPagesPerCategory = 6): Promise<ScrapeResult> {
   const startedAt = new Date();
@@ -62,11 +47,17 @@ export async function scrapeEventbrite(maxPagesPerCategory = 6): Promise<ScrapeR
   const byUrl = new Map<string, RawEvent>();
   let parsed = 0;
 
-  categories: for (const category of CATEGORIES) {
+  let requested = false;
+  categories: for (const category of EVENTBRITE_CATEGORIES) {
+    // A category may start entirely with listings already on the city page.
+    // Only a repeated page within this category means we have stopped advancing.
+    const seenHere = new Set<string>();
     for (let page = 1; page <= maxPagesPerCategory; page++) {
-      const url = `${BASE}/${category}/${page > 1 ? `?page=${page}` : ''}`;
+      const url = eventbriteBrowseUrl(category, page);
       let html: string;
       try {
+        if (requested) await new Promise(resolve => setTimeout(resolve, 600));
+        requested = true;
         html = await fetchText(url, { timeoutMs: 25000, retries: 1 });
       } catch (err) {
         result.errors.push(`${category} p${page}: ${err instanceof Error ? err.message : String(err)}`);
@@ -76,10 +67,17 @@ export async function scrapeEventbrite(maxPagesPerCategory = 6): Promise<ScrapeR
         break;
       }
 
-      const events = rawEventsFromHtml(html, { baseUrl: url, source: EVENTBRITE_SOURCE });
+      const events = rawEventsFromHtml(html, { baseUrl: url, source: EVENTBRITE_SOURCE })
+        // The shared JSON-LD parser defaults a missing URL to the listing page.
+        // A city directory cannot serve as an individual registration link.
+        .filter(event => event.sourceUrl !== url);
       parsed += events.length;
       let added = 0;
       for (const event of events) {
+        const key = rawOccurrenceKey(event);
+        if (seenHere.has(key)) continue;
+        seenHere.add(key);
+        added++;
         // Eventbrite city pages sometimes bleed in nearby/online listings.
         const verdict = isBengaluru({
           venue: event.venue,
@@ -92,17 +90,12 @@ export async function scrapeEventbrite(maxPagesPerCategory = 6): Promise<ScrapeR
         if (verdict === false) continue;
         if (verdict === null && !isOnline) continue;
 
-        const key = rawOccurrenceKey(event);
-        if (!byUrl.has(key)) {
-          byUrl.set(key, event);
-          added++;
-        }
+        if (!byUrl.has(key)) byUrl.set(key, event);
       }
 
-      // Pagination is exhausted once a page contributes nothing new.
-      if (added === 0) break;
-      // Be polite between page fetches on the same host.
-      await new Promise(resolve => setTimeout(resolve, 600));
+      // The city landing page repeats rotating recommendations even for ?page=2.
+      // Topic pages explicitly advertise further pages. Never fetch an arbitrary href.
+      if (added === 0 || page === maxPagesPerCategory || !/<link\b[^>]*\brel=["']next["']/i.test(html)) break;
     }
   }
 

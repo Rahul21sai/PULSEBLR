@@ -1,9 +1,11 @@
+import { load } from 'cheerio';
+import { safeFetch } from '../security/safe-fetch';
 import { BENGALURU_COMPANIES } from '../companies/bengaluru';
 import { BENGALURU_VENUES } from '../companies/venues';
 import { dayKeyIST } from '../format';
 import { retryAfterMs } from '../llm/throttle';
 
-type SearchOptions = { now: Date; company?: string; venue?: string };
+type SearchOptions = { now: Date; company?: string; venue?: string; newsFallback?: boolean };
 type SearchTarget = { name: string; aliases?: string[] };
 
 const ROTATION_DAYS = 14;
@@ -192,6 +194,82 @@ async function searchPage(query: string, key: string | undefined): Promise<strin
   return urls;
 }
 
+// News articles are leads, never event records. Unwrap only Bing's public
+// RSS link shape locally. Never follow a tracking URL or forward credentials.
+function newsLink(value: string): string | undefined {
+  try {
+    const link = new URL(value);
+    if (link.hostname === 'www.bing.com' || link.hostname === 'bing.com') {
+      if (!/^https?:$/.test(link.protocol) || link.port || link.username || link.password ||
+          link.pathname !== '/news/apiclick.aspx' || link.searchParams.getAll('url').length !== 1) return;
+      value = link.searchParams.get('url')!;
+    }
+    return cleanSearchUrl(value);
+  } catch {
+    return;
+  }
+}
+
+export function newsLeads(xml: string, now: Date): string[] {
+  const $ = load(xml, { xml: true });
+  if ($('rss > channel').length !== 1 || !xml.trimEnd().endsWith('</rss>')) {
+    throw new Error('Invalid news feed');
+  }
+  const urls = new Set<string>();
+  $('rss > channel > item').slice(0, MAX_RESULTS).each((_, item) => {
+    const text = $(item).children('title,description').text();
+    if (!/\b(?:bengaluru|bangalore)\b/i.test(text) ||
+        !/\b(?:summit|conference|hackathon|devfest|expo|developer days?|roadshow|tech fest(?:ival)?)\b/i.test(text) ||
+        !/\b(?:ai|cloud|tech(?:nology)?|cybersecurity|semiconductor|developers?|software|engineering|startup[s]?|deeptech|robotics|hackathon|devfest)\b/i.test(text)) return;
+    const stamp = Date.parse($(item).children('pubDate').text());
+    if (!Number.isFinite(stamp) || stamp < +now - 21 * 86400000 || stamp > +now + 86400000) return;
+    const url = newsLink($(item).children('link').first().text().trim());
+    if (url) urls.add(url);
+  });
+  return [...urls];
+}
+
+export interface NewsCoverage {
+  planned: number;
+  completed: number;
+  leads: number;
+  failure?: string;
+}
+
+async function newsBackup(options: SearchOptions, budget: number, urls: Set<string>): Promise<NewsCoverage> {
+  // RSS uses plain phrases. Long boolean DOC queries produced empty feeds.
+  const name = options.company ?? options.venue;
+  const queries = (name ? [name + ' Bengaluru tech conference', name + ' Bangalore summit']
+    : ['Bengaluru tech conference', 'Bangalore developer summit', 'Bengaluru hackathon', 'Bengaluru AI summit']
+  ).slice(0, budget);
+  const coverage: NewsCoverage = { planned: queries.length, completed: 0, leads: 0 };
+  for (const q of queries) {
+    if (coverage.completed) await new Promise(resolve => setTimeout(resolve, 2000));
+    const url = new URL('https://www.bing.com/news/search');
+    url.search = new URLSearchParams({ q, format: 'rss', mkt: 'en-IN' }).toString();
+    try {
+      const response = await safeFetch(url.href, {
+        timeoutMs: 12000, accept: 'application/rss+xml,application/xml', allowRedirect: () => false,
+      });
+      if (response.status !== 200 || response.truncated) {
+        coverage.failure = response.truncated ? 'truncated response' : 'HTTP ' + response.status;
+        break;
+      }
+      const leads = newsLeads(response.body, options.now);
+      coverage.completed++;
+      for (const link of leads) {
+        if (urls.has(link)) continue;
+        urls.add(link);
+        coverage.leads++;
+      }
+    } catch {
+      coverage.failure = 'unavailable or invalid RSS';
+      break;
+    }
+  }
+  return coverage;
+}
+
 export async function searchFlagships(options: SearchOptions) {
   const queries = planFlagshipQueries(options);
   const key = process.env.BRAVE_SEARCH_API_KEY?.trim();
@@ -239,5 +317,9 @@ export async function searchFlagships(options: SearchOptions) {
     consecutiveFailures = 0;
     for (const url of page) urls.add(url);
   }
-  return { provider, attempted, planned: queries.length, failed: searchErrors.length, urls: [...urls], searchErrors, retries };
+  const budget = MAX_QUERIES - attempted - retries;
+  const news = !key && options.newsFallback && searchErrors.length && budget > 0
+    ? await newsBackup(options, budget, urls) : undefined;
+  return { provider, attempted, planned: queries.length, failed: searchErrors.length,
+    urls: [...urls], searchErrors, retries, ...(news && { news }) };
 }
