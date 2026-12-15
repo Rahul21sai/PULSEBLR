@@ -261,12 +261,7 @@ function joinNames(names: string[]): string {
 
 type HomeProps = { initialGuest: boolean; supportEmail: string; demoVCard: string };
 
-export default function HomeClient(props: HomeProps) {
-  // The Android preflight reads the first HTML response before session hydration.
-  return <div className="contents" data-pulseblr-route="home"><HomeSession {...props} /></div>;
-}
-
-function HomeSession({ initialGuest, supportEmail, demoVCard }: HomeProps) {
+export default function HomeClient({ initialGuest, supportEmail, demoVCard }: HomeProps) {
   const router = useRouter();
   const { data: session, status } = useSession();
 

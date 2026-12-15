@@ -21,7 +21,12 @@ export function generateMetadata(): Metadata {
   };
 }
 
-export default async function Home() {
+export default function Home() {
+  // The Android preflight reads this marker before session resolution.
+  return <div className="contents" data-pulseblr-route="home"><SessionHome /></div>;
+}
+
+async function SessionHome() {
   // Show visitors the landing page in the initial HTML. A returning member
   // keeps the directory skeleton until the browser confirms their session.
   const initialGuest = !(await getCurrentUserId());
