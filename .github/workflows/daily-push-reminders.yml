@@ -136,9 +136,8 @@ jobs:
       #     NEXT_PUBLIC_VAPID_PUBLIC_KEY. A mismatch there is a 403 on every send, which the
       #     script reports by exiting 1, so it is loud, just not early.
       #
-      # A DRY RUN IS EXEMPT from the key checks, because it sends nothing and needs no keys. The
-      # dispatch default is a dry run, and refusing to show what WOULD be sent because the keys are
-      # missing would hide the report that tells you whether anybody is waiting on them.
+      # A dry run still works with missing keys so it can count subscriptions. When all
+      # three are present, validate the pair before a scheduled send has to rely on it.
       - name: Verify push is configured, or that nobody has subscribed
         env:
           MONGODB_URI: ${{ secrets.MONGODB_URI }}
@@ -160,11 +159,8 @@ jobs:
             [ -n "${!name}" ] || missing+=("$name")
           done
 
-          if [ "$DRY_RUN" = "true" ]; then
-            if [ "${#missing[@]}" -gt 0 ]; then
-              echo "::warning::Dry run, so not enforced: ${missing[*]} unset. A real run needs all three."
-            fi
-            echo "Dry run: push configuration not enforced ✓"
+          if [ "$DRY_RUN" = "true" ] && [ "${#missing[@]}" -gt 0 ]; then
+            echo "::warning::Dry run, so not enforced: ${missing[*]} unset. A real run needs all three."
             exit 0
           fi
 

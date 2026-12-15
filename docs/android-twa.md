@@ -9,6 +9,18 @@ that a deployment, Android build, signing run, Play installation, or store submi
 
 - `@bubblewrap/cli` is pinned in this repository at **1.25.0**; use the repository commands below,
   never an unpinned package command.
+- Provision the JDK and Android SDK before generation. PulseBLR replaces Bubblewrap's unused ZIP
+  and TAR extractors with [a local module](../tooling/android/no-archives/index.cjs) that refuses
+  extraction. The CLI's automatic toolchain installer is deliberately unavailable.
+- Every Android icon in `BUBBLEWRAP_ASSETS` is a PNG. Jimp uses [the local PNG detector](../tooling/android/png-only/index.cjs)
+  instead of the general file parser. It refuses other formats, including files renamed to `.png`.
+  The normal PNG decoder and generated icon checks still run. The Google API client uses the
+  patched CommonJS-compatible UUID implementation.
+- Keep `tooling/android/` available during `npm ci`. npm resolves the scoped `file:` overrides
+  relative to `node_modules/@bubblewrap/core` and `node_modules/@jimp/core`. The three parent
+  segments return to the repository root. After dependency changes, confirm the three links in
+  `package-lock.json` still resolve under `tooling/android/`, run a clean `npm ci`, then
+  `npm test -- tests/android-dependency-policy.test.ts tests/android-release-tools.test.ts` and `npm audit`.
 - Bundletool is **1.18.3** in the GitHub workflows. Its download is SHA-256 checked before an AAB
   verifier can use it.
 - Every external action in every checked-in workflow is pinned to a full commit SHA; repository-local
