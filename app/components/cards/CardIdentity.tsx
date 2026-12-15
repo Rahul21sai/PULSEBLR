@@ -28,17 +28,17 @@ export default function CardIdentity({ card, compact = false, collected = false 
     <div className={`${styles.identity} ${compact ? styles.compact : ''} ${collected ? styles.collected : ''}`}
       data-stock={card.cardStyle ?? 'jade'}>
       <div className={styles.identityTop}>
-        {!collected && <PulseTrace />}
+        <PulseTrace />
         <PersonPortrait name={card.displayName} photoUrl={card.photoUrl} className={styles.portrait} />
         {collected
-          ? <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          ? <svg className={styles.openArrow} aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
               strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M6 18 18 6M6 6h12v12" /></svg>
           : <span className={styles.wordmark}><Logo className="h-5 w-5" />PulseBLR</span>}
       </div>
       <Name className={styles.name}>{card.displayName}</Name>
-      {card.role && <p className={styles.position}>{card.role}</p>}
+      {card.role && <p className={styles.position} title={collected ? card.role : undefined}>{card.role}</p>}
       {card.headline && card.headline !== card.role && <p className={styles.bio}>{card.headline}</p>}
-      {place && <p className={styles.place}>{place}</p>}
+      {place && <p className={styles.place} title={collected ? place : undefined}>{place}</p>}
       {card.eventLabel && <p className={styles.event}>{card.eventLabel}</p>}
     </div>
   );

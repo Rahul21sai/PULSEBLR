@@ -1,3 +1,15 @@
+/** Standalone People opens on cards. The smaller event workspace keeps its inline list. */
+export function peopleCardView(search: URLSearchParams, embedded: boolean) {
+  return !embedded && search.get('view') !== 'list';
+}
+
+export function peopleDirectoryHref(filters: URLSearchParams, cardView: boolean) {
+  const query = new URLSearchParams(filters);
+  if (cardView) query.delete('view');
+  else query.set('view', 'list');
+  return query.size ? '/people?' + query : '/people';
+}
+
 const PREFIX = 'people.';
 const PEOPLE_PARAMS = new Set([
   'q', 'company', 'tag', 'folderId', 'eventId',

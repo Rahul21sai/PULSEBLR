@@ -17,7 +17,8 @@ import WorkspaceNextAction from './WorkspaceNextAction';
 import Sheet from '../Sheet';
 import { Banner, Button, ButtonLink, Skeleton } from '../ui';
 import { safeCallbackUrl } from '@/lib/auth-callback-url';
-import { mergeWorkspacePeopleParams, readWorkspacePeopleParams } from '@/lib/people/workspace-query';
+import cardStyles from '../cards/CardDesign.module.css';
+import { mergeWorkspacePeopleParams, peopleCardView, peopleDirectoryHref, readWorkspacePeopleParams } from '@/lib/people/workspace-query';
 import { selectedEventEncounter } from '@/lib/people/workspace-context';
 import { dayHeading, relativeTime, shortDateIST } from '@/lib/format';
 import {
@@ -132,7 +133,7 @@ export default function PeopleWorkspace({ embedded = false, eventContext = null,
   const [followUpDue, setFollowUpDue] = useState(false);
   const [repeatOnly, setRepeatOnly] = useState(false);
   const [sort, setSort] = useState<Sort>(DEFAULT_SORT);
-  const [cardView, setCardView] = useState(false);
+  const [cardView, setCardView] = useState(!embedded);
 
   const [total, setTotal] = useState(0);
   const [hasMore, setHasMore] = useState(false);
@@ -179,7 +180,7 @@ export default function PeopleWorkspace({ embedded = false, eventContext = null,
       if (p.get('tag')) setTag(p.get('tag')!.toLowerCase());
       if (p.get('folderId')) setFolderId(p.get('folderId'));
       if (!embedded && p.get('eventId')) setEventId(p.get('eventId'));
-      setCardView(!embedded && p.get('view') === 'cards');
+      setCardView(peopleCardView(p, embedded));
       if (p.get('targetOnly') === 'true') setTargetOnly(true);
       if (p.get('followUpDue') === 'true') setFollowUpDue(true);
       if (p.get('repeatOnly') === 'true') setRepeatOnly(true);
@@ -206,7 +207,7 @@ export default function PeopleWorkspace({ embedded = false, eventContext = null,
     if (tag) p.set('tag', tag);
     if (folderId) p.set('folderId', folderId);
     if (!embedded && eventId) p.set('eventId', eventId);
-    if (!embedded && cardView) p.set('view', 'cards');
+    if (!embedded && !cardView) p.set('view', 'list');
     if (targetOnly) p.set('targetOnly', 'true');
     if (followUpDue) p.set('followUpDue', 'true');
     if (repeatOnly) p.set('repeatOnly', 'true');
@@ -252,7 +253,18 @@ export default function PeopleWorkspace({ embedded = false, eventContext = null,
     (selectedFolder?.eventId === exchangeEventId ? selectedFolder?.eventTitle : undefined);
   const scanContext = effectiveEventId ? { id: effectiveEventId, title: eventTitle ?? 'Selected event' } : null;
   const resultsLoading = status === 'loading' || !ready || loading || loadedFor !== requestKey;
-  const viewHref = `/people?${params}${!embedded && cardView ? '&view=cards' : ''}`;
+  const showCards = cardView && !embedded && !selecting;
+  const viewHref = peopleDirectoryHref(params, embedded || cardView);
+  function eventFor(person: PersonDTO) {
+    return embedded || !eventId ? eventContext : {
+      id: eventId,
+      title: eventTitle || person.recent?.find(item => item.eventId === eventId && item.eventTitle)?.eventTitle || 'the selected event',
+    };
+  }
+  function encounterFor(person: PersonDTO) {
+    const event = eventFor(person);
+    return event ? selectedEventEncounter(event, person.recent ?? []) : encounterLine(person);
+  }
   const safeReturnTo = safeCallbackUrl(returnTo ?? viewHref);
   const returnUrl = new URL(safeReturnTo, 'https://pulseblr.local');
   const closeHref = embedded
@@ -750,7 +762,16 @@ export default function PeopleWorkspace({ embedded = false, eventContext = null,
             : <><strong className="tnum text-[color:var(--ink)]">{total}</strong>{' '}{total === 1 ? 'person' : 'people'}{activeFilters ? ' match' : ''}</>}
         </p>}
 
-        {resultsLoading ? (
+        {resultsLoading && showCards ? (
+          <div aria-hidden="true" className={cardStyles.collection}>
+            {Array.from({ length: 6 }, (_, i) => <div key={i} className={styles.cardPlaceholder}>
+              <Skeleton className="size-12 rounded-full" />
+              <Skeleton className="mt-4 h-6 w-2/3" />
+              <Skeleton className="mt-3 h-4 w-1/2" />
+              <Skeleton className="mt-8 h-4 w-3/4" />
+            </div>)}
+          </div>
+        ) : resultsLoading ? (
           /* Skeletons, never a spinner — and shaped like the real card (identity tile, name, meta)
              so the list does not reflow the moment the rows land. */
           <div className="rule-t">
@@ -796,17 +817,15 @@ export default function PeopleWorkspace({ embedded = false, eventContext = null,
               spans rather than headings.
             */}
             {/* Both views share pagination. Bulk actions temporarily use selectable rows. */}
-            {cardView && !embedded && !selecting ? <CollectedCards people={people} returnTo={viewHref} /> :
+            {showCards ? <CollectedCards people={people} returnTo={viewHref} encounterFor={encounterFor} /> :
             <ul aria-label="People" className={embedded ? 'rule-t' : styles.peopleList}>
               {people.map(person => (
                 <li key={person._id} className="rule-b">
                   <PersonRow
                     embedded={embedded}
                     person={person}
-                    eventContext={embedded || !eventId ? eventContext : {
-                      id: eventId,
-                      title: eventTitle || person.recent?.find(item => item.eventId === eventId && item.eventTitle)?.eventTitle || 'the selected event',
-                    }}
+                    eventContext={eventFor(person)}
+                    returnTo={embedded ? undefined : viewHref}
                     selecting={selecting}
                     selected={selected.has(person._id)}
                     onSelect={() =>
@@ -938,7 +957,8 @@ function IdentityTile({
     className={selecting ? rowStyles.unselectedPortrait : rowStyles.portrait} />;
 }
 
-function PersonRow({ person, embedded, selecting, selected, onSelect, open, onToggle, onPickCompany, onPickTag, eventContext }: {
+function PersonRow({ person, embedded, selecting, selected, onSelect, open, onToggle, onPickCompany, onPickTag, eventContext, returnTo }: {
+  returnTo?: string;
   person: PersonDTO;
   embedded: boolean;
   selecting: boolean;
@@ -991,7 +1011,7 @@ function PersonRow({ person, embedded, selecting, selected, onSelect, open, onTo
   const personTargetClass = embedded ? 'flex min-h-11 min-w-0 flex-1 items-center gap-3 r-touch text-left' : rowStyles.summary;
   const personTarget = selecting
     ? <button type="button" className={personTargetClass} aria-pressed={selected} aria-label={`Select ${person.displayName}`} onClick={onSelect}>{summary}</button>
-    : <Link className={personTargetClass} href={`/people/${person._id}`} aria-label={`Open ${person.displayName}`}
+    : <Link className={personTargetClass} href={`/people/${person._id}${returnTo ? '?returnTo=' + encodeURIComponent(returnTo) : ''}`} aria-label={`Open ${person.displayName}`}
         aria-describedby={[identity && `${panelId}-identity`, !embedded && `${panelId}-context`].filter(Boolean).join(' ') || undefined}>{summary}</Link>;
   const linkedIn = person.linkedin && <a href={person.linkedin} target="_blank" rel="noopener noreferrer"
     className={rowStyles.linkedin} aria-label={`Open ${person.displayName} on LinkedIn`}>
