@@ -40,7 +40,8 @@ const sections: LegalSection[] = [
         </p>
         <p>
           There are no analytics, advertising or cross-site tracking cookies, and PulseBLR does not
-          build a profile of you from your browsing. Because everything listed here is strictly
+          build a profile of you from your browsing. Daily counts of guest activity use no additional
+          cookies or on-device storage. Because everything listed here is strictly
           necessary for a feature you are using, PulseBLR does not show a cookie consent banner.
           If that ever changes, we will ask before setting anything that is not necessary.
         </p>

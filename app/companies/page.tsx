@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { Suspense, useEffect, useState } from 'react';
-import { loginHref } from '@/lib/auth-callback-url';
 import { COMPANY_SECTORS } from '@/lib/companies/registry';
 import { writeCompanyFilter } from '@/lib/events/query';
 import { fetchJson } from '@/lib/fetch-result';
@@ -52,9 +51,11 @@ const control = 'h-11 w-full min-w-0 r-touch bg-[var(--surface)] border border-[
 const action = 'inline-flex min-h-11 items-center gap-1 text-[13px] font-semibold text-[var(--accent)] hover:underline';
 
 function CompanyListing({ company, member, query }: { company: CompanyRow; member: boolean; query: string }) {
-  const params = new URLSearchParams({ publicOnly: 'true' });
+  // Company counts use public events only, even when the member has private plans.
+  const params = new URLSearchParams();
+  if (member) params.set('publicOnly', 'true');
   writeCompanyFilter(params, [company.name]);
-  const feed = '/?' + params;
+  const feed = (member ? '/?' : '/events?') + params;
   const flagships = feed + '&tier=flagship';
   // Show why a brand search such as AWS returned its parent company.
   const matchedAlias = query && !company.name.toLowerCase().includes(query)
@@ -82,16 +83,16 @@ function CompanyListing({ company, member, query }: { company: CompanyRow; membe
       </div>
       <div className="flex flex-wrap items-center gap-x-4 sm:w-[40%]">
         {company.upcoming ? (
-          <Link href={member ? feed : loginHref(feed)} className={action}
-            aria-label={`${member ? 'View' : 'Sign in to view'} ${company.name} events`} prefetch={false}>
+          <Link href={feed} className={action}
+            aria-label={`View ${company.name} events`} prefetch={false}>
             {company.upcoming} {company.upcoming === 1 ? 'event' : 'events'}
             {company.nextEventAt && <span className="font-medium text-[var(--ink-2)]"> · {dayLabelIST(company.nextEventAt)}</span>}
             <span aria-hidden="true" className="material-symbols-outlined text-[16px]">arrow_forward</span>
           </Link>
         ) : <span className="ty-meta mt-1 sm:mt-0">No upcoming events listed</span>}
         {company.flagships > 0 && (
-          <Link href={member ? flagships : loginHref(flagships)} className={action}
-            aria-label={`${member ? 'View' : 'Sign in to view'} ${company.name} flagships`} prefetch={false}>
+          <Link href={flagships} className={action}
+            aria-label={`View ${company.name} flagships`} prefetch={false}>
             {company.flagships} {company.flagships === 1 ? 'flagship' : 'flagships'}
           </Link>
         )}
@@ -115,8 +116,7 @@ function LoadingList() {
   </div>;
 }
 
-function CompanyDirectory() {
-  const { data: session, status } = useSession();
+function CompanyDirectory({ member }: { member: boolean }) {
   const params = useSearchParams();
   const [search, setSearch] = useState(params.get('q') ?? '');
   const [sector, setSector] = useState(params.get('sector') ?? '');
@@ -178,7 +178,6 @@ function CompanyDirectory() {
   return <>
     <p className="ty-meta mb-5">
       {data.totals.withEvents} of {data.totals.inRegistry} companies have public tech events in Bengaluru.
-      {status === 'unauthenticated' && ' Sign in to open event listings.'}
     </p>
     <div className="grid grid-cols-2 gap-2 md:grid-cols-[1fr_auto_auto]">
       <label className="relative col-span-2 min-w-0 md:col-span-1">
@@ -210,7 +209,7 @@ function CompanyDirectory() {
     {visible.length ? (
       <ul className="border-t border-[var(--rule)]">
         {visible.slice(0, limit).map(company => <CompanyListing key={company.slug} company={company}
-          member={Boolean(session?.user?.id)} query={query} />)}
+          member={member} query={query} />)}
       </ul>
     ) : (
       <div className="border-t border-[var(--rule)] py-10 text-center">
@@ -246,15 +245,17 @@ function CompanyDirectory() {
 }
 
 export default function CompaniesPage() {
+  const { data: session } = useSession();
+  const member = Boolean(session?.user?.id);
   return (
     <AppShell title="Companies">
       <div className="mx-auto max-w-[1056px] px-4 pt-6 md:px-8">
-        <Link href="/" className={action}>
+        <Link href={member ? '/' : '/events'} className={action}>
           <span aria-hidden="true" className="material-symbols-outlined text-[17px]">arrow_back</span>
           Discover events
         </Link>
         <h1 className="ty-section mb-2">Companies</h1>
-        <Suspense fallback={<LoadingList />}><CompanyDirectory /></Suspense>
+        <Suspense fallback={<LoadingList />}><CompanyDirectory member={member} /></Suspense>
       </div>
     </AppShell>
   );

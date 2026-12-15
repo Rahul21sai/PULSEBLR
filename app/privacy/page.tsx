@@ -129,10 +129,14 @@ function sections(supportEmail: string): LegalSection[] {
             and a private calendar subscription URL.
           </p>
           <p>
-            We count public event preview requests in daily totals. If you create an account from a
-            preview, we record that signup on your account. We use existing Tracker records to see how
-            many of those members save an event and how many save one during the following week.
-            These measurements use no additional cookies or visitor identifiers.
+            We keep daily totals for event preview requests, guest directory views and guest clicks
+            on Register. These counts contain no visitor or event identifiers. We do not know whether
+            a click leads to a completed registration on the organiser’s site.
+          </p>
+          <p>
+            If you create an account from a preview, we record that signup on your account. We use
+            existing records to count new accounts, published cards and preview signups who save an
+            event or save one during the following week. These measurements use no additional cookies.
           </p>
           <p>
             If push notifications are on, they are used for two things: a reminder before an event you
@@ -271,7 +275,7 @@ function sections(supportEmail: string): LegalSection[] {
           </Items>
           <p>
             Links to maps, registration and ticket pages open those sites, whose own policies apply.
-            PulseBLR embeds no ads, social widgets, videos or analytics.
+            PulseBLR embeds no ads, social widgets or third-party analytics.
           </p>
         </>
       ),

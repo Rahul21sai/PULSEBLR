@@ -44,9 +44,10 @@ function LoginBody() {
   const retrySource = previewSource(searchParams.get('preview')) ??
     (saveNonce && callbackUrl.split(/[?#]/, 1)[0] === '/' ? 'home' : undefined);
   const afterSignIn = saveNonce ? saveReturnHref(saveNonce, callbackUrl) : callbackUrl;
-  const browseHref = saveNonce || retrySource || cardReturn ? callbackUrl : '/';
+  const listing = /^\/(?:events|companies|digest|topics)(?:[/?#]|$)/.test(callbackUrl);
+  const browseHref = saveNonce || retrySource || cardReturn || listing ? callbackUrl : '/events';
   const browseLabels = { calendar: 'Return to calendar', topic: 'Return to topic', home: 'View featured events' };
-  const browseLabel = cardReturn ? 'Back to the card' : retrySource ? browseLabels[retrySource] : saveNonce ? 'Return to event' : 'View featured events';
+  const browseLabel = cardReturn ? 'Back to the card' : retrySource ? browseLabels[retrySource] : listing ? 'Continue browsing' : saveNonce ? 'Return to event' : 'Browse all events';
 
   const router = useRouter();
   const authError = searchParams.get('error');
@@ -107,7 +108,7 @@ function LoginBody() {
             {cardReturn
               ? (invitation ? 'After sign-in, you’ll return to the invitation. Review your details and accept to save each other in People.'
                 : 'After sign-in, you’ll return to the card. You can save it privately in People.')
-              : 'See the full event directory and calendar, save the events you want to attend, and keep in touch with the people you meet.'}
+              : 'Save events, follow companies, plan your calendar and keep in touch with people you meet.'}
           </p>
 
           {!cardReturn && <ul className="mt-7 space-y-3.5">

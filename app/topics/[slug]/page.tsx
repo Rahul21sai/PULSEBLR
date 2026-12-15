@@ -51,8 +51,8 @@ import TopicDirectory from '../TopicDirectory';
  * becomes a real page on a later revalidation when supply arrives — the correct behaviour for a set
  * that changes daily.
  *
- * The cached article contains public topic counts and aggregate rhythm only. The browser
- * loads individual events through the member directory after the reader signs in.
+ * The cached article contains public topic counts and aggregate rhythm only. Guests can open the
+ * filtered public directory. Signed-in readers also get embedded rows with saved state.
  * ─────────────────────────────────────────────────────────────────────────────────────────────
  */
 

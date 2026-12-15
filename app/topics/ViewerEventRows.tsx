@@ -7,19 +7,22 @@ import type { FeedEvent } from '@/lib/event-types';
 import { trackedEventIds } from '@/lib/tracker/entry-view';
 
 import EventRow from '../components/EventRow';
+import EventGridCard from '../components/EventGridCard';
 import { signedInAccount } from '../components/OutboxOwner';
 
 const NOTHING_SAVED: ReadonlySet<string> = new Set();
 
-/** The public digest is identical for every reader. Fill its Save buttons only when a
+/** Public listings are identical for every reader. Fill their Save buttons only when a
  * member session resolves, and discard the previous account's saved state on switch. */
 export default function ViewerEventRows({
   events,
   showDate = false,
+  grid = false,
 }: {
   events: FeedEvent[];
   /** Include the event date in lists without day headings. */
   showDate?: boolean;
+  grid?: boolean;
 }) {
   const { data: session, status } = useSession();
   const viewerId = signedInAccount(status, session?.user?.id);
@@ -44,13 +47,14 @@ export default function ViewerEventRows({
 
   return (
     <>
-      {events.map(event => (
-        <EventRow
-          key={event._id}
-          event={ids.has(event._id) ? { ...event, tracked: true } : event}
-          showDate={showDate}
-        />
-      ))}
+      {events.map(event => {
+        const displayed = ids.has(event._id) ? { ...event, tracked: true } : event;
+        return grid ? (
+          <EventGridCard key={event._id} event={displayed} />
+        ) : (
+          <EventRow key={event._id} event={displayed} showDate={showDate} />
+        );
+      })}
     </>
   );
 }

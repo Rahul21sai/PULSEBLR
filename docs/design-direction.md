@@ -10,7 +10,7 @@ Lead with the event, including its organizer, local time, location and cost. A
 separate city guide or an extra stats row would push the decision off a phone.
 Use a single event pass with a perforated edge between the details and artwork.
 Let readers jump straight to another featured event by title. Keep the existing
-two-event preview for guests. Members start in grid view and can share a
+six-event preview for guests, with a direct link to /events. Members start in grid view and can share a
 schedule view with `?view=rail`.
 
 ```
@@ -56,18 +56,19 @@ registration, month and agenda scope, contact drafts and the admin guard.
 The shared palette in `app/globals.css` also governs the offline screen,
 launcher artwork and the Android shell. Earlier palette notes are historical.
 
-## Guest event discovery, 29 November 2026
+## Guest event discovery, 15 December 2026
 
-Show first-time visitors up to two upcoming Bengaluru tech events. Use admin Spotlight
-picks first, then fill remaining space with ranked events. Give each event its title,
-date, venue, organizer and available price information. Use the live count to explain
-what Google sign-in unlocks. One **Continue with Google** action serves new and returning users.
+Show up to six upcoming Bengaluru tech events on the landing page. Give Spotlight
+picks priority and prefer different organisers before repeating a series. Link to
+the complete public catalogue at `/events`. The directory supports text search,
+date, category, area, company, format, free and flagship filters. Use the same
+public, tech-only scope for results and filter options.
 
-The full directory, topic listings and the calendar require a signed-in account. Keep
-individual public event links, organizer registration links, topic introductions and
-the published weekly digest shareable. The public read-only MCP tools continue to serve
-existing integrations. After sign-in, preserve the search, selected
-calendar date or event save that brought the visitor there.
+Use consistent visitor navigation on the homepage, directory, event details,
+companies, digest and topics. Guests can browse, share, add a calendar file and
+register with the organiser. Require sign-in for the personal calendar, saving,
+following, People and profile management. Preserve the listing and selected
+filters when returning from event details or signing in to save an event.
 
 ## Quick Tracker removal, 29 November 2026
 

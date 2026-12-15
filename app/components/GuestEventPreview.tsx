@@ -4,10 +4,9 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import type { FeedEvent } from '@/lib/event-types';
 import { failureLead, fetchJson, toRemote, type Remote } from '@/lib/fetch-result';
-import InstallPrompt from './InstallPrompt';
 import { GUEST_PREVIEW_LIMIT } from '@/lib/guest-preview/limits';
 import Logo from './Logo';
-import ThemeToggle from './ThemeToggle';
+import { Arrow, PublicFooter, PublicHeader } from './PublicNav';
 import QrCode from './QrCode';
 import BengaluruPassArt from './BengaluruPassArt';
 import CardTilt from './cards/CardTilt';
@@ -17,15 +16,6 @@ import { Skeleton } from './ui';
 import styles from './GuestEventPreview.module.css';
 
 type Preview = { events: FeedEvent[]; total: number };
-
-function Arrow({ down = false }: { down?: boolean }) {
-  return (
-    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none"
-      stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <path d={down ? 'M12 3v17m-7-7 7 7 7-7' : 'M4 12h16m-7-7 7 7-7 7'} />
-    </svg>
-  );
-}
 
 function CardDemo({ demoVCard }: { demoVCard: string }) {
   const [flipped, setFlipped] = useState(false);
@@ -97,29 +87,15 @@ export default function GuestEventPreview({ supportEmail, demoVCard }: {
   const moreEvents = result && result.total > result.events.length;
 
   return (
-    <div className={styles.page}>
-      <header className={styles.nav}>
-        <Link href="/" className={styles.brand} aria-label="PulseBLR home">
-          <span><Logo /></span>PulseBLR
-        </Link>
-        <nav aria-label="Explore PulseBLR">
-          <a href="#events">Events</a>
-          <Link href="/companies">Companies</Link>
-          <Link href="/digest">Weekly digest</Link>
-          <a href="#how">How it works</a>
-        </nav>
-        <div className={styles.account}>
-          <ThemeToggle />
-          <Link href="/login" className={styles.signIn}>Sign in <Arrow /></Link>
-        </div>
-      </header>
-      <main id="top">
+    <>
+      <PublicHeader />
+      <main id="top" className={styles.page}>
         <section className={styles.hero} aria-labelledby="intro-heading">
           <div className={styles.copy}>
             <h1 id="intro-heading">Bengaluru<br />tech events.<br /><em>Real connections.</em></h1>
             <p>Find meetups, workshops and conferences across Bengaluru. Save your plans and swap contact cards with the people you meet.</p>
             <div className={styles.actions}>
-              <a className={styles.primary} href="#events">Browse events <Arrow down /></a>
+              <Link className={styles.primary} href="/events">Browse events <Arrow /></Link>
               <DirectoryGoogleButton source="home" className={styles.google} />
             </div>
           </div>
@@ -155,8 +131,10 @@ export default function GuestEventPreview({ supportEmail, demoVCard }: {
           ))}
           {moreEvents && (
             <div className={styles.more}>
-              <p>Sign in to browse all <strong>{result.total.toLocaleString('en-IN')} events</strong> and save your favourites.</p>
-              <DirectoryGoogleButton source="home" />
+              <p>Find events by date, category or neighbourhood. Sign in to save your favourites.</p>
+              <Link className={styles.primary} href="/events">
+                Browse all {result.total.toLocaleString('en-IN')} events <Arrow />
+              </Link>
             </div>
           )}
         </section>
@@ -166,7 +144,7 @@ export default function GuestEventPreview({ supportEmail, demoVCard }: {
           <ol>
             <li>
               <h3>Find an event</h3>
-              <p>Follow companies you like. Filter events by date, topic or neighbourhood and save them to your tracker.</p>
+              <p>Explore upcoming events from the companies you like. Sign in to follow a company and save events to your tracker.</p>
               <Link href="/companies">Explore companies <Arrow /></Link>
             </li>
             <li>
@@ -182,16 +160,7 @@ export default function GuestEventPreview({ supportEmail, demoVCard }: {
           </ol>
         </section>
       </main>
-      <footer className={styles.footer}>
-        <div>Built in Bengaluru by <a href="https://github.com/Rahul21sai">Rahul Vudumula</a></div>
-        <nav aria-label="About PulseBLR">
-          <InstallPrompt inline />
-          <a href={`mailto:${supportEmail}`}>Support</a>
-          <Link href="/privacy">Privacy</Link>
-          <Link href="/terms">Terms</Link>
-          <Link href="/cookies">Cookies</Link>
-        </nav>
-      </footer>
-    </div>
+      <PublicFooter supportEmail={supportEmail} />
+    </>
   );
 }

@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useSession } from 'next-auth/react';
+import { reportGuestActivity } from '@/lib/guest-preview/discovery';
 import SaveButton from '../../components/SaveButton';
 import styles from '../../components/EventActions.module.css';
 import type { RegistrationStatus } from '@/lib/events/registration';
@@ -60,6 +62,10 @@ export default function EventActions({
   status: RegistrationStatus;
 }) {
   const [copied, setCopied] = useState(false);
+  const { status: sessionStatus } = useSession();
+  function countRegistrationClick() {
+    if (sessionStatus === 'unauthenticated') reportGuestActivity('registrationClicks');
+  }
   const [manualUrl, setManualUrl] = useState('');
   useEffect(() => {
     if (!copied) return;
@@ -116,6 +122,8 @@ export default function EventActions({
   } else {
     registration = (
       <a href={registerHref} target="_blank" rel="noopener noreferrer"
+        onClick={countRegistrationClick}
+        onAuxClick={click => { if (click.button === 1) countRegistrationClick(); }}
         className={`pressable ${styles.control} ${styles.primary}`}>
         <span>Register</span>
         <span aria-hidden="true" className={`material-symbols-outlined ${styles.glyph}`}>arrow_outward</span>

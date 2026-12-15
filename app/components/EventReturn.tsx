@@ -122,7 +122,7 @@ export function BackToEvents() {
   const router = useRouter();
   return (
     <Link
-      href="/"
+      href="/events"
       data-event-back
       onNavigate={event => {
         if (!listing?.cameFromList()) return;

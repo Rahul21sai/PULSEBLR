@@ -1,12 +1,44 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import ThemeToggle from './ThemeToggle';
 import Logo from './Logo';
 import { currentPageTarget, loginHref } from '@/lib/auth-callback-url';
-import type { MouseEvent } from 'react';
+import { Suspense, type MouseEvent, type ReactNode } from 'react';
+
+type SignInProps = { className: string; children: ReactNode };
+
+// Keep a real link with all current filters even when opened in a new tab.
+// Only this link depends on search params on otherwise static public pages.
+export function SignInLink({ className, children }: SignInProps) {
+  const pathname = usePathname();
+  return (
+    <Suspense fallback={<Link href={loginHref(pathname)} className={className}>{children}</Link>}>
+      <SignInTarget className={className}>{children}</SignInTarget>
+    </Suspense>
+  );
+}
+
+function SignInTarget({ className, children }: SignInProps) {
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const router = useRouter();
+  return (
+    <Link
+      href={loginHref(pathname + (params.size ? '?' + params : ''))}
+      onClick={event => {
+        if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+        event.preventDefault();
+        router.push(loginHref(currentPageTarget(window.location) + window.location.hash));
+      }}
+      className={className}
+    >
+      {children}
+    </Link>
+  );
+}
 
 function headerActionHref(route: '/scan' | '/card', returnTo: string) {
   const params = new URLSearchParams({ returnTo: encodeURIComponent(returnTo) });
@@ -69,7 +101,8 @@ type NavLink = {
 const NAV_LINKS: NavLink[] = [
   { href: '/', label: 'Events', icon: 'explore', mobile: true },
   /**
-   * COMPANIES IS NOT IN THE PUBLIC NAV. It moved to the admin console.
+   * The member bar keeps Companies off the main row. PublicHeader links to
+   * the public company directory for visitors exploring event hosts.
    *
    * The directory deliberately lists companies with NOTHING scheduled, and hosts the registry does
    * not recognise, so that the coverage gap is visible rather than hidden. That is an operator's
@@ -134,8 +167,6 @@ function BrandLink() {
 export function DesktopNav() {
   const isActive = useIsActive();
   const { data: session } = useSession();
-  const pathname = usePathname();
-  const router = useRouter();
 
   return (
     <nav aria-label="Main navigation" className="masthead hidden md:flex fixed top-0 w-full h-14 z-50">
@@ -210,17 +241,7 @@ export function DesktopNav() {
               )}
             </Link>
           ) : (
-            <Link
-              href={loginHref(pathname)}
-              onClick={event => {
-                if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
-                event.preventDefault();
-                router.push(loginHref(currentPageTarget(window.location) + window.location.hash));
-              }}
-              className="masthead-link"
-            >
-              Sign in
-            </Link>
+            <SignInLink className="masthead-link">Sign in</SignInLink>
           )}
         </div>
       </div>

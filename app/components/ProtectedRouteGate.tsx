@@ -95,11 +95,11 @@ export default function ProtectedRouteGate({ children }: { children: React.React
             <span aria-hidden="true" className="material-symbols-outlined mb-5 text-[32px] text-[var(--accent)]">calendar_month</span>
             <h1 className="t-display text-[var(--ink)]">Your event calendar</h1>
             <p className="mt-4 max-w-[44ch] leading-relaxed text-[var(--ink-2)]">
-              Sign in to explore Bengaluru events by date and plan which ones to attend.
+              Sign in for your personal calendar and saved events.
             </p>
             <div className="mt-7"><DirectoryGoogleButton source="calendar" /></div>
-            <Link href="/" className="mt-5 inline-flex min-h-11 items-center font-semibold text-[var(--accent)] hover:underline">
-              View featured events
+            <Link href="/events" className="mt-5 inline-flex min-h-11 items-center font-semibold text-[var(--accent)] hover:underline">
+              Browse all events
             </Link>
           </section>
         )}
@@ -169,8 +169,8 @@ export default function ProtectedRouteGate({ children }: { children: React.React
 
         <p className="mt-5 text-[13px] text-[var(--ink-2)]">
           or{' '}
-          <Link href="/" className="font-semibold text-[var(--accent)] hover:underline">
-            view featured events
+          <Link href="/events" className="font-semibold text-[var(--accent)] hover:underline">
+            browse all events
           </Link>
         </p>
       </div>

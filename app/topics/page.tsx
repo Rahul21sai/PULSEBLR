@@ -110,7 +110,7 @@ export default async function TopicsIndexPage() {
               page groups them, so only the grouping is missing.
             </p>
             <Link
-              href="/"
+              href="/events"
               className="inline-block mt-[var(--s-4)] px-5 py-2.5 r-touch bg-[var(--ink)] text-[var(--accent-ink)] text-[13.5px] font-semibold pressable"
             >
               Browse everything upcoming
@@ -123,7 +123,7 @@ export default async function TopicsIndexPage() {
               the calendar is between busy weeks rather than that anything is wrong.
             </p>
             <Link
-              href="/"
+              href="/events"
               className="inline-block mt-[var(--s-4)] px-5 py-2.5 r-touch bg-[var(--ink)] text-[var(--accent-ink)] text-[13.5px] font-semibold pressable"
             >
               Browse everything upcoming
