@@ -2,8 +2,7 @@
 /**
  * Is the Eventbrite adapter leaving coverage on the table?
  *
- * It browses FIVE paths — all-events, technology, business, science-and-tech, startup — at 6
- * pages each. Eventbrite's /d/india--bengaluru/<path>/ URL also accepts arbitrary keywords,
+ * The production paths are imported below. Eventbrite's /d/india--bangalore/<path>/ also accepts arbitrary keywords,
  * not just its own category slugs, and both dimensions still short of target could be helped
  * by this one already-working source:
  *
@@ -15,7 +14,7 @@
  *   health, sports, community — has no dedicated path at all and reaches the corpus only
  *   through whatever all-events happens to rank in 6 pages.
  *
- * Reports each candidate's yield AND its overlap with what the current five already return,
+ * Reports each candidate's yield AND its overlap with what the current directories already return,
  * because a path that duplicates existing results is not coverage, it is cost.
  *
  * Read-only.
@@ -23,23 +22,17 @@
  * Run: npx tsx scripts/probe-eventbrite-categories.ts
  */
 import './load-env';
-import { fetchText } from '../lib/scrapers/core/http';
+import { EVENTBRITE_CATEGORIES, eventbriteBrowseUrl } from '../lib/scrapers/adapters/eventbrite';
+import { fetchText, HttpError } from '../lib/scrapers/core/http';
 import { rawEventsFromHtml } from '../lib/scrapers/core/jsonld';
-
-const BASE = 'https://www.eventbrite.com/d/india--bengaluru';
-
-/** What the adapter browses today. */
-const CURRENT = ['all-events', 'technology--events', 'business--events', 'science-and-tech--events', 'startup--events'];
 
 /** Candidates: hardware-leaning first, then the missing non-tech half of the city. */
 const CANDIDATES = [
   // Hardware / engineering
   'robotics--events',
   'engineering--events',
-  'electronics--events',
   'hardware--events',
   'iot--events',
-  'drone--events',
   'semiconductor--events',
   'maker--events',
   // The non-tech city, which currently has no dedicated path
@@ -60,13 +53,14 @@ const CANDIDATES = [
 async function urlsFor(path: string, pages = 2): Promise<Set<string>> {
   const found = new Set<string>();
   for (let page = 1; page <= pages; page++) {
-    const url = `${BASE}/${path}/${page > 1 ? `?page=${page}` : ''}`;
+    const url = eventbriteBrowseUrl(path, page);
     try {
       const html = await fetchText(url, { timeoutMs: 25000, retries: 1 });
       const events = rawEventsFromHtml(html, { baseUrl: url, source: 'eventbrite' });
       if (events.length === 0) break;
       for (const e of events) found.add(e.sourceUrl);
-    } catch {
+    } catch (error) {
+      if (error instanceof HttpError && [403, 405, 429].includes(error.status)) throw error;
       break;
     }
   }
@@ -74,9 +68,9 @@ async function urlsFor(path: string, pages = 2): Promise<Set<string>> {
 }
 
 async function main() {
-  console.log('Baseline: what the current five paths already return (2 pages each)…\n');
+  console.log('Current Eventbrite directories (up to 2 pages each)…\n');
   const baseline = new Set<string>();
-  for (const path of CURRENT) {
+  for (const path of EVENTBRITE_CATEGORIES) {
     const urls = await urlsFor(path);
     for (const u of urls) baseline.add(u);
     console.log(`  ${path.padEnd(28)} ${urls.size} event(s)`);

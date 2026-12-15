@@ -29,8 +29,9 @@
 // 100%, absolute_url 100%, account.title 100%, start_at 94%, end_at 94%,
 // primary_venue 76%, bg_image 63%. Rich enough that no enrichment pass is needed.
 
+import { load } from 'cheerio';
 import { RawEvent, ScrapeResult } from '../core/types';
-import { fetchJson } from '../core/http';
+import { fetchJson, mapPool } from '../core/http';
 import { truncate } from '../core/text';
 import { isBengaluru } from '../core/geo';
 
@@ -204,6 +205,42 @@ function toRawEvent(project: HasgeekProject): RawEvent | null {
         ? 'hybrid'
         : 'offline',
   };
+}
+
+/** The homepage publishes upcoming project links, including accounts outside
+ * the search seeds. Only the public project JSON supplies event facts. */
+export async function featuredHasgeekEvents(html: string, errors: string[]): Promise<RawEvent[]> {
+  const $ = load(html);
+  const cards = $('.card--upcoming');
+  const paths = new Set<string>();
+  let dated = 0;
+  cards.each((_, node) => {
+    const card = $(node);
+    const context = card.find('.card__body [aria-label]').first().attr('aria-label');
+    if (!context || !/\b20\d\d\b/.test(context)) return;
+    const link = card.is('a') ? card : card.find('a[data-cy-title]').first();
+    const href = link.attr('href') ?? '';
+    if (!/^\/[\w-]+\/[\w-]+\/$/.test(href)) return;
+    dated++;
+    if (isBengaluru({ address: context }) === true) paths.add(href);
+  });
+  if (!dated) throw new Error('no dated HasGeek project cards');
+  const results = await mapPool([...paths].slice(0, 8), 2, async path => {
+    const url = BASE + path;
+    const data = await fetchJson<{ project?: HasgeekProject }>(url, {
+      headers: JSON_HEADERS, timeoutMs: 12000, retries: 2,
+    });
+    const project = data.project;
+    if (!project || project.absolute_url !== url || !project.start_at ||
+        !Number.isFinite(Date.parse(project.start_at)) || !project.title?.trim()) {
+      throw new Error('invalid HasGeek project');
+    }
+    const event = toRawEvent(project);
+    if (event && !event.city && isBengaluru({ address: project.location }) === true) event.city = 'Bengaluru';
+    return { event };
+  });
+  if (results.some(item => !item)) errors.push('incomplete HasGeek project reads');
+  return results.flatMap(item => item?.event ? [item.event] : []);
 }
 
 /** Scrape HasGeek: search fan-out plus the seeded account pages. */

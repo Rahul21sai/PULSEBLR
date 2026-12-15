@@ -10,7 +10,7 @@ import { mapPool } from '../core/http';
 import { rawEventsFromHtml } from '../core/jsonld';
 import { CLOSED, UNKNOWN_VENUE } from '../core/public-edition';
 import type { RawEvent, ScrapeResult } from '../core/types';
-import { cleanSearchUrl, searchFlagships } from '../flagship-search';
+import { cleanSearchUrl, searchFlagships, type NewsCoverage } from '../flagship-search';
 
 const CITY = /bengaluru|bangalore|\bblr\b/i;
 const TECH = /\b(?:ai|ml|cloud|data|developers?|devcon|software|devops|tech(?:nology)?|security|cybersecurity|engineering|startup[s]?|founders?|fintech|hardware|semiconductors?|robotics|open source|infrastructure|networking|platform|database|machine learning|artificial intelligence|vlsi|embedded|automation|digital|3d printing)\b/i;
@@ -58,6 +58,15 @@ export function resolveFocus(company?: string, venue?: string): Focus {
   return {};
 }
 
+// Alternate public calendars verified on the publishers' own event sites.
+// Keep the primary URL as the source key so disabling it also disables fallback.
+const alternateCalendars: Record<string, string> = {
+  Datadog: 'https://events.datadoghq.com/summits/',
+  GitLab: 'https://about.gitlab.com/events/',
+  OutSystems: 'https://usergroups.outsystems.com/bangalore/',
+  Snowflake: 'https://usergroups.snowflake.com/bengaluru/',
+};
+
 interface Source {
   name: string;
   calendar?: string;
@@ -72,6 +81,8 @@ const sources: Source[] = BENGALURU_COMPANIES.map(company => {
   const website = company.website;
   const hosts = new Set(editionHosts[company.name] ?? []);
   if (company.calendar) hosts.add(host(new URL(company.calendar)));
+  const alternate = alternateCalendars[company.name];
+  if (alternate) hosts.add(host(new URL(alternate)));
   if (website && website.startsWith('https://') && new URL(website).pathname === '/') {
     hosts.add(host(new URL(website)));
   }
@@ -81,7 +92,7 @@ const sources: Source[] = BENGALURU_COMPANIES.map(company => {
 function trusted(source: Source, url: string): boolean {
   const parsed = new URL(url);
   if (!source.hosts.has(host(parsed))) return false;
-  if (host(parsed) === 'github.com') return parsed.pathname.startsWith('/resources/events/');
+  if (host(parsed) === 'github.com') return /^\/resources\/events(?:\/|$)/.test(parsed.pathname);
   return true;
 }
 
@@ -99,11 +110,14 @@ function key(value: string) {
 
 async function readPage(source: Source, url: string) {
   const response = await safeFetch(url, {
-    timeoutMs: 6500,
-    allowRedirect: next => trusted(source, next.href) && cleanSearchUrl(next.href) === next.href,
+    timeoutMs: 11000,
+    allowRedirect: next => trusted(source, next.href) && (cleanSearchUrl(next.href) === next.href ||
+      (url === 'https://www.salesforce.com/in/events/' &&
+       next.href === 'https://www.salesforce.com/in/events/?bc=DB')),
   });
   if (response.status !== 200 || response.truncated || !/html/i.test(response.contentType)) {
-    throw new Error('Incomplete organizer response');
+    throw new Error(response.status !== 200 ? 'HTTP ' + response.status :
+      response.truncated ? 'oversize' : 'not HTML');
   }
   if (!trusted(source, response.finalUrl)) throw new Error('Unexpected organizer host');
   return { url: response.finalUrl, html: response.body };
@@ -187,6 +201,8 @@ export interface FlagshipReport {
   attempted: number;
   failed: number;
   searchErrors?: string[];
+  news?: NewsCoverage;
+  alternateCalendars?: string[];
   retries?: number;
   calendars: number;
   failedCalendars: number;
@@ -209,12 +225,29 @@ export async function discoverFlagships(now: Date, focus: Focus, enabled: (url: 
     else review.add(url);
   }
 
+  const recovered: string[] = [];
+  const reasons = new Map<string, string>();
   const [pages, results] = await Promise.all([
     mapPool(calendars, 5, async source => {
-      const page = await readPage(source, source.calendar!);
-      return prioritizeEditions(calendarLinks(page.html, page.url), now);
+      const alternate = alternateCalendars[source.name];
+      const read = async (url: string) => {
+        const page = await readPage(source, url);
+        return prioritizeEditions(calendarLinks(page.html, page.url), now);
+      };
+      // Use the current canonical GitLab URL directly. The old host only redirects.
+      const preferred = source.name === 'GitLab' && alternate && enabled(alternate) ? alternate : source.calendar!;
+      try {
+        return await read(preferred);
+      } catch (error) {
+        const reason = error instanceof Error ? error.message : '';
+        reasons.set(source.name, /^(?:HTTP \d{3}|oversize|not HTML)$/.test(reason) ? reason : 'unavailable');
+        if (!alternate || alternate === preferred || !enabled(alternate)) return null;
+        const links = await read(alternate);
+        recovered.push(source.name);
+        return links;
+      }
     }),
-    searchFlagships({ now, ...focus }),
+    searchFlagships({ now, ...focus, newsFallback: true }),
   ]);
   for (const [i, links] of pages.entries()) {
     let followed = 0;
@@ -250,12 +283,14 @@ export async function discoverFlagships(now: Date, focus: Focus, enabled: (url: 
       for (const row of rows) events.set(rawOccurrenceKey(row), row);
     }
   }
-  const unavailable = calendars.filter((_, index) => !pages[index]).map(source => source.name);
+  const unavailable = calendars.filter((_, index) => !pages[index])
+    .map(source => source.name + ' (' + (reasons.get(source.name) ?? 'unavailable') + ')');
   const failedCalendars = unavailable.length;
   const failedEditions = editions.filter(page => !page).length;
   const { provider, attempted, planned, failed, searchErrors, retries } = results;
   const report: FlagshipReport = {
     provider, attempted, planned, failed, searchErrors, retries,
+    news: results.news, alternateCalendars: recovered.sort(),
     calendars: calendars.length, failedCalendars, unavailable,
     editions: editions.length, failedEditions, review: [...review].sort(),
   };

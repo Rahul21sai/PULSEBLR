@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { offTopicReason } from '../lib/events/off-topic';
+import sift from 'sift';
+import { offTopicReason, offTopicScrapedListing } from '../lib/events/off-topic';
 import { keywordTagging } from '../lib/llm/tagger';
 
 describe('the fallback needs evidence about the session', () => {
@@ -16,6 +17,35 @@ describe('the fallback needs evidence about the session', () => {
     const result = keywordTagging({ title: 'Running Kubernetes', description: 'Reading pod logs with the user group.' });
     expect(result.isTechEvent).toBe(true);
     expect(result.categories).toEqual(['Cloud/DevOps', 'Meetup']);
+  });
+});
+
+describe('Eventbrite offers and technical programmes', () => {
+  const suppressed = sift(offTopicScrapedListing as unknown as Parameters<typeof sift>[0]);
+
+  it.each([
+    ['Best Software Testing Coaching Center Electronic City', 'Professional testing tuition center offering manual & automation training'],
+    ['AWS with AI assistance', 'Join AWS with AI Certification & Training in Electronic City.'],
+    ['Artificial Intelligence Certification and Training in Electronic City', 'Looking for Artificial Intelligence Certification and Training in Bengaluru?'],
+    ['Dubai Education Fair', 'Meet universities and compare scholarships.'],
+    ['Dubai Property Expo in Bangalore', 'Find your dream property near the tech park.'],
+    ['International Real Estate & Immigration Show', 'Residency & citizenship by investment options'],
+    ['National conclave and expo 2027', 'Real estate business professionals expand their network.'],
+  ])('filters %s during ingestion and on public reads', (title, description) => {
+    expect(offTopicReason({ title, description })).toBeDefined();
+    expect(keywordTagging({ title, description, hints: ['AI'] }).isTechEvent).toBe(false);
+    expect(suppressed({ source: 'eventbrite', title, description })).toBe(true);
+    expect(suppressed({ source: 'manual', title, description })).toBe(false);
+  });
+
+  it.each([
+    ['AWS certification study group', 'Join the local AWS user group for a hands-on training demo.'],
+    ['DevOps automation demo', 'How we automated deployments for a coaching centre.'],
+    ['Engineering an education fair platform', 'Building a scalable search API for the programme.'],
+    ['AI for the property expo', 'A technical demo of geospatial indexing.'],
+  ])('preserves the technical session %s', (title, description) => {
+    expect(offTopicReason({ title, description })).toBeUndefined();
+    expect(suppressed({ source: 'eventbrite', title, description })).toBe(false);
   });
 });
 

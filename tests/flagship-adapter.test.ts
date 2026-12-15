@@ -105,6 +105,35 @@ describe('Bengaluru organizer discovery', () => {
     expect(report.review).toEqual([article]);
   });
 
+  it('accepts the GitHub calendar root without widening its trusted path', async () => {
+    vi.mocked(searchFlagships).mockResolvedValue({
+      provider: 'gdelt', planned: 1, attempted: 1, failed: 0, retries: 0, searchErrors: [], urls: [],
+    });
+    vi.mocked(safeFetch).mockImplementation(async (url, options) => {
+      expect(options?.allowRedirect?.(new URL('https://github.com/resources/events-elsewhere'))).toBe(false);
+      expect(options?.allowRedirect?.(new URL('https://github.com/resources/events/bengaluru'))).toBe(true);
+      return { body: '<h1>Events</h1>', finalUrl: url, status: 200, truncated: false, contentType: 'text/html' };
+    });
+    const { report } = await discoverFlagships(now, { company: 'GitHub' }, () => true);
+    expect(report).toMatchObject({ calendars: 1, failedCalendars: 0 });
+  });
+
+  it('tries the publisher summit calendar when the global feed exceeds the byte cap', async () => {
+    const backup = 'https://events.datadoghq.com/summits/';
+    vi.mocked(searchFlagships).mockResolvedValue({
+      provider: 'gdelt', planned: 1, attempted: 1, failed: 0, retries: 0, searchErrors: [], urls: [],
+    });
+    vi.mocked(safeFetch).mockImplementation(async url => ({
+      body: '<h1>Summits</h1>', finalUrl: url, status: 200, truncated: url !== backup, contentType: 'text/html',
+    }));
+    const focus = { company: 'Datadog' };
+    const { report } = await discoverFlagships(now, focus, () => true);
+    expect(report).toMatchObject({ alternateCalendars: ['Datadog'], failedCalendars: 0 });
+    const disabled = await discoverFlagships(now, focus, url => url !== backup);
+    expect(disabled.report).toMatchObject({ alternateCalendars: [], unavailable: ['Datadog (oversize)'] });
+    expect(vi.mocked(safeFetch).mock.calls.filter(([url]) => url === backup)).toHaveLength(1);
+  });
+
   it('keeps official editions and reports provider errors when public search is unavailable', async () => {
     vi.mocked(searchFlagships).mockResolvedValue({
       provider: 'gdelt', attempted: 1, planned: 1, failed: 1, urls: [],

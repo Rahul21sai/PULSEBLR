@@ -58,7 +58,7 @@ import {
   type MeetupSweepSummary,
   type PageRenderer,
 } from './adapters/meetup';
-import { scrapeEventbrite } from './adapters/eventbrite';
+import { EVENTBRITE_SOURCE_URL, scrapeEventbrite } from './adapters/eventbrite';
 import { scrapeBevy } from './adapters/bevy';
 import { scrapeDevfolio, DEVFOLIO_URL } from './adapters/devfolio';
 import { scrapeUnstop } from './adapters/unstop';
@@ -1690,7 +1690,7 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
   ]);
   if (opts.includeEventbrite) {
     platformSources.push([
-      { id: 'eventbrite', label: 'Eventbrite — Bengaluru', type: 'scrape', url: 'https://www.eventbrite.com/d/india--bengaluru/all-events/' },
+      { id: 'eventbrite', label: 'Eventbrite — Bengaluru', type: 'scrape', url: EVENTBRITE_SOURCE_URL },
       () => scrapeEventbrite(),
     ]);
   }
@@ -1698,13 +1698,16 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
   for (const [descriptor, run] of platformSources) {
     if (!wants(descriptor.id)) continue;
     if (!isEnabled(descriptor.url)) continue;
+    // Honor an administrator's existing opt-out after the directory changed its canonical city.
+    if (descriptor.id === 'eventbrite' && !isEnabled('https://www.eventbrite.com/d/india--bengaluru/all-events/')) continue;
     await runSource(descriptor, run, collector);
   }
 
   // ── 4. Company / community pages via the universal adapter ────────────────
   if (opts.includeCompanyPages && wants('company-pages')) {
     console.log(`Sweeping ${COMPANY_EVENT_PAGES.length} company/community pages…`);
-    const pages = COMPANY_EVENT_PAGES.filter(page => isEnabled(page.url));
+    const sweepStart = Date.now();
+    const pages = COMPANY_EVENT_PAGES.filter(page => isEnabled(page.url) && (!page.previousUrl || isEnabled(page.previousUrl)));
     const results = await mapPool(pages, 5, page =>
       scrapeCompanyPage(page).then(result => {
         claim(
@@ -1722,16 +1725,19 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
       })
     );
 
-    const errors = results.flatMap(result => result?.errors ?? ['Company calendar read failed']);
+    const errors = results.flatMap((result, i) =>
+      (result?.errors ?? ['Company calendar read failed']).map(message => pages[i].organizer + ': ' + message));
+    const empty = results.filter(result => result && !result.events.length && !result.errors.length).length;
     const yielding = results.filter(result => result?.events.length).length;
     collector.errors.push(...errors.map(error => 'Company page: ' + error));
     collector.reports.push({
       sourceId: 'company-pages',
-      label: `Company pages (${yielding}/${pages.length} yielding)`,
+      label: `Company pages (${yielding}/${pages.length} yielding, ${empty} empty)`,
       events: results.reduce((sum, result) => sum + (result?.events.length ?? 0), 0),
       errors: errors.length,
       firstError: errors[0],
-      durationMs: 0,
+      durationMs: Date.now() - sweepStart,
+      review: results.flatMap(result => result?.review ?? []),
     });
   }
 

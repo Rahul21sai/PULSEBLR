@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BENGALURU_COMPANIES } from '@/lib/companies/bengaluru';
 import { BENGALURU_VENUES } from '@/lib/companies/venues';
-import { cleanSearchUrl, planFlagshipQueries, searchFlagships } from '@/lib/scrapers/flagship-search';
+import { safeFetch } from '@/lib/security/safe-fetch';
+import { newsLeads, cleanSearchUrl, planFlagshipQueries, searchFlagships } from '@/lib/scrapers/flagship-search';
+
+vi.mock('@/lib/security/safe-fetch', () => ({ safeFetch: vi.fn() }));
 
 const now = new Date('2026-12-24T18:30:00Z');
 
@@ -90,6 +93,41 @@ describe('flagship search providers', () => {
     vi.useRealTimers();
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
+  });
+
+  it('extracts only recent, public, local tech event leads from the news feed', () => {
+    const item = (title: string, link: string, age = 0) =>
+      '<item><title>' + title + '</title><pubDate>' + new Date(+now - age * 86400000).toUTCString() +
+      '</pubDate><link><![CDATA[' + link + ']]></link></item>';
+    const title = 'Bengaluru engineering summit';
+    const lead = 'https://example.org/summit';
+    const wrapper = 'http://www.bing.com/news/apiclick.aspx?ref=FexRss&url=';
+    const xml = '<rss><channel>' + [
+      item(title, wrapper + encodeURIComponent(lead + '?utm_campaign=ad')),
+      item(title, lead), item(title, wrapper + encodeURIComponent('http://127.0.0.1')),
+      item(title, 'https://example.org/login'), item(title, lead + '/old', 22),
+      item('Bengaluru concert', lead + '/concert'), item('Delhi tech conference', lead + '/elsewhere'),
+    ].join('') + '</channel></rss>';
+    expect(newsLeads(xml, now)).toEqual([lead]);
+    expect(() => newsLeads('<html>unavailable</html>', now)).toThrow();
+  });
+
+  it('stops the primary search on refusal and records backup coverage separately', async () => {
+    vi.useFakeTimers();
+    vi.stubEnv('BRAVE_SEARCH_API_KEY', '');
+    const primary = vi.fn().mockResolvedValue(new Response(null, { status: 429 }));
+    vi.stubGlobal('fetch', primary);
+    vi.mocked(safeFetch).mockResolvedValueOnce({
+      status: 200, contentType: 'application/rss+xml', body: '<rss><channel /></rss>', truncated: false, finalUrl: '',
+    }).mockResolvedValueOnce({
+      status: 403, contentType: 'text/html', body: 'private body', truncated: false, finalUrl: '',
+    });
+    const result = searchFlagships({ now, newsFallback: true });
+    await vi.runAllTimersAsync();
+    expect(await result).toMatchObject({ provider: 'gdelt', attempted: 1, failed: 1, urls: [],
+      news: { planned: 4, completed: 1, leads: 0, failure: 'HTTP 403' } });
+    expect(primary).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(safeFetch)).toHaveBeenCalledTimes(2);
   });
 
   it('paces GDELT, stops at throttling and retains deduplicated leads from earlier queries', async () => {
