@@ -67,10 +67,10 @@ describe('public navigation', () => {
   ])('keeps Home and Events distinct in both member bars on %s', (path, selected) => {
     viewer.path = path;
     viewer.member = true;
-    const bars = shell().match(/<nav\b[^>]*aria-label="Main navigation".*?<\/nav>/gs) ?? [];
+    const bars = shell().match(/<nav\b[^>]*aria-label="Main navigation"[\s\S]*?<\/nav>/g) ?? [];
     expect(bars).toHaveLength(2);
     for (const nav of bars) {
-      const anchors = nav.match(/<a\b.*?<\/a>/gs) ?? [];
+      const anchors = nav.match(/<a\b[\s\S]*?<\/a>/g) ?? [];
       expect(anchors.filter(link => link.includes('href="/events"') && link.includes('>Events<'))).toHaveLength(1);
       expect(anchors.filter(link => link.includes('href="/"') && link.includes('>Home<'))).toHaveLength(1);
       const active = anchors.filter(link => link.includes('aria-current="page"'));
