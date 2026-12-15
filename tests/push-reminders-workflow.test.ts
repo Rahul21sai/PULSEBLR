@@ -205,7 +205,21 @@ describe('daily-push-reminders.yml — preflight, executed', () => {
     expect(run.output).toContain('dry run that would say whether anybody is');
   }, SHELL_TIMEOUT);
 
-  shellIt('does not enforce keys on a DRY-RUN dispatch, which needs none', () => {
+  shellIt('checks the configured pair offline even in a dry run', () => {
+    const run = runPreflight({ ...CONFIGURED, DRY_RUN: 'true' });
+    expect(run.status, run.output).toBe(0);
+    expect(run.output).toContain('Push secrets present and well-formed');
+    expect(run.npxCalls).toEqual([]);
+
+    const mismatch = runPreflight({
+      ...CONFIGURED, DRY_RUN: 'true', VAPID_PRIVATE_KEY: vapidPair().privateKey,
+    });
+    expect(mismatch.status, mismatch.output).toBe(1);
+    expect(mismatch.output).toContain('VAPID_PRIVATE_KEY does not belong to VAPID_PUBLIC_KEY');
+    expect(mismatch.npxCalls).toEqual([]);
+  }, SHELL_TIMEOUT);
+
+  shellIt('does not require missing keys on a dry run', () => {
     const run = runPreflight({ ...UNCONFIGURED, DRY_RUN: 'true' }, { output: dryReport(5) });
     expect(run.status, run.output).toBe(0);
     expect(run.output).toContain('::warning::Dry run, so not enforced');
