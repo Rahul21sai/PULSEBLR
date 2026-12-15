@@ -34,6 +34,10 @@ describe('off-topic content in the tech feed', () => {
     ['social-game', 'BoardGaming Sunday', 'Join us to play and meet new people.'],
     ['performance', 'ALFAAZ | UNFILTERED', 'An evening where talent takes the stage! Dance, stand-up comedy and expressive poetry.'],
     ['performance', 'Indiranagar open mic', 'Poetry and comedy.'],
+    ['course-promotion', 'Leadership and Facilitation roles - Scrum Master and Product owner',
+      'Free session: SCRUM MASTER INTERVIEW TIPS & Scrum Master Resume'],
+    ['course-promotion', 'Scrum Master product Owner Webinar! Unique interview questions',
+      'Scrum Master/Agile PM/PO Interview Questions + Tips & Career Paths'],
     ['course-promotion', 'Free Gen AI & Agentic AI Demo at eMexo', 'Join us for a free Gen AI & Agentic AI Demo Class.'],
     ['course-promotion', 'Free DevOps Demo Class in Electronic City Bangalore', 'Explore tools, curriculum & career.'],
     ['course-promotion', 'Free AI Training Demo in Electronic City with Placement', 'Attend a free AI course demo.'],
@@ -44,6 +48,7 @@ describe('off-topic content in the tech feed', () => {
   });
 
   it.each([
+    ['How a Scrum Master runs a DevOps retrospective', 'A Kubernetes user group shares its incident review practices.'],
     ['Hardware founders building an IoT prototype', 'Pitch your prototype to the panel.'],
     ['Data engineering at university', 'A technical talk on designing an admissions database.'],
     ['AI developer showcase', 'Batch inference and workload placement on GPUs.'],

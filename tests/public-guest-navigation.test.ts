@@ -2,6 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AppShell from '@/app/components/AppShell';
+import { canRestoreEventList } from '@/app/components/EventReturn';
 import { MemberLink } from '@/app/components/PublicNav';
 
 const viewer = vi.hoisted(() => ({ path: '/events', search: '', member: false }));
@@ -55,6 +56,41 @@ describe('public navigation', () => {
     expect(html).toContain('href="/people"');
     expect(html).toContain('href="/card?');
     expect(html).not.toContain('href="/login');
+  });
+
+  it.each([
+    ['/', 'Home'],
+    ['/events', 'Events'],
+    ['/events/demo', 'Events'],
+    ['/tracker', 'Tracker'],
+    ['/people/person', 'People'],
+  ])('keeps Home and Events distinct in both member bars on %s', (path, selected) => {
+    viewer.path = path;
+    viewer.member = true;
+    const bars = shell().match(/<nav\b[^>]*aria-label="Main navigation".*?<\/nav>/gs) ?? [];
+    expect(bars).toHaveLength(2);
+    for (const nav of bars) {
+      const anchors = nav.match(/<a\b.*?<\/a>/gs) ?? [];
+      expect(anchors.filter(link => link.includes('href="/events"') && link.includes('>Events<'))).toHaveLength(1);
+      expect(anchors.filter(link => link.includes('href="/"') && link.includes('>Home<'))).toHaveLength(1);
+      const active = anchors.filter(link => link.includes('aria-current="page"'));
+      expect(active).toHaveLength(1);
+      expect(active[0]).toContain('>' + selected + '<');
+    }
+  });
+
+  it('restores directory history only for the event opened from that filtered page', () => {
+    const position = { from: 'https://example.org/events?company=Atlassian&page=2', to: '/events/demo' };
+    expect(canRestoreEventList('directory', position, position.to, 2)).toBe(true);
+    expect(canRestoreEventList('origin', position, position.to, 2)).toBe(true);
+    expect(canRestoreEventList('directory', undefined, position.to, 2)).toBe(false);
+    expect(canRestoreEventList('directory', position, position.to, 1)).toBe(false);
+    expect(canRestoreEventList('directory', position, '/events/other', 2)).toBe(false);
+    for (const path of ['/?view=grid', '/calendar', '/topics/ai', '/events-archive']) {
+      const other = { ...position, from: 'https://example.org' + path };
+      expect(canRestoreEventList('directory', other, position.to, 2)).toBe(false);
+      expect(canRestoreEventList('origin', other, position.to, 2)).toBe(true);
+    }
   });
 
   it('links guests through sign-in and members directly to email preferences', () => {

@@ -4,6 +4,7 @@ import { COMMUNITY_CALENDARS } from '@/lib/scrapers/community-calendars';
 import { scrapeCommunity } from '@/lib/scrapers/adapters/communities';
 import { bevyCandidate, scrapeBevy } from '@/lib/scrapers/adapters/bevy';
 import { fetchJson } from '@/lib/scrapers/core/http';
+import { isNearTwin, rawOccurrenceKey } from '@/lib/scrapers/core/event-match';
 import { acceptsMeetupOccurrence } from '@/lib/scrapers/adapters/meetup';
 import { linksToUnavailable } from '@/lib/scrapers/core/public-edition';
 import { ingestEvents, updateSource } from '@/lib/scrapers/ingestion';
@@ -250,6 +251,45 @@ describe('verified community calendars', () => {
     expect(acceptsMeetupOccurrence('staaake', event)).toBe(true);
     expect(acceptsMeetupOccurrence('staaake', { ...event, city: 'Delhi' })).toBe(false);
     expect(acceptsMeetupOccurrence('azure-sql-bangalore-user-group-meetup', { ...event, soldOut: true })).toBe(false);
+  });
+
+  it('matches a rescheduled Meetup across city and group calendars without merging recurrences', async () => {
+    const page = 'https://www.meetup.com/bangalore-cyber-security-for-control-systems/events/317707150/';
+    const uid = 'event_317707150@meetup.com';
+    const city = {
+      source: 'meetup', sourceUrl: page, sourceEventId: page, title: 'Cloud engineering',
+      description: 'Technical workshop', startDateTime: new Date('2026-12-16T18:00Z'),
+      endDateTime: new Date('2026-12-16T19:00Z'),
+    };
+    const calendar = { ...city, sourceEventId: uid, startDateTime: new Date('2026-12-17T18:00Z') };
+    expect(rawOccurrenceKey(city)).toBe(rawOccurrenceKey(calendar));
+    expect(isNearTwin(city, calendar)).toBe(true);
+    expect(isNearTwin({ ...city, createdByUserId: 'owner' }, calendar)).toBe(false);
+    for (const other of [
+      { ...calendar, sourceEventId: uid + '#2026-12-17T18:00Z' },
+      { ...calendar, sourceUrl: page.replace('317707150', '317707151'), sourceEventId: 'event_317707151@meetup.com' },
+      { ...calendar, sourceUrl: page.replace('meetup.com', 'meetup.com.example.org') },
+    ]) {
+      expect(rawOccurrenceKey(city)).not.toBe(rawOccurrenceKey(other));
+      expect(isNearTwin(city, other)).toBe(false);
+    }
+
+    const updated = await normalizeEvent(city);
+    expect(updated.sourceEventId).toBe(uid);
+    const stored = new Event({ ...updated, sourceEventId: page, startDateTime: calendar.startDateTime,
+      endDateTime: new Date('2026-12-17T19:00Z'), dedupHash: 'old-hash' });
+    const lookup = vi.spyOn(Event, 'findOne').mockResolvedValueOnce(null).mockResolvedValue(stored);
+    vi.spyOn(stored, 'save').mockResolvedValue(stored);
+    expect(await ingestEvents([updated])).toMatchObject({ updated: 1, inserted: 0 });
+    expect(lookup.mock.calls[1][0]).toMatchObject({
+      source: 'meetup', createdByUserId: { $exists: false },
+      $or: [{ visibility: 'public' }, { visibility: { $exists: false } }],
+      $and: [{ $or: [{ sourceEventId: uid }, { sourceUrl: { $in: expect.arrayContaining([page]) },
+        sourceEventId: { $in: expect.arrayContaining([page, null]) } }] }],
+    });
+    expect(lookup.mock.calls[1][0]).not.toHaveProperty('startDateTime');
+    expect(stored).toMatchObject({ sourceEventId: uid, startDateTime: city.startDateTime,
+      endDateTime: city.endDateTime, dedupHash: updated.dedupHash });
   });
 
   it('repairs a previously online Bevy row in place and scopes legacy IDs to the same public URL', async () => {

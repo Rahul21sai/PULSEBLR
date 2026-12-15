@@ -14,9 +14,23 @@ type Position = {
   keyboard: boolean;
 };
 
+type ReturnTarget = 'directory' | 'origin';
+
+export function canRestoreEventList(
+  target: ReturnTarget,
+  position: Pick<Position, 'from' | 'to'> | undefined,
+  pathname: string,
+  historyLength: number,
+) {
+  if (!position || position.to !== pathname || historyLength <= 1) return false;
+  // The Events tab must always reach /events. Only the detail's Back link
+  // can return to another origin such as Home, Calendar or a topic page.
+  return target === 'origin' || new URL(position.from).pathname === '/events';
+}
+
 const Listing = createContext<{
   updatePage: (page: number) => Position | undefined;
-  cameFromList: () => boolean;
+  cameFromList: (target: ReturnTarget) => boolean;
 } | null>(null);
 
 function eventLinks(path: string) {
@@ -34,8 +48,8 @@ export function EventReturn({ children }: { children: ReactNode }) {
       listing.current.page = page;
       return listing.current.position;
     },
-    cameFromList() {
-      return listing.current.position?.to === location.pathname && history.length > 1;
+    cameFromList(target: ReturnTarget) {
+      return canRestoreEventList(target, listing.current.position, location.pathname, history.length);
     },
   }), []);
 
@@ -117,18 +131,27 @@ export function useFeedReturn(pagination: Pagination | null, loading: boolean, l
   }, [listing, pagination, loading, loadMore]);
 }
 
-export function BackToEvents() {
+// Keep the real href for direct entry and new tabs. A same-tab return can also
+// recover the filtered page, scroll position and keyboard focus from history.
+export function useEventReturnLink(target: ReturnTarget) {
   const listing = useContext(Listing);
   const router = useRouter();
+  return {
+    'data-event-back': true,
+    onNavigate(event: { preventDefault: () => void }) {
+      if (!listing?.cameFromList(target)) return;
+      event.preventDefault();
+      router.back();
+    },
+  };
+}
+
+export function BackToEvents() {
+  const back = useEventReturnLink('origin');
   return (
     <Link
       href="/events"
-      data-event-back
-      onNavigate={event => {
-        if (!listing?.cameFromList()) return;
-        event.preventDefault();
-        router.back();
-      }}
+      {...back}
       className="pressable inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[var(--ink-2)] hover:text-[var(--accent)] transition-colors"
     >
       <span aria-hidden="true" className="material-symbols-outlined text-[18px]">arrow_back</span>

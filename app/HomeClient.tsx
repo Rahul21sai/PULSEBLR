@@ -275,7 +275,7 @@ export default function HomeClient({ initialGuest, supportEmail, demoVCard }: Ho
 
   if (status === 'loading' && !initialGuest) {
     return (
-      <AppShell title="Events">
+      <AppShell title="Home">
         <div className="mx-auto max-w-5xl px-5 py-12" role="status">
           <span className="sr-only">Loading events</span>
           <Skeleton className="mb-5 h-10 w-2/3 max-w-96" />
@@ -1530,7 +1530,7 @@ function MemberEventDirectory() {
           the nine, and a hairline has exactly one value in this system — the whole point of `--rule`
           being solid and warm is that alpha black composites differently on `--surface` than on
           `--paper`, so the same class was drawing two different lines. */}
-      <MobileHeader title="Events" />
+      <MobileHeader title="Home" />
 
       {/* ── Command bar: search, time window, sort, view ─────────────────── */}
       {/* Height is pinned to --commandbar-h rather than left to content, so the

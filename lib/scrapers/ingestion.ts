@@ -12,6 +12,7 @@ import {
   NEAR_TWIN_QUERY_WINDOW_MS,
   isDateOnlyStart,
   istDayGap,
+  meetupEventUid,
   pickNearTwin,
   preciseTimingUpgrade,
 } from './core/event-match';
@@ -146,6 +147,17 @@ const SCRAPED_ONLY = {
   $or: [{ visibility: 'public' as const }, { visibility: { $exists: false } }],
 };
 
+function meetupIdentity(uid: string, url: string) {
+  // Earlier city searches stored the event URL as the ID. A different
+  // native UID at that URL may be an explicit recurring instance.
+  const base = url.split('?')[0].replace(/\/$/, '');
+  const aliases = [base, base + '/', url];
+  return { $and: [{ $or: [
+    { sourceEventId: uid },
+    { sourceUrl: { $in: aliases }, sourceEventId: { $in: [null, ...aliases] } },
+  ] }] };
+}
+
 function legacyBevyId(id?: string): string | undefined {
   const numeric = /^bevy:[a-z0-9.-]+:(\d+)$/.exec(id ?? '')?.[1];
   return numeric && 'bevy-' + numeric;
@@ -184,7 +196,8 @@ function mergeInto(existing: IEvent, incoming: NormalizedEvent): boolean {
   const legacyBevy = incoming.source === 'bevy' && existing.sourceUrl === incoming.sourceUrl &&
     existing.sourceEventId === legacyBevyId(incoming.sourceEventId);
   if (existing.source === incoming.source && incoming.sourceEventId !== existing.sourceEventId &&
-      incoming.sourceEventId && (!existing.sourceEventId || incoming.source === 'allevents' || legacyBevy)) {
+      incoming.sourceEventId && (!existing.sourceEventId || incoming.source === 'allevents' || legacyBevy ||
+        meetupEventUid(existing) === incoming.sourceEventId)) {
     existing.sourceEventId = incoming.sourceEventId;
     changed = true;
   }
@@ -460,6 +473,7 @@ export async function ingestEvents(events: NormalizedEvent[]): Promise<Ingestion
       let existing = await Event.findOne({ ...SCRAPED_ONLY, dedupHash: event.dedupHash });
       let matchedBy: 'hash' | 'sourceId' | 'occurrence' | null = existing ? 'hash' : null;
 
+      const meetupUid = meetupEventUid(event);
       if (!existing && event.sourceEventId) {
         existing = await Event.findOne({
           ...SCRAPED_ONLY,
@@ -467,10 +481,11 @@ export async function ingestEvents(events: NormalizedEvent[]): Promise<Ingestion
           // Before tenant-qualified IDs, all Bevy tenants used bevy-N.
           // Recover an old ID only at the identical organizer URL.
           ...(event.source === 'bevy' ? bevyIdentity(event.sourceEventId, event.sourceUrl)
+            : meetupUid ? meetupIdentity(meetupUid, event.sourceUrl)
             : { sourceEventId: event.sourceEventId }),
           // A ticketing page may reuse its URL across performances. Platform-native
           // single-event IDs (e.g. Meetup UID, Luma api_id) still support reschedules.
-          ...(/^(?:https?:|allevents:)/i.test(event.sourceEventId) ? { startDateTime: event.startDateTime } : {}),
+          ...(!meetupUid && /^(?:https?:|allevents:)/i.test(event.sourceEventId) ? { startDateTime: event.startDateTime } : {}),
         });
         if (existing) matchedBy = 'sourceId';
       }
@@ -590,6 +605,7 @@ export async function ingestEvents(events: NormalizedEvent[]): Promise<Ingestion
             if (timeMoved) {
               existing.startDateTime = event.startDateTime;
               existing.dateOnlyStart = event.dateOnlyStart;
+              if (meetupUid) existing.endDateTime = event.endDateTime;
             }
             existing.dedupHash = event.dedupHash;
             existing.clusterKey = event.clusterKey;
