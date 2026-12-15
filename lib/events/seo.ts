@@ -128,11 +128,15 @@ function buildOffer(event: SeoEvent, canonicalUrl: string): Record<string, unkno
   const status = registrationStatus(event);
   const availability = status === 'Sold out' ? `${SCHEMA}/SoldOut` : `${SCHEMA}/InStock`;
   const deadline = registrationDeadlineDate(event.registrationDeadline);
-  const price = event.isFree ? 0 : (event.price ?? 0);
+  // A paid ticket can have a registration link and availability without a public price.
+  const price = event.isFree === true ? 0 :
+    event.price != null && Number.isFinite(event.price) && event.price > 0 ? event.price : undefined;
   return {
     '@type': 'Offer',
-    price: String(price),
-    priceCurrency: event.currency || DEFAULT_CURRENCY,
+    ...(price === undefined ? {} : {
+      price: String(price),
+      priceCurrency: event.currency || DEFAULT_CURRENCY,
+    }),
     ...(status === 'Registration closed' ? {} : { availability }),
     ...(deadline ? { availabilityEnds: deadline.toISOString() } : {}),
     url: status ? canonicalUrl : event.applyLink || canonicalUrl,

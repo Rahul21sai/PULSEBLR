@@ -168,11 +168,27 @@ describe('buildEventJsonLd — offers and dates', () => {
       CANONICAL
     )!;
     expect(ld.offers).toMatchObject({ price: '1500', priceCurrency: 'INR' });
+    expect(buildEventJsonLd({ ...PUBLIC_EVENT, isFree: false, price: 25, currency: 'USD' }, CANONICAL)!.offers)
+      .toMatchObject({ price: '25', priceCurrency: 'USD' });
   });
 
   it('marks a sold-out event SoldOut', () => {
     const ld = buildEventJsonLd({ ...PUBLIC_EVENT, soldOut: true }, CANONICAL)!;
     expect(ld.offers).toMatchObject({ availability: 'https://schema.org/SoldOut' });
+  });
+
+  it('keeps ticket availability without inventing a zero price for an unpriced paid event', () => {
+    const event = { ...PUBLIC_EVENT, isFree: false, currency: 'USD', soldOut: true };
+    const soldOut = buildEventJsonLd(event, CANONICAL)!.offers;
+    expect(soldOut).toMatchObject({ availability: 'https://schema.org/SoldOut' });
+    expect(soldOut).not.toHaveProperty('price');
+    expect(soldOut).not.toHaveProperty('priceCurrency');
+    const closed = buildEventJsonLd({
+      ...event, soldOut: false, registrationDeadline: '2000-01-01', price: 0,
+    }, CANONICAL)!.offers;
+    expect(closed).toHaveProperty('availabilityEnds');
+    expect(closed).not.toHaveProperty('availability');
+    expect(closed).not.toHaveProperty('price');
   });
 
   it('emits ISO dates and omits endDate when there is none', () => {

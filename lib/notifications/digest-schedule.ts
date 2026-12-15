@@ -465,14 +465,15 @@ function whereLabel(event: DigestEventView): string {
 export function formatDigestEmail(input: {
   events: DigestEventView[];
   frequency: DigestFrequency;
-  unsubscribeUrl: string;
   appUrl: string;
   now?: Date;
-}): DigestEmail {
+} & ({ unsubscribeUrl: string; test?: false } | { test: true; unsubscribeUrl?: never })): DigestEmail {
   const { events, frequency, unsubscribeUrl } = input;
   const base = input.appUrl.replace(/\/+$/, '');
   const now = input.now ?? new Date();
-  const why = digestWhyLine(frequency);
+  const why = input.test
+    ? 'This one-time delivery test uses public events. Your email preferences are unchanged.'
+    : digestWhyLine(frequency);
 
   const horizon = frequency === 'daily' ? 'next couple of days' : 'week ahead';
   const lede =
@@ -498,10 +499,12 @@ export function formatDigestEmail(input: {
   }
   lines.push('-'.repeat(47));
   lines.push(why);
-  lines.push(`Everything upcoming: ${base}/`);
+  lines.push(`Everything upcoming: ${base}/events`);
   lines.push(`This week, on the web: ${base}/digest`);
-  lines.push(`Change the cadence: ${base}/onboarding`);
-  lines.push(`Stop these emails: ${unsubscribeUrl}`);
+  if (!input.test) {
+    lines.push(`Change the cadence: ${base}/onboarding`);
+    lines.push(`Stop these emails: ${unsubscribeUrl}`);
+  }
   const text = lines.join('\n');
 
   /* ── html ── */
@@ -555,15 +558,15 @@ export function formatDigestEmail(input: {
   <p class="lede">${escapeHtml(lede)}</p>
 ${cards}
   <div class="actions">
-    <a class="button" href="${escapeHtml(`${base}/`)}">See everything upcoming</a>
+    <a class="button" href="${escapeHtml(`${base}/events`)}">See everything upcoming</a>
   </div>
   <div class="footer">
     <p>${escapeHtml(why)}</p>
-    <p><a href="${escapeHtml(
+    ${input.test ? '' : `<p><a href="${escapeHtml(
       unsubscribeUrl
     )}">Stop these emails</a> — one tap, no sign-in needed. Or <a href="${escapeHtml(
       `${base}/onboarding`
-    )}">change the cadence</a> instead.</p>
+    )}">change the cadence</a> instead.</p>`}
     <p>${escapeHtml(dayLabelIST(now))} · PulseBLR, Bengaluru</p>
   </div>
 </body>

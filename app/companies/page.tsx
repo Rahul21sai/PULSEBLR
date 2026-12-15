@@ -8,6 +8,7 @@ import { COMPANY_SECTORS } from '@/lib/companies/registry';
 import { writeCompanyFilter } from '@/lib/events/query';
 import { fetchJson } from '@/lib/fetch-result';
 import { dayLabelIST } from '@/lib/format';
+import { GUEST_READ_TIMEOUT_MS } from '@/lib/guest-preview/limits';
 import AppShell from '../components/AppShell';
 import { Button, Chip, Skeleton } from '../components/ui';
 
@@ -128,20 +129,29 @@ function CompanyDirectory({ member }: { member: boolean }) {
   });
   const [data, setData] = useState<CompaniesResponse | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<'timeout' | 'error' | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
+    const timer = setTimeout(() => {
+      controller.abort();
+      setFailure('timeout');
+    }, GUEST_READ_TIMEOUT_MS);
     async function load() {
       const result = await fetchJson<CompaniesResponse>('/api/companies?includeEmpty=true&techOnly=true', {
         signal: controller.signal,
       });
+      clearTimeout(timer);
       if (controller.signal.aborted) return;
-      if (result.kind === 'ok' && Array.isArray(result.data?.companies)) setData(result.data);
-      else setFailed(true);
+      if (result.kind === 'ok' && Array.isArray(result.data?.companies)
+          && Array.isArray(result.data.unmatchedHosts)
+          && Number.isSafeInteger(result.data.totals?.withEvents)
+          && Number.isSafeInteger(result.data.totals?.inRegistry)) {
+        setData(result.data);
+      } else setFailure('error');
     }
     void load();
-    return () => controller.abort();
+    return () => { clearTimeout(timer); controller.abort(); };
   }, [attempt]);
 
   // Keep company links from event details working even for quiet organisers.
@@ -155,9 +165,11 @@ function CompanyDirectory({ member }: { member: boolean }) {
     window.history.replaceState(null, '', url);
   }, [search, sector, presence, view]);
 
-  if (failed) return <div role="status" className="mt-6">
-    <p className="ty-body mb-3">Couldn’t load the company directory.</p>
-    <Button tone="quiet" onClick={() => { setFailed(false); setAttempt(value => value + 1); }}>Try again</Button>
+  if (failure) return <div role="status" className="mt-6">
+    <p className="ty-body mb-3">
+      {failure === 'timeout' ? 'The company directory took too long to load.' : 'Couldn’t load the company directory.'}
+    </p>
+    <Button tone="quiet" onClick={() => { setFailure(null); setAttempt(value => value + 1); }}>Try again</Button>
   </div>;
   if (!data) return <LoadingList />;
 

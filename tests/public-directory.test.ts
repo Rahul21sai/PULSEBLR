@@ -14,8 +14,15 @@ describe('guest event directory', () => {
     expect(directoryHref(params)).toBe('/events');
     expect(publicDirectoryQuery(params, now)).toEqual({
       filter: buildEventFilter({ techOnly: true, includeOngoing: true }, null, now),
-      sort: { startDateTime: 1, _id: 1 },
+      sort: { connectionScore: -1, startDateTime: 1, _id: 1 },
     });
+  });
+
+  it('keeps the date sort shareable and rejects stray non-tech category tags', () => {
+    const params = readDirectorySearch({ sort: 'soonest', category: 'Health/Fitness' });
+    expect(directoryHref(params)).toBe('/events?sort=soonest');
+    expect(publicDirectoryQuery(params, now).sort).toEqual({ startDateTime: 1, _id: 1 });
+    expect(readDirectorySearch({ category: 'Arts/Culture' }).category).toBe('');
   });
 
   it('round-trips exact company names, active facets and pagination in a shared link', () => {

@@ -193,8 +193,8 @@ export default async function DigestPage() {
             <Card>
               <h2 className="t-sub text-[var(--ink)]">Get this by email</h2>
               <p className="mt-1.5 mb-4 text-[13.5px] leading-relaxed text-[var(--ink-2)]">
-                Get up to five upcoming Bengaluru tech events by email, ranked for your interests.
-                Pick the daily edition at 8 AM IST or the weekly edition on Monday mornings.
+                Get upcoming Bengaluru tech events by email, ranked for your interests.
+                Choose a daily email or a weekly email on Mondays. Delivery times can vary.
                 Every email carries a one-tap unsubscribe that needs no sign-in.
               </p>
               {/*

@@ -5,6 +5,7 @@ import { absoluteUrl } from '@/lib/canonical-origin';
 import { DIRECTORY_PAGE_SIZE, directoryHref, publicDirectoryQuery, readDirectorySearch,
   type DirectoryFilters as Filters, type DirectorySearch } from '@/lib/events/public-directory';
 import { buildEventFilter, FEED_SELECT } from '@/lib/events/query';
+import { TOPIC_CHOICES } from '@/lib/events/relevance';
 import { toFeedEvents } from '@/lib/events/serialize';
 import { errorLogLine } from '@/lib/http/errors';
 import Event from '@/lib/models/Event';
@@ -52,7 +53,7 @@ async function getDirectory(filters: Filters) {
   const offset = (page - 1) * DIRECTORY_PAGE_SIZE;
   const rows = total ? await Event.find(filter).select(FEED_SELECT).sort(sort)
     .skip(offset).limit(DIRECTORY_PAGE_SIZE).maxTimeMS(8000).lean() : [];
-  return { events: toFeedEvents(rows), total, areas: values(areas), categories: values(categories), page, pages, offset };
+  return { events: toFeedEvents(rows), total, areas: values(areas), categories: values(categories).filter(c => TOPIC_CHOICES.includes(c)), page, pages, offset };
 }
 
 function PageLinks({ page, pages, filters }: { page: number; pages: number; filters: Filters }) {

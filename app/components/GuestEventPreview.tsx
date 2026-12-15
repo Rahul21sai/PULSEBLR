@@ -4,9 +4,9 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import type { FeedEvent } from '@/lib/event-types';
 import { failureLead, fetchJson, toRemote, type Remote } from '@/lib/fetch-result';
-import { GUEST_PREVIEW_LIMIT } from '@/lib/guest-preview/limits';
+import { GUEST_PREVIEW_LIMIT, GUEST_READ_TIMEOUT_MS } from '@/lib/guest-preview/limits';
 import Logo from './Logo';
-import { Arrow, PublicFooter, PublicHeader } from './PublicNav';
+import { Arrow, DemoLink, FeedbackLink, PublicFooter, PublicHeader } from './PublicNav';
 import QrCode from './QrCode';
 import BengaluruPassArt from './BengaluruPassArt';
 import CardTilt from './cards/CardTilt';
@@ -66,13 +66,18 @@ function CardDemo({ demoVCard }: { demoVCard: string }) {
 export default function GuestEventPreview({ supportEmail, demoVCard }: {
   supportEmail: string; demoVCard: string;
 }) {
-  const [preview, setPreview] = useState<Remote<Preview>>({ status: 'loading' });
+  const [preview, setPreview] = useState<Remote<Preview> | { status: 'timeout' }>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
+    const timer = setTimeout(() => {
+      controller.abort();
+      setPreview({ status: 'timeout' });
+    }, GUEST_READ_TIMEOUT_MS);
     async function load() {
       const result = await fetchJson<Preview>('/api/events/preview', { signal: controller.signal });
+      clearTimeout(timer);
       const next = toRemote(result, data => {
         if (!Array.isArray(data.events) || !Number.isSafeInteger(data.total) || data.total < data.events.length) return;
         return { events: data.events.slice(0, GUEST_PREVIEW_LIMIT), total: data.total };
@@ -80,7 +85,7 @@ export default function GuestEventPreview({ supportEmail, demoVCard }: {
       if (!controller.signal.aborted && next) setPreview(next);
     }
     void load();
-    return () => controller.abort();
+    return () => { clearTimeout(timer); controller.abort(); };
   }, [attempt]);
 
   const result = preview.status === 'ready' ? preview.data : null;
@@ -113,9 +118,13 @@ export default function GuestEventPreview({ supportEmail, demoVCard }: {
               {[1, 2, 3].map(n => <Skeleton key={n} className="block h-80 rounded-2xl" />)}
             </div>
           )}
-          {preview.status === 'failed' && (
+          {(preview.status === 'failed' || preview.status === 'timeout') && (
             <div className={styles.notice} role="alert">
-              <div><strong>Couldn’t load the event picks.</strong><p>{failureLead(preview.failure)}</p></div>
+              <div>
+                <strong>{preview.status === 'timeout' ? 'Event picks took too long to load.' : 'Couldn’t load the event picks.'}</strong>
+                {preview.status === 'failed' && <p>{failureLead(preview.failure)}</p>}
+                <Link href="/events">Browse all events <Arrow /></Link>
+              </div>
               <button type="button" onClick={() => {
                 setPreview({ status: 'loading' });
                 setAttempt(n => n + 1);
@@ -140,7 +149,10 @@ export default function GuestEventPreview({ supportEmail, demoVCard }: {
         </section>
 
         <section id="how" className={styles.guide} aria-labelledby="how-heading">
-          <h2 id="how-heading">How it works</h2>
+          <div className={styles.sectionTitle}>
+            <h2 id="how-heading">How it works</h2>
+            <DemoLink />
+          </div>
           <ol>
             <li>
               <h3>Find an event</h3>
@@ -158,6 +170,15 @@ export default function GuestEventPreview({ supportEmail, demoVCard }: {
               <Link href="/login?callbackUrl=%2Fpeople">Sign in to People <Arrow /></Link>
             </li>
           </ol>
+        </section>
+
+        <section className={styles.founder} aria-labelledby="founder-heading">
+          <div>
+            <h2 id="founder-heading">Built by Rahul</h2>
+            <p>Rahul Vudumula is a developer in Bengaluru. He built PulseBLR to help people find local tech events and keep in touch afterwards.</p>
+            <Link href="/about">About PulseBLR <Arrow /></Link>
+          </div>
+          <FeedbackLink email={supportEmail} className={styles.primary} />
         </section>
       </main>
       <PublicFooter supportEmail={supportEmail} />

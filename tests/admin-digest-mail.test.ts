@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { sendDigestTest } from '@/lib/notifications/email';
+import { formatDigestEmail } from '@/lib/notifications/digest-schedule';
 import { POST } from '@/app/api/notifications/send-digest/route';
 
 const mocks = vi.hoisted(() => ({
@@ -27,6 +29,31 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.resetAllMocks();
+});
+
+describe('isolated test delivery', () => {
+  const message = formatDigestEmail({
+    test: true, frequency: 'weekly', appUrl: 'https://example.test',
+    events: [{ id: 'one', title: 'Cloud meetup', startDateTime: '2027-02-01T10:00:00Z' }],
+  });
+  it('only addresses the configured inbox, without a subscriber token or tracker lookup', async () => {
+    vi.stubEnv('DIGEST_TEST_EMAIL', address);
+    mocks.send.mockResolvedValue({ accepted: [address], rejected: [], messageId: 'sample' });
+    expect((await sendDigestTest(message)).ok).toBe(true);
+    expect(mocks.send).toHaveBeenCalledTimes(1);
+    expect(mocks.send.mock.calls[0][0]).toMatchObject({
+      to: { address }, subject: expect.stringContaining('[Delivery test]'), headers: undefined,
+    });
+    expect(mocks.generate).not.toHaveBeenCalled();
+    expect(message.html).toContain('https://example.test/events"');
+    expect(message.text).toContain('one-time delivery test');
+    expect(message.html + message.text).not.toMatch(/unsubscribe|stop these emails|undefined/i);
+  });
+  it.each(['', 'first@example.org,second@example.org'])('fails closed for missing or multiple recipients', async to => {
+    vi.stubEnv('DIGEST_TEST_EMAIL', to);
+    expect((await sendDigestTest(message)).ok).toBe(false);
+    expect(mocks.send).not.toHaveBeenCalled();
+  });
 });
 
 describe('admin digest delivery', () => {

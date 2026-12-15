@@ -36,6 +36,7 @@ export function PublicHeader() {
         </Link>
         <Link href="/#demo">Card demo</Link>
         <Link className={styles.wide} href="/#how">How it works</Link>
+        <Link className={styles.wide} href="/about" aria-current={pathname === '/about' ? 'page' : undefined}>About</Link>
       </nav>
       <div className={styles.account}>
         <ThemeToggle />
@@ -51,12 +52,32 @@ export function PublicFooter({ supportEmail }: { supportEmail?: string }) {
       <div>Built in Bengaluru by <a href="https://github.com/Rahul21sai">Rahul Vudumula</a></div>
       <nav aria-label="About PulseBLR">
         <InstallPrompt inline />
+        <Link href="/about">About</Link>
         {supportEmail && <a href={`mailto:${supportEmail}`}>Support</a>}
         <Link href="/privacy">Privacy</Link>
         <Link href="/terms">Terms</Link>
         <Link href="/cookies">Cookies</Link>
       </nav>
     </footer>
+  );
+}
+
+export function FeedbackLink({ email, className }: { email: string; className: string }) {
+  return (
+    <a className={className} href={`mailto:${email}?subject=PulseBLR%20feedback`}>
+      Send feedback <Arrow />
+    </a>
+  );
+}
+
+export function DemoLink({ className }: { className?: string }) {
+  return (
+    <a className={className} href="/demo/pulseblr.mp4" type="video/mp4">
+      <svg aria-hidden="true" width="17" height="17" viewBox="0 0 20 20" fill="currentColor">
+        <path d="M4 2.8a.8.8 0 0 1 1.2-.7l12 7.2a.8.8 0 0 1 0 1.4l-12 7.2A.8.8 0 0 1 4 17.2Z" />
+      </svg>
+      Watch the 30-second demo
+    </a>
   );
 }
 
