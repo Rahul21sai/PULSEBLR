@@ -81,6 +81,9 @@ describe('source-confirmed date-only events', () => {
   });
 });
 
+vi.mock('next-auth/react', () => ({
+  useSession: () => ({ data: null, status: 'unauthenticated' }),
+}));
 vi.mock('@/app/components/SaveButton', () => ({ default: () => 'Save' }));
 
 describe.each(['rail', 'bar'] as const)('%s registration control', variant => {
