@@ -94,7 +94,11 @@ export default function GuestReply({ card, guestUrl, contactUrl, loginUrl, reusa
 
   if (received) return <div className={styles.panel}>
     <h3 ref={heading} tabIndex={-1} className={styles.success}>
-      <span className="material-symbols-outlined" aria-hidden="true">check</span>Details sent
+      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
+        <circle cx="12" cy="12" r="10" />
+        <path d="m7.6 12 3.1 3.1 5.7-6" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+      Details sent
     </h3>
     <p role="status">Your details are saved in {received.displayName}’s People list.</p>
     <p>Save their card to your phone. Open the contact file and confirm the save in your contacts app.</p>

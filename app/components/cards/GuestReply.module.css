@@ -13,7 +13,6 @@
   outline: none;
 }
 .panel .success { display: flex; gap: .5rem; align-items: center; color: var(--accent); }
-.success span { border-radius: 50%; border: 1px solid; padding: 4px; font-size: 20px; }
 .download, .login, .secondary a {
   display: inline-flex;
   align-items: center;
@@ -50,6 +49,6 @@
 .secondary a { font-size: .8rem; }
 .form .error { color: var(--live); }
 @media (prefers-reduced-motion: no-preference) {
-  .success span { animation: checked .3s var(--ease); }
+  .success svg { animation: checked .3s var(--ease); }
 }
 @keyframes checked { from { transform: scale(.75); opacity: .4; } }

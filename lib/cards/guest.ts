@@ -58,12 +58,12 @@ async function replyToCard({ token, eventToken }: Target, input: GuestCardInput)
   // replies, rotating the URL or archiving a presentation races safely with a save.
   const owner = await User.findOneAndUpdate({
     'card.token': token, 'card.enabled': true, 'card.allowGuestReplies': true,
-  }, { $currentDate: { updatedAt: true } }, { new: true, timestamps: false }).select('name googleId card');
+  }, { $currentDate: { updatedAt: true } }, { returnDocument: 'after', timestamps: false }).select('name googleId card');
   if (!owner) throw unavailable();
   const presentation = eventToken === undefined ? null : await Folder.findOneAndUpdate({
     userId: owner.googleId, archivedAt: null, implicit: { $ne: true },
     'cardPresentation.publicToken': eventToken, 'cardPresentation.enabled': true,
-  }, { $currentDate: { updatedAt: true } }, { new: true, timestamps: false });
+  }, { $currentDate: { updatedAt: true } }, { returnDocument: 'after', timestamps: false });
   const card = projectPublicCard(owner, presentation, eventToken);
   if (!card) throw unavailable();
   const folder = presentation ?? await ensureGeneralFolder(owner.googleId);

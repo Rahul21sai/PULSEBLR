@@ -41,7 +41,7 @@ export async function publishedCard(userId: string, lock = false) {
   const filter = { googleId: userId, 'card.enabled': true };
   // An accept serializes with card rotation, disabling sharing and deletion on either account.
   let user: IUser | null = lock
-    ? await User.findOneAndUpdate(filter, { $currentDate: { updatedAt: true } }, { new: true, timestamps: false }).select('name googleId card')
+    ? await User.findOneAndUpdate(filter, { $currentDate: { updatedAt: true } }, { returnDocument: 'after', timestamps: false }).select('name googleId card')
     : await User.findOne(filter).select('name googleId card');
   if (!user?.card?.token) return null;
   if (!isCardProfileId(user.card.profileId)) user = await ensureOwnerCardIdentity(user);
