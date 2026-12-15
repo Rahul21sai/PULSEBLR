@@ -34,6 +34,13 @@ fine pointer. Do not move the actions or require hover to read event facts.
 Review at 320, 390, 768 and desktop widths in both themes, with keyboard
 navigation, reduced motion and long titles.
 
+Keep the featured arrows centered in their circles using SVG paths with a
+shared midpoint. Check both directions after a font change. At 1024 px the
+filter panel leaves room for two event cards. Three fit from 1200 px.
+Open a detail page from a guest preview and from a grid card. Confirm that
+the venue, price and registration state agree across both views. Keep the
+Register and Save actions in reach when the detail page stacks on phones.
+
 ## Midnight Jade design review, 14 December 2026
 
 A charcoal canvas holds one featured Bengaluru edition at a time. Keep dates,
