@@ -61,14 +61,14 @@ export function PublicFooter({ supportEmail }: { supportEmail?: string }) {
 }
 
 /** Give signed-out readers a direct sign-in link back to the chosen personal feature. */
-export function MemberLink({ href, className, guestLabel, children }: {
-  href: string; className?: string; guestLabel: string; children: string;
+export function MemberLink({ href, className, guestLabel, memberLabel }: {
+  href: string; className?: string; guestLabel: string; memberLabel: string;
 }) {
   const { data } = useSession();
   const member = Boolean(data?.user?.id);
   return (
     <Link href={member ? href : loginHref(href)} className={className}>
-      {member ? children : guestLabel}
+      {member ? memberLabel : guestLabel}
     </Link>
   );
 }

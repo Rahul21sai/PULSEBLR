@@ -17,7 +17,7 @@ vi.mock('@/app/components/ThemeToggle', () => ({ default: () => null }));
 vi.mock('@/app/components/InstallPrompt', () => ({ default: () => null }));
 
 function shell() {
-  return renderToStaticMarkup(createElement(AppShell, { children: 'Page content' }));
+  return renderToStaticMarkup(createElement(AppShell, null, 'Page content'));
 }
 
 describe('public navigation', () => {
@@ -59,7 +59,7 @@ describe('public navigation', () => {
 
   it('links guests through sign-in and members directly to email preferences', () => {
     const preferences = () => renderToStaticMarkup(createElement(MemberLink, {
-      href: '/onboarding', children: 'Choose email frequency', guestLabel: 'Sign in for email updates',
+      href: '/onboarding', memberLabel: 'Choose email frequency', guestLabel: 'Sign in for email updates',
     }));
     expect(preferences()).toContain('href="/login?callbackUrl=%2Fonboarding">Sign in for email updates');
     viewer.member = true;

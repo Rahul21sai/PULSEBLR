@@ -208,10 +208,9 @@ export default async function DigestPage() {
               <MemberLink
                 href="/onboarding"
                 guestLabel="Sign in for email updates"
+                memberLabel="Choose email frequency"
                 className="pressable inline-flex min-h-[44px] items-center rounded-full bg-[var(--accent)] px-5 text-label-md font-semibold text-[var(--accent-ink)] transition-colors hover:bg-[var(--accent-hover)]"
-              >
-                Choose email frequency
-              </MemberLink>
+              />
             </Card>
           </div>
         )}
