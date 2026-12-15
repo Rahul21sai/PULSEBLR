@@ -116,10 +116,10 @@ async function runSearchEvents(rawArgs: unknown): Promise<ToolOutcome> {
   const plan = planSearchEvents(parsed.value);
   await connectDB();
 
-  let query = Event.find(plan.filter).select(LIST_FIELDS).sort(plan.sort).limit(plan.limit);
+  const query = Event.find(plan.filter).select(LIST_FIELDS).sort(plan.sort).limit(plan.limit);
   // Sorting by `$meta: 'textScore'` requires the score to be projected — without this the sort is
   // silently ignored by Mongo and a relevance search comes back in natural order.
-  if (plan.hasTextSearch) query = query.select({ score: { $meta: 'textScore' } });
+  if (plan.hasTextSearch) query.select({ score: { $meta: 'textScore' } });
 
   const [docs, totalMatching] = await Promise.all([
     query.lean<StoredEvent[]>(),

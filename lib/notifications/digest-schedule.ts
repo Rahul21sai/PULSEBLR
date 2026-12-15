@@ -563,7 +563,7 @@ ${cards}
   <div class="footer">
     <p>${escapeHtml(why)}</p>
     ${input.test ? '' : `<p><a href="${escapeHtml(
-      unsubscribeUrl
+      input.unsubscribeUrl
     )}">Stop these emails</a> — one tap, no sign-in needed. Or <a href="${escapeHtml(
       `${base}/onboarding`
     )}">change the cadence</a> instead.</p>`}

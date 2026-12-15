@@ -356,7 +356,7 @@ export function summariseBulkImpact(reports: readonly ImpactReport[]): ImpactRep
  * The queries themselves are `cleanup-non-bengaluru.ts`'s, deliberately:
  *
  *     TrackerEntry.find({ eventId: { $in: ids } }, { eventId: 1, userId: 1 })
- *     Folder.find({ eventId: { $in: ids } },       { eventId: 1, name: 1, userId: 1 })
+ *     Folder.find({ eventId: { $in: ids } },       { eventId: 1, userId: 1 })
  *
  * ONE round trip per collection for the whole batch, never one per row — a bulk preview over 40
  * candidates otherwise costs 120 queries and the dialog takes long enough that people stop reading
@@ -407,13 +407,13 @@ export async function fetchEventImpacts(
     else trackedByEvent.set(key, [{ userId: t.userId }]);
   }
 
-  const foldersByEvent = new Map<string, Array<{ name?: string | null; userId?: string | null }>>();
+  const foldersByEvent = new Map<string, Array<{ userId?: string | null }>>();
   const contactsByEvent = new Map<string, number>();
   for (const f of foldered) {
     const key = String(f.eventId);
     const bucket = foldersByEvent.get(key);
-    if (bucket) bucket.push({ name: f.name, userId: f.userId });
-    else foldersByEvent.set(key, [{ name: f.name, userId: f.userId }]);
+    if (bucket) bucket.push({ userId: f.userId });
+    else foldersByEvent.set(key, [{ userId: f.userId }]);
     contactsByEvent.set(key, (contactsByEvent.get(key) ?? 0) + (contactsByFolder.get(String(f._id)) ?? 0));
   }
 

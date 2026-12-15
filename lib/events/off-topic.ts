@@ -22,8 +22,8 @@ const NON_ENGINEERING_PROGRAMMES = [
 ];
 
 export const offTopicScrapedListing = {
-  source: { $ne: 'manual' },
-  createdByUserId: { $exists: false },
+  // Event creation always forces 'manual'. Public searches never need an owner predicate.
+  source: { $exists: true, $ne: 'manual' },
   $or: [{ title: BUSINESS_GATHERING_TITLE_RE }, { title: ADMISSIONS_TITLE_RE }, ...NON_ENGINEERING_PROGRAMMES],
 };
 

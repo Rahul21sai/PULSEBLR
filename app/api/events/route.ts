@@ -147,12 +147,12 @@ export async function GET(request: NextRequest) {
           buildConnectionsPipeline(filter, { skip, limit }) as unknown as PipelineStage[]
         );
       }
-      let query = Event.find(filter)
+      const query = Event.find(filter)
         .select(FEED_SELECT)
         .sort(buildSort(sort, hasTextSearch))
         .skip(skip)
         .limit(limit);
-      if (hasTextSearch) query = query.select({ score: { $meta: 'textScore' } });
+      if (hasTextSearch) query.select({ score: { $meta: 'textScore' } });
       return query.lean();
     };
 
