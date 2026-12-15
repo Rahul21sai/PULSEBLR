@@ -418,5 +418,18 @@
     "date": "2027-01-11",
     "endDate": "2027-01-13",
     "description": "Researchers and engineering teams showcase Indian inventions and explore commercial applications for software, cloud infrastructure and data technology."
+  },
+  {
+    "id": "tech-innovation-summit-bengaluru-2027",
+    "title": "Tech & Innovation Summit 2027",
+    "organizer": "Entrepreneur India",
+    "publicEventUrl": "https://www.eventbrite.com/e/tech-innovation-summit-2027-tickets-2006479818149",
+    "city": "Bengaluru",
+    "venue": "Sheraton Grand Bengaluru Whitefield Hotel & Convention Center",
+    "date": "2027-03-16",
+    "startTime": "10:00",
+    "endDate": "2027-03-17",
+    "endTime": "17:30",
+    "description": "Entrepreneur India brings researchers, founders and engineering teams together in Whitefield to discuss AI applications, deep technology and how companies adopt new digital tools."
   }
 ]
