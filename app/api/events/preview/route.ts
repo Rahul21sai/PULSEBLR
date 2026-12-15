@@ -12,7 +12,7 @@ import { errorLogLine, routeFailure } from '@/lib/http/errors';
 export const dynamic = 'force-dynamic';
 
 type Pick = {
-  event: { _id: unknown; title: string; startDateTime: Date };
+  event: { _id: unknown; title: string; organizer?: string; startDateTime: Date };
   clusterKey?: string;
 };
 
@@ -30,17 +30,29 @@ async function previewPicks(filter: PipelineStage.Match['$match']) {
       event: Object.fromEntries(['_id', ...FEED_FIELDS].map(field => [field, '$' + field])),
     } },
   ]);
+  // Give each host a turn before showing another date from the same series.
+  // A quiet week still gets all its distinct events, in rank order within each group.
+  const seen: Pick[] = [];
+  const hosts = new Set<string>();
   const picks: Pick[] = [];
+  const repeatHosts: Pick[] = [];
   for (const candidate of candidates) {
     const { event, clusterKey } = candidate;
-    if (picks.some(pick =>
+    if (seen.some(pick =>
       (clusterKey && pick.clusterKey === clusterKey) ||
       (pick.event.title === event.title && +pick.event.startDateTime === +event.startDateTime)
     )) continue;
+    seen.push(candidate);
+    const host = event.organizer?.trim().toLowerCase();
+    if (host && hosts.has(host)) {
+      repeatHosts.push(candidate);
+      continue;
+    }
+    if (host) hosts.add(host);
     picks.push(candidate);
     if (picks.length === GUEST_PREVIEW_LIMIT) break;
   }
-  return picks.map(pick => pick.event);
+  return picks.concat(repeatHosts).slice(0, GUEST_PREVIEW_LIMIT).map(pick => pick.event);
 }
 
 export async function GET() {

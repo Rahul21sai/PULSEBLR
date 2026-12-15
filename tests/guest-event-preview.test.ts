@@ -119,6 +119,18 @@ describe('guest discovery', () => {
     expect(metric).toHaveBeenCalledOnce();
   });
 
+  it('prioritises different hosts without losing separate dates in a short feed', async () => {
+    const next = new Date(+now + 3 * 86400000);
+    aggregate.mockResolvedValueOnce([
+      { event },
+      { event: { ...event, _id: 'later', organizer: ' QA COMMUNITY ', startDateTime: next } },
+      { event: { ...event, _id: 'other', title: 'Cloud meetup', organizer: 'Cloud BLR' } },
+    ]);
+    count.mockResolvedValue(3);
+    const body = await (await preview()).json();
+    expect(body.events.map((row: { _id: string }) => row._id)).toEqual(['a', 'other', 'later']);
+  });
+
   it.each([0, 1])('uses the real available count when only %i event(s) qualify', async total => {
     count.mockResolvedValue(total);
     aggregate.mockResolvedValueOnce(total ? [{ event }] : []);
