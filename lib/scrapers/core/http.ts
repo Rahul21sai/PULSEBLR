@@ -26,7 +26,8 @@ export interface FetchOptions {
   headers?: Record<string, string>;
   method?: 'GET' | 'POST';
   body?: unknown;
-  /** Treat these statuses as final (no retry) and throw immediately. */
+  /** A provider refusal applies to the whole source, even when it could be transient. */
+  stopOnRateLimit?: boolean;
   accept?: 'text' | 'json';
 }
 
@@ -65,13 +66,15 @@ export async function fetchText(url: string, opts: FetchOptions = {}): Promise<s
         // A 404 will never become a 200 — fail fast so a dead URL is reported
         // as dead instead of burning three timeouts per run.
         const failure = new HttpError(res.status, url, res.headers?.get('retry-after'));
-        if (!RETRYABLE.has(res.status)) throw failure;
+        await res.body?.cancel().catch(() => {});
+        if (!RETRYABLE.has(res.status) || (res.status === 429 && opts.stopOnRateLimit)) throw failure;
         lastError = failure;
       } else {
         return await res.text();
       }
     } catch (err) {
-      if (err instanceof HttpError && !RETRYABLE.has(err.status)) throw err;
+      if (err instanceof HttpError && (!RETRYABLE.has(err.status) ||
+          (err.status === 429 && opts.stopOnRateLimit))) throw err;
       lastError = err;
     }
 

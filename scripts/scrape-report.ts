@@ -31,6 +31,8 @@ export function scrapeReport(result: PipelineResult, options: PipelineOptions) {
   if (flagship && flagship.planned && flagship.failed === flagship.attempted) {
     warnings.push('No public web searches completed. Organizer calendars run independently.');
   }
+  const published = result.publishedReviewIds?.filter(id => /^[0-9a-f]{24}$/i.test(id));
+  if (published?.length) warnings.push(published.length + ' published events have unavailable links. Check for sold-out or cancelled editions.');
   const status = failures.length ? 'Failed' : warnings.length ? 'Partial coverage' : 'Completed';
   const lines = [
     '## ' + (dryRun ? 'Public scraper dry run' : 'Event scraper') + ' — ' + status,
@@ -63,6 +65,8 @@ export function scrapeReport(result: PipelineResult, options: PipelineOptions) {
     if (r.searchErrors?.length) lines.push(r.searchErrors.join(', '));
     if (r.unavailable.length) lines.push('Unavailable calendars — ' + r.unavailable.join(', '));
   }
+  if (published?.length) lines.push('### Check published events in Admin',
+    published.map(id => '- `/admin?tab=events&eventId=' + id + '`').join('\n'));
   const reviews = new Set<string>();
   for (const item of [...sources.flatMap(row => row.review ?? []), ...(flagship?.review ?? [])]) {
     const url = cleanSearchUrl(item.split(' — ').at(-1) ?? '');

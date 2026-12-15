@@ -562,6 +562,21 @@ export const COMPANIES: Company[] = [
   // ambiguous: "agile India" is ordinary industry prose ("the agile India community") and a generic phrase rather than a unique string.
   { name: 'Agile India', sector: 'Community', strength: 'ambiguous', aliases: ['Agile Software Community of India', 'AgileIndia'] },
   { name: 'Analytics India Magazine', sector: 'Community', strength: 'distinctive', aliases: ['AIM Media House', 'MachineHack'], website: 'https://analyticsindiamag.com' },
+  // Producers and industry bodies. The organizer and an event's sponsor are
+  // separate leads. A portfolio is a search target, never a dated calendar.
+  { name: 'ADaSci', sector: 'Community', strength: 'ambiguous', aliases: ['Association of Data Scientists'], website: 'https://adasci.org', rotate: true },
+  { name: 'CIO&Leader', sector: 'Community', strength: 'ambiguous', website: 'https://www.cioandleader.com', rotate: true },
+  { name: 'Clavent', sector: 'Community', strength: 'ambiguous', website: 'https://clavent.com', rotate: true },
+  { name: 'Data Security Council of India', sector: 'Community', strength: 'ambiguous', aliases: ['DSCI'], website: 'https://www.dsci.in', rotate: true },
+  { name: 'Exito Media Concepts', sector: 'Community', strength: 'ambiguous', website: 'https://www.exito-e.com', rotate: true },
+  { name: 'Gartner', sector: 'Services & GCC', strength: 'ambiguous', website: 'https://www.gartner.com/en/conferences/calendar', rotate: true },
+  { name: 'STEP-IN Forum', sector: 'Community', strength: 'ambiguous', website: 'https://stepinforum.org', rotate: true },
+  { name: 'TechCircle', sector: 'Community', strength: 'ambiguous', website: 'https://research.techcircle.in', rotate: true },
+  { name: 'TechGig', sector: 'Community', strength: 'ambiguous', website: 'https://techgig.com/events', rotate: true },
+  { name: 'Tradepass', sector: 'Community', strength: 'ambiguous', website: 'https://www.tradepassglobal.com', rotate: true },
+  { name: 'Trescon', sector: 'Community', strength: 'ambiguous', aliases: ['Trescon Global'], website: 'https://tresconglobal.com', rotate: true },
+  { name: 'Younion', sector: 'Services & GCC', strength: 'ambiguous', aliases: ['Younion Brand Experiences'], website: 'https://www.younion.live/our-work', rotate: true },
+  { name: 'Zinnov', sector: 'Services & GCC', strength: 'ambiguous', aliases: ['Zinnov Confluence'], website: 'https://confluence.zinnov.com/india', rotate: true },
   // ambiguous: The "GHCI" alias is a 4-character token that collides with GHCi, the Glasgow Haskell Compiler interactive shell — a Haskell meetup titled "Intro to…
   { name: 'AnitaB.org India', sector: 'Community', strength: 'ambiguous', aliases: ['Grace Hopper Celebration India', 'GHCI', 'AnitaB.org'], website: 'https://anitab.org' },
   { name: 'AWS User Group Bengaluru', sector: 'Community', strength: 'distinctive', aliases: ['AWS User Group Bangalore', 'AWS UG Bengaluru', 'AWS Community Day Bengaluru'] },
@@ -580,7 +595,7 @@ export const COMPANIES: Company[] = [
   { name: 'Newton School', sector: 'Community', strength: 'ambiguous', aliases: ['Newton School of Technology', 'NewtonSchool'], website: 'https://www.newtonschool.co' },
   // ambiguous: "open source India" is a phrase that appears constantly in ordinary event copy and titles.
   { name: 'Open Source India', sector: 'Community', strength: 'ambiguous', aliases: ['OSI Days', 'Open Source India Conference'] },
-  { name: 'EFY Group', sector: 'Community', strength: 'distinctive', rotate: true },
+  { name: 'EFY Group', sector: 'Community', strength: 'distinctive', rotate: true, website: 'https://www.efyexpo.com' },
   { name: 'Forum of Incident Response and Security Teams', sector: 'Community', strength: 'ambiguous', rotate: true },
   { name: 'PGConf India', sector: 'Community', strength: 'distinctive', aliases: ['PGConf.IN'], website: 'https://pgconf.in' },
   { name: 'ProductTank Bangalore', sector: 'Community', strength: 'distinctive', aliases: ['ProductTank Bengaluru', 'Mind the Product Bangalore'] },

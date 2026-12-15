@@ -115,6 +115,33 @@ describe('flagship search providers', () => {
     });
   });
 
+  it('honors a short throttle window exactly once and stops on renewed refusal', async () => {
+    vi.useFakeTimers();
+    vi.stubEnv('BRAVE_SEARCH_API_KEY', '');
+    const get = vi.fn(async () => new Response(null, { status: 429, headers: { 'Retry-After': '9' } }));
+    vi.stubGlobal('fetch', get);
+    const result = searchFlagships({ now, company: 'Amazon' });
+    await vi.advanceTimersByTimeAsync(8999);
+    expect(get).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await result).toMatchObject({ failed: 1, retries: 1, attempted: 1 });
+    expect(get).toHaveBeenCalledTimes(2);
+  });
+
+  it('recovers a rate-limited public search when the provider permits it', async () => {
+    vi.useFakeTimers();
+    vi.stubEnv('BRAVE_SEARCH_API_KEY', '');
+    const get = vi.fn()
+      .mockResolvedValueOnce(new Response(null, { status: 429, headers: { 'Retry-After': '3' } }))
+      .mockResolvedValueOnce(Response.json({ articles: [{ url: 'https://example.org/day' }] }));
+    vi.stubGlobal('fetch', get);
+    const result = searchFlagships({ now, company: 'Amazon' });
+    await vi.advanceTimersByTimeAsync(5199);
+    expect(get).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await result).toMatchObject({ failed: 0, retries: 1, urls: ['https://example.org/day'] });
+  });
+
   it('sends the Brave key only in the API header and consumes web results only', async () => {
     vi.stubEnv('BRAVE_SEARCH_API_KEY', 'fake-secret');
     const url = 'https://example.org/expo';

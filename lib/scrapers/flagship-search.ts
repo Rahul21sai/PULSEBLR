@@ -116,6 +116,17 @@ function httpFailure(res: Response): SearchFailure {
   // A bad query need not spoil unrelated searches. Credentials, throttles
   // and other permanent provider errors should stop the run for this API.
   if (res.status === 400 || res.status === 422) return { reason, action: 'skip' };
+  // Only retry a throttle when the provider explicitly gives us a short retry window.
+  // Ambiguous, absent and long delays end the search sweep, preserving calendar intake.
+  if (res.status === 429) {
+    const header = res.headers.get('retry-after')?.trim();
+    if (!header || !(/^\d+$/.test(header) || /GMT$/i.test(header) && Number.isFinite(Date.parse(header)))) {
+      return { reason, action: 'stop' };
+    }
+    const delayMs = retryAfterMs(header, 0, 20_001);
+    if (delayMs > 0 && delayMs <= 20_000) return { reason, action: 'retry', delayMs };
+    return { reason, action: 'stop' };
+  }
   if (res.status === 408 || res.status >= 500) {
     // Never shorten a long Retry-After just to fit this runner's budget.
     const delayMs = retryAfterMs(res.headers.get('retry-after'), 0, 20_001);
@@ -206,19 +217,23 @@ export async function searchFlagships(options: SearchOptions) {
     }
   }
 
+  let retriedThrottle = false;
   for (const query of queries.slice(0, MAX_QUERIES)) {
     attempted++;
     let page = await request(query);
     // One paced retry per transient failure, at most two in a run. Preserve
     // the 20-request budget and a slot for every planned query.
-    if (!Array.isArray(page) && page.action === 'retry' && retries < Math.min(2, MAX_QUERIES - queries.length)) {
+    if (!Array.isArray(page) && page.action === 'retry' && retries < Math.min(2, MAX_QUERIES - queries.length) &&
+        !(retriedThrottle && page.reason === 'HTTP 429')) {
+      if (page.reason === 'HTTP 429') retriedThrottle = true;
+      if (!key && page.reason === 'timeout') nextStart = Math.max(nextStart, Date.now() + interval);
       retries++;
       page = await request(query);
     }
     if (!Array.isArray(page)) {
       searchErrors.push('query ' + attempted + ': ' + page.reason);
       consecutiveFailures++;
-      if (page.action === 'stop' || consecutiveFailures >= 2) break;
+      if (page.action === 'stop' || page.reason === 'HTTP 429' || consecutiveFailures >= 2) break;
       continue;
     }
     consecutiveFailures = 0;

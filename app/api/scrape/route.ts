@@ -62,6 +62,7 @@ export async function POST(request: NextRequest) {
         durationMs: result.durationMs,
       },
       sources: result.sources,
+      publishedReviewIds: result.publishedReviewIds ?? [],
       // Ingestion records write failures separately from source and cleanup errors.
       errorCount: result.errors.length + result.ingestion.errors,
     });
