@@ -130,6 +130,8 @@ describe('privacy policy carries the DPDP notice elements', () => {
     expect(t).not.toMatch(/fonts\.(googleapis|gstatic)\.com/);
     expect(t).toMatch(/does not copy them to its servers/);
     expect(t).toMatch(/Anthropic/);
+    expect(t).toContain('Google (Gmail) or Resend');
+    expect(t).toContain('reply QR code without signing in');
   });
 });
 
@@ -192,6 +194,7 @@ const code = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"
 const STORAGE_SITES: Record<string, string> = {
   'lib/google-login-retry.ts': 'pulseblr.google-login-retry.v1',
   'lib/tracker/save-intent.ts': 'pulseblr.tracker-save.v1',
+  'app/components/ThemeToggle.tsx': 'pulseblr:theme',
   'app/components/InstallPrompt.tsx': 'pblr-install-dismissed',
   'lib/scan/outbox.ts': 'pulseblr-outbox',
   'app/layout.tsx': 'sw-cleaned',

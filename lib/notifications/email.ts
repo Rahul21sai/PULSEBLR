@@ -1,4 +1,5 @@
 import { Resend } from 'resend';
+import { gmailAppPassword, gmailTransport } from './gmail';
 
 /*
  * `./digest` IS IMPORTED LAZILY, INSIDE `sendDailyDigestEmail`. It used to be a static import and
@@ -28,15 +29,54 @@ function getResend(): Resend {
   return resendClient;
 }
 
-/** Subject-only accounts have a reserved .invalid address until they own a mailbox. */
-export function isMailRecipient(email: string | null | undefined): email is string {
-  return Boolean(email?.trim() && !email.trim().toLowerCase().endsWith('.invalid'));
+/** Validate a single bare address before passing any stored value to a mail parser. */
+function mailboxDomain(mailbox: string): string | null {
+  const match = /^([a-z0-9_+!#$%&'*=?^{}|~.-]+)@([a-z0-9-]+(?:\.[a-z0-9-]+)+)$/i.exec(mailbox);
+  if (!match || /^\.|\.$|\.\./.test(match[1]) || match[2].split('.').some(
+    label => label.length > 63 || label.startsWith('-') || label.endsWith('-')
+  )) return null;
+  return match[2].toLowerCase();
 }
 
-/** Resend's shared sender is only suitable for an explicitly targeted account-owner test. */
-export function hasSubscriberMailSender(from: string | null | undefined): boolean {
+/** Subject-only accounts have a reserved .invalid address until they own a mailbox. */
+export function isMailRecipient(email: string | null | undefined): email is string {
+  const domain = email && mailboxDomain(email);
+  return Boolean(domain && !domain.endsWith('.invalid'));
+}
+
+/** One bare mailbox or display-name mailbox. Only fixed messages may go into public Actions logs. */
+export function subscriberMailSender(from: string | null | undefined) {
   const value = from?.trim();
-  return Boolean(value && !/@resend\.dev\s*>?$/i.test(value));
+  if (!value) return { issue: 'Set EMAIL_FROM to your Gmail address or a mailbox on a Resend-verified domain.' };
+  const mailbox = /^[^<>\r\n@,;]*<([^<>]+)>$/.exec(value)?.[1] ?? value;
+  const domain = mailboxDomain(mailbox);
+  if (!domain) {
+    return { issue: 'Use one sender address in EMAIL_FROM, optionally with a display name. Remove enclosing quotes.' };
+  }
+  if (domain === 'googlemail.com') {
+    return { issue: 'Use the exact @gmail.com sender for Gmail SMTP or your own verified domain for Resend.' };
+  }
+  if (domain === 'resend.dev') {
+    return {
+      issue: 'The Resend test sender cannot deliver to subscribers. Configure a verified sender.',
+      sandbox: mailbox.toLowerCase() === 'onboarding@resend.dev',
+    };
+  }
+  return { domain, mailbox };
+}
+
+/** Select one provider before any DB read or claim. The sandbox is for explicit test deliveries only. */
+export function missingMailSettings(onlyEmail?: string): string[] {
+  const from = process.env.EMAIL_FROM?.trim();
+  const sender = subscriberMailSender(from);
+  if (sender.domain === 'gmail.com') {
+    return gmailAppPassword(process.env.GMAIL_APP_PASSWORD) ? [] : ['GMAIL_APP_PASSWORD'];
+  }
+  const sandbox = onlyEmail && (!from || sender.sandbox);
+  const missing: string[] = [];
+  if (sender.issue && !sandbox) missing.push('EMAIL_FROM');
+  if (!process.env.RESEND_API_KEY?.trim()) missing.push('RESEND_API_KEY');
+  return missing;
 }
 
 export interface EmailConfig {
@@ -53,54 +93,29 @@ export interface EmailConfig {
 /**
  * Send daily digest email
  */
-export async function sendDailyDigestEmail(config: EmailConfig): Promise<boolean> {
-  if (!process.env.RESEND_API_KEY) {
-    console.warn('⚠️  RESEND_API_KEY not set, skipping email');
-    return false;
-  }
+export async function sendDailyDigestEmail(config: EmailConfig): Promise<ReminderSendResult & { empty?: boolean }> {
+  if (!isMailRecipient(config.to)) return { ok: false, error: 'Invalid recipient' };
+  // This is a one-off request from the signed-in admin. The scheduled job has
+  // a separate subscription check and never receives this private report.
+  if (missingMailSettings(config.to).length) return { ok: false, notConfigured: true };
 
-  try {
-    console.log('📧 Generating daily digest...');
-    // Lazy on purpose — see the note at the top of this file.
-    const { generateDailyDigest, formatDigestAsText, formatDigestAsHTML } = await import('./digest');
-    const digest = await generateDailyDigest(config.userId);
+  const { generateDailyDigest, formatDigestAsText, formatDigestAsHTML } = await import('./digest');
+  const digest = await generateDailyDigest(config.userId);
+  const hasContent =
+    digest.newEvents.length > 0 ||
+    digest.upcomingDeadlines.length > 0 ||
+    digest.trackerUpdates.length > 0 ||
+    digest.followUpReminders.length > 0 ||
+    digest.unhealthySources.length > 0;
+  if (!hasContent) return { ok: true, empty: true };
 
-    // Check if there's anything to send. A source-health problem alone is worth
-    // an email — it means the event feed is silently breaking.
-    const hasContent =
-      digest.newEvents.length > 0 ||
-      digest.upcomingDeadlines.length > 0 ||
-      digest.trackerUpdates.length > 0 ||
-      digest.followUpReminders.length > 0 ||
-      digest.unhealthySources.length > 0;
-
-    if (!hasContent) {
-      console.log('📭 No updates to send today');
-      return true;
-    }
-
-    const htmlContent = formatDigestAsHTML(digest);
-    const textContent = formatDigestAsText(digest);
-
-    const { data, error } = await getResend().emails.send({
-      from: config.from || process.env.EMAIL_FROM || 'PulseBLR <onboarding@resend.dev>',
-      to: config.to,
-      subject: `🎯 PulseBLR Daily Digest - ${new Date().toLocaleDateString('en-IN', { month: 'short', day: 'numeric' })}`,
-      html: htmlContent,
-      text: textContent,
-    });
-
-    if (error) {
-      console.error('❌ Email send error:', error);
-      return false;
-    }
-
-    console.log('✅ Daily digest email sent:', data?.id);
-    return true;
-  } catch (error) {
-    console.error('Failed to send daily digest:', error instanceof Error ? error.message : error);
-    return false;
-  }
+  return deliverMessage({
+    adminPreview: true,
+    to: config.to,
+    subject: `PulseBLR Daily Digest · ${new Date().toLocaleDateString('en-IN', { month: 'short', day: 'numeric', timeZone: 'Asia/Kolkata' })}`,
+    html: formatDigestAsHTML(digest),
+    text: formatDigestAsText(digest),
+  });
 }
 
 /**
@@ -142,7 +157,7 @@ export async function sendNotificationEmail(
 /**
  * The outcome of one reminder send.
  *
- * A BOOLEAN IS NOT ENOUGH HERE, unlike the two senders above, and that is why this is a separate
+ * Delivery also needs a provider identifier, which is why the list senders use a separate
  * function rather than a call to `sendNotificationEmail`. The reminder sender has to write the
  * provider's message id into `ReminderLog` — it is the only handle on a delivered message — and
  * it has to tell "Resend refused this" apart from "Resend is not configured", because those two
@@ -151,11 +166,11 @@ export async function sendNotificationEmail(
  */
 export interface ReminderSendResult {
   ok: boolean;
-  /** Resend's message id, on success. */
+  /** Provider message identifier, when available. */
   id?: string;
   /** Set on failure. Safe to store; never shown to a user. */
   error?: string;
-  /** True when RESEND_API_KEY is unset — nothing was attempted and nothing failed. */
+  /** No provider credentials were available. No delivery was attempted. */
   notConfigured?: boolean;
 }
 
@@ -185,13 +200,13 @@ export async function sendReminderEmail(input: {
   unsubscribeUrl: string;
   from?: string;
 }): Promise<ReminderSendResult> {
-  return sendListEmail(input);
+  return deliverMessage(input);
 }
 
 /**
  * Send one digest email.
  *
- * A NAME, NOT A NEW MECHANISM. It delegates to `sendListEmail` exactly as `sendReminderEmail` does,
+ * A NAME, NOT A NEW MECHANISM. It delegates to `deliverMessage` exactly as `sendReminderEmail` does,
  * because the two mailings need identical treatment at this layer (RFC 8058 headers, a message id to
  * record, and "not configured" told apart from "refused") and differ only in what generated the
  * body. A second copy of the Resend call would be a second place for the unsubscribe headers to be
@@ -211,24 +226,49 @@ export async function sendDigestEmail(input: {
   idempotencyKey: string;
   from?: string;
 }): Promise<ReminderSendResult> {
-  return sendListEmail(input);
+  return deliverMessage(input);
 }
 
 /**
- * The shared send for any mailing a reader must be able to escape from.
- *
- * TWO UNSUBSCRIBE MECHANISMS, both required, and they are not redundant — the long argument is on
- * `sendReminderEmail` above and applies verbatim to every caller of this function.
+ * Only the explicit admin request lacks a subscription. Both scheduled callers
+ * must supply a working unsubscribe URL. Their HTML formatter also adds a visible link.
  */
-async function sendListEmail(input: {
+async function deliverMessage(input: {
   to: string;
   subject: string;
   html: string;
   text: string;
-  unsubscribeUrl: string;
   idempotencyKey?: string;
   from?: string;
-}): Promise<ReminderSendResult> {
+} & ({ unsubscribeUrl: string } | { adminPreview: true })): Promise<ReminderSendResult> {
+  if (!isMailRecipient(input.to)) return { ok: false, error: 'Invalid recipient' };
+  const sender = subscriberMailSender(process.env.EMAIL_FROM);
+  const headers = 'adminPreview' in input ? undefined : {
+    'List-Unsubscribe': '<' + input.unsubscribeUrl + '>',
+    'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+  };
+  if (sender.domain === 'gmail.com') {
+    const pass = gmailAppPassword(process.env.GMAIL_APP_PASSWORD);
+    if (!pass) return { ok: false, notConfigured: true, error: 'Configure GMAIL_APP_PASSWORD' };
+    // A timeout may follow acceptance. Never fall back to a second provider or retry SMTP here.
+    try {
+      const transport = await gmailTransport(sender.mailbox, pass);
+      try {
+        const info = await transport.sendMail({
+          from: { name: 'PulseBLR', address: sender.mailbox },
+          to: { name: '', address: input.to },
+          subject: input.subject, html: input.html, text: input.text, headers,
+        });
+        return info.accepted.length === 1 && !info.rejected.length
+          ? { ok: true, id: info.messageId }
+          : { ok: false, error: 'Gmail did not accept this recipient' };
+      } finally {
+        transport.close();
+      }
+    } catch {
+      return { ok: false, error: 'Gmail SMTP delivery unconfirmed. Check Sent before retrying.' };
+    }
+  }
   if (!process.env.RESEND_API_KEY) {
     // Not an error. The caller checks this BEFORE claiming any ReminderLog row, so an
     // unconfigured environment must never look like a failed send.
@@ -237,15 +277,12 @@ async function sendListEmail(input: {
 
   try {
     const { data, error } = await getResend().emails.send({
-      from: input.from || process.env.EMAIL_FROM || 'PulseBLR <onboarding@resend.dev>',
+      from: input.from || process.env.EMAIL_FROM?.trim() || 'PulseBLR <onboarding@resend.dev>',
       to: input.to,
       subject: input.subject,
       html: input.html,
       text: input.text,
-      headers: {
-        'List-Unsubscribe': `<${input.unsubscribeUrl}>`,
-        'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
-      },
+      headers,
     }, { idempotencyKey: input.idempotencyKey });
 
     if (error) {

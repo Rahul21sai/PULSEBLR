@@ -41,7 +41,7 @@ Built for developers actively job-hunting toward SDE/AI engineer roles who treat
 ### Prerequisites
 - Node.js 22 or 24 LTS
 - MongoDB (Atlas free tier or local)
-- Optional: Claude API key, Resend API key
+- Optional integrations include Claude, Gmail SMTP and Resend.
 
 ### Installation
 
@@ -78,6 +78,8 @@ PULSEBLR_SUPPORT_EMAIL=support@example.com
 
 # Optional integrations
 ANTHROPIC_API_KEY=sk-ant-api03-your-key-here
+# For Gmail, use a Gmail address in EMAIL_FROM and set GMAIL_APP_PASSWORD.
+# For Resend, use a verified domain and RESEND_API_KEY.
 RESEND_API_KEY=re_your-key-here
 EMAIL_FROM="PulseBLR <digest@example.com>"
 ```
@@ -94,7 +96,7 @@ EMAIL_FROM="PulseBLR <digest@example.com>"
 - **Database**: MongoDB with Mongoose
 - **Scraping**: Playwright (Luma), RSS Parser (Meetup)
 - **AI**: Claude API (Anthropic) for event tagging
-- **Email**: Resend for transactional emails
+- **Email**: Gmail SMTP via Nodemailer or Resend
 - **Automation**: GitHub Actions for daily scraping
 - **PWA**: Service Worker, Web App Manifest
 
@@ -221,19 +223,46 @@ vercel
 Set these in your deployment platform:
 - `MONGODB_URI`
 - `ANTHROPIC_API_KEY` (optional)
-- `RESEND_API_KEY` (optional)
+- For optional admin email, configure `EMAIL_FROM` and the matching provider credential below.
 - `PULSEBLR_SUPPORT_EMAIL`, `NEXTAUTH_URL`, `NEXTAUTH_SECRET`, and Google OAuth credentials
 
 ### GitHub Actions
 The project includes workflows for:
 - Event collection scheduled for 06:17 IST
+- Saved event reminders scheduled for 07:00 IST
 - Subscriber digest scheduled for 08:00 IST
 
 Set these secrets in GitHub:
 - `MONGODB_URI`
 - `ANTHROPIC_API_KEY`
-- `RESEND_API_KEY`
-- `NEXTAUTH_SECRET`, `NEXTAUTH_URL` and a verified `EMAIL_FROM` for email delivery
+- For email, set `NEXTAUTH_SECRET`, `NEXTAUTH_URL` and the sender secrets below.
+  Use the deployed app's signing secret and public HTTPS origin so unsubscribe links work.
+
+#### Repair a failed subscriber digest
+
+1. Set the sender for both digest and reminder jobs in the
+   [repository's Actions secrets](https://github.com/Rahul21sai/PULSEBLR/settings/secrets/actions).
+   Omit enclosing quotes. Vercel settings do not populate Actions. Choose one provider.
+   - **Gmail** — Set `GMAIL_USER` to your full `@gmail.com` address. Recipients will see it.
+     Enable 2-Step Verification, create a dedicated [Google app password](https://support.google.com/mail/answer/185833)
+     and store the 16-character value in `GMAIL_APP_PASSWORD`. Never use your normal login password.
+   - **Resend** — Set `EMAIL_FROM` to a mailbox on your own domain, such as
+     `PulseBLR <digest@yourdomain.com>`. Check the exact domain's DKIM, SPF and sending status
+     in [Resend Domains](https://resend.com/domains). Use a `RESEND_API_KEY` from the same account.
+2. In **Daily Digest Email**, run **Verify sender only**. This authenticates to
+   [Gmail SMTP](https://nodemailer.com/smtp) or reads Resend domain status without connecting to
+   MongoDB, claiming a delivery or emailing anyone. If a sending-only key lacks read access,
+   inspect the domain in Resend and keep the key's current permissions. Locally, run
+   `node --import=tsx scripts/check-mail-sender.ts` with the same sender settings.
+3. Clear **Verify sender only** and keep **dry_run** selected to check subscriber eligibility.
+   Both checks leave real delivery to the next scheduled run. For an explicitly authorized
+   single-account test, configure `DIGEST_TEST_EMAIL`, select **test_recipient_only** and clear
+   **dry_run**. This sends real mail only to a matching opted-in account when due.
+
+Both jobs pass `GMAIL_USER` to the app as `EMAIL_FROM` when present. Otherwise they use the
+existing `EMAIL_FROM` secret. Remove `GMAIL_USER` when switching back to Resend.
+Local and Vercel configuration use `EMAIL_FROM` directly. Neither job switches providers on failure.
+Before retrying a failed delivery, check whether it was already accepted to avoid duplicates.
 
 ## 🤝 Contributing
 
@@ -254,7 +283,7 @@ This project is open source and available under the [MIT License](LICENSE).
 - Built with guidance from the master prompt
 - Event sources: Meetup, Luma, Hasgeek, Devfolio, Unstop
 - LLM tagging powered by Anthropic Claude
-- Email delivery by Resend
+- Email delivery by Gmail SMTP or Resend
 
 ## 📧 Contact
 

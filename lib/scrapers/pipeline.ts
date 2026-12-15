@@ -36,6 +36,7 @@ import connectDB from '../mongodb';
 import Source from '../models/Source';
 import Event from '../models/Event';
 import { rawOccurrenceKey } from './core/event-match';
+import { buildEventFilter } from '../events/query';
 import { linksToUnavailable } from './core/public-edition';
 import { RawEvent, ScrapeResult, DiscoveredSource } from './core/types';
 import { mapPool } from './core/http';
@@ -277,6 +278,8 @@ export interface PipelineResult {
   pruneFailed: boolean;
   sourceStorageErrors: number;
   unavailableEditions: number;
+  /** Only public IDs. Sold-out and cancelled pages need different editorial decisions. */
+  publishedReviewIds?: string[];
   flagship?: FlagshipReport;
   totalScraped: number;
   uniqueRaw: number;
@@ -2036,6 +2039,23 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
     ? { total: 0, inserted: 0, updated: 0, duplicates: 0, crossSourceMerged: 0, errors: 0, errorDetails: [] }
     : await ingestEvents(normalized);
 
+  // Cross-posts can be published before an organizer closes registration.
+  // Use the same public scope and exact edition matching as discovery. A failed
+  // review query is never permission to prune. Dry runs stay entirely offline from MongoDB.
+  let publishedReviewIds: string[] | undefined;
+  if (!opts.dryRun && unavailable.size) {
+    try {
+      const listings = await Event.find(buildEventFilter({ techOnly: true, includeOngoing: true }, null, timestamp))
+        .select('_id sourceUrl applyLink description')
+        .lean<Array<{ _id: unknown; sourceUrl: string; applyLink?: string; description: string }>>();
+      publishedReviewIds = listings.filter(row => linksToUnavailable(row, unavailable)).map(row => String(row._id));
+    } catch {
+      const failure = 'Could not check published listings against unavailable editions';
+      storageErrors.push(failure);
+      collector.errors.push(failure);
+    }
+  }
+
   // ── 9. Prune ──────────────────────────────────────────────────────────────
   let pruned = 0;
   let pruneFailed = false;
@@ -2058,6 +2078,7 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
     dryRun: opts.dryRun,
     sourceStorageErrors: storageErrors.length,
     unavailableEditions: unavailable.size,
+    publishedReviewIds,
     tagging,
     pruneAttempted,
     pruneFailed,

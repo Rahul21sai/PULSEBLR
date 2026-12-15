@@ -18,7 +18,7 @@ import { buildEventFilter, buildForYouPipeline, buildSort, FEED_SELECT } from '.
 import { readPreferences } from '../events/relevance';
 import { toFeedEvents } from '../events/serialize';
 import type { FeedEvent } from '../event-types';
-import { hasSubscriberMailSender, isMailRecipient, sendDigestEmail } from './email';
+import { missingMailSettings, isMailRecipient, sendDigestEmail } from './email';
 import type { UserPreferencesLike } from './reminder-policy';
 import {
   applyDigestCap,
@@ -664,10 +664,7 @@ export async function sendScheduledDigests(
   const appUrl = digestMailOrigin(process.env.NEXTAUTH_URL);
   const secret = process.env.NEXTAUTH_SECRET || '';
   if (!dryRun) {
-    if (!options.onlyEmail && !hasSubscriberMailSender(process.env.EMAIL_FROM)) {
-      report.notConfigured.push('EMAIL_FROM');
-    }
-    if (!process.env.RESEND_API_KEY) report.notConfigured.push('RESEND_API_KEY');
+    report.notConfigured.push(...missingMailSettings(options.onlyEmail));
     if (!secret) report.notConfigured.push('NEXTAUTH_SECRET');
     if (!appUrl) report.notConfigured.push('NEXTAUTH_URL');
     if (report.notConfigured.length > 0) return report;
@@ -825,7 +822,7 @@ export async function sendScheduledDigests(
       continue;
     }
 
-    // The Mongo claim remains authoritative beyond the provider's 24-hour idempotency window.
+    // The database claim protects Gmail sends and extends beyond Resend's 24-hour window.
     const result = await sendDigestEmail({
       to: email, subject, html, text, unsubscribeUrl, idempotencyKey: `digest/${claimId}`,
     });

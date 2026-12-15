@@ -379,6 +379,14 @@ encounters through the existing owner-scoped Contact and Person services in one 
 transaction. Each participant gets the other person's published fields and their own People entry.
 Notes and reminders remain with each participant. Account deletion removes associated invitations.
 
+On 15 December 2026 the guest path was extended to both reusable cards and invitations.
+Guests can download only the visible contact fields, then generate a reply vCard QR locally.
+Generating a QR leaves the invitation open and keeps typed details on the guest’s device.
+The other person scans the reply and can save it to People after review. For automatic
+two-way saving, sign-in returns to the same invitation. New members can publish a card
+there before explicitly accepting. The open invitation refreshes the issuer’s People list
+when acceptance is confirmed.
+
 ## 10. Events and People presentation
 
 ### Current presentation — main-style Events, 2026-10-31

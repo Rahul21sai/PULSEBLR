@@ -7,7 +7,8 @@ import { publicCardWebLinks } from '@/lib/cards/public-card';
 import type { PublicCardDTO } from '@/lib/contacts/types';
 import CardIdentity from '@/app/components/cards/CardIdentity';
 import CardLinks from '@/app/components/cards/CardLinks';
-import ExchangeConsent, { exchangeSettingsHref } from '@/app/components/people/ExchangeConsent';
+import GuestReply from '@/app/components/cards/GuestReply';
+import ExchangeConsent from '@/app/components/people/ExchangeConsent';
 import { Button, ButtonLink } from '@/app/components/ui';
 import styles from '@/app/components/cards/CardDesign.module.css';
 
@@ -22,7 +23,7 @@ function Invitation({ token, ownerId }: { token: string; ownerId?: string }) {
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
   const [busy, setBusy] = useState(false);
-  const [needsCard, setNeedsCard] = useState(false);
+  const [revision, setRevision] = useState(0);
   const lock = useRef(false);
   const api = '/api/exchanges/' + encodeURIComponent(token);
   const returnTo = '/exchange/' + encodeURIComponent(token);
@@ -33,8 +34,12 @@ function Invitation({ token, ownerId }: { token: string; ownerId?: string }) {
         const res = await fetch(api, { cache: 'no-store', headers: ownerId ? { 'X-PulseBLR-Owner': ownerId } : {}, signal: controller.signal });
         if (controller.signal.aborted) return;
         if (res.status === 404 || res.status === 410) { setUnavailable(true); return; }
-        if (!res.ok) throw new Error();
         const info: Data = await res.json();
+        if (!res.ok) {
+          if (res.status === 400) { setUnavailable(true); return; }
+          if (res.status === 412) { setError('Your account changed. Reload this invitation and try again.'); return; }
+          throw new Error();
+        }
         if (!controller.signal.aborted) setData(info);
       } catch { if (!controller.signal.aborted) setError('Could not load this invitation. Check your connection and try again.'); }
     }
@@ -52,8 +57,8 @@ function Invitation({ token, ownerId }: { token: string; ownerId?: string }) {
       }, body: JSON.stringify({ accept: true }) });
       const result = await res.json();
       if (res.ok && result.accepted) setData({ ...data, state: 'accepted', personId: result.personId });
-      else if (res.status === 410 || res.status === 404) setUnavailable(true);
-      else if (result.code === 'CARD_REQUIRED') setNeedsCard(true);
+      else if (res.status === 410 || res.status === 404 || result.code === 'EVENT_UNAVAILABLE') setUnavailable(true);
+      else if (result.code === 'CARD_REQUIRED') setRevision(n => n + 1);
       else if (result.code === 'SELF_EXCHANGE') setData({ ...data, state: 'own' });
       else if (res.status === 401 || res.status === 412) setError('Your sign-in changed. Reload this invitation and try again.');
       else throw new Error();
@@ -91,12 +96,23 @@ function Invitation({ token, ownerId }: { token: string; ownerId?: string }) {
       {data.event && <p className="ty-meta">Met at <strong>{data.event.title}</strong></p>}
       {data.state === 'own' ? <p className="ty-meta">Show this invitation to the person you met. They can review your card and choose to share theirs back.</p>
         : <>
-          <p className="ty-meta">Accepting saves their card in your People and shares your default public card with them.</p>
-          {!ownerId ? <ButtonLink href={loginHref(returnTo)}>Sign in to exchange</ButtonLink>
-            : needsCard ? <ButtonLink href={exchangeSettingsHref(returnTo)}>Set up my card</ButtonLink>
-            : <ExchangeConsent ownerId={ownerId} returnTo={returnTo}>
+          {!ownerId ? <>
+            <p className="ty-meta">Sign in to save each other in People. You’ll return here to review your card before sharing.</p>
+            <ButtonLink full href={loginHref(returnTo)}>Sign in to exchange</ButtonLink>
+            <div className="grid gap-3 border-t border-[var(--rule)] pt-4">
+              <h3 className="text-sm font-semibold">Prefer to use your phone contacts?</h3>
+              <a href={api + '?format=vcf'} download="contact.vcf"
+                className="pressable inline-flex min-h-11 items-center justify-center gap-2 r-touch border border-[var(--rule)] text-sm font-semibold text-[var(--accent)]">
+                <span className="material-symbols-outlined" aria-hidden="true">person_add</span>Save to contacts
+              </a>
+              <GuestReply />
+            </div>
+          </> : <>
+            <p className="ty-meta">Accepting saves each of you in the other’s People list. Only your published card details are shared.</p>
+            <ExchangeConsent key={revision} ownerId={ownerId} returnTo={returnTo}>
               <Button full disabled={busy} onClick={() => void accept()}>{busy ? 'Exchanging…' : 'Accept and share my card'}</Button>
-            </ExchangeConsent>}
+            </ExchangeConsent>
+          </>}
           {error && <p role="alert" className="ty-meta text-[var(--live)]">{error}</p>}
         </>}
     </section>
@@ -109,7 +125,7 @@ export default function ExchangeInvitation({ token }: { token: string }) {
   return <main className="min-h-dvh bg-[var(--paper)] px-3 py-6 sm:px-6 sm:py-12">
     <div className={styles.publicCard}>
       {status === 'loading' ? <p className="ty-meta" role="status">Opening your invitation…</p>
-        : <Invitation key={ownerId || 'guest'} token={token} ownerId={ownerId} />}
+        : <Invitation key={token + ':' + (ownerId || 'guest')} token={token} ownerId={ownerId} />}
     </div>
   </main>;
 }

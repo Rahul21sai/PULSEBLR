@@ -173,6 +173,11 @@ function sections(supportEmail: string): LegalSection[] {
             contacts. You can ask the recipient to delete it.
           </p>
           <p>
+            If you share a reply QR code without signing in, your browser creates the code on your
+            device. PulseBLR does not upload your form entries to create it. Anyone who scans the code
+            can copy the details, including to their People list if they use PulseBLR.
+          </p>
+          <p>
             When you create an exchange invitation, anyone holding the link can see your published
             card and the public event you selected. One person can accept within 24 hours. Accepting
             shares their published card with you and saves each card in the other person&apos;s People
@@ -221,7 +226,9 @@ function sections(supportEmail: string): LegalSection[] {
             PulseBLR uses Google for sign-in, Vercel to host the application, MongoDB Atlas to store
             application data, and IBM ICA for follow-up drafts you request and public listing
             processing. NVIDIA NIM may process configured public listing classification and tagging.
-            If you enable email, Resend processes the message and delivery address. If you enable
+            If you enable email, Google (Gmail) or Resend processes the message and delivery address,
+            depending on the sender configured for the mailing. The sending mailbox may keep a copy
+            of the message. If you enable
             push, browser push providers process a device endpoint and the notification. Calendar
             providers receive the events exposed through the secret subscription URL you add to them.
           </p>
@@ -371,7 +378,7 @@ export default function PrivacyPage() {
   return (
     <LegalShell
       route="privacy"
-      effective="29 November 2026"
+      effective="15 December 2026"
       title="Privacy policy"
       intro={
         <p>

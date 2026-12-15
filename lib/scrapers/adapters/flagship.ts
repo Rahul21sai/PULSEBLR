@@ -20,7 +20,10 @@ const TECH = /\b(?:ai|ml|cloud|data|developers?|devcon|software|devops|tech(?:no
 const editionHosts: Record<string, string[]> = {
   Amazon: ['reinvent.awsevents.com'],
   Atlassian: ['events.atlassian.com'],
-  'Analytics India Magazine': ['mlds.analyticsindiamag.com', 'des.analyticsindiamag.com'],
+  'Analytics India Magazine': [
+    'aim.media', 'events.aim.media', 'mlds.analyticsindiamag.com',
+    'des.analyticsindiamag.com', 'cypher.analyticsindiamag.com',
+  ],
   'EFY Group': ['aidevcon.in'],
   Google: ['io.google', 'cloud.google.com', 'cloudonair.withgoogle.com'],
   GitHub: ['githubuniverse.com'],
@@ -107,6 +110,20 @@ async function readPage(source: Source, url: string) {
 }
 
 // A city from a different card on a global tour is never evidence for this link.
+/** Prioritize explicit upcoming editions over undated pages and archive posts.
+ * Keep old slugs as a last resort since organizers sometimes reuse those URLs. */
+export function prioritizeEditions(links: string[], now: Date): string[] {
+  const year = Number(istDayKey(now).slice(0, 4));
+  const priority = (value: string) => {
+    const years = new URL(value).pathname.match(/(?<!\d)20\d\d(?!\d)/g)?.map(Number);
+    if (!years?.length) return 1;
+    if (years.some(y => y === year || y === year + 1)) return 0;
+    return 2;
+  };
+  return links.map(url => ({ url, rank: priority(url) }))
+    .sort((a, b) => a.rank - b.rank).map(row => row.url);
+}
+
 export function calendarLinks(html: string, base: string): string[] {
   const urls = new Set<string>();
   function add(href: string, nearby: string) {
@@ -141,6 +158,12 @@ export function readEdition(html: string, url: string, now: Date): RawEvent[] {
   for (const event of events) {
     const canonical = cleanLink(event.sourceUrl, url);
     if (!canonical || key(canonical) !== key(url)) continue;
+    // AIM edition pages refer to the publisher by JSON-LD @id. Resolve only
+    // this exact reference on known first-party pages. All gates still apply.
+    if (event.organizer === 'https://aim.media/#organization' &&
+        editionHosts['Analytics India Magazine'].includes(host(new URL(url)))) {
+      event.organizer = 'AIM Media House';
+    }
     if (!event.organizer || event.soldOut || event.rawFormat === 'online' || cancelledGidsEdition(event)) continue;
     if (!event.venue?.trim() || UNKNOWN_VENUE.test(event.venue.trim())) continue;
     if (!isBengaluru(event) || offCityReason(event)) continue;
@@ -189,15 +212,16 @@ export async function discoverFlagships(now: Date, focus: Focus, enabled: (url: 
   const [pages, results] = await Promise.all([
     mapPool(calendars, 5, async source => {
       const page = await readPage(source, source.calendar!);
-      return calendarLinks(page.html, page.url);
+      return prioritizeEditions(calendarLinks(page.html, page.url), now);
     }),
     searchFlagships({ now, ...focus }),
   ]);
   for (const [i, links] of pages.entries()) {
     let followed = 0;
     for (const link of links ?? []) {
+      if (!enabled(link) || pending.has(link)) continue;
       if (trusted(calendars[i], link) && followed++ < 4) queue(link, calendars[i]);
-      else if (enabled(link)) review.add(link);
+      else review.add(link);
     }
   }
   // Search result hosts outside the manually reviewed set never trigger HTTP.

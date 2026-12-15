@@ -114,7 +114,7 @@ function districtLocations(xml: string, pattern: RegExp): string[] {
 }
 
 async function collectEventUrls(errors: string[]): Promise<{ all: string[]; blr: string[]; dated: string[] }> {
-  const index = await fetchText(SITEMAP_INDEX, { timeoutMs: 25000, retries: 2 });
+  const index = await fetchText(SITEMAP_INDEX, { timeoutMs: 25000, retries: 2, stopOnRateLimit: true });
 
   // Only the detail-pages sitemap holds events; artist pages are bios and venue-guide pages
   // are editorial. Named rather than "all children" so a new sitemap cannot quietly enter.
@@ -124,7 +124,7 @@ async function collectEventUrls(errors: string[]): Promise<{ all: string[]; blr:
     return { all: [], blr: [], dated: [] };
   }
 
-  const body = await fetchText(detail, { timeoutMs: 30000, retries: 2 });
+  const body = await fetchText(detail, { timeoutMs: 30000, retries: 2, stopOnRateLimit: true });
   const all = districtLocations(body, /^https:\/\/www\.district\.in\/events\/[^\/\s\\?#]+$/);
 
   const blr = all.filter(u => BLR_SLUG.test(u.split('/').pop() || ''));
@@ -194,7 +194,7 @@ export async function scrapeDistrict(): Promise<ScrapeResult> {
       } catch (err) {
         // Stale listings can 404 individually. Respect a host refusing further requests.
         failed++;
-        if (err instanceof HttpError && [403, 429].includes(err.status)) refused = err.status;
+        if (err instanceof HttpError && [403, 405, 429].includes(err.status)) refused = err.status;
         return [] as RawEvent[];
       }
     });

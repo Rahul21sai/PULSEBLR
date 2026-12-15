@@ -1,41 +1,128 @@
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-6);
+  margin-top: clamp(.75rem, 2vw, 1.5rem);
+}
+
+.title {
+  font: 500 clamp(2.125rem, 4.5vw, 3.5rem)/1.04 var(--font-serif);
+  letter-spacing: -.03em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.host {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin-top: var(--s-3);
+  color: var(--ink-2);
+  font-size: .9375rem;
+  overflow-wrap: anywhere;
+}
+.host strong { color: var(--ink); font-weight: 600; }
+
 .poster {
-  width: 100%;
-  aspect-ratio: 16 / 9;
   max-height: 27rem;
+  margin-bottom: var(--s-8);
 }
 
 .rail {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s-6);
-  margin-top: var(--s-6);
 }
 
 .facts {
-  padding: clamp(1rem, 2vw, 1.5rem);
-  border: 1px solid var(--rule);
+  --inset: clamp(1rem, 2vw, 1.5rem);
   border-radius: 1rem;
   background: var(--surface);
   box-shadow: var(--lift-1);
 }
 
-.facts dl {
+.itinerary,
+.pricing {
+  display: grid;
   align-items: baseline;
+  column-gap: var(--s-3);
 }
 
-.facts time {
+.itinerary {
+  grid-template-columns: max-content minmax(0, 1fr);
+  padding: var(--inset);
+  row-gap: var(--s-4);
+}
+
+.date {
+  display: block;
+  font-size: 1.125rem;
+  font-weight: 650;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -.02em;
+  line-height: 1.35;
+  letter-spacing: -.025em;
+  text-wrap: balance;
 }
 
-.facts dl > dd:first-of-type {
-  border-bottom: 1px solid var(--rule);
-  padding-bottom: 1rem;
+/* The perforation separates the schedule from the cost and actions. */
+.stub {
+  position: relative;
+  padding: var(--inset);
+  border-top: 1px dashed var(--control-border);
+}
+
+.stub::before,
+.stub::after {
+  content: '';
+  position: absolute;
+  top: -.5rem;
+  width: .5rem;
+  height: 1rem;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+}
+.stub::before {
+  left: -1px;
+  border-left: 0;
+  border-radius: 0 1rem 1rem 0;
+}
+.stub::after {
+  right: -1px;
+  border-right: 0;
+  border-radius: 1rem 0 0 1rem;
+}
+
+.pricing {
+  grid-template-columns: max-content minmax(0, 1fr);
+  row-gap: var(--s-1);
+  margin-bottom: var(--s-4);
+  font-variant-numeric: tabular-nums;
+}
+.pricing dd { text-align: end; }
+
+@media (min-width: 48rem) and (max-width: 63.999rem) {
+  .itinerary {
+    grid-template-columns: max-content minmax(0, 1fr) max-content minmax(0, 1fr);
+  }
+  .stub {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(18rem, 1fr);
+    align-items: center;
+    gap: var(--s-6);
+  }
+  .pricing { margin-bottom: 0; }
+  .pricing dd { text-align: start; }
 }
 
 @media (min-width: 64rem) {
-  .rail {
-    margin-top: 0;
+  .layout {
+    grid-template-columns: minmax(0, 1fr) 24rem;
+    grid-template-rows: auto 1fr;
+    column-gap: clamp(2rem, 4vw, 3.5rem);
+  }
+  .sidebar {
+    grid-column: 2;
+    grid-row: 1 / -1;
   }
 }
 

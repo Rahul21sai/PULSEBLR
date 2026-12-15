@@ -308,6 +308,7 @@ type ScrapeMode = 'fast' | 'full';
 type RunReport = {
   summary: { inserted: number; updated: number; merged: number; duplicates: number; pruned: number; durationMs: number };
   errorCount: number;
+  publishedReviewIds: string[];
   sources: { sourceId: string; label: string; events: number; errors: number; review?: string[] }[];
 };
 
@@ -334,12 +335,12 @@ function useScraper(onDone: () => void) {
             : 'The scraper could not finish. Check the source activity before retrying.');
         return;
       }
-      const { summary, errorCount, sources } = await res.json() as RunReport;
+      const { summary, errorCount, sources, publishedReviewIds = [] } = await res.json() as RunReport;
       if (!summary || !Array.isArray(sources)) {
         setError('The server returned an incomplete report. Check source activity before retrying.');
         return;
       }
-      setResult({ summary, errorCount, sources: sources.sort((a, b) => b.errors - a.errors || b.events - a.events) });
+      setResult({ summary, errorCount, publishedReviewIds, sources: sources.sort((a, b) => b.errors - a.errors || b.events - a.events) });
       onDone();
     } catch {
       setError('The connection ended before a report arrived. Check source activity before retrying.');
@@ -393,6 +394,15 @@ function ScraperPanel({ stats, scrape, refreshKey }: {
           <Banner tone={result.errorCount ? 'info' : 'ok'}>
             Finished in {Math.round(summary.durationMs / 1000)}s · {num(summary.inserted)} added · {num(summary.updated)} updated · {num(summary.merged)} merged · {num(summary.duplicates)} duplicates · {num(summary.pruned)} pruned · {num(result.errorCount)} errors
           </Banner>
+          {result.publishedReviewIds.length > 0 && <details className={styles.breakdown} open>
+            <summary>Review {result.publishedReviewIds.length} published events with unavailable links</summary>
+            <p className="ty-meta">Check whether the event was cancelled or registration simply closed. No listings were removed by this check.</p>
+            {result.publishedReviewIds.map((id, index) =>
+              <SectionLink key={id} className={styles.manage} href={'/admin?tab=events&eventId=' + id}>
+                Review listing {index + 1}
+              </SectionLink>
+            )}
+          </details>}
           <details className={styles.breakdown}>
             <summary>Source results before filtering</summary>
             <table className={styles.results}>

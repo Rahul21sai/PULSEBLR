@@ -146,9 +146,9 @@ describe('public listings', () => {
     expect(get).toHaveBeenCalledTimes(1);
   });
 
-  it('stops at a refused District index', async () => {
-    const get = serve(403);
-    expect((await scrapeDistrict()).errors[0]).toContain('HTTP 403');
+  it.each([403, 405, 429])('stops at a refused District index with HTTP %i', async status => {
+    const get = serve(status);
+    expect((await scrapeDistrict()).errors[0]).toContain('HTTP ' + status);
     expect(get).toHaveBeenCalledTimes(1);
   });
 

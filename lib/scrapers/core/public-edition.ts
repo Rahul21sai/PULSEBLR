@@ -8,7 +8,7 @@ export const UNKNOWN_VENUE = /^(?:bengaluru|bangalore|blr)(?:,?\s*(?:karnataka|i
 
 // A cross-post on a different platform sometimes points back to a sold-out
 // organizer page. Only an exact URL or an explicit RSVP reference can veto it.
-export function linksToUnavailable(event: RawEvent, unavailable: ReadonlySet<string>) {
+export function linksToUnavailable(event: Pick<RawEvent, 'sourceUrl' | 'applyLink' | 'description'>, unavailable: ReadonlySet<string>) {
   if (!unavailable.size) return false;
   const blocked = (url: string) => {
     // Strip known tracking only. A query parameter can identify another edition.

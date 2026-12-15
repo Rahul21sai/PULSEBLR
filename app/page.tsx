@@ -107,6 +107,7 @@ const SORTS = [
 ] as const;
 
 type ViewMode = 'rail' | 'grid';
+const DEFAULT_VIEW: ViewMode = 'grid';
 
 /**
  * The two feeds, and the reason there are exactly two.
@@ -147,12 +148,7 @@ const DEFAULT_FEED: FeedMode = 'everything';
 /** What `GET /api/me/preferences` returns. `personalised` is computed server-side — see the route. */
 type PreferencesDTO = UserPreferences & { onboarded: boolean; personalised: boolean };
 
-/**
- * How many events the spotlight promotes. Two, because they sit side by side at 16:9 on desktop
- * and a third would either shrink the covers below the point of having them or push the first
- * ranked row off a laptop screen. The cover image is the only colour this design system allows,
- * so the spotlight earns its space by showing two of them large.
- */
+/** One pass at a time with two direct date choices, including on narrow phones. */
 const SPOTLIGHT_COUNT = 2;
 
 /**
@@ -264,6 +260,11 @@ function joinNames(names: string[]): string {
 }
 
 export default function Home() {
+  // The Android preflight reads the first HTML response before session hydration.
+  return <div className="contents" data-pulseblr-route="home"><HomeSession /></div>;
+}
+
+function HomeSession() {
   const router = useRouter();
   const { data: session, status } = useSession();
 
@@ -492,7 +493,7 @@ function MemberEventDirectory() {
   // connections; the other ~70% of the corpus (concerts, treks, book clubs) is
   // noise for that purpose and is one toggle away in the filter rail.
   const [filters, setFilters] = useState<FilterState>(EMPTY_FILTERS);
-  const [view, setView] = useState<ViewMode>('rail');
+  const [view, setView] = useState<ViewMode>(DEFAULT_VIEW);
   const [sheetOpen, setSheetOpen] = useState(false);
   const closeSheet = useCallback(() => setSheetOpen(false), []);
   // Search from the directory without stealing keystrokes from forms or dialogs.
@@ -670,7 +671,7 @@ function MemberEventDirectory() {
     // ranked while the URL said nothing, and "?sort=soonest" would be written for the default and
     // dropped for the non-default. Exactly inverted.
     if (sort !== 'connections') p.set('sort', sort);
-    if (view !== 'rail') p.set('view', view);
+    if (view !== DEFAULT_VIEW) p.set('view', view);
     if (feed !== DEFAULT_FEED) p.set('feed', feed);
     writeFilters(p, filters);
     // Never serialised. It is unconditional now, so writing it would only produce a parameter
@@ -1524,7 +1525,7 @@ function MemberEventDirectory() {
   );
 
   return (
-    <div className="min-h-screen bg-[var(--paper)]" data-pulseblr-route="home">
+    <div className="min-h-screen bg-[var(--paper)]">
       <DesktopNav />
 
       {/* `border-[var(--rule)]`, three times on this page (here, the command bar, and both edges of
@@ -1645,7 +1646,7 @@ function MemberEventDirectory() {
                   aria-pressed={view === mode}
                   aria-label={mode === 'rail' ? 'Schedule view' : 'Grid view'}
                   className={`relative w-8 h-8 r-touch flex items-center justify-center transition-colors after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-[''] ${
-                    view === mode ? 'bg-[var(--paper)] text-[var(--ink)]' : 'text-[var(--ink-2)] hover:text-[var(--ink)]'
+                    view === mode ? 'bg-[var(--accent-soft)] text-[var(--accent)]' : 'text-[var(--ink-2)] hover:text-[var(--ink)]'
                   }`}
                 >
                   <span aria-hidden="true" className="material-symbols-outlined text-[18px]">
@@ -1700,6 +1701,7 @@ function MemberEventDirectory() {
                 >
                   {tab.id === '' ? <><span className="sm:hidden">All</span><span className="hidden sm:inline">All upcoming</span></>
                     : tab.id === 'weekend' ? <><span className="sm:hidden">Weekend</span><span className="hidden sm:inline">This weekend</span></>
+                    : tab.id === 'week' ? <><span className="sm:hidden">7 days</span><span className="hidden sm:inline">Next 7 days</span></>
                     : tab.label}
                 </button>
               ))}
@@ -2073,10 +2075,10 @@ function MemberEventDirectory() {
 
                 Heading outline is unaffected and slightly better: H1 (hero) -> H2 (section) -> H3
                 (card), with the query's H2 slotting in above the sections when it exists. */}
-            <div className="mb-3 sm:mb-4" aria-live="polite" aria-atomic="true">
-              {/* No `Tech events in Bengaluru` branch: the feed is unconditionally tech-only, and the
-                  hero states it. */}
-              {query && <h2 className="ty-section mb-[var(--s-2)] text-[var(--ink)]">“{query}”</h2>}
+            <div className="feed-summary mb-3 sm:mb-4" aria-live="polite" aria-atomic="true">
+              <h2 className="feed-title text-[var(--ink)]">
+                {query ? `“${query}”` : view === 'grid' ? 'Explore events' : 'Event schedule'}
+              </h2>
               <p id="search-hint" className="ty-meta">
                 {/* ── `error` IS CHECKED FIRST, AND THAT ORDER IS THE WHOLE FIX. ─────────────────
                     `total` is `pagination?.total ?? 0` and `load()` nulls `pagination` before every
@@ -2196,7 +2198,7 @@ function MemberEventDirectory() {
                 }
               />
             ) : view === 'grid' ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
+              <div className="discovery-grid grid grid-cols-1 sm:grid-cols-2 min-[75rem]:grid-cols-3 gap-5">
                 {(chronological ? events : [...liveNow, ...comingUp]).map(event => (
                   <EventGridCard key={event._id} event={event} />
                 ))}
@@ -2507,7 +2509,7 @@ function FeedSkeleton({
 }) {
   if (view === 'grid') {
     return (
-      <div className="grid grid-cols-1 gap-x-[var(--s-6)] sm:grid-cols-2 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-x-[var(--s-6)] sm:grid-cols-2 min-[75rem]:grid-cols-3">
         {Array.from({ length: rows }, (_, i) => (
           <div key={i} className="rule-b">
             <div className="skeleton aspect-[16/9]" />

@@ -120,7 +120,7 @@ export default function WeekAheadStrip({
     /* `pb-6 sm:pb-8` — see the same change in `EventShelf`. Four sections stack above the ranked
        feed on the home page, so the inter-section gap is paid four times on the width that can least
        afford it. Unchanged from `sm` up. */
-    <section className="max-w-[1240px] mx-auto px-4 md:px-8 pb-6 sm:pb-8">
+    <section className="discovery-week max-w-[1240px] mx-auto px-4 md:px-8 pb-6 sm:pb-8">
       {/* `shelf` tone — the quietest of the three, because this section is NAVIGATION and the seven
           cards below label themselves (Today, Sun, Mon…). The heading is here to hold the readout
           and the way out of a selection, not to announce a week the reader can see.

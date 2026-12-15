@@ -2,10 +2,7 @@ name: Daily Event Reminders
 
 # Emails a user about events THEY saved that are about to happen.
 #
-# WHY THIS IS ITS OWN WORKFLOW rather than a step in daily-digest.yml: the two have different
-# failure meanings and must not share an exit code. The digest is a nice-to-have that skips
-# silently when unconfigured; a reminder that fails is a promise broken to somebody who saved an
-# event, and it exits 1 so the run goes red. Sharing a job would make one of those wrong.
+# Separate schedules let the reminder arrive first. Both scheduled jobs fail if mail is unconfigured.
 #
 # It runs like the other two crons — directly on the runner via `tsx`, NOT by calling an API route.
 # Same reasoning as daily-scrape.yml and daily-digest.yml (see vercel.json's notes in CLAUDE.md):
@@ -57,27 +54,14 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # Same guard as daily-digest.yml, for the same measured reason and the same two secrets:
-      # `sendEventReminders()` preflights RESEND_API_KEY and NEXTAUTH_SECRET and returns BEFORE
-      # `connectDB()`, so `scripts/send-reminders.ts` exits 0 and the run is green. Measured: all 8
-      # scheduled runs from 2026-09-12 to 09-19 succeeded, each spending 1-2 SECONDS in this step,
-      # with `reminderlogs` holding 0 rows — and the log row is CLAIMED BEFORE the send, so zero rows
-      # proves no send was ever attempted rather than that sends failed.
-      #
-      # Two independent senders sharing exactly these two variables, both green, both with no rows, is
-      # what makes a missing shared secret the explanation rather than a per-sender bug.
-      - name: Verify the email secrets are set
+      # The shared TypeScript preflight validates provider-specific credentials before reading accounts.
+      - name: Verify reminder links
+        if: ${{ !inputs.dry_run }}
         env:
-          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           NEXTAUTH_SECRET: ${{ secrets.NEXTAUTH_SECRET }}
           NEXTAUTH_URL: ${{ secrets.NEXTAUTH_URL }}
-          EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
         run: |
           missing=0
-          if [ -z "$RESEND_API_KEY" ]; then
-            echo "::error::RESEND_API_KEY repository secret is not set — no reminder can be sent."
-            missing=1
-          fi
           # Same URL-in-the-secret-slot check as daily-digest.yml, for the same reason: it was pasted
           # for real, and a URL is a public value being used as the key that signs session JWTs.
           case "$NEXTAUTH_SECRET" in
@@ -103,27 +87,29 @@ jobs:
             echo "::error::Add them under Settings → Secrets and variables → Actions → New repository secret."
             exit 1
           fi
-          if [ -z "$EMAIL_FROM" ]; then
-            echo "::warning::Set EMAIL_FROM to an address on your Resend-verified domain before subscriber delivery."
-          fi
-          echo "Email secrets present ✓"
 
       - name: Send event reminders
         env:
           MONGODB_URI: ${{ secrets.MONGODB_URI }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
           # Signs the unsubscribe link. Without it the script refuses to send anything at all —
           # an email nobody can get off is worse than no email.
           NEXTAUTH_SECRET: ${{ secrets.NEXTAUTH_SECRET }}
           # Every link in the email, including the unsubscribe one, is built from this. A missing
           # value means localhost URLs in somebody's inbox.
           NEXTAUTH_URL: ${{ secrets.NEXTAUTH_URL }}
-          EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+          EMAIL_FROM: ${{ secrets.GMAIL_USER || secrets.EMAIL_FROM }}
           # Select a test account by secret, never a public workflow text input.
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
           TEST_RECIPIENT_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.test_recipient_only }}
           TEST_EMAIL: ${{ secrets.DIGEST_TEST_EMAIL }}
         run: |
+          set -euo pipefail
+          if [ -z "$MONGODB_URI" ]; then
+            echo "::error::Configure MONGODB_URI for event reminders."
+            exit 1
+          fi
           args=()
           if [ "$DRY_RUN" = "true" ]; then args+=(--dry); fi
           if [ "$TEST_RECIPIENT_ONLY" = "true" ]; then

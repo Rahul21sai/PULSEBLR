@@ -93,6 +93,13 @@ export const DEVICE_STORAGE: StorageItem[] = [
     lasts: 'Valid for 10 minutes. Cleared after sign-in, when you leave the sign-in form using its return link, or when the tab closes.',
   },
   {
+    name: 'pulseblr:theme',
+    kind: 'Local storage',
+    set: 'When you change the theme',
+    purpose: 'Applies your light or dark theme across tabs and on your next visit in this browser.',
+    lasts: 'Until you clear site data',
+  },
+  {
     name: 'pblr-install-dismissed',
     kind: 'Local storage',
     set: 'When you dismiss the “Install PulseBLR” card',

@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
+import ThemeToggle from './ThemeToggle';
 import Logo from './Logo';
 import { currentPageTarget, loginHref } from '@/lib/auth-callback-url';
 import type { MouseEvent } from 'react';
@@ -30,9 +31,9 @@ function HeaderActions({ mobile = false }: { mobile?: boolean }) {
       <span className={mobile ? '' : 'hidden lg:inline'}>Add people</span>
     </Link>
     <Link href={headerActionHref('/card', pathname || '/')} onClick={event => navigate(event, '/card')}
-      className="masthead-action masthead-card pressable">
+      aria-label="My card" title="My card" className="masthead-action masthead-card pressable">
       <span aria-hidden="true" className="material-symbols-outlined text-[17px]">badge</span>
-      My card
+      <span>My card</span>
     </Link>
   </>;
 }
@@ -172,6 +173,7 @@ export function DesktopNav() {
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5 lg:gap-2.5">
+          <ThemeToggle />
           <HeaderActions />
           {/**
            * Branch on whether there IS a user, not on whether they have an avatar.
@@ -231,7 +233,7 @@ export function MobileHeader({ title }: { title?: string }) {
     <header className="masthead md:hidden fixed top-0 w-full h-14 z-50 flex items-center justify-between gap-2 px-3.5">
       <BrandLink />
       {title && <span className="sr-only">{title}</span>}
-      <div className="flex shrink-0 items-center gap-1 sm:gap-2"><HeaderActions mobile /></div>
+      <div className="flex shrink-0 items-center gap-1 sm:gap-2"><ThemeToggle /><HeaderActions mobile /></div>
     </header>
   );
 }

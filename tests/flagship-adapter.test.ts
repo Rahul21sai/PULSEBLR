@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { calendarLinks, discoverFlagships, readEdition, resolveFocus } from '@/lib/scrapers/adapters/flagship';
+import { calendarLinks, prioritizeEditions, discoverFlagships, readEdition, resolveFocus } from '@/lib/scrapers/adapters/flagship';
 import { searchFlagships } from '@/lib/scrapers/flagship-search';
 import { safeFetch } from '@/lib/security/safe-fetch';
 import { resolveCompanies } from '@/lib/companies/resolve';
@@ -33,6 +33,12 @@ describe('Bengaluru organizer discovery', () => {
     expect(resolveCompanies({ tags: ['kw:Amazon'], organizer: 'A city club' })).toEqual([]);
     expect(resolveCompanies({ organizer: 'Red Hat' })).toEqual(['Red Hat']);
     expect(resolveCompanies({ organizer: 'Broadcom' })).toEqual(['Broadcom']);
+  });
+
+  it('gives current and upcoming editions the small read budget before old archive pages', () => {
+    const links = ['bangalore-2019', 'summit', '2027/blr', 'day-2026', 'old-2018', 'user-202645']
+      .map(path => calendar + path);
+    expect(prioritizeEditions(links, now)).toEqual([2, 3, 1, 5, 0, 4].map(i => links[i]));
   });
 
   it('uses city evidence on the matching card only and cleans tracking links', () => {

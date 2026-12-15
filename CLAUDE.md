@@ -55,7 +55,7 @@ npm run start        # serve the production build
 npm run lint         # eslint (flat config: eslint.config.mjs)
 npm test             # vitest, pure functions only (tests/); npm run test:watch to iterate
 npm run scrape       # full pipeline → MongoDB (~5-10 min, ~700 upstream requests)
-npm run send-digest  # generate + email the daily digest via Resend
+npm run send-digest  # generate + email the daily digest via Gmail SMTP or Resend
 ```
 
 `npm run scrape` flags: `--no-llm` (keyword tagging only, fast), `--fast` (skip Eventbrite + the company-page sweep), `--no-prune`, `--only=district,hasgeek` (run just those source ids).
@@ -287,7 +287,7 @@ JS: `node scripts/generate-icons.js`.
 
 ## Environment
 
-Copy `.env.example` → `.env.local`. Required: `MONGODB_URI` (defaults to `mongodb://localhost:27017/pulseblr`), `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`, `NEXTAUTH_SECRET`, `NEXTAUTH_URL`. `RESEND_API_KEY` is optional (email digests).
+Copy `.env.example` → `.env.local`. Required: `MONGODB_URI` (defaults to `mongodb://localhost:27017/pulseblr`), `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`, `NEXTAUTH_SECRET`, `NEXTAUTH_URL`. For optional email delivery set `EMAIL_FROM` and either `GMAIL_APP_PASSWORD` or `RESEND_API_KEY`.
 
 > **`NEXTAUTH_URL` is not optional once deployed.** Auth.js v5 auto-trusts only Vercel. On any other host every `/api/auth/*` route returns 500 with `[auth][error] UntrustedHost: Host must be trusted` — reproduced with `next start` under `NODE_ENV=production`, where `/api/auth/providers`, `/api/auth/csrf` and the Google callback all failed, making sign-in impossible. It is invisible in development because dev mode trusts localhost. `auth.ts` sets `trustHost: true` to fix it and logs an error at boot if `NEXTAUTH_URL` is unset in production, because `trustHost` without a pinned origin lets a spoofed `Host` header into generated links.
 
@@ -417,7 +417,7 @@ Two derived fields encode the purpose, and both are recomputable without re-scra
 
 **Direct community intake (2026-12-14).** `community-calendars.ts` supplies the admin source filter and
 the daily scraper. `npm run scrape -- --only=communities` runs the reviewed chapter directories and
-their seven designated Meetup groups through normal ingestion with pruning disabled. The full run
+their designated Meetup groups through normal ingestion with pruning disabled. The full run
 also includes the citywide Bevy index. Venue and date come from each edition. A chapter name alone
 cannot establish location. The public Paytm host profile covers co-hosted events on other calendars.
 Ambiguous multi-city dates, venue announcements and placeholder programmes go to the Actions summary
@@ -1491,8 +1491,17 @@ and exposes no page↔worker channel.
 
 `generateDailyDigest()` assembles new events (24 h), upcoming deadlines, tracker updates, follow-up reminders, and **unhealthy sources** — a source that silently stops producing events is reported rather than quietly shrinking the feed.
 
-Scheduled subscriber email uses a GitHub Actions `EMAIL_FROM` secret on a Resend-verified
-domain. A blank or shared `resend.dev` sender is blocked before a subscriber run claims a send.
+Scheduled digests and reminders pass the GitHub Actions `GMAIL_USER` secret, or the existing
+`EMAIL_FROM` secret when absent, to the app as `EMAIL_FROM`. An explicit
+`@gmail.com` mailbox selects Gmail SMTP via Nodemailer (`pulseblr-smtp` npm alias) and
+`GMAIL_APP_PASSWORD`. A custom domain uses Resend and `RESEND_API_KEY`.
+A blank or shared `resend.dev` sender is blocked before a subscriber run claims a send.
+Neither job switches providers on error. Both keep the database claim when acceptance is uncertain.
+The 15 December 2026 review of [run 49352991183](https://github.com/Rahul21sai/PULSEBLR/actions/runs/49352991183)
+confirmed a blank sender stopped the run before delivery. **Verify sender only** authenticates
+to Gmail SMTP or reads Resend domain status with only the mail secrets. It never runs the
+delivery step. Sending-only keys require manual domain
+confirmation in Resend. See [the repair steps](README.md#repair-a-failed-subscriber-digest).
 Use the masked `DIGEST_TEST_EMAIL` secret and the test-recipient checkbox for a single-account
 workflow check; a dry run does not prove delivery. Email, push and morning-after reminder CLI
 summaries show totals and fixed outcome labels only. Addresses, private folder titles,

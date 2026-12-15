@@ -121,10 +121,11 @@ export default function EventRow({
 }
 
 /** Shared by the schedule and poster views so locality, price and availability agree. */
-export function EventFactsLine({ event, className = '', showVenue = false }: {
+export function EventFactsLine({ event, className = '', showVenue = false, icons = false }: {
   event: FeedEvent;
   className?: string;
   showVenue?: boolean;
+  icons?: boolean;
 }) {
   const area = event.area && event.area !== 'Other' ? event.area : null;
   let place = event.format === 'online' ? 'Online' : (area ?? locationLabel({ ...event, area: undefined }));
@@ -136,6 +137,7 @@ export function EventFactsLine({ event, className = '', showVenue = false }: {
   const availability = registrationStatus(event);
   const details: string[] = [];
   if (event.tier === 'flagship') details.push('Flagship');
+  if (event.tier === 'community') details.push('Community');
   if (event.organizer) details.push(displayOrganizer(event.organizer));
   if (event.format === 'hybrid') details.push('Hybrid');
   if (typeof event.attendeeCount === 'number' && event.attendeeCount > 0) {
@@ -146,10 +148,21 @@ export function EventFactsLine({ event, className = '', showVenue = false }: {
   return (
     <div className={`ty-meta min-w-0 break-words ${styles.facts} ${className}`}>
       <p>
+        {icons && <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
+          {event.format === 'online'
+            ? <path d="M3 6h12v12H3zM15 10l6-4v12l-6-4" />
+            : <><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="3" /></>}
+        </svg>}
         {place} · {priceLabel(event)}
         {availability && <> · <strong className="text-[var(--live)]">{availability}</strong></>}
       </p>
-      {details.length > 0 && <p className="mt-0.5 line-clamp-2">{details.join(' · ')}</p>}
+      {details.length > 0 && <p className="mt-0.5 line-clamp-2">
+        {icons && <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+          <circle cx="9" cy="8" r="3.5" />
+          <path d="M2 20v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 4 5v1" />
+        </svg>}
+        {details.join(' · ')}
+      </p>}
     </div>
   );
 }

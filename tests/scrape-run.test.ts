@@ -131,6 +131,11 @@ describe('Actions summary', () => {
     result.dryRun = false;
     expect(scrapeReport(result, {}).failures[0]).toContain('No live listings');
     result.liveRows = 1;
+    result.publishedReviewIds = ['1234567890abcdef12345678', 'private diagnostic detail'];
+    const review = scrapeReport(result, {});
+    expect(review.markdown).toContain('/admin?tab=events&eventId=1234567890abcdef12345678');
+    expect(review.markdown).not.toContain('private diagnostic detail');
+    result.publishedReviewIds = [];
     result.errors.push('ignored raw detail');
     expect(scrapeReport(result, {}).warnings[0]).toContain('pipeline warnings');
     result.tagging.providers = { 'IBM ICA': 0 };

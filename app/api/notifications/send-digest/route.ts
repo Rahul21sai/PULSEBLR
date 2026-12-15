@@ -33,41 +33,27 @@ export async function POST() {
   if ('response' in gate) return gate.response;
 
   try {
-    console.log(`📧 Sending daily digest to ${gate.email} via API…`);
-
-    const success = await sendDailyDigestEmail({
-      to: gate.email,
-      userId: gate.userId,
-    });
-
-    if (success) {
+    const result = await sendDailyDigestEmail({ to: gate.email, userId: gate.userId });
+    if (result.ok) {
       return NextResponse.json({
         success: true,
-        message: 'Daily digest sent successfully',
+        sent: !result.empty,
+        message: result.empty ? 'Nothing to send today.' : 'Daily digest sent successfully',
         to: gate.email,
       });
     }
 
-    // sendDailyDigestEmail returns false when RESEND_API_KEY is unset, which is a
-    // configuration state rather than a crash — say which it is.
     return NextResponse.json(
       {
         error: 'Digest not sent',
-        detail: process.env.RESEND_API_KEY
-          ? 'The email provider rejected the send; check the server logs.'
-          : 'RESEND_API_KEY is not configured.',
+        detail: result.notConfigured
+          ? 'Check the mail sender and provider settings for this deployment.'
+          : 'Delivery could not be confirmed. Check the sending account before retrying.',
       },
-      { status: process.env.RESEND_API_KEY ? 500 : 503 }
+      { status: result.notConfigured ? 503 : 502 }
     );
   } catch (error) {
-    /*
-     * NO ECHOED MESSAGE. This path reaches Mongoose (the digest reads Event, TrackerEntry,
-     * Contact and Source) and the Resend SDK, so the message can name a model and a schema path,
-     * or quote the provider's response. The 503 branch above is the counter-example worth
-     * keeping: `RESEND_API_KEY is not configured` is a deliberate, hand-written sentence about
-     * this endpoint's own configuration, not an exception the caller was handed by accident.
-     * The caller sends nothing, so this is always the server's fault: a plain 500.
-     */
+    // Keep private tracker, source and provider details out of API responses.
     console.error('Digest API error:', errorLogLine(error));
     return NextResponse.json({ success: false, error: 'Failed to send the digest' }, { status: 500 });
   }

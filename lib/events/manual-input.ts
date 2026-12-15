@@ -1,4 +1,4 @@
-import { EVENT_CATEGORIES } from '../event-types';
+import { EVENT_CATEGORIES, SUBMISSION_TIERS, type SubmissionTier } from '../event-types';
 import { fromISTInputValue, toISTInputValue } from '../ist-datetime-input';
 
 /**
@@ -90,6 +90,7 @@ export interface ManualEventFields {
    */
   registrationDeadline?: Date;
   category: string[];
+  tier?: SubmissionTier;
   format: (typeof FORMATS)[number];
   hasFood: (typeof FOOD)[number];
   isFree: boolean;
@@ -551,6 +552,11 @@ export function validateManualEvent(body: unknown): ManualEventResult {
   // defect the tracker `status` enum had: a bad value became a Mongoose ValidationError, reached
   // the catch-all, and was returned as a 500 quoting the schema path.
   const allowed = new Set<string>(EVENT_CATEGORIES as unknown as string[]);
+  const tier = SUBMISSION_TIERS.find(value => value === input.tier);
+  if (input.tier !== undefined && input.tier !== '' && !tier) {
+    issues.push({ field: 'tier', message: 'Choose Flagship or Community, or leave the event type blank.' });
+  }
+
   const requested = Array.isArray(input.category)
     ? input.category.filter((c): c is string => typeof c === 'string')
     : [];
@@ -685,6 +691,7 @@ export function validateManualEvent(body: unknown): ManualEventResult {
     ...(endDateTime ? { endDateTime } : {}),
     ...(registrationDeadline ? { registrationDeadline } : {}),
     category,
+    ...(tier && { tier }),
     format,
     hasFood,
     isFree,

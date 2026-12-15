@@ -374,16 +374,25 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
       <article className="max-w-[1192px] mx-auto px-4 md:px-8 pt-2 md:pt-4 pb-[calc(var(--bottomnav-h)+84px)] md:pb-[84px] lg:pb-0">
         <BackToEvents />
 
-        <div className="mt-2 lg:grid lg:grid-cols-[minmax(0,1fr)_372px] lg:gap-x-10 lg:grid-rows-[auto_1fr]">
-          <header className="min-w-0 lg:col-start-1 lg:row-start-1">
-            <FeaturePoster title={event.title} date={event.startDateTime} imageUrl={event.imageUrl} className={styles.poster} />
+        <div className={styles.layout}>
+          <header className="min-w-0">
             {live && !isPast && (
-              <p className="mt-4 flex items-center gap-2 text-sm font-semibold text-[var(--live)]">
+              <p className="mb-3 flex items-center gap-2 text-sm font-semibold text-[var(--live)]">
                 <span className="live-dot size-1.5 rounded-full bg-[var(--live)]" />
                 Happening now
               </p>
             )}
-            <h1 className="mt-5 ty-h1 break-words text-balance text-[var(--ink)]">{event.title}</h1>
+            <h1 className={styles.title}>{event.title}</h1>
+            {event.organizer && (
+              <p className={styles.host}>
+                {event.hostAvatarUrl && (
+                  // eslint-disable-next-line @next/next/no-img-element -- third-party avatar CDN
+                  <img src={event.hostAvatarUrl} alt="" width={28} height={28}
+                    className="size-7 shrink-0 rounded-full object-cover" referrerPolicy="no-referrer" />
+                )}
+                <span>Hosted by <strong>{displayOrganizer(event.organizer)}</strong></span>
+              </p>
+            )}
             {/* `isOwner` is decided in `toEventDetail` from the stored owner id, which never leaves
                 the server. Drawing the controls is a courtesy; the owner-scoped query in
                 PATCH/DELETE /api/events/[id] is the boundary. */}
@@ -391,37 +400,18 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
             {event.inTracker && <AtTheEvent eventId={event._id} title={event.title} directions={eventDirectionsUrl(event)} />}
           </header>
 
-          {/* ── Decide: the verdict, the facts, the action ───────────────────
-              SECOND IN THE DOM so a phone meets it immediately after the title; a sticky rail
-              from `lg`. `row-span-2` makes the grid area as tall as the page, which is what gives
-              the sticky child something to travel through. */}
-          <aside className="lg:col-start-2 lg:row-start-1 lg:row-span-2">
-            {/*
-              THE RAIL HOLDS EXACTLY TWO CARDS, AND THE THIRD ONE WAS REMOVED FOR A MEASURED REASON.
-              A `position: sticky` child taller than the viewport cannot stick — it pins at its
-              offset and everything past the fold stays unreachable for the whole scroll. Measured in
-              the harness at 1440x900 with the old three-card rail: **901px against 816px of
-              available height (900 − 84)**, so the rail's bottom sat at viewport 985 and the
-              Save / calendar / share row under Register was clipped for the entire descent through
-              the description. Two cards measure 811px and everything is reachable.
-
-              So the "mentions hiring" note moved into the body, where it also reads better — it is a
-              remark about the listing's copy, not part of the decision instrument. That is the one
-              thing taken off this surface, and it happened to be the weakest card on it.
-            */}
-            {/* FACTS FIRST, VERDICT SECOND — the one order change in this phase. The page used to
-                lead with the verdict, which asks the reader to judge "worth going" before they know
-                when or where it is. The argument follows the proposition. */}
+          {/* Put the facts before the poster on phones. On desktop the rail spans the
+              article so the controls can follow a long description as the reader scrolls. */}
+          <aside className={styles.sidebar}>
             <div className={styles.rail}>
               <EventFacts event={event} isPast={isPast} status={status} />
               {!isPast && typeof event.connectionScore === 'number' && <WorthGoing event={event} />}
             </div>
           </aside>
 
-          {/* ── Body: what you read after deciding ──────────────────────────
-              No cards. Hairline-separated sections on the page ground, so the verdict stays the
-              only floating object and this reads as one document about one event. */}
-          <div className="lg:col-start-1 lg:row-start-2 min-w-0 mt-9">
+          <div className="min-w-0 [overflow-wrap:anywhere]">
+            <FeaturePoster title={event.title} date={event.startDateTime} imageUrl={event.imageUrl} className={styles.poster} />
+            <AudienceAndPerks event={event} />
             {event.description && event.description !== event.title && (
               /* No heading. A block of prose under the facts is self-evidently the description,
                  and the direction doc's rule is to delete a label that says what the content
@@ -514,28 +504,23 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
 
             {related.length > 0 && (
               <Section heading="Similar events">
-                <div className="flex flex-col gap-2">
+                <div className="divide-y divide-[var(--rule)]">
                   {related.map(item => (
                     <Link
                       key={item._id}
                       href={`/events/${item._id}`}
-                      className="group pressable flex items-center gap-3 border border-[var(--rule)] hover:border-[var(--control-border)] rounded-xl p-3"
+                      className="group pressable flex items-center gap-4 py-4"
                     >
                       <EventCover
                         src={item.imageUrl}
                         title={item.title}
                         category={item.category?.[0]}
-                        className="w-14 h-14 rounded-lg shrink-0"
+                        className="size-16 rounded-lg shrink-0"
                       />
                       <div className="min-w-0 flex-1">
-                        <p className="text-[14px] font-semibold text-[var(--ink)] line-clamp-2 group-hover:text-[color:var(--blue)] transition-colors">
+                        <p className="ty-row-title text-[var(--ink)] line-clamp-2 group-hover:text-[var(--accent)] transition-colors">
                           {item.title}
                         </p>
-                        {/* THE ONE middle-dot meta string left on this page, and it is the case
-                            the direction doc allows: day, time and place genuinely are a list of
-                            equals, and there is no room on a 56px-tall row to give any of them
-                            its own line. Every other dot string on this page became a comma or a
-                            separate row. */}
                         <p className="ty-meta mt-1 break-words">
                           {dayLabelIST(item.startDateTime)} · {startTimeKnown(item) ? timeIST(item.startDateTime) : TIME_TBA} ·{' '}
                           {locationLabel(item)}
@@ -665,7 +650,7 @@ function WorthGoing({ event }: { event: FeedEvent }) {
 }
 
 /**
- * When, where, who it is for, what you get, who is behind it, what it costs — then the action.
+ * Time and venue above the perforation. Ticket price, deadline and actions below it.
  *
  * A TWO-COLUMN `<dl>`, NOT AN ICON LIST. The five material glyphs this replaces (calendar_month,
  * location_on, person, confirmation_number, schedule) were decoration: "Thursday, 18 September"
@@ -681,17 +666,15 @@ function WorthGoing({ event }: { event: FeedEvent }) {
  */
 function EventFacts({ event, isPast, status }: { event: EventDetail; isPast: boolean; status: RegistrationStatus }) {
   const directions = eventDirectionsUrl(event);
-  const audience = (event.audience || []).map(vocabLabel);
-  const perks = (event.perks || []).map(vocabLabel);
   const knownTime = startTimeKnown(event);
   const spansDays = Boolean(event.endDateTime && dayKeyIST(event.startDateTime) !== dayKeyIST(event.endDateTime));
 
   return (
     <section aria-label="Event details" className={styles.facts}>
-      <dl className="grid grid-cols-[62px_minmax(0,1fr)] gap-x-3 gap-y-[var(--s-4)]">
+      <dl className={styles.itinerary}>
         <Fact label="When">
           <time dateTime={knownTime ? event.startDateTime : dayKeyIST(event.startDateTime)}
-            className="block text-base leading-snug font-semibold text-[var(--accent)]">
+            className={styles.date}>
             {fullDateIST(event.startDateTime)}
             {!knownTime && spansDays && event.endDateTime && ` – ${fullDateIST(event.endDateTime)}`}
           </time>
@@ -699,7 +682,7 @@ function EventFacts({ event, isPast, status }: { event: EventDetail; isPast: boo
               arithmetic the reader can do, and cutting it takes this line from two commas to one.
               `relativeTime` is INK, not blue — it is a fact, and blue on this page means "you can
               act on this". */}
-          <p className="mt-0.5 text-[13px] leading-[1.4] text-[color:var(--ink-2)] tnum">
+          <p className="mt-1 text-sm text-[var(--ink-2)] tnum">
             {knownTime ? (
               <>
                 {timeIST(event.startDateTime)}
@@ -733,63 +716,42 @@ function EventFacts({ event, isPast, status }: { event: EventDetail; isPast: boo
               href={directions}
               target="_blank"
               rel="noopener noreferrer"
-              className="pressable inline-flex min-h-11 items-center text-[13px] font-semibold text-[var(--accent)] underline decoration-[var(--rule)] underline-offset-4 hover:decoration-current"
+              className="pressable inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-[var(--accent)] hover:underline underline-offset-4"
             >
               Open in Maps
+              <span aria-hidden="true" className="material-symbols-outlined text-[16px]">arrow_outward</span>
             </a>
           )}
         </Fact>
-
-        {audience.length > 0 && (
-          <Fact label="Aimed at">
-            <p className="text-[14.5px] leading-[1.35] text-[var(--ink)]">{audience.join(', ')}</p>
-          </Fact>
-        )}
-
-        {perks.length > 0 && (
-          <Fact label="You get">
-            <p className="text-[14.5px] leading-[1.35] text-[var(--ink)]">{perks.join(', ')}</p>
-          </Fact>
-        )}
-
-        {event.organizer && (
-          <Fact label="Host">
-            <div className="flex items-center gap-2">
-              {event.hostAvatarUrl && (
-                // eslint-disable-next-line @next/next/no-img-element -- third-party avatar CDN
-                <img
-                  src={event.hostAvatarUrl}
-                  alt=""
-                  className="w-7 h-7 rounded-full object-cover shrink-0"
-                />
-              )}
-              <p className="text-[14.5px] font-semibold leading-[1.3] text-[var(--ink)] min-w-0 break-words">
-                {displayOrganizer(event.organizer)}
-              </p>
-            </div>
-          </Fact>
-        )}
-
-        <Fact label="Ticket">
-          <p className="text-[14.5px] font-semibold leading-[1.3] text-[var(--ink)]">
-            {priceLabel(event)}
-          </p>
-        </Fact>
-
-        {event.registrationDeadline && (
-          <Fact label="Deadline">
-            <p className="text-[14.5px] leading-[1.3] text-[var(--ink)]">
-              {relativeTime(event.registrationDeadline)}
-            </p>
-          </Fact>
-        )}
       </dl>
 
-      {/* Calendar and sharing stay in the facts panel. The sticky bar supplies the primary phone actions. */}
-      <div className="mt-4 rule-t pt-4">
+      <div className={styles.stub}>
+        <dl className={styles.pricing}>
+          <Fact label="Ticket">
+            <p className="text-base font-bold tnum">{priceLabel(event)}</p>
+          </Fact>
+          {event.registrationDeadline && (
+            <Fact label="Deadline">
+              <p className="text-sm">{relativeTime(event.registrationDeadline)}</p>
+            </Fact>
+          )}
+        </dl>
         <EventActions event={event} isPast={isPast} status={status} />
       </div>
     </section>
+  );
+}
+
+function AudienceAndPerks({ event }: { event: EventDetail }) {
+  const audience = (event.audience || []).map(vocabLabel);
+  const perks = (event.perks || []).map(vocabLabel);
+  if (!audience.length && !perks.length) return null;
+
+  return (
+    <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-4 gap-y-2 mb-6 rule-b pb-6 text-sm">
+      {audience.length > 0 && <Fact label="Aimed at">{audience.join(', ')}</Fact>}
+      {perks.length > 0 && <Fact label="You get">{perks.join(', ')}</Fact>}
+    </dl>
   );
 }
 
@@ -797,7 +759,7 @@ function EventFacts({ event, isPast, status }: { event: EventDetail; isPast: boo
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <>
-      <dt className="pt-[2px] text-[13px] font-medium leading-[1.4] text-[color:var(--ink-2)]">{label}</dt>
+      <dt className="text-[13px] font-medium leading-[1.4] text-[color:var(--ink-2)]">{label}</dt>
       <dd className="min-w-0 [overflow-wrap:anywhere]">{children}</dd>
     </>
   );

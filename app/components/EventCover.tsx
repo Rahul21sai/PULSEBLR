@@ -7,6 +7,26 @@ import { categoryAccent, dateBlockIST, monogram } from '@/lib/format';
 const LUMA_ASSET = /^https:\/\/images\.lumacdn\.com\/((?:uploads|api-uploads|gallery-images)\/[\w-]+\/[\w-]+(?:\.\w+)?)$/;
 const LUMA_THUMBNAIL = 'https://images.lumacdn.com/cdn-cgi/image/format=auto,fit=cover,anim=false,quality=75,width=128,height=128/$1';
 
+// Fine linework for wide grid posters. Reuse the same four sets of paths across the feed.
+const forms = [
+  'M-62 0a62 34 0 1 0 124 0a62 34 0 1 0 -124 0',
+  'M-40 -48h80q8 0 8 8v80q0 8 -8 8h-80q-8 0 -8 -8v-80q0 -8 8 -8',
+  'M0 -61Q68 -8 46 30T-46 30Q-68 -8 0 -61Z',
+  'M-61 0C-61 -67 61 67 61 0S-61 67 -61 0Z',
+].map((d, variant) => (
+  <svg key={d} className="cover-etching" viewBox="-70 -70 140 140" fill="none" stroke="currentColor" aria-hidden="true">
+    {Array.from({ length: 18 }, (_, i) =>
+      <path key={i} d={d} transform={`rotate(${i * [10, 5, 7, 10][variant]})`} />
+    )}
+  </svg>
+));
+
+function posterArt(title: string) {
+  let seed = 0;
+  for (const char of title) seed = (seed * 31 + char.charCodeAt(0)) >>> 0;
+  return forms[seed % forms.length];
+}
+
 /**
  * Event cover image, and the thing shown when there isn't one.
  *
@@ -44,6 +64,7 @@ export default function EventCover({
   monogramSize = 'text-lg',
   date,
   thumbnail = false,
+  poster = false,
 }: {
   src?: string;
   title: string;
@@ -54,6 +75,7 @@ export default function EventCover({
   date?: string | Date;
   /** Request small artwork for compact list tiles. A failed thumbnail retries the publisher's original. */
   thumbnail?: boolean;
+  poster?: boolean;
 }) {
   const [failedSrc, setFailedSrc] = useState<string>();
   const small = thumbnail ? src?.replace(LUMA_ASSET, LUMA_THUMBNAIL) : undefined;
@@ -109,6 +131,7 @@ export default function EventCover({
            implementation therefore serves a 76px square on a phone, a 104px one on a desktop row
            and a 16:9 grid tile, with no size prop to keep in step at four call sites. */
         <div className={`cover-date ${className}`} style={tint} aria-hidden="true">
+          {poster && posterArt(title)}
           {category && <span className="cover-date-topic">{category}</span>}
           <span className="cover-date-day tnum">{day}</span>
           <span className="cover-date-month">{month}</span>

@@ -74,7 +74,7 @@ import { chromium, type Browser, type BrowserContext, type Page } from 'playwrig
 const BASE = (process.env.PB_BASE || 'http://localhost:3200').replace(/\/$/, '');
 
 /** The worker version this script expects the server to be serving. Bump with public/sw.js. */
-const EXPECTED_VERSION = 'v8';
+const EXPECTED_VERSION = 'v9';
 
 /**
  * Would the worker treat this cache key as an API url? Deliberately written here rather than

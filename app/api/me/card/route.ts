@@ -46,6 +46,10 @@ export async function GET(request: NextRequest) {
 export async function PUT(request: NextRequest) {
   const gate = await requireUser();
   if ('response' in gate) return gate.response;
+  const expectedOwner = request.headers.get('X-PulseBLR-Owner');
+  if (expectedOwner !== null && expectedOwner !== gate.userId) {
+    return NextResponse.json({ error: 'Your account changed. Reload to review your card.' }, { status: 412, headers: NO_STORE });
+  }
   const body = await request.json().catch(() => null);
   const parsed = parseCardInput(body);
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400, headers: NO_STORE });

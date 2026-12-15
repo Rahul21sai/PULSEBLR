@@ -1,10 +1,11 @@
 /**
  * vCard 3.0 GENERATION — the other direction from `lib/scan/vcard.ts`.
  *
- * Used for two things:
+ * Used for:
  *   1. Exporting a folder as a `.vcf` you can import into a phone's address book.
  *   2. The "Save contact" button on a public card page, so somebody WITHOUT this app can
  *      still keep your details after scanning your code.
+ *   3. Generating a guest's reply QR in the browser.
  *
  * Version 3.0 rather than 4.0 deliberately: 3.0 is what Android and iOS both import
  * without complaint, while 4.0 support in address-book apps is still uneven. `N` and `FN`
@@ -39,6 +40,9 @@ function escapeText(value: string): string {
     .replace(/\r\n|\r|\n/g, '\\n');
 }
 
+const encoder = new TextEncoder();
+const decoder = new TextDecoder('utf-8', { ignoreBOM: true });
+
 /**
  * Fold a content line to 75 octets, continuing with CRLF + a single space.
  *
@@ -47,7 +51,7 @@ function escapeText(value: string): string {
  * `slice(0, 75)` gives you for any name outside ASCII.
  */
 function foldLine(line: string): string {
-  const bytes = Buffer.from(line, 'utf8');
+  const bytes = encoder.encode(line);
   if (bytes.length <= 75) return line;
 
   const parts: string[] = [];
@@ -57,7 +61,7 @@ function foldLine(line: string): string {
     let end = Math.min(bytes.length, start + (parts.length === 0 ? 75 : 74));
     // Back off until `end` is not inside a UTF-8 continuation byte (0b10xxxxxx).
     while (end > start && end < bytes.length && (bytes[end] & 0xc0) === 0x80) end--;
-    parts.push(bytes.subarray(start, end).toString('utf8'));
+    parts.push(decoder.decode(bytes.subarray(start, end)));
     start = end;
   }
   return parts.join('\r\n ');

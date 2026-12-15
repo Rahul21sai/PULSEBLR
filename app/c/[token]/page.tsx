@@ -6,6 +6,7 @@ import { auth } from '@/auth';
 import SaveToFolder from './SaveToFolder';
 import CardIdentity from '@/app/components/cards/CardIdentity';
 import CardLinks from '@/app/components/cards/CardLinks';
+import GuestReply from '@/app/components/cards/GuestReply';
 import styles from '@/app/components/cards/CardDesign.module.css';
 
 /**
@@ -83,10 +84,13 @@ export default async function PublicCardPage({ params, searchParams }: CardPageP
         {session?.user?.id ? (
           <SaveToFolder key={`${token}:${eventToken ?? ''}`} card={card} />
         ) : (
-          <div className="mt-3 text-center">
+          <div className={styles.exchangePanel}>
+            <h2 className="ty-section">Share your details back</h2>
+            <p className="ty-meta">Show a QR code they can scan. This reusable card link saves one contact at a time.</p>
+            <GuestReply />
             <Link
               href={`/login?callbackUrl=${encodeURIComponent(`/c/${token}${eventToken !== undefined ? `?event=${encodeURIComponent(eventToken)}` : ''}`)}`}
-              className="pressable inline-flex min-h-11 items-center gap-2 r-touch px-4 text-[13px] font-semibold text-[var(--accent)] hover:underline"
+              className="pressable inline-flex min-h-11 items-center justify-center gap-2 r-touch px-4 text-[13px] font-semibold text-[var(--accent)] hover:underline"
             >
               Sign in to save to People
             </Link>

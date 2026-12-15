@@ -37,13 +37,16 @@ function LoginBody() {
   const callbackUrl = safeCallbackUrl(searchParams.get('callbackUrl'));
 
   const saveNonce = searchParams.get('saveIntent');
+  const invitation = callbackUrl.startsWith('/exchange/');
+  const publicCard = callbackUrl.startsWith('/c/');
+  const cardReturn = !saveNonce && (invitation || publicCard);
   // A Save started on the guest home always came from a featured event.
   const retrySource = previewSource(searchParams.get('preview')) ??
     (saveNonce && callbackUrl.split(/[?#]/, 1)[0] === '/' ? 'home' : undefined);
   const afterSignIn = saveNonce ? saveReturnHref(saveNonce, callbackUrl) : callbackUrl;
-  const browseHref = saveNonce || retrySource ? callbackUrl : '/';
+  const browseHref = saveNonce || retrySource || cardReturn ? callbackUrl : '/';
   const browseLabels = { calendar: 'Return to calendar', topic: 'Return to topic', home: 'View featured events' };
-  const browseLabel = retrySource ? browseLabels[retrySource] : saveNonce ? 'Return to event' : 'View featured events';
+  const browseLabel = cardReturn ? 'Back to the card' : retrySource ? browseLabels[retrySource] : saveNonce ? 'Return to event' : 'View featured events';
 
   const router = useRouter();
   const authError = searchParams.get('error');
@@ -97,16 +100,17 @@ function LoginBody() {
           </Link>
 
           <h1 className="t-display mt-7 text-[var(--ink)]">
-            Find your next
-            <br />
-            Bengaluru event.
+            {cardReturn ? (invitation ? 'Exchange cards' : 'Save this card') : <>Find your next<br />Bengaluru event.</>}
           </h1>
 
           <p className="mt-4 max-w-[42ch] text-[15px] leading-relaxed text-[var(--ink-2)]">
-            See the full event directory and calendar, save the events you want to attend, and keep in touch with the people you meet.
+            {cardReturn
+              ? (invitation ? 'After sign-in, you’ll return to the invitation. Review your details and accept to save each other in People.'
+                : 'After sign-in, you’ll return to the card. You can save it privately in People.')
+              : 'See the full event directory and calendar, save the events you want to attend, and keep in touch with the people you meet.'}
           </p>
 
-          <ul className="mt-7 space-y-3.5">
+          {!cardReturn && <ul className="mt-7 space-y-3.5">
             {[
               {
                 icon: 'bookmarks',
@@ -136,7 +140,7 @@ function LoginBody() {
                 </div>
               </li>
             ))}
-          </ul>
+          </ul>}
         </div>
 
         {/* ── The action ─────────────────────────────────────────────────── */}

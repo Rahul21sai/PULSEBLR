@@ -112,7 +112,7 @@ export default function CookiesPage() {
   return (
     <LegalShell
       route="cookies"
-      effective="28 November 2026"
+      effective="15 December 2026"
       title="Cookies and on-device storage"
       intro={<p>Every cookie and piece of on-device storage PulseBLR uses, what it is for, and how long it lasts.</p>}
       sections={sections}
