@@ -2,6 +2,8 @@
 
 Discover engineering events in Bengaluru, exchange a card at the venue, and find the people you met afterwards. PulseBLR runs on the web and includes an Android Trusted Web Activity build.
 
+[Explore PulseBLR](https://pulseblr-u9f1.vercel.app/) · [This week’s events](https://pulseblr-u9f1.vercel.app/digest) · [Browse companies](https://pulseblr-u9f1.vercel.app/companies)
+
 [Branch review and release notes](docs/launch-review.md) · [Android build](docs/android-twa.md) · [Play submission](docs/play-store-submission.md)
 
 ![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=next.js)
@@ -9,39 +11,19 @@ Discover engineering events in Bengaluru, exchange a card at the venue, and find
 ![MongoDB](https://img.shields.io/badge/MongoDB-Atlas-green?logo=mongodb)
 ![PWA](https://img.shields.io/badge/PWA-Enabled-purple)
 
-## 🎯 What is PulseBLR?
+## Try it in a minute
 
-PulseBLR is a full-stack PWA that aggregates tech events from multiple sources (Luma, Meetup, Hasgeek, Devfolio, Unstop) into one clean feed, with a personal tracker for managing your event pipeline and networking follow-ups.
-
-Built for developers actively job-hunting toward SDE/AI engineer roles who treat tech events as a pipeline for networking, hackathon wins, and staying current on AI/fintech/cybersecurity.
-
-## ✨ Features
-
-### Core Features (Phase 1-5)
-- 📅 **Event Aggregation** - Pulls from Meetup RSS, Luma calendars, and manual entry
-- 🤖 **Smart Tagging** - LLM-powered categorization (AI/ML, Fintech, Cybersecurity, etc.)
-- 📊 **Personal Tracker** - Kanban board with status pipeline (New → Interested → Applied → Confirmed → Attended)
-- 🤝 **Networking Log** - Track connections made at events with follow-up reminders
-- 📧 **Daily Digest** - Email notifications for new events and upcoming deadlines
-- 📱 **PWA** - Installable on mobile/desktop with offline support
-- 🗓️ **Calendar View** - See events by date
-- 🔍 **Advanced Filters** - Category, format, food, area, price
-- ⚙️ **Settings** - Manage scraper sources and preferences
-- ➕ **Manual Entry** - Add events the scrapers miss
-
-### Advanced Features (Phase 6)
-- 🔗 **PWA Share Target** - Share event links from any app → instant add
-- ⏰ **Follow-up Reminders** - Never let a connection go cold
-- 🔄 **Repeat Connection Detection** - See your network forming
-- 🎯 **Target Company Tagging** - Auto-flags events from companies you're targeting
-- 📈 **Stats Dashboard** - Attendance rate, connections made, pending follow-ups
+- **Find an event.** Browse six public picks or open the weekly digest. Each listing links to the organiser. Sign in with Google to filter the full directory, follow companies and save events.
+- **Try a card.** Flip the sample card on the homepage and scan its QR. It contains a fictional contact and sends nothing to a member.
+- **Meet someone.** Publish your own card and choose which details to share. With guest replies enabled, someone without a PulseBLR account can save your contact and send their details back to your People list.
+- **Follow up.** Keep notes on who you met, the event and when to reconnect. Choose daily or weekly event emails in Settings.
 
 ## 🚀 Quick Start
 
 ### Prerequisites
 - Node.js 22 or 24 LTS
 - MongoDB (Atlas free tier or local)
-- Optional integrations include Claude, Gmail SMTP and Resend.
+- Optional integrations include model-based tagging, Gmail SMTP and Resend.
 
 ### Installation
 
@@ -95,7 +77,7 @@ EMAIL_FROM="PulseBLR <digest@example.com>"
 - **Backend**: Next.js API Routes
 - **Database**: MongoDB with Mongoose
 - **Scraping**: Playwright (Luma), RSS Parser (Meetup)
-- **AI**: Claude API (Anthropic) for event tagging
+- **AI**: Configurable model providers with keyword fallback for event tagging
 - **Email**: Gmail SMTP via Nodemailer or Resend
 - **Automation**: GitHub Actions for daily scraping
 - **PWA**: Service Worker, Web App Manifest
@@ -128,7 +110,7 @@ pulseblr/
 │   │   ├── luma.ts
 │   │   ├── normalizer.ts
 │   │   └── ingestion.ts
-│   ├── llm/               # Claude AI integration
+│   ├── llm/               # Event tagging and provider selection
 │   ├── notifications/     # Email digest system
 │   └── helpers/           # Phase 6 helpers
 ├── public/
@@ -162,15 +144,9 @@ npm run lint            # Lint code
 
 ## 🎨 Features in Detail
 
-### Event Aggregation
-- **Meetup RSS**: 7 Bangalore tech groups (AWS, GDG, Python, PyData, Women Who Code, OWASP, Java)
-- **Luma Calendars**: 3 AI/ML communities (AI Tinkerers, Build Club, GenAI)
-- **Manual Entry**: Add events from WhatsApp, Instagram, or word of mouth
+### Event discovery
 
-### Smart Tagging
-- LLM-powered categorization using Claude API
-- Fallback to keyword matching if API key not set
-- Auto-detects: category, format (online/offline/hybrid), food availability
+The scraper combines community calendars, ticketing platforms and company event pages. It checks event titles, times, venues and source identifiers to merge cross-posts while preserving separate sessions. Both model and keyword tagging apply the same checks for non-technical listings and course promotions. Readers can also add events from personal invitations.
 
 ### Personal Tracker
 - Status pipeline: New → Interested → Applied → Shortlisted → Confirmed → Attended → Skipped/Rejected
@@ -196,14 +172,6 @@ Choose daily, weekly (Monday), or off in Settings. Each issue ranks upcoming eng
 - Average connections per event
 - Pending follow-ups
 - Target company events
-
-## 🌐 Event Sources
-
-Currently scraping:
-- **Meetup Groups**: AWS UG Bangalore, GDG Cloud Bangalore, Bangalore Python UG, PyData Bangalore, Women Who Code Bangalore, OWASP Bangalore, Bangalore Java UG
-- **Luma Calendars**: AI Tinkerers Bangalore, Build Club Bangalore, GenAI Community
-
-Easily extensible to add more sources!
 
 ## 🚢 Deployment
 
@@ -276,18 +244,16 @@ This is a personal project, but suggestions and improvements are welcome!
 
 ## 📝 License
 
-This project is open source and available under the [MIT License](LICENSE).
+This project is open source and available under the MIT License.
 
 ## 🙏 Acknowledgments
 
-- Built with guidance from the master prompt
 - Event sources: Meetup, Luma, Hasgeek, Devfolio, Unstop
-- LLM tagging powered by Anthropic Claude
 - Email delivery by Gmail SMTP or Resend
 
 ## 📧 Contact
 
-Rahul - [@Rahul21sai](https://github.com/Rahul21sai)
+Built by [Naga Sai Rahul Vudumula](https://github.com/Rahul21sai) in Bengaluru.
 
 Project Link: [https://github.com/Rahul21sai/PULSEBLR](https://github.com/Rahul21sai/PULSEBLR)
 
