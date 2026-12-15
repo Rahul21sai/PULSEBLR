@@ -1,7 +1,12 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import { usePathname } from 'next/navigation';
+import { useSession } from 'next-auth/react';
+import { isProtectedPath } from '@/lib/protected-routes';
 import { DesktopNav, MobileBottomNav, MobileHeader } from './NavBar';
+import { PublicFooter, PublicHeader } from './PublicNav';
+import publicStyles from './PublicNav.module.css';
 
 /**
  * The standard page frame: desktop nav, mobile header, bottom nav, and the top/bottom
@@ -24,14 +29,18 @@ export default function AppShell({
   title?: string;
   bare?: boolean;
 }) {
+  const pathname = usePathname();
+  const { data: session } = useSession();
   if (bare) return <>{children}</>;
 
+  // The homepage owns its visitor presentation and the member loading skeleton.
+  // Keep main mounted when the session resolves so filters and requests survive.
+  const visitor = pathname !== '/' && !isProtectedPath(pathname) && !session?.user?.id;
   return (
-    <div className="min-h-screen bg-[var(--paper)]">
-      <DesktopNav />
-      <MobileHeader title={title} />
-      <main className="pt-14 pb-24 md:pb-10">{children}</main>
-      <MobileBottomNav />
+    <div className={`min-h-screen bg-[var(--paper)] ${visitor ? publicStyles.frame : ''}`}>
+      {visitor ? <PublicHeader /> : <><DesktopNav /><MobileHeader title={title} /></>}
+      <main className={visitor ? 'pb-10' : 'pt-14 pb-24 md:pb-10'}>{children}</main>
+      {visitor ? <PublicFooter /> : <MobileBottomNav />}
     </div>
   );
 }

@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react';
 import { useSession } from 'next-auth/react';
-import DirectoryGoogleButton from '@/app/components/DirectoryGoogleButton';
 import EventRow from '@/app/components/EventRow';
 import { signedInAccount } from '@/app/components/OutboxOwner';
 import { Button, ButtonLink, Skeleton } from '@/app/components/ui';
@@ -38,10 +37,9 @@ export default function TopicDirectory({ kind, name }: { kind: 'category' | 'are
   }, [key, url, viewer]);
 
   if (status !== 'loading' && !viewer) {
-    return <div className="mt-3">
-      <p className="ty-body mb-3">Sign in to browse these events and save your picks.</p>
-      <DirectoryGoogleButton source="topic" />
-    </div>;
+    return <ButtonLink className="mt-3" href={'/events?' + filter}>
+      Browse events {kind === 'area' ? 'in' : 'for'} {name}
+    </ButtonLink>;
   }
   if (!result || result.key !== key || !viewer) return <div role="status" aria-label="Loading events" className="mt-3"><Skeleton className="h-12 w-full" /></div>;
   if (!result.data) return <div className="mt-3" role="status">

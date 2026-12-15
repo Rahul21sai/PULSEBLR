@@ -20,7 +20,7 @@ import { relativeTime, shortDateIST } from '@/lib/format';
  *
  * ── IT SAYS WHAT "ACTIVE" MEANS, ON SCREEN ──────────────────────────────────────────────────
  *
- * There is no page-view telemetry in this app and this panel does not pretend otherwise. "Active"
+ * Aggregate guest directory views are separate from account activity. "Active"
  * counts a WRITE — saving an event, scanning a person, making a folder, adding an event by hand — so
  * it is a higher bar than a visit. The route sends that definition as `activeMeans` and it is printed
  * rather than left to the reader to assume, because a retention number whose definition is unstated
@@ -139,18 +139,23 @@ export default function EngagementPanel() {
 
       <AccountDirectory accounts={data.perUser} total={users.total} />
 
-      <Panel title="Guest preview" subtitle={`Last ${data.window.days} calendar days in Bengaluru.`}>
+      <Panel title="Public discovery" subtitle={`Last ${data.window.days} calendar days in Bengaluru. Views and clicks include repeats. No visitor IDs connect them to accounts.`}>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <StatCard label="Preview loads" value={num(data.preview.loads)} sub="Successful preview requests, including repeats" />
-          <StatCard label="New Google accounts" value={num(data.preview.signups)} sub="Joined using a directory preview" />
-          <StatCard label="With a saved event" value={num(data.preview.saved)} sub="Preview signups who still have an event in Tracker" />
+          <StatCard label="Preview loads" value={num(data.preview.loads)} sub="Successful homepage preview requests" />
+          <StatCard label="Directory views" value={num(data.preview.directoryViews)} sub="Guests opening the events directory" />
+          <StatCard label="Register clicks" value={num(data.preview.registrationClicks)} sub="Guest clicks on Register. Ticketing sites handle completion." />
+          <StatCard label="New accounts" value={num(data.preview.newAccounts)} sub="All signup paths" />
+          <StatCard label="Preview signups" value={num(data.preview.signups)} sub="New accounts from preview sign-in or Save" />
+          <StatCard label="With a saved event" value={num(data.preview.saved)} sub="Preview signups who still have a saved event" />
           <StatCard
             label="Saved on days 1–7"
             value={data.preview.eligible ? `${num(data.preview.returned)} / ${num(data.preview.eligible)}` : '—'}
             sub={data.preview.eligible
-              ? 'Accounts with a retained save on a later day in their first week'
+              ? 'Preview signups with a retained save in the following week'
               : 'Available after a signup has had seven full calendar days'}
           />
+          <StatCard label="Cards live now" value={num(data.preview.published)}
+            sub={`${num(data.preview.newWithCard)} of ${num(data.preview.newAccounts)} new accounts currently publish a card`} />
         </div>
       </Panel>
 

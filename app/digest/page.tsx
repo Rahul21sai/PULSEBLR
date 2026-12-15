@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { Metadata } from 'next';
 
 import AppShell from '../components/AppShell';
+import { MemberLink } from '../components/PublicNav';
 import { Card, PageHeader, Stat } from '../components/ui';
 // Keep the published digest public and resolve each reader’s saved state on their device.
 import ViewerEventRows from '../topics/ViewerEventRows';
@@ -41,7 +42,7 @@ import { absoluteUrl, canonicalOrigin } from '@/lib/canonical-origin';
  * the calendar — the most alarming failure reading as the most reassuring answer. So the loader
  * THROWS on a database error rather than returning an empty week, this page catches, and the two
  * outcomes render differently: an error card with a working retry, versus a genuinely quiet week that
- * says so and points at the calendar.
+ * says so and points at the public event directory.
  *
  * WHY `force-dynamic` RATHER THAN `revalidate`. An ISR page would be cheaper, and it would also cache
  * the ERROR render for the length of the revalidation window — which makes the retry button a lie,
@@ -114,7 +115,7 @@ export default async function DigestPage() {
             week
               ? `${shortDateIST(week.from)} — ${shortDateIST(
                   new Date(week.to.getTime() - 1)
-                )}. Everything here is upcoming and open to anyone; there is no sign-in behind this page.`
+                )}. Browse the week’s picks without an account. Check each organiser’s registration requirements.`
               : DESCRIPTION
           }
         />
@@ -128,22 +129,13 @@ export default async function DigestPage() {
               failed to find out.
             */}
             <p className="mt-1.5 mb-4 text-[13.5px] leading-relaxed text-[var(--ink-2)]">
-              Something went wrong on our side while reading the calendar, so we do not know what is
-              on this week rather than knowing that nothing is. Nothing is wrong with the events
-              themselves.
+              We couldn’t load the weekly picks. Try again or check the event directory.
             </p>
             <RetryButton />
             <p className="mt-4 text-[12.5px] text-[var(--ink-2)]">
-              The{' '}
-              <Link href="/" className="text-[var(--accent)] hover:underline">
-                full feed
-              </Link>{' '}
-              and the{' '}
-              <Link href="/calendar" className="text-[var(--accent)] hover:underline">
-                calendar
-              </Link>{' '}
-              are worth a try too — they read the same data by a different path, so one of them may
-              well work.
+              <Link href="/events" className="text-[var(--accent)] hover:underline">
+                Browse all upcoming events
+              </Link>
             </p>
           </Card>
         ) : (
@@ -156,7 +148,7 @@ export default async function DigestPage() {
                   sub={week.total === 1 ? 'tech event' : 'tech events'}
                 />
                 <Stat label="In person" value={week.inPerson} sub="worth the commute" tone="accent" />
-                <Stat label="Free" value={week.free} sub="no ticket needed" />
+                <Stat label="Free" value={week.free} sub="no entry fee" />
               </div>
             </Card>
 
@@ -166,13 +158,12 @@ export default async function DigestPage() {
                     SUCCEEDED and returned nothing. See the header. */}
                 <h2 className="t-sub text-[var(--ink)]">A quiet week</h2>
                 <p className="mt-1.5 mb-4 text-[13.5px] leading-relaxed text-[var(--ink-2)]">
-                  Nothing is scheduled in the next {WEEKLY_WINDOW_DAYS} days that clears the bar for
-                  this page. That happens between busy weeks — Bengaluru bunches its conferences —
-                  rather than meaning anything is broken.
+                  We haven’t found any events with open registration in the next {WEEKLY_WINDOW_DAYS} days.
+                  Browse upcoming events to plan further ahead.
                 </p>
                 <Link
-                  href="/calendar"
-                  className="pressable inline-flex min-h-[44px] items-center rounded-full bg-[var(--ink)] px-5 text-label-md font-semibold text-[var(--accent-ink)] transition-colors hover:bg-[var(--ink)]"
+                  href="/events"
+                  className="pressable inline-flex min-h-[44px] items-center rounded-full bg-[var(--accent)] px-5 text-label-md font-semibold text-[var(--accent-ink)] transition-colors hover:bg-[var(--accent-hover)]"
                 >
                   Look further ahead
                 </Link>
@@ -181,32 +172,28 @@ export default async function DigestPage() {
               <section>
                 <h2 className="t-sub text-[var(--ink)]">
                   {week.events.length === week.total
-                    ? 'Everything on this week'
-                    : `The ${week.events.length} best of them`}
+                    ? 'This week’s events'
+                    : `Top ${week.events.length} picks this week`}
                 </h2>
                 <p className="mt-0.5 mb-3 text-[13px] text-[var(--ink-2)]">
-                  Ordered by how much use the room is to you, not by date — an in-person evening with
-                  a company host beats a webinar happening sooner.
+                  We give more weight to in-person events and opportunities to meet the hosts.
                 </p>
                 <div className="rounded-[var(--r-flat)] border border-[var(--rule)] overflow-hidden">
                   <ViewerEventRows events={week.events} showDate />
                 </div>
-                {week.total > week.events.length && (
-                  <p className="mt-3 text-[12.5px] text-[var(--ink-2)]">
-                    {week.total - week.events.length} more this week —{' '}
-                    <Link href="/" className="text-[var(--accent)] hover:underline">
-                      see the whole feed
-                    </Link>
-                    .
-                  </p>
-                )}
+                <p className="mt-3 text-sm text-[var(--ink-2)]">
+                  {week.total > week.events.length && <>{week.total - week.events.length} more this week.{' '}</>}
+                  <Link href="/events" className="inline-flex min-h-11 items-center font-semibold text-[var(--accent)] hover:underline">
+                    Browse all upcoming events
+                  </Link>
+                </p>
               </section>
             )}
 
             <Card>
               <h2 className="t-sub text-[var(--ink)]">Get this by email</h2>
               <p className="mt-1.5 mb-4 text-[13.5px] leading-relaxed text-[var(--ink-2)]">
-                Choose up to five upcoming Bengaluru tech events by email, ranked for your interests.
+                Get up to five upcoming Bengaluru tech events by email, ranked for your interests.
                 Pick the daily edition at 8 AM IST or the weekly edition on Monday mornings.
                 Every email carries a one-tap unsubscribe that needs no sign-in.
               </p>
@@ -215,15 +202,15 @@ export default async function DigestPage() {
                 `app/onboarding/OnboardingFlow.tsx` — `/settings` has a "Daily digest" panel that only
                 offers a preview link and still describes the old `USER_EMAIL` arrangement. Sending a
                 reader to the page that cannot change the thing is the "dead end that 403s on submit"
-                shape this codebase already learned to avoid. `/onboarding` is a protected path, so a
-                signed-out reader meets the sign-in gate — correct, since a digest needs an account.
+                shape this codebase already learned to avoid. MemberLink sends signed-out readers
+                through sign-in and keeps /onboarding as the return destination.
               */}
-              <Link
+              <MemberLink
                 href="/onboarding"
-                className="pressable inline-flex min-h-[44px] items-center rounded-full bg-[var(--ink)] px-5 text-label-md font-semibold text-[var(--accent-ink)] transition-colors hover:bg-[var(--ink)]"
-              >
-                Choose a cadence
-              </Link>
+                guestLabel="Sign in for email updates"
+                memberLabel="Choose email frequency"
+                className="pressable inline-flex min-h-[44px] items-center rounded-full bg-[var(--accent)] px-5 text-label-md font-semibold text-[var(--accent-ink)] transition-colors hover:bg-[var(--accent-hover)]"
+              />
             </Card>
           </div>
         )}

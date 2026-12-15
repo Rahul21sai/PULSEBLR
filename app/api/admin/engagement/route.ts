@@ -31,10 +31,8 @@ import { previewEngagement } from '@/lib/guest-preview/metrics';
  * ── WHAT COUNTS AS "ACTIVE" ─────────────────────────────────────────────────────────────────
  *
  * A WRITE, in any of the four collections a user can write to: saving an event, scanning a person,
- * making a folder, adding an event by hand. There is no page-view telemetry in this app and this
- * route does not invent any — so "active" here means "did something", which is a higher bar than a
- * visit and is the honest thing to call it. Stated in the response as `activeMeans` so the panel can
- * say so on screen rather than letting a reader assume it counts visits.
+ * making a folder, adding an event by hand. Guest directory views and registration clicks are
+ * daily totals with no account association. They never contribute to this activity measure.
  *
  * ── D1 RETURN IS THE ONE NUMBER WITH A DEFINITION WORTH READING ─────────────────────────────
  *
@@ -239,7 +237,7 @@ export async function GET(request: NextRequest) {
         // Most recently active first, then the never-active — which is the order an operator reads
         // this in: who is using it, then who signed up and vanished.
         .sort((x, y) => (y.lastActiveAt?.getTime() ?? 0) - (x.lastActiveAt?.getTime() ?? 0)),
-    });
+    }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (error) {
     // Nothing the caller sends reaches a query (`days` is clamped to a number first), so a failure
     // here is always the server's: a plain 500, and the real error in one inert log line.

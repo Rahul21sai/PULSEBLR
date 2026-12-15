@@ -13,7 +13,7 @@ Discover engineering events in Bengaluru, exchange a card at the venue, and find
 
 ## Try it in a minute
 
-- **Find an event.** Browse six public picks or open the weekly digest. Each listing links to the organiser. Sign in with Google to filter the full directory, follow companies and save events.
+- **Find an event.** [Browse the full event directory](https://pulseblr-u9f1.vercel.app/events) without signing in. Search by date, topic, area or company and register with the organiser. Sign in to follow companies, save events and plan your calendar.
 - **Try a card.** Flip the sample card on the homepage and scan its QR. It contains a fictional contact and sends nothing to a member.
 - **Meet someone.** Publish your own card and choose which details to share. With guest replies enabled, someone without a PulseBLR account can save your contact and send their details back to your People list.
 - **Follow up.** Keep notes on who you met, the event and when to reconnect. Choose daily or weekly event emails in Settings.

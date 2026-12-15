@@ -1,0 +1,106 @@
+.directory {
+  width: min(100% - clamp(2rem, 9vw, 9rem), 77.5rem);
+  margin-inline: auto;
+  padding-block: clamp(1.75rem, 4vw, 3.6rem);
+  color: var(--ink);
+}
+.heading, .summary, .controls, .pages {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .6rem;
+}
+.heading, .summary { justify-content: space-between; }
+.heading { margin-bottom: 1.5rem; }
+.heading h1 {
+  font: 700 clamp(2rem, 4.5vw, 3.75rem)/1.08 var(--font-sans);
+  letter-spacing: -.052em;
+}
+.directory a:is(.clear, :hover), .heading a, .empty a { color: var(--accent); }
+.heading a, .clear, .pages a, .company a, .empty a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  font-weight: 650;
+  font-size: .93rem;
+  gap: .5rem;
+}
+.heading a:hover, .empty a:hover, .clear:hover { text-decoration: underline; text-underline-offset: .28em; }
+.filters { border-bottom: 1px solid var(--rule); padding-bottom: 1.15rem; }
+.searchLine {
+  display: grid;
+  gap: .6rem;
+  grid-template-columns: minmax(14rem, 2.6fr) minmax(8.5rem, 1fr) minmax(9.7rem, 1.2fr) minmax(8.5rem, 1fr) auto;
+}
+.search, .filters select, .check, .company a, .pages a, .empty button {
+  min-height: 2.8rem;
+  min-width: 0;
+  border: 1px solid var(--control-border);
+  border-radius: .8rem;
+  background: var(--surface);
+  padding-inline: .88rem;
+  font-size: .95rem;
+  font-weight: 550;
+  color: var(--ink);
+}
+.search, .check { display: flex; align-items: center; gap: .55rem; }
+.search:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.search svg { flex-shrink: 0; color: var(--ink-2); }
+.search input { width: 100%; min-width: 0; min-height: 3rem; font-weight: 450; font-size: 1rem; }
+.submit, .empty button {
+  background: var(--accent);
+  border-radius: .8rem;
+  color: var(--accent-ink);
+  min-height: 3rem;
+  padding-inline: 1.3rem;
+  font-weight: 700;
+}
+.submit:hover { background: var(--accent-hover); }
+.controls { margin-top: .78rem; }
+.controls select, .check { font-size: .9rem; }
+.check, .filters select { cursor: pointer; }
+.check input { accent-color: var(--accent); width: 1rem; height: 1rem; }
+.check:has(input:checked), .filters select:has(option:checked:not([value=""])), .company a {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--rule));
+  color: var(--accent);
+}
+.company { margin-bottom: .75rem; }
+.company a { max-width: 100%; overflow-wrap: anywhere; }
+.company span { font-size: 1.3rem; }
+.clear { padding-inline: .6rem; }
+.sort { margin-inline-start: auto; }
+.summary { margin: 1.5rem 0 1rem; font-weight: 650; font-size: 1.02rem; font-variant-numeric: tabular-nums; }
+.summary span { font-size: .84rem; color: var(--ink-2); font-weight: 500; }
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; }
+.pages { justify-content: center; margin-block: 2.5rem 1rem; gap: 1.15rem; }
+.pages > span { font-size: .9rem; font-variant-numeric: tabular-nums; color: var(--ink-2); }
+.pages a:hover, .check:hover, .filters select:hover { border-color: var(--accent); }
+.empty { padding-block: 4rem; text-align: center; }
+.empty h2 { font-size: 1.35rem; font-weight: 650; letter-spacing: -.02em; }
+.empty p { color: var(--ink-2); }
+.empty form { margin-top: 1rem; }
+@media (max-width: 67rem) {
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .searchLine { grid-template-columns: repeat(3, minmax(0, 1fr)) auto; }
+  .search { grid-column: 1/4; }
+  .submit { grid-area: 1/4; }
+  .searchLine select:last-of-type { grid-column: 3/5; }
+}
+@media (max-width: 46rem) {
+  .heading { margin-bottom: .8rem; gap: .3rem; }
+  .searchLine { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .search { grid-column: 1/-1; }
+  .searchLine select:last-of-type { grid-column: auto; }
+  .submit { grid-area: auto; }
+  .controls { gap: .5rem; }
+  .controls select, .check, .searchLine select { font-size: 1rem; min-height: 2.85rem; padding-inline: .5rem; }
+  .check { gap: .4rem; font-size: .93rem; }
+  .sort { max-width: 100%; }
+}
+@media (max-width: 39.99rem) {
+  .grid { grid-template-columns: 1fr; }
+  .pages { gap: .55rem; }
+  .pages a { padding-inline: .65rem; }
+}

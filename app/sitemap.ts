@@ -73,12 +73,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
      * rather than a builder's.
      */
     { url: absoluteUrl('/digest'), lastModified: now, changeFrequency: 'weekly', priority: 0.8 },
-    /*
-     * `/companies` is deliberately absent. The route is public and stays public — event pages link
-     * to it — but it was removed from the nav at the owner's direction because 44 of 375 companies
-     * have any events, so a visitor meets a mostly-empty directory. Submitting it would advertise
-     * that as a destination.
-     */
+    { url: absoluteUrl('/events'), lastModified: now, changeFrequency: 'hourly', priority: 0.9 },
+    { url: absoluteUrl('/companies'), lastModified: now, changeFrequency: 'daily', priority: 0.7 },
   ];
 
   /*

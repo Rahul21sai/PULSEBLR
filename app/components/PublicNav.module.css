@@ -1,0 +1,69 @@
+.frame {
+  /* Guests use the top links instead of a fixed mobile tab bar. */
+  --bottomnav-h: 0px;
+}
+.frame > main { min-height: 68vh; }
+@media (width < 64rem) {
+  .frame:has(:global(.sticky-bar)) { padding-bottom: calc(5.25rem + env(safe-area-inset-bottom)); }
+}
+
+.nav, .footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  width: min(100% - clamp(2rem, 9vw, 9rem), 77.5rem);
+  margin-inline: auto;
+  color: var(--ink);
+}
+.nav { min-height: 5rem; border-bottom: 1px solid var(--rule); }
+.brand, .brand span, .nav nav, .account, .signIn, .nav nav a, .footer nav, .footer a {
+  display: inline-flex;
+  align-items: center;
+}
+.brand { gap: .56rem; font-size: 1.38rem; font-weight: 800; letter-spacing: -.058em; }
+.brand span {
+  width: 2rem; aspect-ratio: 1; border-radius: 30%; justify-content: center;
+  color: var(--accent-ink); background: var(--accent);
+}
+.brand svg { width: 74%; }
+.nav nav, .footer { font-size: .88rem; color: var(--ink-2); font-weight: 600; }
+.nav nav, .footer nav { gap: clamp(1rem, 2.1vw, 2.2rem); }
+.nav nav a { min-height: 2.75rem; white-space: nowrap; }
+.compact { display: none; }
+.nav nav a[aria-current], .nav nav a:hover, .footer a:hover {
+  color: var(--accent); text-decoration: underline; text-underline-offset: .35em;
+}
+.account { gap: .9rem; }
+.signIn {
+  border-radius: .9rem;
+  gap: .6rem;
+  font-weight: 700;
+  border: 1px solid var(--control-border);
+  background: var(--surface);
+  min-height: 2.75rem; padding: .5rem 1rem; font-size: .9rem;
+}
+.signIn:hover { border-color: var(--accent); }
+.footer {
+  border-top: 1px solid var(--rule);
+  padding-block: 1.8rem calc(2rem + env(safe-area-inset-bottom));
+}
+.footer nav { flex-wrap: wrap; row-gap: 0; }
+.footer a { color: var(--ink); min-height: 2.75rem; }
+
+@media (max-width: 60rem) {
+  .nav { padding-top: .7rem; gap: .25rem; }
+  .nav nav { order: 3; width: 100%; justify-content: space-between; flex-wrap: wrap; row-gap: 0; }
+  .footer { gap: 0; }
+}
+@media (max-width: 39.99rem) {
+  .brand { font-size: 1.16rem; gap: .38rem; }
+  .brand span { width: 1.8rem; }
+  .account { gap: .32rem; }
+  .signIn { padding-inline: .8rem; }
+  .signIn svg, .nav nav .wide { display: none; }
+  .compact { display: inline; }
+  .nav nav { column-gap: .45rem; font-size: clamp(.78rem, 3.6vw, .9rem); }
+  .footer nav { column-gap: 1rem; }
+}
