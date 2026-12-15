@@ -173,6 +173,11 @@ function followUpHref(entry: TrackerEntry): string | null {
 type ViewMode = 'board' | 'list';
 
 export default function TrackerPage() {
+  // Android verifies the initial HTML while the session is still loading.
+  return <div className="contents" data-pulseblr-route="tracker"><SessionTracker /></div>;
+}
+
+function SessionTracker() {
   const { data: session, status } = useSession();
   const owner = signedInAccount(status, session?.user?.id);
   if (!owner) {
@@ -480,7 +485,7 @@ function TrackerWorkspace() {
 
   return (
     <Shell>
-      <div className="max-w-[1240px] mx-auto px-3.5 md:px-8 pt-4" data-pulseblr-route="tracker">
+      <div className="max-w-[1240px] mx-auto px-3.5 md:px-8 pt-4">
         <header className={styles.pageHeader}>
           <div>
             <h1>Your tracker</h1>
@@ -1495,7 +1500,7 @@ function BoardSkeleton() {
 function TrackerSignIn() {
   return (
     <Shell>
-      <div className="max-w-[520px] mx-auto px-4 pt-24 text-center" data-pulseblr-route="tracker">
+      <div className="max-w-[520px] mx-auto px-4 pt-24 text-center">
         <span aria-hidden="true" className="material-symbols-outlined text-[48px] text-[var(--ink-3)] block mb-3">
           lock
         </span>
