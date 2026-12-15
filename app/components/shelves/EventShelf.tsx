@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import EventRow from '../EventRow';
 import EventGridCard from '../EventGridCard';
+import CardTilt from '../cards/CardTilt';
 import SectionHeading from './SectionHeading';
 import { FeedEvent } from '@/lib/event-types';
 import { registrationStatus } from '@/lib/events/registration';
@@ -55,7 +56,7 @@ function CompactShelfCard({
   return (
     <Link
       href={`/events/${event._id}`}
-      className="pressable r-touch flex h-full w-full flex-col gap-1 bg-[var(--surface)] px-3.5 py-3 text-left shadow-[inset_0_0_0_1px_var(--rule)] transition-colors hover:bg-[var(--paper)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+      className="r-touch flex h-full w-full flex-col gap-1 bg-[var(--surface)] px-3.5 py-3 text-left shadow-[inset_0_0_0_1px_var(--rule)] transition-colors hover:bg-[var(--paper)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
     >
       {/* ── NOT BLUE, AND NOT `t-label`, AND BOTH CHANGES HAVE A RULE BEHIND THEM. ───────────────
           It was `t-label` in the accent: 11px uppercase at +0.055em. Two problems.
@@ -121,12 +122,12 @@ function CompactRail({
       }`}
     >
       {events.map(event => (
-        <div
+        <CardTilt
           key={event._id}
-          className={`flex w-[248px] shrink-0 snap-start ${reflowAtSm ? 'sm:w-auto' : ''}`}
+          className={`r-touch flex w-[248px] shrink-0 snap-start ${reflowAtSm ? 'sm:w-auto' : ''}`}
         >
           <CompactShelfCard event={event} highlight={highlight} />
-        </div>
+        </CardTilt>
       ))}
     </div>
   );

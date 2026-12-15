@@ -58,7 +58,6 @@
 
 .card {
   container-type: inline-size;
-  transition: border-color var(--dur-fast) var(--ease), box-shadow var(--dur-med) var(--ease);
 }
 
 .cardActions {

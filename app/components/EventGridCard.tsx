@@ -3,7 +3,7 @@ import Link from 'next/link';
 
 import { FeedEvent } from '@/lib/event-types';
 import { timeIST, dayLabelIST, dayKeyIST, isHappeningNow } from '@/lib/format';
-import { usePosterMotion } from './usePosterMotion';
+import CardTilt from './cards/CardTilt';
 import EventCover from './EventCover';
 import SaveButton from './SaveButton';
 import styles from './EventRow.module.css';
@@ -16,7 +16,6 @@ import { TIME_TBA, startTimeKnown } from '@/lib/events/time-known';
 
 /** On phones, keep the decision details and Save together above the poster. */
 export default function EventGridCard({ event }: { event: FeedEvent }) {
-  const motion = usePosterMotion();
   const href = `/events/${event._id}`;
   const timeKnown = startTimeKnown(event);
   const live = timeKnown && isHappeningNow(event.startDateTime, event.endDateTime);
@@ -24,7 +23,7 @@ export default function EventGridCard({ event }: { event: FeedEvent }) {
   const time = timeKnown ? `${timeIST(event.startDateTime)} IST` : TIME_TBA;
 
   return (
-    <article {...motion} className={`discovery-card group flex h-full min-w-0 flex-col ${styles.card}`}>
+    <CardTilt as="article" className={`discovery-card group flex h-full min-w-0 flex-col ${styles.card}`}>
       <div className="event-card-body flex min-w-0 flex-col gap-2 sm:flex-1">
         <time dateTime={timeKnown ? event.startDateTime : dayKeyIST(event.startDateTime)} className="event-card-when ty-meta">
           {live && <strong className="text-[var(--live)]">Happening now · </strong>}
@@ -64,6 +63,6 @@ export default function EventGridCard({ event }: { event: FeedEvent }) {
           />
         </div>
       </Link>
-    </article>
+    </CardTilt>
   );
 }
