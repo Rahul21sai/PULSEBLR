@@ -61,7 +61,15 @@ describe('guest event directory', () => {
     expect(readDirectorySearch({ q: 'a'.repeat(105), page: '100000' }).q).toHaveLength(100);
     expect(readDirectorySearch({ page: '100000' }).page).toBe(1);
     expect(readDirectorySearch({ q: 'cl\0oud' }).q).toBe('cloud');
-    expect(publicDirectoryQuery(readDirectorySearch({ q: 'cloud security' }), now).filter.$text)
-      .toEqual({ $search: 'cloud security' });
+  });
+
+  it('requires all search words while preserving quoted phrases and single-word prefixes', () => {
+    const lookup = (q: string) => publicDirectoryQuery(readDirectorySearch({ q }), now).filter;
+    expect(lookup('Pitch    Days').$text).toEqual({ $search: '"Pitch" "Days"' });
+    expect(lookup('cloud security').$text).toEqual({ $search: '"cloud" "security"' });
+    expect(lookup('AI & ML').$text).toEqual({ $search: '"AI" "ML"' });
+    expect(lookup('"cloud security"').$text).toEqual({ $search: '"cloud security"' });
+    expect(lookup('cloud -sales').$text).toEqual({ $search: 'cloud -sales' });
+    expect(lookup('kuber').$text).toBeUndefined();
   });
 });

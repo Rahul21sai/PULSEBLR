@@ -40,11 +40,21 @@ export function directoryHref({ company, page, ...filters }: DirectoryFilters) {
   return params.size ? '/events?' + params : '/events';
 }
 
+// MongoDB ORs bare words. A search for "Pitch Days" matched every listing that
+// mentioned days. Require each word, in any order or indexed field. Preserve
+// explicit quoted searches, exclusions, and the single-word prefix search.
+function directorySearchTerm(q: string) {
+  if (q.length < MIN_SEARCH_CHARS) return undefined;
+  if (!/\s/.test(q) || /"|(?:^|\s)-\S/.test(q)) return q;
+  const words = q.split(/\s+/).filter(word => /[\p{L}\p{N}]/u.test(word));
+  return words.length > 1 ? words.map(word => '"' + word + '"').join(' ') : q;
+}
+
 export function publicDirectoryQuery(filters: DirectoryFilters, now = new Date()) {
   const dates = filters.when ? resolveWindow(filters.when) : null;
   const filter = buildEventFilter({
     techOnly: true, includeOngoing: true,
-    q: filters.q.length >= MIN_SEARCH_CHARS ? filters.q : undefined,
+    q: directorySearchTerm(filters.q),
     category: filters.category ? [filters.category] : undefined,
     company: filters.company ? [filters.company] : undefined,
     area: filters.area ? [filters.area] : undefined,

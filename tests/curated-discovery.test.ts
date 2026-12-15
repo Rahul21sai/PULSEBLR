@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { claimCuratedOccurrence, curatedOccurrenceKey } from '@/lib/events/curated-occurrence';
 import { buildEventFilter, buildSort, visibilityClause } from '@/lib/events/query';
+import { offTopicScrapedListing } from '@/lib/events/off-topic';
 import { withdrawnGids } from '@/lib/events/withdrawn-editions';
 import { NON_BENGALURU_CITY_VALUE } from '@/lib/scrapers/core/geo';
 
@@ -36,11 +37,14 @@ describe('curated discovery', () => {
         { $or: [
           { tags: { $in: ['__cancelled', '__postponed'] } },
           withdrawnGids,
+          offTopicScrapedListing,
           { city: NON_BENGALURU_CITY_VALUE },
         ] },
       ],
     }] });
     expect(filter.$and).toContainEqual(visibilityClause('owner'));
+    expect(offTopicScrapedListing.source).toEqual({ $exists: true, $ne: 'manual' });
+    expect(offTopicScrapedListing).not.toHaveProperty('createdByUserId');
     expect(NON_BENGALURU_CITY_VALUE.test(' Pune, Maharashtra ')).toBe(true);
     expect(NON_BENGALURU_CITY_VALUE.test('Bengaluru')).toBe(false);
     expect(NON_BENGALURU_CITY_VALUE.test('Mysore Road')).toBe(false);
