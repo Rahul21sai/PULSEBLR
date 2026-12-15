@@ -261,10 +261,12 @@
 
 @media (max-width: 420px) {
   .contextFilters { grid-template-columns: minmax(0, 1fr); }
-  .presets button { flex: 1; font-size: .8125rem; padding-inline: 5px; white-space: nowrap; }
+  .presets > button { flex: 1 1 auto; min-width: max-content; font-size: .8125rem; padding-inline: 5px; white-space: nowrap; }
 }
 
 @media (max-width: 359px) {
+  .presets { gap: 2px; }
+  .presets > button { font-size: .75rem; padding-inline: 3px; }
   .captureActions > button {
     gap: 5px;
     padding-inline: 8px;

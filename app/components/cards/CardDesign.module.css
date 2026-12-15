@@ -173,6 +173,16 @@
   box-shadow: var(--lift-1);
 }
 
+/* Long roles and event names share a baseline with the other cards in the same row. */
+@supports (grid-template-rows: subgrid) {
+  .collectedCard {
+    display: grid;
+    grid-row: span 2;
+    grid-template-rows: subgrid;
+    row-gap: 0;
+  }
+}
+
 .collectedLink {
   flex: 1;
   display: block;
