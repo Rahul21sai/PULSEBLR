@@ -7,6 +7,7 @@ import { resolveCompanies } from '../companies/resolve';
 import { connectionScore } from '../events/connection-score';
 import { technicalSeries } from '../llm/technical-series';
 import { cancelledGidsEdition } from '../events/withdrawn-editions';
+import { offTopicReason } from '../events/off-topic';
 import {
   NEAR_TWIN_QUERY_WINDOW_MS,
   isDateOnlyStart,
@@ -175,6 +176,8 @@ function mergeInto(existing: IEvent, incoming: NormalizedEvent): boolean {
    */
   if (existing.createdByUserId || existing.source === 'manual') return false;
 
+  // Check the primary source before a cross-post can replace its description.
+  const storedExclusion = offTopicReason(existing);
   let changed = false;
 
   // The platform ID belongs to the primary source, even when another source enriches the card.
@@ -332,8 +335,11 @@ function mergeInto(existing: IEvent, incoming: NormalizedEvent): boolean {
   }
   // Lower confidence: leave category / isTechEvent / tagConfidence untouched.
 
-  // A stale platform or model result cannot reopen a cancelled occurrence.
-  if (cancelledGidsEdition(existing) && (existing.isTechEvent || existing.tier === 'flagship')) {
+  // Recheck the stored listing after confidence-based merging. A high-confidence
+  // old tag must not keep a holiday or a coaching advert in the tech directory.
+  // A second source alone cannot veto the primary listing.
+  if ((existing.isTechEvent || existing.tier === 'flagship') &&
+      (cancelledGidsEdition(existing) || storedExclusion || (sameListing && offTopicReason(incoming)))) {
     existing.isTechEvent = false;
     if (existing.tier === 'flagship') existing.tier = undefined;
     changed = true;
@@ -502,13 +508,20 @@ export async function ingestEvents(events: NormalizedEvent[]): Promise<Ingestion
             $lte: new Date(start + NEAR_TWIN_QUERY_WINDOW_MS),
           },
         })
-          .select('_id title startDateTime dateOnlyStart source city venue sourceUrl sourceEventId')
+          .select('_id title startDateTime dateOnlyStart source city venue sourceUrl sourceEventId deletedAt' +
+            (event.source === 'eventbrite' && event.dateOnlyStart ? ' description' : ''))
           .lean<Array<MatchSighting & { _id: Types.ObjectId }>>();
         const twin = pickNearTwin(event, candidates);
         if (twin) {
           existing = await Event.findOne({ ...SCRAPED_ONLY, _id: twin._id });
           if (existing) matchedBy = 'occurrence';
         }
+      }
+
+      if (existing?.deletedAt) {
+        // Preserve the exact suppression key and undo snapshot across re-scrapes.
+        result.duplicates++;
+        continue;
       }
 
       if (existing) {

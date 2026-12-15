@@ -47,7 +47,7 @@ async function readDatabase(db: Db): Promise<Row[]> {
       { $or: [{ visibility: 'public' }, { visibility: { $exists: false } }] },
       { $or: [{ startDateTime: { $gte: now } }, { endDateTime: { $gte: now } }] },
     ],
-  }, { maxTimeMS: 30_000, projection: { title: 1, startDateTime: 1, dateOnlyStart: 1, source: 1, city: 1, venue: 1, sourceUrl: 1, sourceEventId: 1 } }).limit(MAX_EVENTS + 1).toArray();
+  }, { maxTimeMS: 30_000, projection: { title: 1, description: 1, startDateTime: 1, dateOnlyStart: 1, source: 1, city: 1, venue: 1, sourceUrl: 1, sourceEventId: 1 } }).limit(MAX_EVENTS + 1).toArray();
   if (docs.length > MAX_EVENTS) throw new Error('Database audit exceeded 5,000 active events. No partial counts were produced.');
   return docs.map(d => ({ ...d, _id: String(d._id) }));
 }

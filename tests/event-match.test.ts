@@ -61,6 +61,62 @@ describe('isNearTwin — the pairs that ARE one event', () => {
   });
 });
 
+describe('published cross-posts', () => {
+  const meetup: MatchSighting = {
+    ...s('Why Learn Bitcoin in the Age of AI and Emerging Quantum Technologies?', '2026-12-19T09:30:00Z', 'meetup'),
+    venue: 'Bitshala Bitspace',
+  };
+  const luma = {
+    ...meetup, source: 'luma',
+    venue: 'Bitshala Bitspace, 4th Floor, 365 Spaces, Mohan Edara Enclave, 455, 17th B Cross, Service Rd, Sector 6, HSR Layout, Bengaluru, Karnataka 560102, India',
+  };
+
+  it('matches a named venue with the full address in either ingestion order', () => {
+    expect(pickNearTwin(meetup, [luma])).toBe(luma);
+    expect(pickNearTwin(luma, [meetup])).toBe(meetup);
+  });
+
+  it('does not infer a shared occurrence from a partial venue, room, or missing time', () => {
+    expect(isNearTwin({ ...meetup, venue: 'Bitshala' }, luma)).toBe(false);
+    expect(isNearTwin({ ...meetup, title: 'Dev Days' }, { ...luma, title: 'Dev Days' })).toBe(false);
+    expect(isNearTwin(meetup, { ...luma, venue: 'Bitshala Bitspace, Hall B, Service Rd' })).toBe(false);
+    expect(isNearTwin(meetup, { ...luma, venue: 'Bitshala Bitspace, HSR Layout' })).toBe(false);
+    expect(isNearTwin(meetup, { ...luma, dateOnlyStart: true })).toBe(false);
+    expect(isNearTwin(meetup, { ...luma, startDateTime: at('2026-12-19T11:00:00Z') })).toBe(false);
+    expect(isNearTwin(meetup, { ...luma, city: 'Mumbai' })).toBe(false);
+  });
+
+  const original: MatchSighting = {
+    ...s('5-year bet: Long horizon roadmapping when you can’t push an update', '2026-12-20T13:30:00Z', 'eventbrite'),
+    dateOnlyStart: true, venue: 'CMR Institute of Technology',
+    description: 'A workshop on planning a hardware roadmap for products that cannot be updated after launch.',
+    sourceEventId: 'https://www.eventbrite.com/e/5-year-bet-tickets-2006367962586',
+  };
+  const repost = {
+    ...original, title: 'IC : ' + original.title,
+    sourceEventId: 'https://www.eventbrite.com/e/ic-5-year-bet-tickets-2006113067187',
+  };
+
+  it('matches a labelled Eventbrite repost backed by identical copy, date and venue', () => {
+    expect(pickNearTwin(original, [repost])).toBe(repost);
+    expect(pickNearTwin(repost, [original])).toBe(original);
+  });
+
+  it('does not weaken distinct platform IDs for other listings or conflicting details', () => {
+    for (const changed of [
+      { title: original.title }, { title: 'PM : ' + original.title }, { sourceEventId: 'native-b' },
+      { source: 'meetup' }, { venue: undefined }, { venue: 'Other Institute' }, { city: 'Delhi' },
+      { dateOnlyStart: false }, { startDateTime: at('2026-12-21T13:30:00Z') },
+      { description: undefined }, { description: original.description + ' Session B' }, { createdByUserId: 'u1' },
+    ]) {
+      expect(isNearTwin(original, { ...repost, ...changed })).toBe(false);
+    }
+    expect(isNearTwin({ ...original, description: 'Workshop' }, { ...repost, description: 'Workshop' })).toBe(false);
+    const noise = 'Bengaluru AI Event 2026 Edition';
+    expect(isNearTwin({ ...original, title: noise }, { ...repost, title: 'IC : ' + noise })).toBe(false);
+  });
+});
+
 describe('isNearTwin — the pairs that must STAY SEPARATE', () => {
   it('keeps numbered editions apart (#107 vs #108), even on one day', () => {
     expect(
@@ -173,6 +229,13 @@ describe('matchTitle / isDateOnlyStart', () => {
 });
 
 describe('pickNearTwin', () => {
+  it('prefers the live survivor, preserves suppression and refuses ambiguous live matches', () => {
+    const removed = { ...GIDS_COMPANY, deletedAt: new Date('2027-01-15') };
+    expect(pickNearTwin(GIDS_DEVEVENTS, [removed, GIDS_COMPANY])).toBe(GIDS_COMPANY);
+    expect(pickNearTwin(GIDS_DEVEVENTS, [removed])).toBe(removed);
+    expect(pickNearTwin(GIDS_DEVEVENTS, [GIDS_COMPANY, removed, { ...GIDS_COMPANY }])).toBeUndefined();
+  });
+
   it('prefers the same IST day over an adjacent one', () => {
     const incoming = s('droidCon India', '2026-11-20T00:00:00.000Z', 'devevents');
     // 23:30 IST on the 19th — CLOSER in milliseconds than the same-day candidate, so this only

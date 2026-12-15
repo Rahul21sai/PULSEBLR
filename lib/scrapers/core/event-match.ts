@@ -25,8 +25,9 @@
 //
 // ── WHAT KEEPS IT NARROW ─────────────────────────────────────────────────────────────────────
 //
-//   · Titles must be EQUAL after normalization and year removal. Not similar — equal. Digits
-//     other than the event's own year survive, so "#107" and "#108" never meet.
+//   · Titles must be EQUAL after normalization and year removal. Digits other than the event's
+//     own year survive, so "#107" and "#108" never meet. The narrow Eventbrite exception
+//     below also requires an identical listing description and venue.
 //   · The ±1 IST day window opens ONLY when at least one side is date-only. Two precise
 //     sightings must share an IST day — a nightly show, or "Dev Days" at two different venues on
 //     consecutive days (a real pair in the corpus), stays two events.
@@ -114,6 +115,7 @@ function canonicalCity(city: string | undefined): string {
 
 export interface MatchSighting {
   title: string;
+  description?: string;
   startDateTime: Date;
   dateOnlyStart?: boolean;
   source?: string;
@@ -122,6 +124,7 @@ export interface MatchSighting {
   sourceUrl?: string;
   sourceEventId?: string;
   createdByUserId?: string;
+  deletedAt?: Date | null;
 }
 
 /** The numeric AllEvents listing ID survives a title or URL-slug edit. */
@@ -141,6 +144,35 @@ function venueKey(venue?: string): string {
     .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 }
 
+// A cross-post can append a street address to the other source's venue name.
+// A shared prefix alone is unsafe: two rooms, branches or stages can host
+// simultaneous sessions. The shorter value must be the entire named venue.
+function venueWithAddress(name: string, full?: string): boolean {
+  if (!full || name.length < 9 || !name.includes(' ')) return false;
+  const comma = full.indexOf(',');
+  if (comma < 0 || venueKey(full.slice(0, comma)) !== name) return false;
+  const rest = venueKey(full.slice(comma + 1));
+  if (/\b(?:room|hall|auditorium|tower|block|campus|branch|stage|track|suite)\b/.test(rest)) return false;
+  return /\b(?:road|rd|street|avenue|lane|cross|main|560\d{3})\b/.test(rest);
+}
+
+// Some Eventbrite reposts prepend "IC :" and get a fresh ticket URL. Never strip
+// prefixes globally or equate two ticket IDs on just a title and a placeholder time.
+function isEventbriteRepost(a: MatchSighting, b: MatchSighting): boolean {
+  if (a.source !== 'eventbrite' || b.source !== 'eventbrite' ||
+      !a.dateOnlyStart || !b.dateOnlyStart || +a.startDateTime !== +b.startDateTime) return false;
+  const label = /^IC\s*:\s*/i;
+  const [tagged, plain] = label.test(a.title) ? [a, b] : [b, a];
+  if (!label.test(tagged.title) || plain.title.length < 24 ||
+      tagged.title.replace(label, '') !== plain.title) return false;
+  const venue = venueKey(a.venue);
+  if (venue.length < 9 || venue !== venueKey(b.venue)) return false;
+  const copy = a.description?.trim();
+  if (!copy || copy.length < 80 || copy === plain.title || copy === tagged.title || copy !== b.description?.trim()) return false;
+  const ticket = /^https:\/\/(?:www\.)?eventbrite\.(?:com|in)\/e\/[^/?#]+-tickets-\d+\/?(?:[?#]|$)/i;
+  return [a, b].every(row => ticket.test(row.sourceEventId || row.sourceUrl || ''));
+}
+
 /** Are these two sightings the same event? The predicate — see the header for every rule. */
 export function isNearTwin(a: MatchSighting, b: MatchSighting): boolean {
   if (a.createdByUserId || b.createdByUserId || a.source === 'manual' || b.source === 'manual') return false;
@@ -148,12 +180,14 @@ export function isNearTwin(a: MatchSighting, b: MatchSighting): boolean {
   const aid = a.source === 'allevents' && allEventsListingId(a.sourceUrl);
   const bid = b.source === 'allevents' && allEventsListingId(b.sourceUrl);
   if (aid && bid && aid === bid && +a.startDateTime === +b.startDateTime) return true;
-  const ta = matchTitle(a.title, a.startDateTime);
-  if (!ta || ta !== matchTitle(b.title, b.startDateTime)) return false;
-
   const ca = canonicalCity(a.city);
   const cb = canonicalCity(b.city);
   if (ca && cb && ca !== cb) return false;
+
+  const ta = matchTitle(a.title, a.startDateTime);
+  const tb = matchTitle(b.title, b.startDateTime);
+  if (!ta || !tb) return false;
+  if (ta !== tb) return isEventbriteRepost(a, b);
 
   const gap = istDayGap(a.startDateTime, b.startDateTime);
   const eitherDateOnly =
@@ -161,9 +195,12 @@ export function isNearTwin(a: MatchSighting, b: MatchSighting): boolean {
     isDateOnlyStart(b.source, b.startDateTime, b.dateOnlyStart);
   const va = venueKey(a.venue);
   const vb = venueKey(b.venue);
-  if (va && vb && va !== vb) return false;
   // A morning and an evening session at the same venue can have identical titles.
   if (!eitherDateOnly && +a.startDateTime !== +b.startDateTime) return false;
+  if (va && vb && va !== vb) {
+    if (eitherDateOnly || !a.source || !b.source || a.source === b.source || ta.length < 12) return false;
+    if (!venueWithAddress(va, b.venue) && !venueWithAddress(vb, a.venue)) return false;
+  }
   if (aid && bid && aid !== bid) return false;
   if (a.source && a.source === b.source && a.source !== 'devevents' &&
       a.sourceEventId && b.sourceEventId && a.sourceEventId !== b.sourceEventId) return false;
@@ -188,8 +225,11 @@ export function pickNearTwin<T extends MatchSighting>(
     if (!isNearTwin(incoming, candidate)) continue;
     const bothTimed = !isDateOnlyStart(incoming.source, incoming.startDateTime, incoming.dateOnlyStart) &&
       !isDateOnlyStart(candidate.source, candidate.startDateTime, candidate.dateOnlyStart);
-    const rank = bothTimed && +incoming.startDateTime === +candidate.startDateTime ? 0 :
+    const timeRank = bothTimed && +incoming.startDateTime === +candidate.startDateTime ? 0 :
       1 + istDayGap(incoming.startDateTime, candidate.startDateTime);
+    // All live matches (ranks 0–2) outrank suppressed copies. A deleted row
+    // can still absorb a re-post, but cannot break a tie between live sessions.
+    const rank = candidate.deletedAt ? timeRank + 3 : timeRank;
     if (rank < bestRank) {
       bestRank = rank;
       best = candidate;
