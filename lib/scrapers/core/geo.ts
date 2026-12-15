@@ -180,6 +180,8 @@ const AREAS: Array<{ area: string; patterns: RegExp }> = [
   // `agara` IS bounded, and the boundaries are the whole point — see the WORD BOUNDARIES note
   // in the header. Unbounded, it matched inside "Thiagarajar College" and "Sampangi Rama Nagara".
   { area: 'HSR Layout', patterns: /\bhsr\b|hsr layout|\bagara\b/i },
+  // The NIMHANS campus is on the inner stretch of Hosur Road, well before Electronic City.
+  { area: 'Lakkasandra', patterns: /\blakkasandra\b|\bnimhans\s+(?:convention\s+cent(?:re|er)|campus)\b/i },
   // Chandapura / Anekal / Attibele / Bommasandra / Huskur are the Hosur Road tail past EC, which
   // is already represented here by `hosur road`. Bommasandra is a different place from
   // Bommanahalli below and neither pattern can match the other.

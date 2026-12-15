@@ -282,7 +282,7 @@ describe('verified community calendars', () => {
     vi.spyOn(stored, 'save').mockResolvedValue(stored);
     expect(await ingestEvents([updated])).toMatchObject({ updated: 1, inserted: 0 });
     expect(lookup.mock.calls[1][0]).toMatchObject({
-      source: 'meetup', createdByUserId: { $exists: false },
+      source: 'meetup', createdByUserId: { $exists: false }, supersededBy: null,
       $or: [{ visibility: 'public' }, { visibility: { $exists: false } }],
       $and: [{ $or: [{ sourceEventId: uid }, { sourceUrl: { $in: expect.arrayContaining([page]) },
         sourceEventId: { $in: expect.arrayContaining([page, null]) } }] }],

@@ -152,7 +152,7 @@ function meetupIdentity(uid: string, url: string) {
   // native UID at that URL may be an explicit recurring instance.
   const base = url.split('?')[0].replace(/\/$/, '');
   const aliases = [base, base + '/', url];
-  return { $and: [{ $or: [
+  return { supersededBy: null, $and: [{ $or: [
     { sourceEventId: uid },
     { sourceUrl: { $in: aliases }, sourceEventId: { $in: [null, ...aliases] } },
   ] }] };
@@ -540,8 +540,9 @@ export async function ingestEvents(events: NormalizedEvent[]): Promise<Ingestion
         }
       }
 
-      if (existing?.deletedAt) {
-        // Preserve the exact suppression key and undo snapshot across re-scrapes.
+      if (existing?.deletedAt || existing?.supersededBy) {
+        // Keep removed and confirmed duplicate records for saved links. A repeat
+        // of the old listing must never promote it or overwrite the chosen edition.
         result.duplicates++;
         continue;
       }

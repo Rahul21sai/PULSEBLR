@@ -156,8 +156,10 @@ export function allEventsListingId(sourceUrl?: string): string | undefined {
 }
 
 function venueKey(venue?: string): string {
-  return (venue || '').toLowerCase().replace(/\b(?:bangalore|bengaluru|india|blr)\b/g, ' ')
+  const key = (venue || '').toLowerCase().replace(/\b(?:bangalore|bengaluru|india|blr)\b/g, ' ')
     .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  // Only the bare KTPO site and its locality are aliases. Keep hall and room names intact.
+  return /^(?:karnataka trade promotion organi[sz]ation(?: ktpo)?|ktpo)(?: whitefield)?$/.test(key) ? 'ktpo' : key;
 }
 
 // A cross-post can append a street address to the other source's venue name.

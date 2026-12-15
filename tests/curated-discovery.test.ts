@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { claimCuratedOccurrence, curatedOccurrenceKey } from '@/lib/events/curated-occurrence';
 import { buildEventFilter, buildSort, visibilityClause } from '@/lib/events/query';
 import { offTopicScrapedListing } from '@/lib/events/off-topic';
-import { supersededMeetupTime, withdrawnGids } from '@/lib/events/withdrawn-editions';
+import { withdrawnGids } from '@/lib/events/withdrawn-editions';
 import { NON_BENGALURU_CITY_VALUE } from '@/lib/scrapers/core/geo';
 
 describe('curated discovery', () => {
@@ -29,16 +29,7 @@ describe('curated discovery', () => {
     expect(curatedOccurrenceKey({ ...launch, dateOnlyStart: true })).toBeNull();
   });
 
-  it('keeps the confirmed symposium date and other Meetups at the old time', () => {
-    const url = 'https://www.meetup.com/bangalore-cyber-security-for-control-systems/events/317707150/';
-    expect(supersededMeetupTime.source).toBe('meetup');
-    expect(supersededMeetupTime.sourceUrl.test(url + '?ref=home')).toBe(true);
-    expect(supersededMeetupTime.sourceUrl.test(url.replace('317707150', '3177071500'))).toBe(false);
-    expect(supersededMeetupTime.startDateTime.toISOString()).toBe('2026-12-17T18:00:00.000Z');
-    expect(supersededMeetupTime.startDateTime).not.toEqual(new Date('2026-12-16T23:30:00+05:30'));
-  });
-
-  it('limits precise off-city and cancellation suppression to shared listings', () => {
+  it('limits duplicate, off-city and cancellation suppression to shared listings', () => {
     const filter = buildEventFilter({ techOnly: true, includeOngoing: true }, 'owner');
     expect(filter.$and).toContainEqual({ $nor: [{
       $and: [
@@ -46,7 +37,7 @@ describe('curated discovery', () => {
         { $or: [
           { tags: { $in: ['__cancelled', '__postponed'] } },
           withdrawnGids,
-          supersededMeetupTime,
+          { supersededBy: { $type: 'objectId' } },
           offTopicScrapedListing,
           { city: NON_BENGALURU_CITY_VALUE },
         ] },

@@ -11,7 +11,7 @@
 import { NON_BENGALURU_CITY_VALUE } from '../scrapers/core/geo';
 import { BENGALURU_VENUES } from '../companies/venues';
 import { offTopicScrapedListing } from './off-topic';
-import { supersededMeetupTime, withdrawnGids } from './withdrawn-editions';
+import { withdrawnGids } from './withdrawn-editions';
 import { discoveryRankExpr, discoverySort } from './discovery-order';
 import { relevanceRankExpr, type RelevanceContext } from './relevance';
 
@@ -452,7 +452,7 @@ export function buildEventFilter(
           { $or: [
             { tags: { $in: ['__cancelled', '__postponed'] } },
             withdrawnGids,
-            supersededMeetupTime,
+            { supersededBy: { $type: 'objectId' } },
             offTopicScrapedListing,
             { city: NON_BENGALURU_CITY_VALUE },
           ] },

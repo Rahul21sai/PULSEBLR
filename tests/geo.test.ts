@@ -109,6 +109,13 @@ describe('resolveArea', () => {
     expect(resolveArea({ venue: 'Indiranagar' })).toBeTruthy();
   });
 
+  it('places NIMHANS in Lakkasandra before applying the Hosur Road fallback', () => {
+    expect(resolveArea({ venue: 'NIMHANS Convention Centre', address: 'Hosur Road, Bengaluru' })).toBe('Lakkasandra');
+    expect(resolveArea({ address: 'Hosur Road, Lakkasandra, Bengaluru' })).toBe('Lakkasandra');
+    expect(resolveArea({ address: 'Hosur Road, Bengaluru' })).toBe('Electronic City');
+    expect(resolveArea({ venue: 'Convention Centre', address: 'Unknown Road, Bengaluru' })).toBe('Other');
+  });
+
   it('returns undefined when there is no location at all, not a wrong guess', () => {
     // Online events must not be given a physical area.
     expect(resolveArea({})).toBeUndefined();

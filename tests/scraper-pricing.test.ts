@@ -38,6 +38,12 @@ describe('ticket prices from public listings', () => {
       expect(priceLabel(event)).toBe('Free');
     });
 
+  it('does not interpret the last letters of members plus agenda item 4 as Rs 4', async () => {
+    const event = await normalize(listing({ description: '3. Other issues by members\n4. Action Items' }));
+    expect(event.price).toBeUndefined();
+    expect(event.isFree).toBeNull();
+  });
+
   it('preserves the currency of the priced offer and keeps separate currencies out of ranges', async () => {
     const usd = { price: '19.50', priceCurrency: 'USD' };
     const event = await normalize(listing({ offers: [{ priceCurrency: 'INR', price: 'TBA' }, usd] }));
