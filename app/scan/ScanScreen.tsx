@@ -785,9 +785,9 @@ function ScannerForAccount({ trustedOrigin }: { trustedOrigin: string }) {
                 {capture.parsed.actionLabel ?? 'Open profile'}
               </ButtonLink>
               <p className="mt-1.5 text-center text-[12px] text-[var(--ink-2)]">
-                {capture.parsed.kind === 'linkedin'
+                {capture.parsed.actionHint ?? (capture.parsed.kind === 'linkedin'
                   ? 'The QR shares a LinkedIn link. Confirm their name and add any details they give you.'
-                  : 'Review the details from this code before saving.'}
+                  : 'Review the details from this code before saving.')}
               </p>
             </div>
           )}

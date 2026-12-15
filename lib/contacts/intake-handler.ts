@@ -32,7 +32,7 @@ const INTAKE_FORM_FIELDS = {
  * This is the "folder QR" mode: you show one code, five people scan it, each fills in a
  * three-field form, and all five land in the right folder without you typing anything.
  *
- * It is the only unauthenticated WRITE endpoint in the app, so it is layered:
+ * This unauthenticated write endpoint uses several protections:
  *
  *   1. The token is 16 bytes of CSPRNG entropy — not guessable, not enumerable.
  *   2. `intakeEnabled` must be true. It defaults to false, so no folder is ever publicly
@@ -188,7 +188,7 @@ export function createIntakeHandler(deps: IntakeDeps) {
         const exists = await deps.contactExists(ownerId, clientId).catch(() => false);
         if (exists) return accepted(intakeAccepted(name, false));
       }
-      // The one UNAUTHENTICATED write: whatever a stranger typed can be quoted by this error, so it
+      // Unauthenticated write: whatever a stranger typed can be quoted by this error, so it
       // reaches the log as one inert line, never raw (a newline or ESC in a name would forge lines).
       console.error('Error accepting folder intake:', errorLogLine(error));
       // A refusal of what they typed is a 400 naming the form field, which "Try again" would never

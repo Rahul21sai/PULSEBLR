@@ -19,6 +19,9 @@ export interface CardPresentationInput {
 }
 
 export interface CardInput {
+  cardStyle?: 'jade' | 'ink' | 'ivory';
+  location?: string;
+  allowGuestReplies?: boolean;
   displayName?: string;
   headline?: string;
   company?: string;
@@ -122,8 +125,8 @@ export function parseCardInput(body: unknown): InputResult {
   const invalid = (field: string): InputResult => ({ ok: false, error: `Invalid ${field}` });
   if (!record(body)) return invalid('card body');
   const limits = { displayName: 120, headline: 200, company: 120, role: 120, linkedin: 2048, instagram: 2048,
-    x: 2048, github: 2048, website: 2048, email: 254, phone: 60, photoUrl: 2048 } as const;
-  const allowed = new Set([...Object.keys(limits), 'enabled', 'revealPhone', 'rotate', 'activeFolderId', 'presentation', 'links']);
+    location: 80, x: 2048, github: 2048, website: 2048, email: 254, phone: 60, photoUrl: 2048 } as const;
+  const allowed = new Set([...Object.keys(limits), 'cardStyle', 'allowGuestReplies', 'enabled', 'revealPhone', 'rotate', 'activeFolderId', 'presentation', 'links']);
   if (Object.keys(body).some(key => !allowed.has(key))) return invalid('card field');
   const value: CardInput = {};
   for (const key of Object.keys(limits) as Array<keyof typeof limits>) {
@@ -169,7 +172,11 @@ export function parseCardInput(body: unknown): InputResult {
     }
     value.links = links;
   }
-  for (const key of ['enabled', 'revealPhone', 'rotate'] as const) {
+  if ('cardStyle' in body) {
+    if (body.cardStyle !== 'jade' && body.cardStyle !== 'ink' && body.cardStyle !== 'ivory') return invalid('cardStyle');
+    value.cardStyle = body.cardStyle;
+  }
+  for (const key of ['enabled', 'revealPhone', 'allowGuestReplies', 'rotate'] as const) {
     if (!(key in body)) continue;
     if (typeof body[key] !== 'boolean') return invalid(key);
     value[key] = body[key];

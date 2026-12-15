@@ -83,6 +83,48 @@ describe('LinkedIn QR payloads', () => {
     expect(result.kind).not.toBe('linkedin');
   });
 
+  it('preserves an opaque card as a link while keeping the profile identity empty', () => {
+    const url = 'https://www.linkedin.com/qr/Case_Sensitive-Token?trkCode=abc12';
+    const raw = url + '&next=https://example.org#ignore';
+    const result = parseScanPayload(raw);
+    expect(result).toMatchObject({
+      kind: 'linkedin', raw, isPerson: true, confidence: 'low',
+      person: { linkedin: url }, actionUrl: url, actionLabel: 'Open LinkedIn business card',
+    });
+    expect(result.actionHint).toContain('Enter their name');
+    expect(result.reason).toBeUndefined();
+    expect(result.person.linkedinSlug).toBeUndefined();
+    expect(result.person.name).toBeUndefined();
+    expect(coerceLinkedInInput('linkedin.com/qr/Case_Sensitive-Token?trkCode=abc12'))
+      .toEqual({ url, businessCard: true });
+    expect(coerceLinkedInInput(url)).toEqual({ url, businessCard: true });
+  });
+
+  it('never claims a lookalike host is a LinkedIn business card', () => {
+    const raw = 'https://www.linkedin.com.evil.example/qr/Case_Sensitive-Token';
+    expect(parseLinkedInUrl(raw)).toBeNull();
+    expect(coerceLinkedInInput(raw)).toBeNull();
+    expect(parseScanPayload(raw).kind).not.toBe('linkedin');
+  });
+
+  it.each([
+    'https://example.com@www.linkedin.com/qr/Case_Sensitive-Token',
+    'https://www.linkedin.com:8888/qr/Case_Sensitive-Token',
+    'https://region.linkedin.com/qr/Case_Sensitive-Token',
+    'https://www.linkedin.com/qr/',
+    'https://www.linkedin.com/qr/Case_Sensitive-Token/more',
+    'https://www.linkedin.com/qr/abc%2Fdef',
+    'https://www.linkedin.com/qr/' + 'A'.repeat(480),
+    'https://www.linkedin.com/qr//Case_Sensitive-Token',
+    'linkedin://www.linkedin.com/qr/Case_Sensitive-Token',
+  ])('rejects an unsafe or malformed LinkedIn card URL %s', raw => {
+    expect(parseLinkedInUrl(raw)).toBeNull();
+    expect(coerceLinkedInInput(raw)).toBeNull();
+    const result = parseScanPayload(raw);
+    expect(result.isPerson).toBe(false);
+    expect(result.actionUrl).toBeUndefined();
+  });
+
   it('keeps a non-profile LinkedIn URL but claims no identity', () => {
     const result = parseScanPayload('https://www.linkedin.com/company/ibm');
     expect(result.kind).toBe('linkedin');

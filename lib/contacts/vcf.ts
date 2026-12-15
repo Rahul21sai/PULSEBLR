@@ -5,7 +5,7 @@
  *   1. Exporting a folder as a `.vcf` you can import into a phone's address book.
  *   2. The "Save contact" button on a public card page, so somebody WITHOUT this app can
  *      still keep your details after scanning your code.
- *   3. Generating a guest's reply QR in the browser.
+ *   3. Letting a guest save the published card after accepting a single-use invite.
  *
  * Version 3.0 rather than 4.0 deliberately: 3.0 is what Android and iOS both import
  * without complaint, while 4.0 support in address-book apps is still uneven. `N` and `FN`
@@ -114,5 +114,5 @@ export function buildPublicCardVCard(card: PublicCardDTO, baseCardURL?: string):
     }
   }
   return buildVCard({ name: card.displayName, role: card.role ?? undefined, company: card.company ?? undefined,
-    email: card.email ?? undefined, phone: card.phone ?? undefined, urls: [...new Set(urls)], note: card.headline?.trim() || undefined });
+    email: card.email ?? undefined, phone: card.phone ?? undefined, urls: [...new Set(urls)], note: [card.headline?.trim(), card.location?.trim()].filter(Boolean).join('\n') || undefined });
 }

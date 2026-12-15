@@ -17,6 +17,12 @@ describe('an exchange invitation', () => {
     expect(exchangeState(invite, 'recipient', now)).toBe('open');
     expect(exchangeState(invite, 'issuer', now)).toBe('own');
   });
+  it('confirms guest receipt only to the host and closes the link to all other viewers', () => {
+    const used = { ...invite, guestReceipt: 'a'.repeat(64) };
+    expect(exchangeState(used, 'issuer', now)).toBe('accepted');
+    for (const viewer of [null, 'member']) expect(() => exchangeState(used, viewer, now)).toThrow('used or has expired');
+    expect(() => exchangeState(used, 'issuer', invite.expiresAt)).toThrow('used or has expired');
+  });
   it('confirms receipt only to the participants, and expires at the exact cutoff', () => {
     const used = { ...invite, acceptedBy: 'recipient' };
     for (const viewer of ['issuer', 'recipient']) expect(exchangeState(used, viewer, now)).toBe('accepted');

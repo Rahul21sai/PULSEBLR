@@ -5,16 +5,11 @@
  *
  *     https://www.linkedin.com/in/<public-vanity-slug>?fromQR=1
  *
- * 19 independently published "My code" screenshots were decoded during research,
- * spanning Jun 2018 → Mar 2026, iOS and Android, six locales. Every one matched that
- * shape with ZERO structural variation. There is no opaque token, no `/qr/` route, no
- * `mwlite` form, no embedded vCard and no name.
- *
- * That single fact drives the whole feature: the vanity slug is a globally unique,
- * stable identity for a person, available OFFLINE with no network call. It is what
- * `contactKey` prefers above everything else, and it is what makes
- * "you have now met this person at three events" an exact index lookup rather than the
- * lowercased-name guess `detectRepeatConnections()` does today.
+ * This was the shape of 19 "My code" screenshots spanning Jun 2018 → Mar 2026.
+ * The December 2026 business card sample instead contained
+ * `https://www.linkedin.com/qr/<opaque-token>?trkCode=…`. Its case-sensitive
+ * token is a link to open, never a profile slug, a name or an identity key.
+ * Only the /in/ form gives us a profile slug offline.
  *
  * ─────────────────────────────────────────────────────────────────────────────────
  * WE NEVER FETCH linkedin.com. This is a hard rule, not a preference.
@@ -41,7 +36,7 @@
 const PATH_PREFIXES = new Set(['m', 'comm', 'mwlite']);
 
 export interface LinkedInRef {
-  /** Canonical, query-free profile URL. Safe to open and safe to store. */
+  /** Profile URLs are query-free. Business cards keep their opaque code and trkCode. */
   url: string;
   /**
    * The lowercased vanity slug, when the URL is a profile URL.
@@ -50,6 +45,13 @@ export interface LinkedInRef {
    * shortlink). The caller should then keep `url` but treat identity as unknown.
    */
   slug?: string;
+  /** A /qr/ business card link with no public profile slug. */
+  businessCard?: true;
+}
+
+/** Includes regional sites and mobile URLs. */
+export function isLinkedInHost(host: string): boolean {
+  return host === 'linkedin.com' || host.endsWith('.linkedin.com');
 }
 
 /**
@@ -72,8 +74,20 @@ export function parseLinkedInUrl(raw: string): LinkedInRef | null {
   if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
 
   const host = u.hostname.toLowerCase();
-  // Exact domain, or a subdomain of it (in.linkedin.com, m.linkedin.com, uk.…).
-  if (host !== 'linkedin.com' && !host.endsWith('.linkedin.com')) return null;
+  if (!isLinkedInHost(host)) return null;
+
+  if (u.username || u.password || u.port) return null;
+  if (/^\/qr(?:\/|$)/i.test(u.pathname)) {
+    // Never rewrite a QR token as /in/<slug> or lowercase its contents.
+    const match = /^\/qr\/([A-Za-z0-9_-]+)\/?$/.exec(u.pathname);
+    if (!match || (host !== 'www.linkedin.com' && host !== 'linkedin.com')) return null;
+    const card = new URL('https://www.linkedin.com/qr/' + match[1]);
+    const tracking = u.searchParams.get('trkCode');
+    if (tracking && /^[A-Za-z0-9_-]{1,64}$/.test(tracking)) card.searchParams.set('trkCode', tracking);
+    // Contacts store at most 500 characters. A clipped token would never reopen.
+    if (card.href.length > 500) return null;
+    return { url: card.href, businessCard: true };
+  }
 
   const segments = u.pathname.split('/').filter(Boolean);
   // Skip the surface prefix, if any: /m/in/x, /comm/in/x, /mwlite/in/x.

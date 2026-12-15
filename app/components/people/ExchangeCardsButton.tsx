@@ -23,6 +23,7 @@ function Issuer({ ownerId, eventId, eventLabel, returnTo, open, dialogId, onClos
 }) {
   const [invite, setInvite] = useState<Invitation | null>(null);
   const [personId, setPersonId] = useState('');
+  const [guest, setGuest] = useState(false);
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
   const [error, setError] = useState('');
@@ -51,7 +52,7 @@ function Issuer({ ownerId, eventId, eventLabel, returnTo, open, dialogId, onClos
         if (response.ok) {
           const result = await response.json();
           if (!controller.signal.aborted && result.state === 'accepted' && result.personId) {
-            setPersonId(result.personId); setInvite(null); setNotice(''); setError('');
+            setGuest(result.guest === true); setPersonId(result.personId); setInvite(null); setNotice(''); setError('');
             onExchanged?.();
           }
         } else if (response.status === 401 || response.status === 412) {
@@ -66,7 +67,7 @@ function Issuer({ ownerId, eventId, eventLabel, returnTo, open, dialogId, onClos
       } finally { pending = false; }
     }
     void refresh();
-    const timer = window.setInterval(() => void refresh(), 10000);
+    const timer = window.setInterval(() => void refresh(), 5000);
     document.addEventListener('visibilitychange', refresh);
     return () => { controller.abort(); clearInterval(timer); document.removeEventListener('visibilitychange', refresh); };
   }, [invite, open, ownerId, onExchanged]);
@@ -124,15 +125,15 @@ function Issuer({ ownerId, eventId, eventLabel, returnTo, open, dialogId, onClos
 
   return <Sheet id={dialogId} labelledBy={dialogId + '-title'} title="Exchange cards" open={open} onClose={onClose}>
     {personId ? <div className="space-y-3">
-    <p className="ty-section" role="status">Cards exchanged</p>
-    <p className="ty-meta">You’ve both saved each other in People.</p>
+    <p className="ty-section" role="status">{guest ? 'Guest saved to People' : 'Cards exchanged'}</p>
+    <p className="ty-meta">{guest ? 'They received your card and can save it to their phone.' : 'You’ve both saved each other in People.'}</p>
     <ButtonLink href={'/people/' + encodeURIComponent(personId)}>View connection</ButtonLink>
     <Button tone="quiet" onClick={() => setPersonId('')}>Meet someone else</Button>
   </div> : <div className="space-y-4">
     {invite ? <>
       <figure className="grid justify-items-center gap-2">
         <QrCode value={invite.url} size={248} ariaLabel="Single-use card exchange QR code" />
-        <figcaption className="ty-meta text-center">Ask them to scan and accept. If they show a guest QR instead, cancel this invite and choose Scan a card in People.</figcaption>
+        <figcaption className="ty-meta text-center">One scan is enough. They can send you their details as a guest or exchange PulseBLR cards.</figcaption>
       </figure>
       <p className="ty-meta text-center">Valid until {new Intl.DateTimeFormat('en-IN', { day:'numeric',month:'short',hour:'numeric',minute:'2-digit',timeZone:'Asia/Kolkata' }).format(new Date(invite.expiresAt))} IST.</p>
       <div className="flex flex-wrap justify-center gap-2">
@@ -144,7 +145,7 @@ function Issuer({ ownerId, eventId, eventLabel, returnTo, open, dialogId, onClos
         ref={inputRef} aria-describedby={liveId} onFocus={e => e.currentTarget.select()}
         className="mt-1 min-h-11 w-full rounded-[var(--r-touch)] border border-[var(--rule)] bg-[var(--paper)] px-3 text-base" /></label>}
     </> : needsCard ? <ButtonLink href={exchangeSettingsHref(returnTo)}>Set up my card</ButtonLink> : <>
-      <p className="ty-meta">Share your default public card with the person you met. When they accept, you’ll both save each other in People.</p>
+      <p className="ty-meta">Share your public card. Their details go straight to People, even if they don’t have an account.</p>
       {eventId && !withoutEvent && <p className="ty-meta">Both cards will include {eventLabel || 'the selected public event'} as the place you met.</p>}
       <ExchangeConsent ownerId={ownerId} returnTo={returnTo}>
         <p className="ty-meta">Anyone with the invitation can view your card. The first person to accept uses it.</p>

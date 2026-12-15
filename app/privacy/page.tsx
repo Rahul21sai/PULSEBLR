@@ -48,8 +48,8 @@ function sections(supportEmail: string): LegalSection[] {
           <p>
             Google sign-in gives PulseBLR your name, email address, and profile picture, plus the
             Google account identifier needed to recognise the same account later. We do not receive
-            your Google password. You can browse events without signing in; everything below except
-            technical data applies only once you do.
+            your Google password. You can browse events without signing in. If you choose to send your
+            details through a guest exchange or sign-up link, we store what you submit even without an account.
           </p>
           <p>
             When you use the product, we store the events you save or track, your feed preferences,
@@ -64,7 +64,7 @@ function sections(supportEmail: string): LegalSection[] {
             <li>
               <strong>Your card.</strong> When you publish a card, anyone with its link can see
               your display name and the details you add, including your bio, photo URL, company,
-              role, email, social profiles and links. Your account name is used if you leave the
+              role, location, email, social profiles and links. Your account name is used if you leave the
               display name blank. Showing your phone number requires a separate choice. You can
               publish an event-specific card with its own bio, photo and event label. You choose
               the public label yourself. Your folder name stays private.
@@ -173,21 +173,23 @@ function sections(supportEmail: string): LegalSection[] {
             contacts. You can ask the recipient to delete it.
           </p>
           <p>
-            If you share a reply QR code without signing in, your browser creates the code on your
-            device. PulseBLR does not upload your form entries to create it. Anyone who scans the code
-            can copy the details, including to their People list if they use PulseBLR.
+            You can exchange without signing in through a one-time invitation or a public card whose
+            owner has enabled guest replies. When you agree and send your details, PulseBLR saves
+            your name and the email, phone, LinkedIn link, company and role you provided in the
+            recipient&apos;s private People list. No account is created. You can save their published
+            card to your phone. Ask the recipient to delete your details or contact {mail} for help.
           </p>
           <p>
             When you create an exchange invitation, anyone holding the link can see your published
-            card and the public event you selected. One person can accept within 24 hours. Accepting
-            shares their published card with you and saves each card in the other person&apos;s People
-            tab. If you selected an event, both people can see where they met. Notes and follow-up
+            card and the public event you selected. One guest or member can accept within 24 hours.
+            When a member accepts, each published card is saved in the other person&apos;s People tab. If you selected an event, both people can see where they met. Notes and follow-up
             reminders stay private to the person who wrote them.
           </p>
           <p>
             To make an invitation work once, PulseBLR stores a fingerprint of the link, the
             issuer&apos;s account, its expiry time, and the selected event if there is one. After
-            acceptance, the invitation also records who accepted and which People entries were saved.
+            acceptance, we record the saved People entries and either the accepting member&apos;s
+            account or a fingerprint of the guest submission to recognise a retry.
           </p>
           <p>
             Someone who adds themselves through your sign-up link is told that their details go to

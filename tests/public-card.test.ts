@@ -10,6 +10,14 @@ const owner = {
 };
 
 describe('public card privacy allowlist', () => {
+  it('keeps guest replies opt-in even on a published card and includes only the chosen location', () => {
+    expect(projectPublicCard(owner)).toMatchObject({ allowGuestReplies: false, cardStyle: 'jade', location: null });
+    const source = { ...owner, card: { ...owner.card, allowGuestReplies: true, cardStyle: 'ivory' as const, location: '  Bengaluru  ' } };
+    const card = projectPublicCard(source);
+    expect(card).toMatchObject({ allowGuestReplies: true, cardStyle: 'ivory', location: 'Bengaluru', phone: null });
+    expect(card).not.toHaveProperty('token');
+    expect(projectPublicCard({ ...source, card: { ...source.card, enabled: false } })).toBeNull();
+  });
   it('publishes one independent profile identity across base, context and URL rotation', () => {
     const profileId = 'cp_AbCdEfGhIjKlMnOpQrSt_9';
     const source = { ...owner, card: { ...owner.card, profileId } };
@@ -47,6 +55,7 @@ describe('public card privacy allowlist', () => {
 
   it('publishes only chosen card fields, keeping account data and hidden phone private', () => {
     expect(projectPublicCard(owner)).toEqual({ displayName: 'Ada', headline: 'Engineer', company: null,
+      cardStyle: 'jade', location: null, allowGuestReplies: false,
       role: null, linkedin: null, x: null, github: null, website: null,
       email: 'published@example.com', phone: null, photoUrl: 'https://images.example.com/base.jpg', eventLabel: null,
       instagram: null, links: [], profileId: null });

@@ -22,26 +22,26 @@ export class ExchangeError extends Error {
   constructor(readonly status: number, readonly code: string, message: string) { super(message); }
 }
 
-function unavailable() {
+export function unavailable() {
   return new ExchangeError(404, 'UNAVAILABLE', 'This exchange link is unavailable.');
 }
-function closed() {
+export function closed() {
   return new ExchangeError(410, 'CLOSED', 'This exchange link has been used or has expired.');
 }
 function requireCard() {
   return new ExchangeError(409, 'CARD_REQUIRED', 'Enable your public card to exchange details.');
 }
 
-function tokenHash(token: string) {
+export function tokenHash(token: string) {
   if (!isExchangeToken(token)) throw unavailable();
   return hash(token);
 }
 
-async function publishedCard(userId: string, lock = false) {
+export async function publishedCard(userId: string, lock = false) {
   const filter = { googleId: userId, 'card.enabled': true };
   // An accept serializes with card rotation, disabling sharing and deletion on either account.
   let user: IUser | null = lock
-    ? await User.findOneAndUpdate(filter, { $currentDate: { updatedAt: true } }, { new: true, timestamps: false }).select('name googleId card')
+    ? await User.findOneAndUpdate(filter, { $currentDate: { updatedAt: true } }, { returnDocument: 'after', timestamps: false }).select('name googleId card')
     : await User.findOne(filter).select('name googleId card');
   if (!user?.card?.token) return null;
   if (!isCardProfileId(user.card.profileId)) user = await ensureOwnerCardIdentity(user);
@@ -49,7 +49,7 @@ async function publishedCard(userId: string, lock = false) {
   return card && user.card?.token ? { card, cardHash: hash(user.card.token) } : null;
 }
 
-async function publicEvent(eventId?: string | Types.ObjectId) {
+export async function publicEvent(eventId?: string | Types.ObjectId) {
   if (!eventId) return null;
   const event = await Event.findById(eventId).select('title startDateTime venue area visibility createdByUserId deletedAt').lean();
   if (!event || !canViewEvent(event, null)) {
@@ -70,8 +70,12 @@ export async function createExchange(issuerId: string, eventId?: string) {
   return { token, url, expiresAt };
 }
 
-export function exchangeState(invite: Pick<ICardExchange, 'issuerId' | 'acceptedBy' | 'expiresAt'>, viewer: string | null, now: Date) {
+export function exchangeState(invite: Pick<ICardExchange, 'issuerId' | 'acceptedBy' | 'guestReceipt' | 'expiresAt'>, viewer: string | null, now: Date) {
   if (invite.expiresAt <= now) throw closed();
+  if (invite.guestReceipt) {
+    if (viewer === invite.issuerId) return 'accepted' as const;
+    throw closed();
+  }
   if (invite.acceptedBy) {
     if (viewer === invite.issuerId || viewer === invite.acceptedBy) return 'accepted' as const;
     throw closed();
@@ -87,7 +91,7 @@ export async function previewExchange(token: string, viewer: string | null) {
   const state = exchangeState(invite, viewer, new Date());
   if (state === 'accepted') {
     const person = viewer === invite.issuerId ? invite.issuerPersonId : invite.recipientPersonId;
-    return { state, personId: person?.toString(), card: null, event: null, expiresAt: invite.expiresAt };
+    return { state, guest: !!invite.guestReceipt, personId: person?.toString(), card: null, event: null, expiresAt: invite.expiresAt };
   }
   const issuer = await publishedCard(invite.issuerId);
   if (!issuer || issuer.cardHash !== invite.issuerCardHash) throw unavailable();
@@ -117,7 +121,7 @@ export async function acceptExchange(token: string, recipientId: string) {
     if (state === 'accepted') return { accepted: true, personId: String(invite.recipientPersonId) };
 
     // Claim first. A competing accept/revocation conflicts here and the driver retries with a fresh snapshot.
-    const claim = await CardExchange.updateOne({ _id: invite._id, acceptedBy: null, expiresAt: { $gt: new Date() } },
+    const claim = await CardExchange.updateOne({ _id: invite._id, acceptedBy: null, guestReceipt: null, expiresAt: { $gt: new Date() } },
       { $set: { acceptedBy: recipientId } });
     if (!claim.modifiedCount) throw closed();
 
@@ -138,7 +142,7 @@ export async function acceptExchange(token: string, recipientId: string) {
 export async function revokeExchange(token: string, issuerId: string) {
   const digest = tokenHash(token);
   await connectDB();
-  const deleted = await CardExchange.deleteOne({ tokenHash: digest, issuerId, acceptedBy: null });
+  const deleted = await CardExchange.deleteOne({ tokenHash: digest, issuerId, acceptedBy: null, guestReceipt: null });
   if (!deleted.deletedCount) throw unavailable();
   return { revoked: true };
 }
