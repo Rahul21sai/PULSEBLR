@@ -1,23 +1,24 @@
 'use client';
 
 import { useState } from 'react';
-import { usePosterMotion } from './usePosterMotion';
+import CardTilt from './cards/CardTilt';
 import { dateBlockIST, dayKeyIST } from '@/lib/format';
 import styles from './FeaturePoster.module.css';
 
-/** The artwork moves independently from the title, metadata and controls. */
-export default function FeaturePoster({ title, date, imageUrl, className = '' }: {
+/** Inside a featured ticket the whole ticket already moves. */
+export default function FeaturePoster({ title, date, imageUrl, className = '', embedded = false }: {
   title: string;
   date: string;
   imageUrl?: string | null;
   className?: string;
+  embedded?: boolean;
 }) {
-  const motion = usePosterMotion();
+  const Stage = embedded ? 'div' : CardTilt;
   const [failed, setFailed] = useState<string>();
   const { day, month } = dateBlockIST(date);
 
   return (
-    <div className={`${styles.stage} ${className}`} {...motion} data-feature-poster="">
+    <Stage className={`${styles.stage} ${className}`} data-feature-poster="">
       <div className={styles.print}>
         <div className={styles.city} aria-hidden="true" />
         {imageUrl && failed !== imageUrl ? (
@@ -32,6 +33,6 @@ export default function FeaturePoster({ title, date, imageUrl, className = '' }:
           </span>
         )}
       </div>
-    </div>
+    </Stage>
   );
 }

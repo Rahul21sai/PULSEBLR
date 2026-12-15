@@ -26,7 +26,7 @@ export default function CollectedCards({ people, returnTo, encounterFor }: Props
           || (when && person.eventCount > 1 && `Met at ${person.eventCount} events`);
 
         return (
-          <CardTilt key={_id} className={styles.collectedCard}>
+          <CardTilt as="li" key={_id} className={styles.collectedCard}>
             <Link href={`/people/${_id}?returnTo=${encodeURIComponent(returnTo)}`}
               aria-label={`Open ${displayName}`} aria-describedby={`card-context-${_id}`} className={styles.collectedLink}>
               <CardIdentity card={{ displayName, company, role: role || headline, photoUrl }} compact collected />

@@ -7,6 +7,7 @@ import { dayKeyIST, dayLabelIST, isHappeningNow, shortDateIST, timeIST } from '@
 import { startTimeKnown, TIME_TBA } from '@/lib/events/time-known';
 import { EventFactsLine } from '../EventRow';
 import FeaturePoster from '../FeaturePoster';
+import CardTilt from '../cards/CardTilt';
 import SaveButton from '../SaveButton';
 import { ButtonLink } from '../ui';
 
@@ -17,7 +18,7 @@ function Spotlight({ event, heading }: { event: FeedEvent; heading: string }) {
   return (
     <article className="spotlight">
       <Link className="spotlight-art" href={href} aria-hidden="true" tabIndex={-1}>
-        <FeaturePoster title={event.title} date={event.startDateTime} imageUrl={event.imageUrl} />
+        <FeaturePoster embedded title={event.title} date={event.startDateTime} imageUrl={event.imageUrl} />
       </Link>
       <div className="spotlight-info">
         <div className="spotlight-label">
@@ -79,9 +80,12 @@ export default function FeaturedPicks({ events, title, children }: {
 
   return (
     <section className="discovery-picks" aria-label={title}>
-      <div ref={rail} id="featured-events" className="spotlight-rail">
-        {events.map(event => <Spotlight key={event._id} event={event} heading={title} />)}
-      </div>
+      {/* Tilt outside the snap container so its scroll width and target positions stay fixed. */}
+      <CardTilt className="spotlight-ticket">
+        <div ref={rail} id="featured-events" className="spotlight-rail">
+          {events.map(event => <Spotlight key={event._id} event={event} heading={title} />)}
+        </div>
+      </CardTilt>
       <div className="spotlight-footer">
         {events.length > 1 && (
           <div className="spotlight-index" role="group" aria-label="Choose a featured event">

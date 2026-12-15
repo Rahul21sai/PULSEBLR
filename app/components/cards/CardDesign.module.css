@@ -99,7 +99,6 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .trace path:nth-child(7) { animation: draw 1.25s var(--ease) both; stroke-dasharray: 1; }
-  .identity { transition: background-color .3s var(--ease), color .3s var(--ease); }
 }
 @keyframes draw {
   from { stroke-dashoffset: 1; }
@@ -294,6 +293,11 @@
   box-shadow: 0 5px 16px -13px var(--ink);
 }
 
+.split .identity {
+  margin: .625rem;
+  border-radius: .6rem;
+  box-shadow: var(--lift-1);
+}
 .qr {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
