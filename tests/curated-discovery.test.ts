@@ -37,7 +37,7 @@ describe('curated discovery', () => {
         { $or: [
           { tags: { $in: ['__cancelled', '__postponed'] } },
           withdrawnGids,
-          { supersededBy: { $type: 'objectId' } },
+          { supersededBy: { $ne: null } },
           offTopicScrapedListing,
           { city: NON_BENGALURU_CITY_VALUE },
         ] },
