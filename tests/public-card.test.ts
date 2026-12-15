@@ -55,6 +55,7 @@ describe('public card privacy allowlist', () => {
 
   it('publishes only chosen card fields, keeping account data and hidden phone private', () => {
     expect(projectPublicCard(owner)).toEqual({ displayName: 'Ada', headline: 'Engineer', company: null,
+      cardStyle: 'jade', location: null, allowGuestReplies: false,
       role: null, linkedin: null, x: null, github: null, website: null,
       email: 'published@example.com', phone: null, photoUrl: 'https://images.example.com/base.jpg', eventLabel: null,
       instagram: null, links: [], profileId: null });
