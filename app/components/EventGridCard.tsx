@@ -3,6 +3,7 @@ import Link from 'next/link';
 
 import { FeedEvent } from '@/lib/event-types';
 import { timeIST, dayLabelIST, dayKeyIST, isHappeningNow } from '@/lib/format';
+import { usePosterMotion } from './usePosterMotion';
 import EventCover from './EventCover';
 import SaveButton from './SaveButton';
 import styles from './EventRow.module.css';
@@ -15,6 +16,7 @@ import { TIME_TBA, startTimeKnown } from '@/lib/events/time-known';
 
 /** On phones, keep the decision details and Save together above the poster. */
 export default function EventGridCard({ event }: { event: FeedEvent }) {
+  const motion = usePosterMotion();
   const href = `/events/${event._id}`;
   const timeKnown = startTimeKnown(event);
   const live = timeKnown && isHappeningNow(event.startDateTime, event.endDateTime);
@@ -22,7 +24,7 @@ export default function EventGridCard({ event }: { event: FeedEvent }) {
   const time = timeKnown ? `${timeIST(event.startDateTime)} IST` : TIME_TBA;
 
   return (
-    <article className={`discovery-card group flex h-full min-w-0 flex-col ${styles.card}`}>
+    <article {...motion} className={`discovery-card group flex h-full min-w-0 flex-col ${styles.card}`}>
       <div className="event-card-body flex min-w-0 flex-col gap-2 sm:flex-1">
         <time dateTime={timeKnown ? event.startDateTime : dayKeyIST(event.startDateTime)} className="event-card-when ty-meta">
           {live && <strong className="text-[var(--live)]">Happening now · </strong>}
@@ -33,26 +35,34 @@ export default function EventGridCard({ event }: { event: FeedEvent }) {
             {event.title}
           </Link>
         </h3>
+        <EventFactsLine event={event} showVenue />
         <div className={`${styles.cardActions} sm:mt-auto`}>
-          <EventFactsLine event={event} showVenue />
-          <div className="flex">
-            <SaveButton eventId={event._id} initiallySaved={event.tracked} variant="full" />
-          </div>
+          <Link href={href} aria-label={`View event · ${event.title}`}>
+            View event
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M4 12h16M13 5l7 7-7 7" />
+            </svg>
+          </Link>
+          <SaveButton eventId={event._id} initiallySaved={event.tracked} variant="full" />
         </div>
       </div>
       <Link
         href={href}
-        className="event-card-cover relative block aspect-[16/9] overflow-hidden sm:order-first"
+        className="event-card-cover relative block aspect-[16/9] sm:order-first"
         tabIndex={-1}
         aria-hidden="true"
       >
-        <EventCover
-          src={event.imageUrl}
-          title={event.title}
-          category={event.category?.[0]}
-          className="w-full h-full"
-          date={event.startDateTime}
-        />
+        <div className="event-card-print">
+          <EventCover
+            poster
+            src={event.imageUrl}
+            title={event.title}
+            category={event.category?.[0]}
+            className="w-full h-full"
+            date={event.startDateTime}
+          />
+        </div>
       </Link>
     </article>
   );

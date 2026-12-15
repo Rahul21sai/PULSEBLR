@@ -239,7 +239,7 @@
 // untouched, for the reason the v5 note gives.
 // ─────────────────────────────────────────────────────────────────────────────
 // v8 refreshes the cache-first launcher and offline artwork for Midnight Jade.
-const VERSION = 'v8';
+const VERSION = 'v9';
 const STATIC_CACHE = `pulseblr-static-${VERSION}`;
 const ASSET_CACHE = `pulseblr-assets-${VERSION}`;
 const DYNAMIC_CACHE = `pulseblr-dynamic-${VERSION}`;

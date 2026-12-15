@@ -40,13 +40,20 @@ export default function GuestEventPreview() {
       <div className={styles.page}>
         <header className={styles.intro}>
           <h1>Bengaluru tech events</h1>
+          {moreEvents && <a className={styles.browse} href="#directory-invite">
+            {result.total.toLocaleString('en-IN')} upcoming
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M12 4v16M5 13l7 7 7-7" />
+            </svg>
+          </a>}
         </header>
 
         {preview.status === 'loading' && (
-          <div className={styles.grid} role="status">
+          <div role="status">
             <span className="sr-only">Loading featured events</span>
-            <Skeleton className="h-44 rounded-xl" />
-            <Skeleton className="hidden h-44 rounded-xl md:block" />
+            <Skeleton className="block h-[28rem] rounded-xl sm:h-[23rem]" />
+            <Skeleton className="mt-3 block h-10 rounded-lg" />
           </div>
         )}
         {preview.status === 'failed' && (
@@ -59,7 +66,7 @@ export default function GuestEventPreview() {
           </div>
         )}
         {result && (picks ? (
-          <FeaturedPicks events={result.events} title="Featured in Bengaluru" />
+          <FeaturedPicks events={result.events} title="Featured event" />
         ) : (
           <div className={styles.notice} role="status">
             <div><strong>No upcoming tech events listed right now.</strong><p>Check back for new listings.</p></div>
@@ -71,7 +78,7 @@ export default function GuestEventPreview() {
             <h2 id="directory-invite">{moreEvents
               ? `Explore all ${result.total.toLocaleString('en-IN')} events`
               : 'Your event calendar starts here'}</h2>
-            <p>Sign in to filter the full calendar, save events and remember who you met.</p>
+            <p>Find events near you, save your plans and exchange contact cards.</p>
           </div>
           <div className={styles.action}><DirectoryGoogleButton source="home" /></div>
         </section>

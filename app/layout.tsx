@@ -127,11 +127,16 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       translate="no"
       className={`${sans.variable} ${serif.variable} ${symbols.variable} h-full`}
     >
       <head>
         <meta name="google" content="notranslate" />
+        {/* Apply the device preference before first paint, including on a cold launch. */}
+        <script dangerouslySetInnerHTML={{ __html:
+          "try{if(localStorage.getItem('pulseblr:theme')==='light')document.documentElement.dataset.theme='light'}catch{}"
+        }} />
         {/*
           NO HAND-WRITTEN ICON LINKS HERE. Two used to sit on this line and both were wrong:
 

@@ -4,6 +4,36 @@ Binding on every UI change. Four agents work from this so the app reads as one p
 than four dialects. **Where this document and a component disagree, this document wins; where this
 document and `app/globals.css`'s four settled rules disagree, globals.css wins.**
 
+## Bengaluru event pass, 15 December 2026
+
+Lead with the event, including its organizer, local time, location and cost. A
+separate city guide or an extra stats row would push the decision off a phone.
+Use a single event pass with a perforated edge between the details and artwork.
+Let readers jump straight to another featured event by title. Keep the existing
+two-event preview for guests. Members start in grid view and can share a
+schedule view with `?view=rail`.
+
+```
+Desktop    City and upcoming count             Companies and ranking
+           Pick and topic    |  Organizer poster or Bengaluru print
+           Title and facts   |
+           View event, Save  |
+           Pick by title                       Previous / Next
+           Calendar, filters and event grid
+
+Phone      Event title, facts, actions
+           Artwork and swipe controls
+           One column of events with Save above the artwork
+```
+
+Keep Newsreader for featured titles and Plus Jakarta Sans for the app.
+Align text to the left. Use midnight #0B0D0E, fog #EFF5F1 and jade #A5E8BF
+for dark mode. Daylight pairs #F4F7F5 with #12251E and deep jade #096244.
+Keep the selected theme on the device. Apply depth only to artwork under a
+fine pointer. Do not move the actions or require hover to read event facts.
+Review at 320, 390, 768 and desktop widths in both themes, with keyboard
+navigation, reduced motion and long titles.
+
 ## Midnight Jade design review, 14 December 2026
 
 A charcoal canvas holds one featured Bengaluru edition at a time. Keep dates,

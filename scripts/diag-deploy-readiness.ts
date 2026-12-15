@@ -24,6 +24,7 @@ import './load-env';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { publicSupportEmail } from '../lib/public-support';
+import { missingMailSettings } from '../lib/notifications/email';
 
 const ROOT = join(import.meta.dirname, '..');
 
@@ -150,10 +151,10 @@ if (has('NEXTAUTH_URL')) {
 // ── DEGRADED: runs with a feature silently off ──────────────────────────────
 check(
   'DEGRADED',
-  'RESEND_API_KEY',
-  has('RESEND_API_KEY'),
-  'The daily digest generates but is never emailed. The in-app view still works.',
-  'Optional. Leave unset if you do not want email.'
+  'Mail provider configured in this environment',
+  missingMailSettings().length === 0,
+  'Check EMAIL_FROM and the selected provider credentials. GitHub Actions has separate secrets.',
+  'Only checks local settings. Use Verify sender only in GitHub Actions to check the scheduled job.'
 );
 /*
  * THIS CHECK TESTS PRESENCE, NOT VALIDITY, AND IT SAID `ok` THROUGH A TOTAL OUTAGE.

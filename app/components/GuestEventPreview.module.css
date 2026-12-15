@@ -3,12 +3,21 @@
   margin-inline: auto;
   padding: clamp(1.25rem, 3vw, 2rem) 1rem;
 }
-.intro { margin-bottom: 1.25rem; }
+.intro { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; margin-bottom: 1.25rem; }
+.browse {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  font-size: .875rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+@media (max-width: 35rem) { .browse { display: none; } }
 .intro h1 {
   font: 700 clamp(1.7rem, 3vw, 2.25rem)/1.12 var(--font-sans);
   letter-spacing: -.045em;
 }
-.grid { display: grid; gap: 1rem; }
 .notice, .invite {
   display: flex;
   align-items: center;
@@ -29,7 +38,8 @@
   font-weight: 600;
   color: var(--accent);
 }
-.invite { margin-top: 1.25rem; background: var(--surface); }
+.invite { margin-top: .75rem; background: var(--accent-soft); border-color: transparent; }
+.invite h2 { scroll-margin-top: calc(var(--topbar-h) + 2rem); }
 .invite h2 { font-size: 1.3rem; font-weight: 600; letter-spacing: -.025em; line-height: 1.12; }
 .invite p { max-width: 34rem; color: var(--ink-2); }
 .action { flex: none; }
@@ -44,5 +54,4 @@
 
 @media (min-width: 48rem) {
   .page { padding-inline: 2rem; }
-  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

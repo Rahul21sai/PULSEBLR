@@ -167,12 +167,12 @@ describe('sw.js — the stripper itself (control)', () => {
 });
 
 describe('sw.js — cache naming', () => {
-  it('every cache name ends -v8', () => {
+  it('every cache name ends -v9', () => {
     const names = [...swCode.matchAll(/`pulseblr-[a-z]+-\$\{VERSION\}`/g)];
     expect(names.length).toBeGreaterThanOrEqual(3);
-    expect(swCode).toMatch(/const VERSION\s*=\s*'v8'/);
+    expect(swCode).toMatch(/const VERSION\s*=\s*'v9'/);
     const diagnostic = readFileSync(path.join(ROOT, 'scripts', 'diag-offline.ts'), 'utf8');
-    expect(diagnostic).toContain("const EXPECTED_VERSION = 'v8'");
+    expect(diagnostic).toContain("const EXPECTED_VERSION = 'v9'");
   });
 
   it('declares three caches and lists all of them as current', () => {
