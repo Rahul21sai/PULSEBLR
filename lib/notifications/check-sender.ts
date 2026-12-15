@@ -7,6 +7,34 @@ export interface SenderCheck {
   warnings: string[];
 }
 
+const gmailSenderHint = 'In GitHub Actions, GMAIL_USER takes precedence over EMAIL_FROM.';
+
+// Actions logs are public. Only emit fixed diagnostics, never arbitrary fields from an SMTP error.
+function gmailVerificationIssue(error: unknown): string {
+  const code = error && typeof error === 'object' && 'code' in error ? error.code : undefined;
+  const reply = error && typeof error === 'object' && 'responseCode' in error ? error.responseCode : undefined;
+  // A temporary rejection during AUTH can also carry EAUTH. Avoid recommending a password change.
+  if (typeof reply === 'number' && reply >= 400 && reply < 500) {
+    return 'Gmail reported a temporary SMTP failure. Retry sender verification later.';
+  }
+  switch (code) {
+    case 'EAUTH':
+    case 'ENOAUTH':
+      return 'Gmail SMTP authentication failed. Check that GMAIL_APP_PASSWORD was generated for the sending account. ' + gmailSenderHint;
+    case 'EDNS':
+      return 'Gmail SMTP DNS lookup failed. Check DNS on the runner.';
+    case 'ETLS':
+      return 'Gmail SMTP TLS negotiation failed. Check the runner clock and trusted certificates.';
+    case 'ETIMEDOUT':
+      return 'Gmail SMTP verification timed out. Check outbound access to port 465 and retry verification.';
+    case 'ECONNECTION':
+    case 'ESOCKET':
+      return 'Gmail SMTP connection failed. Check outbound access to port 465 on the runner.';
+    default:
+      return 'Gmail SMTP verification failed unexpectedly. Check the SMTP transport setup.';
+  }
+}
+
 /**
  * Operator diagnostic only. Delivery must still work with send-only keys and during a Domains API
  * outage. Never log an address, domain, credential, DNS record or provider response in Actions.
@@ -18,7 +46,7 @@ export async function checkMailSender(from?: string, apiKey?: string, gmailPassw
   if (sender.domain === 'gmail.com') {
     const pass = gmailAppPassword(gmailPassword);
     if (!pass) {
-      errors.push('Set GMAIL_APP_PASSWORD to the 16-character Google app password for EMAIL_FROM.');
+      errors.push('Set GMAIL_APP_PASSWORD to the 16-character app password for the sending account. ' + gmailSenderHint);
       return { errors, warnings };
     }
     try {
@@ -28,8 +56,8 @@ export async function checkMailSender(from?: string, apiKey?: string, gmailPassw
       } finally {
         smtp.close();
       }
-    } catch {
-      errors.push('Gmail SMTP verification failed. Check connectivity, EMAIL_FROM and GMAIL_APP_PASSWORD.');
+    } catch (error) {
+      errors.push(gmailVerificationIssue(error));
     }
     return { errors, warnings };
   }

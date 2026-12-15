@@ -49,12 +49,42 @@ describe('Gmail SMTP sender', () => {
   it('never verifies Gmail through Resend if its app password is unavailable or fails', async () => {
     const missing = await checkMailSender(from, 'fixture', '');
     expect(missing.errors[0]).toMatch(/GMAIL_APP_PASSWORD/);
+    expect(missing.errors[0]).toContain('GMAIL_USER takes precedence over EMAIL_FROM');
     expect(smtp.createTransport).not.toHaveBeenCalled();
     smtp.verify.mockRejectedValue(new Error(from + pass));
     const denied = await checkMailSender(from, 'fixture', pass);
     expect(denied.errors[0]).toMatch(/Gmail SMTP verification failed/);
     expect(JSON.stringify(denied)).not.toMatch(/example@|aaaa/);
     expect(smtp.close).toHaveBeenCalledOnce();
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['EAUTH', 535, 'authentication failed'],
+    ['ENOAUTH', undefined, 'authentication failed'],
+    ['EAUTH', 454, 'temporary SMTP failure'],
+    ['EDNS', undefined, 'DNS'],
+    ['ETLS', undefined, 'TLS'],
+    ['ETIMEDOUT', undefined, 'timed out'],
+    ['ESOCKET', undefined, 'connection failed'],
+    ['ECONNECTION', undefined, 'connection failed'],
+    ['unknown-private-code', undefined, 'verification failed'],
+  ] as const)('reports a safe diagnostic for %s (%s)', async (code, responseCode, diagnosis) => {
+    smtp.verify.mockRejectedValue(Object.assign(new Error(from + pass), {
+      code, responseCode, response: 'private provider response', command: 'private command',
+    }));
+    const result = await checkMailSender(from, 'fixture', pass);
+    expect(result.errors).toHaveLength(1);
+    expect(result.errors[0]).toContain(diagnosis);
+    if (diagnosis === 'authentication failed') {
+      expect(result.errors[0]).toContain('GMAIL_USER takes precedence over EMAIL_FROM');
+      expect(result.errors[0]).toContain('GMAIL_APP_PASSWORD');
+    } else {
+      expect(result.errors[0]).not.toContain('GMAIL_APP_PASSWORD');
+    }
+    expect(JSON.stringify(result)).not.toMatch(/example@|aaaa|private|fixture/);
+    expect(smtp.close).toHaveBeenCalledOnce();
+    expect(smtp.sendMail).not.toHaveBeenCalled();
     expect(request).not.toHaveBeenCalled();
   });
 
