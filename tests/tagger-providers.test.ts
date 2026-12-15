@@ -27,6 +27,21 @@ afterEach(() => {
 });
 
 describe('scraper tagging provider coverage', () => {
+  it('vetoes off-topic listings even when the model marks them as tech', async () => {
+    const { tagEventsWithReport } = await import('../lib/llm/tagger');
+    const batch = [
+      { title: 'Bingo night', description: 'Meet new people.' },
+      { title: 'Free DevOps demo class', description: 'New batch starts next week.' },
+      event,
+    ];
+    vi.stubGlobal('fetch', vi.fn(async () => completion(
+      batch.map((_, i) => ({ ...answer(i + 1), isTechEvent: true, confidence: 1 })),
+    )));
+    const { results, summary } = await tagEventsWithReport(batch);
+    expect(summary.llm).toBe(batch.length);
+    expect(results.map(result => result.isTechEvent)).toEqual([false, false, true]);
+  });
+
   it('respects a per-run keyword-only choice and sends the supported ICA request on the next call', async () => {
     const { tagEventsWithReport } = await import('../lib/llm/tagger');
     const send = vi.fn<typeof fetch>(async () => completion(answer(1)));

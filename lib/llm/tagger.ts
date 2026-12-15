@@ -13,6 +13,7 @@ import { isRateLimited, retryAfterMs, BATCH_BACKOFF_CAP_MS } from './throttle';
 import { checkIcaCatalogue, icaConfigId, supportsIcaFallback } from './ica-catalogue';
 import { technicalSeries } from './technical-series';
 import { cancelledGidsEdition } from '../events/withdrawn-editions';
+import { offTopicReason } from '../events/off-topic';
 
 export interface TaggingResult {
   categories: string[];
@@ -159,9 +160,11 @@ Two of those categories are read as tech topics and are easy to reach for wrongl
   robotics, chips, open source, developer tooling, hackathons, and technical
   product/engineering talks. Practitioner meetups and conferences count.
   FALSE for: concerts, comedy, sports, food, spiritual and wellness sessions,
-  book clubs, dating and social mixers, generic business/sales/marketing
-  networking, real-estate and investing pitches, and certification or
-  course-selling sessions that merely mention a technology.
+  holiday trips, book clubs, bingo, open mics, dating and social mixers,
+  generic business/sales/marketing networking, real-estate and investing
+  pitches, and certification or course-selling sessions that merely mention
+  a technology. Ignore incidental sponsor mentions and side activities such
+  as games during a developer meetup.
   Judge the subject even when the format is a hackathon or conference. Referral
   circles, pitch nights, sales kickoffs and employer-only hiring tickets are not
   practitioner events.
@@ -724,7 +727,7 @@ function coerce(raw: unknown, fallback: TaggingResult, input: TaggingInput): Tag
     categories: modelCategories.length && !keepTopics ? modelCategories : fallback.categories,
     format,
     hasFood,
-    isTechEvent: !cancelledGidsEdition(input) && !looksLikeBusinessGathering(input.title) &&
+    isTechEvent: canBeTech(input) &&
       (confirmed || (typeof obj.isTechEvent === 'boolean' ? obj.isTechEvent : fallback.isTechEvent)),
     confidence: typeof obj.confidence === 'number' && obj.confidence >= 0 && obj.confidence <= 1
       ? obj.confidence : 0.8,
@@ -1011,6 +1014,10 @@ const BUSINESS_GATHERING_TITLE_RE =
 
 export function looksLikeBusinessGathering(title: string | null | undefined): boolean {
   return !!title && BUSINESS_GATHERING_TITLE_RE.test(title);
+}
+
+function canBeTech(input: TaggingInput): boolean {
+  return !cancelledGidsEdition(input) && !looksLikeBusinessGathering(input.title) && !offTopicReason(input);
 }
 
 const FOOD_RE =
@@ -1510,7 +1517,7 @@ export function keywordTagging(input: TaggingInput): TaggingResult {
     categories: chosen,
     format,
     hasFood,
-    isTechEvent: !cancelledGidsEdition(input) && !looksLikeBusinessGathering(input.title) &&
+    isTechEvent: canBeTech(input) &&
       (confirmed || chosen.some(c => TECH_CATEGORIES.has(c))),
     confidence: 0.6,
     audience: card.audience,
