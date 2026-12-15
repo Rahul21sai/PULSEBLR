@@ -5,6 +5,7 @@ import Event from '@/lib/models/Event';
 import { buildEventFilter, FEED_FIELDS } from '@/lib/events/query';
 import { discoveryRankExpr, discoverySort } from '@/lib/events/discovery-order';
 import { toFeedEvents } from '@/lib/events/serialize';
+import { GUEST_PREVIEW_LIMIT } from '@/lib/guest-preview/limits';
 import { countGuestPreviewLoad } from '@/lib/guest-preview/metrics';
 import { errorLogLine, routeFailure } from '@/lib/http/errors';
 
@@ -15,21 +16,31 @@ type Pick = {
   clusterKey?: string;
 };
 
-// Mongo's top-one sort bounds memory, and only the winning card crosses the network.
-// The ranking matches the member feed within each group. A valid Spotlight pin wins first.
-async function topPick(filter: PipelineStage.Match['$match']): Promise<Pick | undefined> {
-  const [pick] = await Event.aggregate<Pick>([
+// Fetch a bounded surplus in one pass so cross-posts don't occupy multiple slots.
+// A Spotlight pin wins first, followed by the same ranking as the member feed.
+async function previewPicks(filter: PipelineStage.Match['$match']) {
+  const candidates = await Event.aggregate<Pick>([
     { $match: filter },
     { $set: { pinned: { $eq: [{ $type: '$spotlightAt' }, 'date'] }, discoveryRank: discoveryRankExpr() } },
     { $sort: { pinned: -1, ...discoverySort } },
-    { $limit: 1 },
+    { $limit: GUEST_PREVIEW_LIMIT * 3 },
     { $project: {
       _id: 0,
       clusterKey: 1,
       event: Object.fromEntries(['_id', ...FEED_FIELDS].map(field => [field, '$' + field])),
     } },
   ]);
-  return pick;
+  const picks: Pick[] = [];
+  for (const candidate of candidates) {
+    const { event, clusterKey } = candidate;
+    if (picks.some(pick =>
+      (clusterKey && pick.clusterKey === clusterKey) ||
+      (pick.event.title === event.title && +pick.event.startDateTime === +event.startDateTime)
+    )) continue;
+    picks.push(candidate);
+    if (picks.length === GUEST_PREVIEW_LIMIT) break;
+  }
+  return picks.map(pick => pick.event);
 }
 
 export async function GET() {
@@ -38,21 +49,7 @@ export async function GET() {
     // Both requests use the same time window. Guest-supplied filters and pagination
     // cannot rotate the picks or change the count.
     const filter = buildEventFilter({ techOnly: true, includeOngoing: true }, null);
-    const [first, total] = await Promise.all([topPick(filter), Event.countDocuments(filter)]);
-    const picks = first ? [first.event] : [];
-    if (first && total > 1) {
-      // The ingestion cluster is normalized title + IST day, so source copies with
-      // slightly different start times cannot take both cards. Cover unclustered rows too.
-      const { _id, title, startDateTime } = first.event;
-      const second = await topPick({
-        ...filter,
-        $nor: [
-          { _id }, { title, startDateTime },
-          ...(first.clusterKey ? [{ clusterKey: first.clusterKey }] : []),
-        ],
-      });
-      if (second) picks.push(second.event);
-    }
+    const [picks, total] = await Promise.all([previewPicks(filter), Event.countDocuments(filter)]);
     await countGuestPreviewLoad();
     return NextResponse.json(
       { events: toFeedEvents(picks), total },

@@ -85,38 +85,36 @@ describe('guest discovery', () => {
 
   it('keeps each preview selection public, stable, projected and bounded', async () => {
     const second = { ...event, _id: 'b', title: 'Robotics Bengaluru' };
-    aggregate.mockResolvedValueOnce([{ event, clusterKey: 'one-occurrence' }]);
-    aggregate.mockResolvedValueOnce([{ event: second }]);
+    aggregate.mockResolvedValueOnce([
+      { event, clusterKey: 'one-occurrence' },
+      { event: { ...event, _id: 'copy', title: 'Cross-post' }, clusterKey: 'one-occurrence' },
+      { event: { ...event, _id: 'same-time' } },
+      { event: second },
+      ...['c', 'd', 'e', 'f', 'g'].map(id => ({ event: { ...event, _id: id, title: 'Event ' + id } })),
+    ]);
     count.mockResolvedValue(100);
     const previewRequest: (req: NextRequest) => ReturnType<typeof preview> = preview;
     const response = await previewRequest(request('/preview?page=3&limit=99&includePast=true&techOnly=false&q=other'));
     const body = await response.json();
     expect(response.status).toBe(200);
     expect(body.total).toBe(100);
-    expect(body.events.map((row: { _id: string }) => row._id)).toEqual(['a', 'b']);
+    expect(body.events.map((row: { _id: string }) => row._id)).toEqual(['a', 'b', 'c', 'd', 'e', 'f']);
     expect(body.events[0]).toMatchObject({ organizer: event.organizer, price: 250, startDateTime: now.toISOString() });
     expect(body.events[0]).not.toHaveProperty('clusterKey');
     const filter = buildEventFilter({ techOnly: true, includeOngoing: true }, null);
     expect(count).toHaveBeenCalledWith(filter);
-    const [firstQuery, secondQuery] = aggregate.mock.calls.map(([pipeline]) => pipeline);
-    expect(firstQuery[0]).toEqual({ $match: filter });
-    expect(secondQuery[0].$match).toEqual({
-      ...filter, $nor: [
-        { _id: event._id }, { title: event.title, startDateTime: now },
-        { clusterKey: 'one-occurrence' },
-      ],
-    });
-    for (const query of [firstQuery, secondQuery]) {
-      expect(query.slice(1, 4)).toEqual([
-        { $set: { pinned: { $eq: [{ $type: '$spotlightAt' }, 'date'] }, discoveryRank: discoveryRankExpr() } },
-        { $sort: { pinned: -1, ...discoverySort } },
-        { $limit: 1 },
-      ]);
-      const projection = query[4].$project.event;
-      expect(projection).toMatchObject({ organizer: '$organizer', price: '$price', imageUrl: '$imageUrl' });
-      expect(projection).not.toHaveProperty('createdByUserId');
-      expect(projection).not.toHaveProperty('clusterKey');
-    }
+    expect(aggregate).toHaveBeenCalledOnce();
+    const query = aggregate.mock.calls[0][0];
+    expect(query[0]).toEqual({ $match: filter });
+    expect(query.slice(1, 4)).toEqual([
+      { $set: { pinned: { $eq: [{ $type: '$spotlightAt' }, 'date'] }, discoveryRank: discoveryRankExpr() } },
+      { $sort: { pinned: -1, ...discoverySort } },
+      { $limit: 18 },
+    ]);
+    const projection = query[4].$project.event;
+    expect(projection).toMatchObject({ organizer: '$organizer', price: '$price', imageUrl: '$imageUrl' });
+    expect(projection).not.toHaveProperty('createdByUserId');
+    expect(projection).not.toHaveProperty('clusterKey');
     expect(auth).not.toHaveBeenCalled();
     expect(metric).toHaveBeenCalledOnce();
   });
