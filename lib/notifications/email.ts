@@ -229,8 +229,21 @@ export async function sendDigestEmail(input: {
   return deliverMessage(input);
 }
 
+/** One manual delivery check. Never accepts a runtime recipient list or reads subscriptions. */
+export async function sendDigestTest(message: { subject: string; html: string; text: string }) {
+  const to = process.env.DIGEST_TEST_EMAIL?.trim();
+  if (!isMailRecipient(to)) return { ok: false, error: 'Missing or invalid test address' };
+  return deliverMessage({
+    adminPreview: true,
+    to,
+    subject: '[Delivery test] ' + message.subject,
+    html: message.html,
+    text: message.text,
+  });
+}
+
 /**
- * Only the explicit admin request lacks a subscription. Both scheduled callers
+ * Explicit admin previews and delivery checks lack a subscription. Both scheduled callers
  * must supply a working unsubscribe URL. Their HTML formatter also adds a visible link.
  */
 async function deliverMessage(input: {

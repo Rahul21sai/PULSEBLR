@@ -156,6 +156,28 @@ function parseLocation(location: unknown): {
   };
 }
 
+// Accept a single monetary amount. Stripping all nondigits from a ticket label
+// turns "TBA 2027" into a price and "$19.50" into rupees when the currency is absent.
+function offerAmount(value: unknown, code?: string) {
+  const text = scalar(value);
+  if (!text) return;
+  if (/^free$/i.test(text)) return { amount: 0, currency: code };
+  const match = /^(?:(USD|US\$|\$|INR|₹|Rs\.?)\s*)?(\d+(?:,\d+)*(?:\.\d+)?)$/i.exec(text);
+  if (!match) return;
+  const amount = Number(match[2].replace(/,/g, ''));
+  if (!Number.isFinite(amount)) return;
+  const token = match[1]?.toUpperCase();
+  let currency = code;
+  if (token === '$') {
+    if (code === 'INR') return;
+    currency = code || 'USD';
+  } else if (token) {
+    currency = token.startsWith('US') ? 'USD' : 'INR';
+  }
+  if (code && currency !== code) return;
+  return { amount, currency };
+}
+
 /** Extract price info from schema.org `offers`. */
 function parseOffers(offers: unknown): {
   isFree?: boolean;
@@ -168,17 +190,19 @@ function parseOffers(offers: unknown): {
   if (list.length === 0) return {};
 
   const prices: number[] = [];
-  let currency: string | undefined;
+  const currencies = new Set<string>();
   const availability: string[] = [];
 
   for (const offer of list) {
     if (!offer || typeof offer !== 'object') continue;
     const o = offer as Record<string, unknown>;
-    const low = numeric(o.lowPrice ?? o.price);
-    const high = numeric(o.highPrice ?? o.price);
-    if (low !== undefined) prices.push(low);
-    if (high !== undefined) prices.push(high);
-    currency = currency ?? scalar(o.priceCurrency);
+    const code = scalar(o.priceCurrency)?.toUpperCase();
+    for (const value of [o.lowPrice ?? o.price, o.highPrice]) {
+      const price = offerAmount(value, code);
+      if (!price) continue;
+      prices.push(price.amount);
+      if (price.currency) currencies.add(price.currency);
+    }
     availability.push(scalar(o.availability) ?? '');
   }
 
@@ -187,15 +211,17 @@ function parseOffers(offers: unknown): {
     : availability.some(value => /(?:^|\/)(?:InStock|LimitedAvailability|PreSale)$/i.test(value))
       ? false
       : undefined;
-  if (prices.length === 0) return { currency, soldOut };
+  if (prices.length === 0) return { soldOut };
 
   const min = Math.min(...prices);
   const max = Math.max(...prices);
+  // Do not mix totals across currencies. The organiser still confirms a paid tier.
+  if (currencies.size > 1) return { isFree: max === 0, soldOut };
   return {
     isFree: max === 0,
     price: min > 0 ? min : undefined,
     priceMax: max > min ? max : undefined,
-    currency,
+    currency: currencies.values().next().value,
     soldOut,
   };
 }
@@ -257,6 +283,9 @@ export function eventNodeToRawEvent(
 
   const location = parseLocation(node.location);
   const offers = parseOffers(node.offers);
+  const accessible = scalar(node.isAccessibleForFree)?.toLowerCase();
+  const freeEntry = typeof node.isAccessibleForFree === 'boolean' ? node.isAccessibleForFree :
+    accessible === 'true' ? true : accessible === 'false' ? false : undefined;
   const attendanceMode = scalar(node.eventAttendanceMode) || '';
   const isOnline = location.isVirtual || /Online/i.test(attendanceMode);
   const isHybrid = /Mixed/i.test(attendanceMode);
@@ -290,7 +319,7 @@ export function eventNodeToRawEvent(
     dateOnlyStart: /^\d{4}-\d{2}-\d{2}$/.test(scalar(node.startDate) ?? ''),
     endDateTime: parseDate(node.endDate),
     imageUrl: image,
-    isFree: offers.isFree,
+    isFree: offers.isFree ?? freeEntry,
     price: offers.price,
     priceMax: offers.priceMax,
     currency: offers.currency,

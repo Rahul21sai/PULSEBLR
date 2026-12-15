@@ -88,11 +88,11 @@ export default function DirectoryFilters({ filters, areas, categories }: {
           <input type="checkbox" name="isFree" value="true" defaultChecked={!!filters.isFree} />Free
         </label>
         {filtered && <Link className={styles.clear} href="/events" scroll={false}>Clear filters</Link>}
-        <select className={styles.sort} name="sort" aria-label="Sort events" defaultValue={filters.sort}>
-          <option value="">Soonest first</option>
+        <select className={styles.sort} name="sort" aria-label="Sort events" defaultValue={filters.sort === 'connections' ? '' : filters.sort}>
+          <option value="">Best for connections</option>
+          <option value="soonest">Soonest first</option>
           <option value="popular">Most popular</option>
           <option value="newest">Recently added</option>
-          <option value="connections">Best for connections</option>
         </select>
       </div>
     </form>

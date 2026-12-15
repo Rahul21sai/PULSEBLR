@@ -2,8 +2,32 @@ import { describe, expect, it } from 'vitest';
 import { offTopicReason } from '../lib/events/off-topic';
 import { keywordTagging } from '../lib/llm/tagger';
 
+describe('the fallback needs evidence about the session', () => {
+  it.each([
+    ['Apartment social', 'Security deposit required. Bring your driving license.'],
+    ['Banquet', 'This event follows our data policy.\nSponsored by AWS, a cloud provider.'],
+    ['Warehouse sale', 'Security guards at the entrance.'],
+    ['Chess night', 'More details at https://cloud.example.org/tech/ai'],
+  ])('ignores unrelated tags, footer copy and URLs for %s', (title, description) => {
+    expect(keywordTagging({ title, description, hints: ['AI', 'Cloud'] }).isTechEvent).toBe(false);
+  });
+
+  it('keeps the programme while removing incidental categories', () => {
+    const result = keywordTagging({ title: 'Running Kubernetes', description: 'Reading pod logs with the user group.' });
+    expect(result.isTechEvent).toBe(true);
+    expect(result.categories).toEqual(['Cloud/DevOps', 'Meetup']);
+  });
+});
+
 describe('off-topic content in the tech feed', () => {
   it.each([
+    ['business-networking', 'Pitch Days: Edition #3', 'Investors and AI founders networking'],
+    ['business-networking', 'Reality Check: Pitch Your Idea to 10 Real People', 'Product validation with AI Garage'],
+    ['business-networking', 'Build Your Personal Brand with AI', 'Grow your social audience'],
+    ['business-networking', 'Founders Day', 'A day of pitching, networking and funding opportunities.'],
+    ['business-networking', 'Global Virtual Job & Networking Event for Researchers', 'Grow your academic network.'],
+    ['course-promotion', 'NUS Master of Technology (MTech): Preview, Entrance Test & Interview', 'Software engineering programmes'],
+    ['course-promotion', 'Python for beginners', 'New batch with placement assistance.'],
     ['business-networking', 'Bangalore: Home-grown Businesses', 'Join our meetup. We connect passionate entrepreneurs.'],
     ['travel-package', 'Vietnam - Christmas Holidays', '**Date:** 19th-25th Dec\nDay 0, Friday\nMidnight flight from Delhi'],
     ['social-game', '🎲 Randoms Bingo + Find Your Tribe', '## Details\nThis is a **cross-group Bingo event**.'],
@@ -20,6 +44,9 @@ describe('off-topic content in the tech feed', () => {
   });
 
   it.each([
+    ['Hardware founders building an IoT prototype', 'Pitch your prototype to the panel.'],
+    ['Data engineering at university', 'A technical talk on designing an admissions database.'],
+    ['AI developer showcase', 'Batch inference and workload placement on GPUs.'],
     ['Developer founders building for small businesses', 'Entrepreneurs building open source point of sale software.'],
     ['All Agents Festive: Christmas party for AI People', 'Join the fun.'],
     ['The Builders’ Day Out', 'AWS User Group meetup with bingo night and live performances.'],

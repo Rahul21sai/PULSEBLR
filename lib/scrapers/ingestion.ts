@@ -216,7 +216,7 @@ function mergeInto(existing: IEvent, incoming: NormalizedEvent): boolean {
 
   const fillIfEmpty: Array<keyof NormalizedEvent & keyof IEvent> = [
     'imageUrl', 'venue', 'address', 'area', 'city', 'organizer', 'hostAvatarUrl',
-    'onlineLink', 'applyLink', 'timezone', 'currency', 'slug',
+    'onlineLink', 'applyLink', 'timezone', 'slug',
   ];
   for (const field of fillIfEmpty) {
     const next = incoming[field];
@@ -265,11 +265,18 @@ function mergeInto(existing: IEvent, incoming: NormalizedEvent): boolean {
     changed = true;
   }
 
-  // Paid beats unknown-free: a source that actually knows the price wins.
-  if (incoming.price !== undefined && existing.price === undefined) {
+  // A price and its currency are one observation. A cross-post must not relabel
+  // a stored USD amount as INR or supply an amount under a stale currency.
+  if (incoming.price !== undefined && existing.price == null) {
     existing.price = incoming.price;
     existing.priceMax = incoming.priceMax;
+    existing.currency = incoming.currency;
     existing.isFree = false;
+    changed = true;
+  } else if (existing.price == null && incoming.isFree != null &&
+      (existing.isFree == null || (existing.isFree && !incoming.isFree))) {
+    existing.isFree = incoming.isFree;
+    existing.currency = incoming.currency;
     changed = true;
   }
 

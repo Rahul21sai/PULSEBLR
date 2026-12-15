@@ -14,8 +14,15 @@ describe('guest event directory', () => {
     expect(directoryHref(params)).toBe('/events');
     expect(publicDirectoryQuery(params, now)).toEqual({
       filter: buildEventFilter({ techOnly: true, includeOngoing: true }, null, now),
-      sort: { startDateTime: 1, _id: 1 },
+      sort: { connectionScore: -1, startDateTime: 1, _id: 1 },
     });
+  });
+
+  it('keeps the date sort shareable and rejects stray non-tech category tags', () => {
+    const params = readDirectorySearch({ sort: 'soonest', category: 'Health/Fitness' });
+    expect(directoryHref(params)).toBe('/events?sort=soonest');
+    expect(publicDirectoryQuery(params, now).sort).toEqual({ startDateTime: 1, _id: 1 });
+    expect(readDirectorySearch({ category: 'Arts/Culture' }).category).toBe('');
   });
 
   it('round-trips exact company names, active facets and pagination in a shared link', () => {
@@ -54,7 +61,15 @@ describe('guest event directory', () => {
     expect(readDirectorySearch({ q: 'a'.repeat(105), page: '100000' }).q).toHaveLength(100);
     expect(readDirectorySearch({ page: '100000' }).page).toBe(1);
     expect(readDirectorySearch({ q: 'cl\0oud' }).q).toBe('cloud');
-    expect(publicDirectoryQuery(readDirectorySearch({ q: 'cloud security' }), now).filter.$text)
-      .toEqual({ $search: 'cloud security' });
+  });
+
+  it('requires all search words while preserving quoted phrases and single-word prefixes', () => {
+    const lookup = (q: string) => publicDirectoryQuery(readDirectorySearch({ q }), now).filter;
+    expect(lookup('Pitch    Days').$text).toEqual({ $search: '"Pitch" "Days"' });
+    expect(lookup('cloud security').$text).toEqual({ $search: '"cloud" "security"' });
+    expect(lookup('AI & ML').$text).toEqual({ $search: '"AI" "ML"' });
+    expect(lookup('"cloud security"').$text).toEqual({ $search: '"cloud security"' });
+    expect(lookup('cloud -sales').$text).toEqual({ $search: 'cloud -sales' });
+    expect(lookup('kuber').$text).toBeUndefined();
   });
 });

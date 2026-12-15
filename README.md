@@ -11,12 +11,30 @@ Discover engineering events in Bengaluru, exchange a card at the venue, and find
 ![MongoDB](https://img.shields.io/badge/MongoDB-Atlas-green?logo=mongodb)
 ![PWA](https://img.shields.io/badge/PWA-Enabled-purple)
 
+## Discover events. Meet people. Build relationships.
+
+[Watch the 30-second tour](https://pulseblr-u9f1.vercel.app/demo/pulseblr.mp4) · [Meet the builder and send feedback](https://pulseblr-u9f1.vercel.app/about)
+
+<p>
+  <img src="public/demo/tracker.webp" alt="Tracker showing a sample event agenda" width="255">
+  <img src="public/demo/people.webp" alt="People showing sample contact cards with meeting context" width="255">
+</p>
+
+The tour and screenshots use fictional contact details.
+
 ## Try it in a minute
 
 - **Find an event.** [Browse the full event directory](https://pulseblr-u9f1.vercel.app/events) without signing in. Search by date, topic, area or company and register with the organiser. Sign in to follow companies, save events and plan your calendar.
 - **Try a card.** Flip the sample card on the homepage and scan its QR. It contains a fictional contact and sends nothing to a member.
 - **Meet someone.** Publish your own card and choose which details to share. With guest replies enabled, someone without a PulseBLR account can save your contact and send their details back to your People list.
 - **Follow up.** Keep notes on who you met, the event and when to reconnect. Choose daily or weekly event emails in Settings.
+
+## How PulseBLR works
+
+1. **Collect.** Scheduled GitHub Actions jobs fetch community calendars, ticketing sites and organiser pages. The scrapers normalise time, venue, ticket information and source identities.
+2. **Classify and merge.** Model tagging and the keyword fallback share checks for promotions, cancellations and unrelated listings. The ingestion pipeline compares source IDs, dates and titles, then stores events in MongoDB. Separate dates in a recurring series stay separate.
+3. **Discover.** Next.js renders the public directory from the shared event filter. Public results prioritise opportunities to meet people. Visitors can switch to chronological order and share a filtered URL.
+4. **Keep in touch.** Signed-in members track plans and manage private contacts. A visitor can save a published contact and choose to share their own details without creating an account.
 
 ## 🚀 Quick Start
 
@@ -199,6 +217,8 @@ The project includes workflows for:
 - Event collection scheduled for 06:17 IST
 - Saved event reminders scheduled for 07:00 IST
 - Subscriber digest scheduled for 08:00 IST
+
+These times are scheduling targets. GitHub Actions can start later. The separate manual **Digest delivery check** sends one public weekly sample to `DIGEST_TEST_EMAIL`, without reading subscriber lists or changing delivery history.
 
 Set these secrets in GitHub:
 - `MONGODB_URI`

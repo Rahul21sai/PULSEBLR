@@ -70,12 +70,13 @@ export interface NormalizedEvent {
   recruiterMentioned?: boolean;
 }
 
-/** Price extracted from free text — used ONLY when the adapter gave us nothing. */
-function extractPriceFromText(text: string): number | undefined {
-  const match = text.match(/(?:₹|Rs\.?\s*|INR\s*)(\d[\d,]*)/i);
+/** A number next to a currency symbol could be prize money, funding or a sponsorship. */
+function extractPriceFromText(text: string) {
+  const match = text.match(/\b(?:tickets?|entry|registration|admission|participation|fees?|price|cost)(?:\s+(?:fees?|price|cost))?(?:\s+(?:is|from|at|of|starts? at))?\s*[:=-]?\s*(₹|Rs\.?|INR|USD|US\$)\s*(\d+(?:,\d+)*(?:\.\d{1,2})?)\b(?![.,]\d)/i);
   if (!match) return undefined;
-  const value = Number(match[1].replace(/,/g, ''));
-  return Number.isFinite(value) && value > 0 ? value : undefined;
+  const price = Number(match[2].replace(/,/g, ''));
+  if (!Number.isFinite(price) || price <= 0) return undefined;
+  return { price, currency: /^US/i.test(match[1]) ? 'USD' : 'INR' };
 }
 
 /** Decide free/paid, trusting adapter data first. */
@@ -86,26 +87,24 @@ function resolvePricing(raw: RawEvent): {
   currency?: string;
 } {
   // 1. The adapter observed it. Believe it.
-  if (raw.isFree === true) return { isFree: true, currency: raw.currency };
-  if (raw.isFree === false || raw.price !== undefined) {
+  if (raw.isFree === true || (raw.isFree === undefined && raw.price === 0 && !raw.priceMax)) {
+    return { isFree: true, currency: raw.currency };
+  }
+  const price = raw.price != null && Number.isFinite(raw.price) && raw.price > 0 ? raw.price : undefined;
+  if (raw.isFree === false || price !== undefined) {
     return {
       isFree: false,
-      price: raw.price,
+      price,
       priceMax: raw.priceMax,
-      currency: raw.currency || (raw.price ? 'INR' : undefined),
+      currency: raw.currency || (price ? 'INR' : undefined),
     };
   }
 
   if (raw.isFree === null) return { isFree: null };
 
-  // 2. Nothing observed — fall back to text, but only on an explicit price token.
-  const text = `${raw.title} ${raw.description}`;
-  const price = extractPriceFromText(text);
-  if (price !== undefined) return { isFree: false, price, currency: 'INR' };
-
-  // 3. Genuinely unknown. Community tech events in Bengaluru are overwhelmingly
-  // free, so default to free rather than showing a misleading price-unknown state.
-  return { isFree: true, currency: undefined };
+  // Store an explicit null so the schema default cannot turn a missing fee into a free ticket.
+  const fee = extractPriceFromText(`${raw.title} ${raw.description}`);
+  return fee ? { isFree: false, ...fee } : { isFree: null };
 }
 
 /** Resolve format, preferring the adapter's structured signal. */

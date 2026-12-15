@@ -323,8 +323,8 @@ export default function SettingsPage() {
           <section className="rounded-[var(--r-flat)] border border-[var(--rule)] p-5">
             <h2 className="text-[16px] font-bold text-[var(--ink)]">Email digest</h2>
             <p className="text-[13px] text-[var(--ink-2)] mt-1">
-              A short list of events worth your time, sent Monday mornings at 8 AM IST. You can
-              switch it to daily or turn it off.
+              Get event picks daily or weekly on Mondays, or turn emails off.
+              Delivery times can vary.
             </p>
             {/*
               THIS SECTION USED TO BE FACTUALLY WRONG, AND THAT IS WHY IT NOW LINKS RATHER THAN

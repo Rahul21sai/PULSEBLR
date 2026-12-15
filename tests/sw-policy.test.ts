@@ -594,8 +594,17 @@ describe('next.config.ts — response headers', () => {
     }
   });
 
-  it('omits the exchange token from outgoing referrers', async () => {
-    expect((await configuredHeadersFor('/exchange/abc'))['referrer-policy']).toBe('no-referrer');
+  it.each(['/c/abc', '/f/abc', '/exchange/abc'])('omits bearer links from outgoing referrers for %s', async url => {
+    expect((await configuredHeadersFor(url))['referrer-policy']).toBe('no-referrer');
+  });
+
+  it.each(['/', '/events', '/people', '/api/events'])('sets browser protections for %s', async url => {
+    const headers = await configuredHeadersFor(url);
+    expect(headers['x-content-type-options']).toBe('nosniff');
+    expect(headers['x-frame-options']).toBe('SAMEORIGIN');
+    expect(headers['content-security-policy']).toContain("frame-ancestors 'self'");
+    expect(headers['permissions-policy']).toContain('camera=(self)');
+    expect(headers['referrer-policy']).toBe('strict-origin-when-cross-origin');
   });
 
   it('does NOT reach the signed-in pages that share their first letter', async () => {

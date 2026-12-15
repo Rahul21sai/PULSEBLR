@@ -1,0 +1,72 @@
+.page {
+  width: min(100% - clamp(2rem, 9vw, 9rem), 77.5rem);
+  margin-inline: auto;
+  color: var(--ink);
+}
+.intro, .founder, .screens {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(2rem, 5vw, 5rem);
+}
+.intro { align-items: center; padding-block: clamp(2rem, 5vw, 5rem); }
+.copy .label {
+  color: var(--ink-2);
+  font-size: .85rem;
+  font-weight: 700;
+  letter-spacing: .04em;
+}
+.copy h1 {
+  margin-block: 1rem 1.6rem;
+  font: 700 clamp(2.15rem, 4.55vw, 4rem)/1.08 var(--font-sans);
+  letter-spacing: -.06em;
+  overflow-wrap: anywhere;
+}
+.copy em {
+  display: inline-block;
+  margin-top: .1em;
+  font: italic 500 1.05em/1.04 var(--font-serif);
+  letter-spacing: -.05em;
+  color: var(--accent);
+}
+.page p, .screens figcaption {
+  max-width: 52ch;
+  color: var(--ink-2);
+  line-height: 1.65;
+  text-wrap: pretty;
+}
+.copy p + p { margin-top: .8rem; }
+.actions, .button, .link { display: inline-flex; align-items: center; }
+.actions { gap: .5rem 1.4rem; margin-top: 1.6rem; flex-wrap: wrap; }
+.button, .link {
+  min-height: 2.75rem;
+  gap: .55rem;
+  color: var(--accent);
+  font-weight: 700;
+  font-size: .94rem;
+}
+.button { padding: .8rem 1.1rem; background: var(--accent); color: var(--accent-ink); border-radius: .9rem; }
+.button:hover { background: var(--accent-hover); }
+.link:hover { text-decoration: underline; text-underline-offset: .3em; }
+.screens { gap: clamp(1.2rem, 2vw, 2rem); }
+.screens figure { margin: 0 auto; max-width: 17.5rem; }
+.screens a {
+  display: block;
+  overflow: hidden;
+  border-radius: 1.3rem;
+  box-shadow: 0 0 0 1px var(--control-border), 0 .8rem 2rem #0002;
+}
+.screens img { width: 100%; height: auto; }
+.screens figcaption { font-size: .9rem; line-height: 1.5; margin-top: 1.2rem; }
+.screens strong { display: block; font-size: 1.05rem; margin-bottom: .2rem; color: var(--ink); }
+.founder { border-top: 1px solid var(--rule); padding-block: clamp(2rem, 4vw, 3.5rem) 1rem; }
+.founder h2 { font: 600 clamp(1.8rem, 3vw, 2.6rem)/1.12 var(--font-serif); letter-spacing: -.04em; }
+.founder p { margin-block: .7rem .4rem; }
+@media (max-width: 62rem) {
+  .intro { grid-template-columns: minmax(0, 1fr); }
+  .copy h1 { font-size: clamp(2rem, 8vw, 3.8rem); }
+  .copy p { max-width: 65ch; }
+  .screens { width: min(100%, 38rem); margin-inline: auto; }
+}
+@media (max-width: 35rem) {
+  .screens, .founder { grid-template-columns: minmax(0, 1fr); gap: 2rem; }
+}

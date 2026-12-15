@@ -25,14 +25,14 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^0.106.0",
     "@tesseract.js-data/eng": "1.0.0",
-    "axios": "^1.18.1",
+    "axios": "^1.22.0",
     "cheerio": "^1.2.0",
     "crypto-js": "^4.2.0",
     "date-fns": "^4.4.0",
     "ical.js": "^2.2.1",
-    "mongodb": "^7.3.0",
-    "mongoose": "^9.7.2",
-    "next": "16.3.4",
+    "mongodb": "^7.10.0",
+    "mongoose": "^9.13.5",
+    "next": "16.5.1",
     "next-auth": "^5.0.0-beta.32",
     "pulseblr-smtp": "npm:nodemailer@10.6.7",
     "qrcode": "^1.5.4",
@@ -44,6 +44,14 @@
     "web-push": "3.6.7",
     "zxing-wasm": "^3.1.3"
   },
+  "overrides": {
+    "cheerio-select": {
+      "css-what": "8.1.0",
+      "css-select": {
+        "css-what": "8.1.0"
+      }
+    }
+  },
   "devDependencies": {
     "@bubblewrap/cli": "1.25.0",
     "@tailwindcss/postcss": "^4",
@@ -53,11 +61,11 @@
     "@types/react-dom": "^19",
     "@types/web-push": "3.6.4",
     "eslint": "^9",
-    "eslint-config-next": "16.3.4",
+    "eslint-config-next": "16.5.1",
     "fake-indexeddb": "6.2.5",
     "js-yaml": "4.3.2",
     "playwright": "^1.61.1",
-    "sharp": "0.35.4",
+    "sharp": "0.35.6",
     "tailwindcss": "^4",
     "tsx": "^4.22.4",
     "typescript": "^5",

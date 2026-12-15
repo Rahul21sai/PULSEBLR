@@ -1,6 +1,7 @@
 import { EVENT_CATEGORIES } from '../models/Event';
 import {
   TECH_FLAG_CATEGORIES,
+  GATHERING_CATEGORY_NAMES,
   AUDIENCE_NAMES,
   PERK_NAMES,
   EVENT_TIERS,
@@ -13,7 +14,8 @@ import { isRateLimited, retryAfterMs, BATCH_BACKOFF_CAP_MS } from './throttle';
 import { checkIcaCatalogue, icaConfigId, supportsIcaFallback } from './ica-catalogue';
 import { technicalSeries } from './technical-series';
 import { cancelledGidsEdition } from '../events/withdrawn-editions';
-import { offTopicReason } from '../events/off-topic';
+import { looksLikeBusinessGathering, offTopicReason } from '../events/off-topic';
+export { looksLikeBusinessGathering } from '../events/off-topic';
 
 export interface TaggingResult {
   categories: string[];
@@ -1007,17 +1009,10 @@ export const CATEGORY_KEYWORDS: Array<[string, RegExp]> = [
 // "tech" drift apart. See the note on TECH_FLAG_CATEGORIES.
 const TECH_CATEGORIES = TECH_FLAG_CATEGORIES;
 
-// Anchored to named sales formats. Bare “pitch”, “networking”, “GTM” and
-// “MLM” also occur in audio, systems, Google Tag Manager and model-training talks.
-const BUSINESS_GATHERING_TITLE_RE =
-  /\b(referral circle|business referral|business networking|network marketing|mlm (?:success|sales|opportunity)|go[-\s]?to[-\s]?market|gtm (?:buildathon|sales|strategy|engineering 101)|employer ticket|recruiter ticket|pitch (?:circuit|night|day)|sales (?:kickoff|summit))\b/i;
 
-export function looksLikeBusinessGathering(title: string | null | undefined): boolean {
-  return !!title && BUSINESS_GATHERING_TITLE_RE.test(title);
-}
 
 function canBeTech(input: TaggingInput): boolean {
-  return !cancelledGidsEdition(input) && !looksLikeBusinessGathering(input.title) && !offTopicReason(input);
+  return !cancelledGidsEdition(input) && !offTopicReason(input);
 }
 
 const FOOD_RE =
@@ -1473,15 +1468,25 @@ export function categoryPattern(category: string): RegExp | undefined {
 export function keywordTagging(input: TaggingInput): TaggingResult {
   const text = `${input.title} ${input.description} ${(input.hints || []).join(' ')}`;
 
+  // Generic source tags and sponsor biographies are not evidence about the session.
+  // Read the programme first. Still use adapter hints for gathering type and format.
+  const programme = input.description.slice(0, 1800)
+    .split(/(?:^|\n)\s*(?:#{1,4}\s*)?(?:about (?:the )?(?:sponsors?|organis[ez]ers?|host)|our sponsors?|sponsored by|related events|terms and conditions)\b/i, 1)[0];
+  const subject = (input.title + ' ' + programme)
+    .replace(/https?:\/\/\S+/gi, ' ')
+    .replace(/\b(?:data (?:policy|protection notice|consent)|security (?:deposit|check|gate|guards?)|(?:driving|driver's|liquor) licen[cs]e|food security|warehouse (?:sale|party))\b/gi, ' ');
   const categories: string[] = [];
   for (const [category, pattern] of CATEGORY_KEYWORDS) {
-    if (pattern.test(text)) categories.push(category);
+    if (pattern.test(TECH_CATEGORIES.has(category) ? subject : text)) categories.push(category);
   }
 
   // A multidisciplinary engineering programme can be technical without evidence
   // for a narrower topic. Never invent a technology from an employer's name.
   const series = technicalSeries(input);
-  const chosen = categories.slice(0, 3);
+  const technical = categories.some(c => TECH_CATEGORIES.has(c)) ||
+    series === 'flagship' || series === 'community';
+  const chosen = categories.filter(c => !technical || TECH_CATEGORIES.has(c) ||
+    GATHERING_CATEGORY_NAMES.some(kind => kind === c)).slice(0, 3);
   if (series === 'flagship' && !chosen.includes('Conference') && !chosen.includes('Hackathon')) {
     chosen.splice(2, 1, 'Conference');
   }

@@ -132,7 +132,8 @@ export async function scrapeUnstop(): Promise<ScrapeResult> {
           startDateTime: deadline,
           dateOnlyStart: true,
           imageUrl: item.banner_mobile?.image_url || item.logoUrl2 || item.logoUrl || item.thumb,
-          isFree: !item.isPaid,
+          isFree: item.isPaid === false || item.isPaid === 0 ? true :
+            item.isPaid === true || item.isPaid === 1 ? false : null,
           applyLink: sourceUrl,
           registrationDeadline: deadline,
           rawCategory: opportunity === 'hackathons' ? ['Hackathon'] : undefined,

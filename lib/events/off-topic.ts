@@ -1,5 +1,32 @@
 export type OffTopicReason = 'travel-package' | 'social-game' | 'performance' | 'course-promotion' | 'business-networking';
 
+// Anchored to named sales formats. Bare “pitch”, “networking”, “GTM” and
+// “MLM” also occur in audio, systems, Google Tag Manager and model-training talks.
+const BUSINESS_GATHERING_TITLE_RE =
+  /\b(referral circle|business referral|business networking|network marketing|mlm (?:success|sales|opportunity)|go[-\s]?to[-\s]?market|gtm (?:buildathon|sales|strategy|engineering 101)|employer ticket|recruiter ticket|pitch (?:circuit|nights?|days?|your idea to \d+ (?:real )?people)|build (?:your |a )?personal brand(?:ing)?(?: with| using) ai|sales (?:kickoff|summit))\b/i;
+
+export function looksLikeBusinessGathering(title: string | null | undefined): boolean {
+  return !!title && BUSINESS_GATHERING_TITLE_RE.test(title);
+}
+
+// Match explicit admissions and sales programmes by title even for older listings.
+// Exclude manual records at query time so private plans and community submissions
+// remain in their owner's control.
+const ADMISSIONS_TITLE_RE = /\b(?:m\.?tech|mba|b\.?tech|degree|masters?|university|college)\b.{0,110}\b(?:admissions? (?:fair|open|drive)|entrance (?:test|exam))\b/i;
+const BATCH = /\b(?:new|next|weekend|weekday|online|offline) batch(?:es)?\b/i;
+const PLACEMENT = /\b(?:placement (?:assistance|support|guarantee)|job guarantee|guaranteed placement|100% placements?)\b/i;
+const NON_ENGINEERING_PROGRAMMES = [
+  { title: /^founders[’']? day\b/i, description: /\bpitching,? networking\b/i },
+  { title: /\bhealth year[- ]end meetup\b/i, description: /\bventure fund\b/i },
+  { title: /\bjob (?:&|and) networking event for researchers\b/i, description: /\bacademic network\b/i },
+];
+
+export const offTopicScrapedListing = {
+  // Event creation always forces 'manual'. Public searches never need an owner predicate.
+  source: { $exists: true, $ne: 'manual' },
+  $or: [{ title: BUSINESS_GATHERING_TITLE_RE }, { title: ADMISSIONS_TITLE_RE }, ...NON_ENGINEERING_PROGRAMMES],
+};
+
 // Keep these narrower than the advert tier. Limited seats, a demo or a crash
 // course alone are common at real engineering meetups.
 const COURSE_OFFER = /\b(?:(?:demo|trial) (?:class|lesson|lecture)|course demo|(?:course|training) with (?:job )?placement|placement (?:assistance|guarantee)|job guarantee|new batch|admissions? open)\b/i;
@@ -13,6 +40,14 @@ export function offTopicReason(input: {
   const title = input.title.normalize('NFKC').replace(/\s+/g, ' ');
   const lead = (input.description ?? '').slice(0, 800).normalize('NFKC').replace(/[*_\s]+/g, ' ');
   const intro = title + ' ' + lead;
+
+  if (looksLikeBusinessGathering(title) ||
+      NON_ENGINEERING_PROGRAMMES.some(rule => rule.title.test(title) && rule.description.test(lead))) {
+    return 'business-networking';
+  }
+  if (ADMISSIONS_TITLE_RE.test(title) || (BATCH.test(intro) && PLACEMENT.test(intro))) {
+    return 'course-promotion';
+  }
 
   if (/\b(?:demo|trial|training|course|coaching|placement)\b/i.test(title) && COURSE_OFFER.test(intro)) {
     return 'course-promotion';
