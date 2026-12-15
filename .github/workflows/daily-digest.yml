@@ -13,6 +13,10 @@ on:
 
   workflow_dispatch:
     inputs:
+      verify_sender:
+        description: 'Verify sender only. Check Gmail SMTP or Resend without reading subscriptions or sending email.'
+        type: boolean
+        default: false
       dry_run:
         description: 'Decide and report only — write nothing, send nothing'
         type: boolean
@@ -45,13 +49,25 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # Mutually exclusive with delivery, even when someone unchecks dry_run.
+      - name: Verify subscriber sender
+        if: inputs.verify_sender
+        timeout-minutes: 2
+        env:
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          EMAIL_FROM: ${{ secrets.GMAIL_USER || secrets.EMAIL_FROM }}
+        run: node --import=tsx scripts/check-mail-sender.ts
+
       - name: Send the digest
+        if: ${{ !inputs.verify_sender }}
         env:
           MONGODB_URI: ${{ secrets.MONGODB_URI }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
           NEXTAUTH_SECRET: ${{ secrets.NEXTAUTH_SECRET }}
           NEXTAUTH_URL: ${{ secrets.NEXTAUTH_URL }}
-          EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+          EMAIL_FROM: ${{ secrets.GMAIL_USER || secrets.EMAIL_FROM }}
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
           TEST_RECIPIENT_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.test_recipient_only }}
           TEST_EMAIL: ${{ secrets.DIGEST_TEST_EMAIL }}

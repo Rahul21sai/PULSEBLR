@@ -40,8 +40,10 @@
  */
 
 import './load-env'; // MUST be first — populates process.env from .env.local
+import { onlyMailRecipient } from './mail-recipient';
 import { sendScheduledDigests, type SendDigestReport } from '../lib/notifications/digest';
 import { istWeekday, WEEKLY_DIGEST_IST_WEEKDAY } from '../lib/notifications/digest-schedule';
+import { subscriberMailSender } from '../lib/notifications/email';
 
 function flag(name: string): boolean {
   return process.argv.includes(`--${name}`);
@@ -106,7 +108,7 @@ async function main() {
     const report = await sendScheduledDigests({
       now,
       dryRun,
-      onlyEmail: value('only'),
+      onlyEmail: onlyMailRecipient(process.argv.slice(2)),
       maxEvents: numeric('max-events'),
       maxPerDay: numeric('max-per-day'),
       retryFailed: flag('retry-failed'),
@@ -115,8 +117,13 @@ async function main() {
     if (report.notConfigured.length > 0) {
       console.error(`Digest skipped. Check configuration for ${report.notConfigured.join(', ')}.`);
       if (report.notConfigured.includes('EMAIL_FROM')) {
-        console.error('Set EMAIL_FROM to an address on your Resend-verified domain for subscriber delivery.');
+        const { issue } = subscriberMailSender(process.env.EMAIL_FROM);
+        console.error((process.env.GITHUB_ACTIONS === 'true' ? '::error::' : '') + issue);
       }
+      if (report.notConfigured.includes('GMAIL_APP_PASSWORD')) {
+        console.error('Set GMAIL_APP_PASSWORD to the 16-character Google app password for EMAIL_FROM.');
+      }
+      console.error('Run Verify sender only in Daily Digest Email to check the provider without sending.');
       process.exit(process.env.GITHUB_ACTIONS === 'true' ? 1 : 0);
     }
 

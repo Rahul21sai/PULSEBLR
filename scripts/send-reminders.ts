@@ -16,13 +16,11 @@
  * per person per event. The guard is a unique index, not a check in this file; see
  * `lib/models/ReminderLog.ts`.
  *
- * IT EXITS 0 WHEN IT IS NOT CONFIGURED, following `send-digest.ts` for the reason recorded there:
- * a hard failure turns the scheduled Action red and emails a failure every single morning, and a
- * cron that cries wolf daily gets muted — after which real breakage goes unnoticed. A genuine
- * send failure DOES exit 1, because that is a fault worth waking up to.
+ * Missing delivery configuration fails the scheduled Action. A local unconfigured run skips.
  */
 
 import './load-env'; // MUST be first — populates process.env from .env.local
+import { onlyMailRecipient } from './mail-recipient';
 import { sendEventReminders, type SendRemindersReport } from '../lib/notifications/reminders';
 import { reminderOutcomeLines } from '../lib/notifications/reminder-run-summary';
 
@@ -94,23 +92,28 @@ async function main() {
       maxEmailsPerDay: numeric('max-emails'),
       maxEventsPerEmail: numeric('max-events'),
       retryFailed: flag('retry-failed'),
-      onlyEmail: value('only'),
+      onlyEmail: onlyMailRecipient(process.argv.slice(2)),
     });
 
     if (report.notConfigured.length > 0) {
-      // Skip, not fail. See the header.
       console.log('');
       console.log(
         `ℹ️  Reminders not configured (${report.notConfigured.join(', ')} unset) — skipping, no ` +
           'email sent.'
       );
       if (report.notConfigured.includes('EMAIL_FROM')) {
-        console.log('   Set EMAIL_FROM to an address on your Resend-verified domain.');
+        console.log('   Use an @gmail.com address for Gmail or a Resend-verified domain for EMAIL_FROM.');
+      }
+      if (report.notConfigured.includes('GMAIL_APP_PASSWORD')) {
+        console.log('   Set GMAIL_APP_PASSWORD to the 16-character Google app password for EMAIL_FROM.');
       }
       if (report.notConfigured.includes('NEXTAUTH_SECRET')) {
         console.log('   NEXTAUTH_SECRET signs the unsubscribe link and is required for sending.');
       }
-      process.exit(0);
+      if (report.notConfigured.includes('NEXTAUTH_URL')) {
+        console.log('   Set NEXTAUTH_URL to your public HTTPS origin for working unsubscribe links.');
+      }
+      process.exit(process.env.GITHUB_ACTIONS === 'true' ? 1 : 0);
     }
 
     summarise(report);

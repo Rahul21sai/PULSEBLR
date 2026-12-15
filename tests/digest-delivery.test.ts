@@ -52,7 +52,13 @@ describe('scheduled digest delivery', () => {
     expect(connectDB).not.toHaveBeenCalled();
   });
 
-  it.each([' ', 'onboarding@resend.dev', 'PulseBLR <Digest@RESEND.DEV> '])(
+  it.each([
+    'PulseBLR <digest@GoogleMail.com>',
+    undefined, ' ', 'onboarding@resend.dev', 'PulseBLR <Digest@RESEND.DEV> ',
+    'https://pulseblr.example.com', '"PulseBLR <notify@example.com>"',
+    'notify@localhost', 'notify@example.com, another@example.com',
+    'PulseBLR <notify@example.com>\nBcc: another@example.com',
+  ])(
     'rejects subscriber delivery from %j before reading accounts or claiming mail', async from => {
       vi.stubEnv('EMAIL_FROM', from);
       expect((await sendScheduledDigests({ now })).notConfigured).toEqual(['EMAIL_FROM']);
@@ -61,6 +67,27 @@ describe('scheduled digest delivery', () => {
       expect(sendDigestEmail).not.toHaveBeenCalled();
     }
   );
+
+  it.each([undefined, '', 'wrong-length'])('blocks Gmail with a missing or malformed app password', async pass => {
+    vi.stubEnv('EMAIL_FROM', 'PulseBLR <example@gmail.com>');
+    vi.stubEnv('GMAIL_APP_PASSWORD', pass);
+    expect((await sendScheduledDigests({ now })).notConfigured).toEqual(['GMAIL_APP_PASSWORD']);
+    expect((await sendScheduledDigests({ now, onlyEmail: user.email })).notConfigured).toEqual(['GMAIL_APP_PASSWORD']);
+    expect(connectDB).not.toHaveBeenCalled();
+    expect(sendDigestEmail).not.toHaveBeenCalled();
+  });
+
+  it('permits Gmail without Resend and respects a previous claim', async () => {
+    vi.stubEnv('EMAIL_FROM', 'example@gmail.com');
+    vi.stubEnv('GMAIL_APP_PASSWORD', 'aaaa bbbb cccc dddd');
+    vi.stubEnv('RESEND_API_KEY', '');
+    vi.mocked(DigestLog.create).mockResolvedValue({ id: 'gmail-claim' } as never);
+    const report = await sendScheduledDigests({ now });
+    expect(report.emailsSent).toBe(1);
+    vi.mocked(DigestLog.findOne).mockReturnValue(selected({ _id: 'gmail-claim', status: 'sent' }));
+    expect((await sendScheduledDigests({ now })).emailsSent).toBe(0);
+    expect(sendDigestEmail).toHaveBeenCalledTimes(1);
+  });
 
   it('allows the Resend test sender for a single explicitly selected account', async () => {
     vi.stubEnv('EMAIL_FROM', 'PulseBLR <onboarding@resend.dev>');

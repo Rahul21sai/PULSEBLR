@@ -24,7 +24,8 @@ import Event from '../models/Event';
 import ReminderLog from '../models/ReminderLog';
 import TrackerEntry from '../models/TrackerEntry';
 import User from '../models/User';
-import { hasSubscriberMailSender, isMailRecipient, sendReminderEmail } from './email';
+import { digestMailOrigin } from './digest-schedule';
+import { missingMailSettings, isMailRecipient, sendReminderEmail } from './email';
 import {
   applyReminderCaps,
   buildUnsubscribeUrl,
@@ -41,15 +42,6 @@ import {
   type ReminderEventView,
   type UserPreferencesLike,
 } from './reminder-policy';
-
-/**
- * Base URL for every link in the email, including the unsubscribe one.
- *
- * `NEXTAUTH_URL` is already required in production for auth to work at all (see CLAUDE.md under
- * Environment), so this reuses it rather than inventing a second variable that can disagree with
- * it. A localhost fallback is fine for a local dry run and is why `--dry` exists.
- */
-const APP_URL = (process.env.NEXTAUTH_URL || 'http://localhost:3000').replace(/\/+$/, '');
 
 export interface SendRemindersOptions {
   /** Injectable clock, so a dry run can be reasoned about. Defaults to now. */
@@ -180,13 +172,12 @@ export async function sendEventReminders(
    *
    * A dry run needs neither, which is what makes `--dry` usable on a laptop.
    */
+  const appUrl = digestMailOrigin(process.env.NEXTAUTH_URL);
   const secret = process.env.NEXTAUTH_SECRET || '';
   if (!dryRun) {
-    if (!options.onlyEmail && !hasSubscriberMailSender(process.env.EMAIL_FROM)) {
-      report.notConfigured.push('EMAIL_FROM');
-    }
-    if (!process.env.RESEND_API_KEY) report.notConfigured.push('RESEND_API_KEY');
+    report.notConfigured.push(...missingMailSettings(options.onlyEmail));
     if (!secret) report.notConfigured.push('NEXTAUTH_SECRET');
+    if (!appUrl) report.notConfigured.push('NEXTAUTH_URL');
     if (report.notConfigured.length > 0) return report;
   }
 
@@ -285,7 +276,7 @@ export async function sendEventReminders(
     /*
      * An explicit, operator-invoked retry. This is the ONLY thing that frees a claimed row, and
      * it is off by default because "the send failed" cannot be established from this side: a
-     * timeout after Resend accepted the message is indistinguishable from one before.
+     * timeout after the provider accepted the message is indistinguishable from one before.
      */
     if (options.retryFailed && !dryRun) {
       await ReminderLog.deleteMany({
@@ -412,11 +403,12 @@ export async function sendEventReminders(
       dateOnlyStart: event.dateOnlyStart,
     }));
 
-    const unsubscribeUrl = buildUnsubscribeUrl(APP_URL, userId, secret);
+    if (!appUrl) throw new Error('A public HTTPS origin is required for reminders');
+    const unsubscribeUrl = buildUnsubscribeUrl(appUrl, userId, secret);
     const { subject, html, text } = formatReminderEmail({
       events: views,
       unsubscribeUrl,
-      appUrl: APP_URL,
+      appUrl,
       now,
     });
 
