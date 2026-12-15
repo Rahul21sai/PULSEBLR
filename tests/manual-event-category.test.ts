@@ -25,6 +25,26 @@ const MINIMAL = {
   startDateTime: '2026-12-01T10:00',
 };
 
+describe('event type on Add event', () => {
+  it.each(['flagship', 'community'])('keeps %s separate from topic and moderation', tier => {
+    const category = ['Cloud/DevOps', 'AI/ML', 'Conference'];
+    const result = validateManualEvent({ ...MINIMAL, tier, category, visibility: 'pending', spotlightAt: 'today' });
+    expect(result.fields).toMatchObject({ tier, category });
+    expect(result.fields).not.toHaveProperty('spotlightAt');
+    expect(result.visibility).toBe('pending');
+  });
+  it.each([undefined, ''])('keeps unknown tiers absent for an older form', tier => {
+    const result = validateManualEvent({ ...MINIMAL, tier });
+    expect(result.fields).not.toHaveProperty('tier');
+    expect(result.visibility).toBe('private');
+  });
+  it.each(['advert', 'featured', 1, null, ['flagship']])('rejects an invalid event type %j', tier => {
+    const result = validateManualEvent({ ...MINIMAL, tier });
+    expect(result.fields).toBeUndefined();
+    expect(result.issues).toContainEqual(expect.objectContaining({ field: 'tier' }));
+  });
+});
+
 describe('validateManualEvent — an empty category stays empty', () => {
   it('does NOT invent a category when the caller supplied none', () => {
     // THE REGRESSION GUARD. A validator that fabricates a classification is asserting something

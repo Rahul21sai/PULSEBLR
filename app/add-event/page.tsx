@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { DesktopNav, MobileBottomNav } from '../components/NavBar';
 import { Banner, Chip } from '../components/ui';
 import { TAP_44 } from '../components/scan/ContactFields';
-import { CATEGORY_GROUPS } from '@/lib/event-types';
+import { CATEGORY_GROUPS, SUBMISSION_TIERS, type SubmissionTier } from '@/lib/event-types';
 import { MANUAL_EVENT_LIMITS, readSharedEvent } from '@/lib/events/manual-input';
 import { fromISTInputValue } from '@/lib/ist-datetime-input';
 
@@ -41,6 +41,7 @@ interface FormState {
   organizer: string;
   sourceUrl: string;
   category: string[];
+  tier: SubmissionTier | '';
   format: Format;
   hasFood: Food;
   isFree: boolean;
@@ -127,6 +128,7 @@ function AddEventForm() {
     organizer: '',
     sourceUrl: '',
     category: [],
+    tier: '',
     format: 'offline',
     hasFood: 'unknown',
     isFree: true,
@@ -294,6 +296,7 @@ function AddEventForm() {
          * supply one, and the floor recovers it for most events without asking the user anything.
          */
         category: formData.category,
+        tier: formData.tier || undefined,
         format: formData.format,
         hasFood: formData.hasFood,
         // Only what is ON SCREEN for the chosen format. Typing a venue and then switching to online
@@ -774,6 +777,24 @@ function AddEventForm() {
           vocabulary a user picks from is the vocabulary they later filter by. A fieldset, so the
           chips are announced as a group named "Category"; each sub-list is its own named group. */}
       <section className="rounded-[var(--r-flat)] border border-[var(--rule)] p-6">
+        <fieldset className="mb-6 min-w-0" id={idOf('tier')} tabIndex={-1}
+          aria-describedby={`${uid}-tier-hint`}>
+          <legend className="t-label text-[var(--ink-2)] mb-1">Event type</legend>
+          <p id={`${uid}-tier-hint`} className="text-[13px] text-[var(--ink-2)] mb-3">
+            Choose Flagship for a major organizer conference or Community for a local chapter or user group.
+            You can still select three categories below.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {(['', ...SUBMISSION_TIERS] as const).map(tier => (
+              <label key={tier} className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-[var(--r-touch)] border border-[var(--rule)] px-3 text-sm font-semibold has-checked:border-[var(--accent)] has-checked:bg-[var(--accent-soft)]">
+                <input type="radio" name="tier" value={tier} checked={formData.tier === tier}
+                  className="accent-[var(--accent)]" onChange={() => update('tier', tier)} />
+                {tier === 'flagship' ? 'Flagship' : tier === 'community' ? 'Community' : 'Unspecified'}
+              </label>
+            ))}
+          </div>
+          {fieldMessage('tier')}
+        </fieldset>
         <fieldset
           id={idOf('category')}
           // Focusable only from script: a `category` 400 moves focus here, and a screen reader

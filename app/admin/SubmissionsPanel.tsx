@@ -62,6 +62,7 @@ export interface Submission {
   startDateTime: string;
   endDateTime?: string;
   category?: string[];
+  tier?: string;
   isFree?: boolean;
   price?: number;
   applyLink?: string;
@@ -475,6 +476,8 @@ export default function SubmissionsPanel({ onChanged }: { onChanged: () => void 
                             : row.submitter?.email ?? 'Unknown submitter'}
                           {row.organizer ? ` · ${row.organizer}` : ''}
                           {row.isTechEvent ? ' · Tech' : ' · Non-tech'}
+                          {row.tier === 'flagship' && ' · Flagship'}
+                          {row.tier === 'community' && ' · Community'}
                         </p>
 
                         {row.description && (

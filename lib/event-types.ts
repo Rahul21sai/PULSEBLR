@@ -431,6 +431,10 @@ export const EVENT_TIERS = ['flagship', 'community', 'advert'] as const;
 
 export type EventTier = (typeof EVENT_TIERS)[number];
 
+/** An advert is a moderation label. A submitted tier never pins or ranks an event. */
+export const SUBMISSION_TIERS = ['flagship', 'community'] as const satisfies readonly EventTier[];
+export type SubmissionTier = (typeof SUBMISSION_TIERS)[number];
+
 /** One row of a timed agenda. Sparse: render nothing when absent. */
 export interface AgendaItem {
   /** ISO string over JSON, like every other date on `FeedEvent`. */

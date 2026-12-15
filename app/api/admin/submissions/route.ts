@@ -66,7 +66,7 @@ const EXTRACTED_MARKER = 'microsite:';
 /** What a reviewer needs to see, plus what the inline editor round-trips. */
 const SUBMISSION_FIELDS =
   'title description organizer venue address area city format startDateTime endDateTime ' +
-  'category isFree price applyLink sourceUrl sourceEventId imageUrl visibility createdByUserId ' +
+  'category tier isFree price applyLink sourceUrl sourceEventId imageUrl visibility createdByUserId ' +
   /*
    * `+extraction` IS AN EXPLICIT OPT-IN, and the `+` is required rather than stylistic.
    * `Event.extraction` is declared `select: false`, so it is absent from every read that does not
