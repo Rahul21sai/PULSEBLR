@@ -870,6 +870,26 @@ export function preferPublicCalendar(slug: string, lastError?: string): boolean 
   return previous?.[1] === slug;
 }
 
+const UNREADABLE_CALENDAR = 'No readable upcoming list on public Meetup calendar';
+// Runs 195 and 196 found missing ICS feeds, then unreadable public calendars.
+// On Dec 20 IST each group's own landing page said "Meetup | Group not found"
+// despite HTTP 200. Pause only those reviewed handles for a week. No permanent
+// retirement, no matching by organizer, and no change to city discovery.
+const VERIFIED_MISSING = new Set([
+  'airtribe',
+  'anahatam-nada-yoga-a-way-of-sound-life',
+  'wegathr-retreats-experiences-for-holistic-wellbeing',
+  'bangalore-self-esteem-meetup-group',
+]);
+
+export function meetupRecheckDate(slug: string, lastError: string | undefined, now: Date): string | undefined {
+  if (!VERIFIED_MISSING.has(slug)) return;
+  if (lastError !== UNREADABLE_CALENDAR &&
+      lastError !== 'HTTP 404 for https://www.meetup.com/' + slug + '/events/ical/') return;
+  const day = dayKeyIST(now);
+  if (day >= '2026-12-20' && day < '2026-12-27') return '2026-12-27';
+}
+
 /**
  * Scrape every group: ICS for all of them, then a page pass for the ones sitting on the cap.
  *
@@ -912,7 +932,7 @@ export async function scrapeMeetupGroupsSweep(
       const errors: string[] = [];
       if (page.error) errors.push(page.error);
       else if (page.via === 'empty' || (!own.length && page.upstreamTotal !== 0)) {
-        errors.push('No readable upcoming list on public Meetup calendar');
+        errors.push(UNREADABLE_CALENDAR);
       } else {
         publicRead++;
         if (page.upstreamTotal === 0) publicEmpty++;

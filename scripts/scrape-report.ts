@@ -54,6 +54,11 @@ export function scrapeReport(result: PipelineResult, options: PipelineOptions) {
   ];
   if (!providers.length && !dryRun) lines.push(options.skipLlm ? 'Keyword-only run requested.' : 'No active model provider.');
   const chapters = new Set(COMMUNITY_CALENDARS.map(row => row.url));
+  if (result.lumaCompanions?.length) {
+    lines.push('### Companion calendars on Luma',
+      'Separate from primary directories. Event counts are included in Luma host totals before deduplication.',
+      result.lumaCompanions.map(row => '- ' + row.label + ' — ' + row.status + ' · ' + row.events + ' events').join('\n'));
+  }
   const direct = sources.filter(row => chapters.has(row.sourceId));
   if (direct.length) lines.push('### Developer communities',
     direct.length + ' calendars checked · ' + direct.reduce((n, row) => n + row.events, 0) + ' editions before deduplication');

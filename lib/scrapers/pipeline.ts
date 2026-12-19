@@ -42,6 +42,7 @@ import { buildEventFilter } from '../events/query';
 import { reviewedRejection } from './core/reviewed-listings';
 import { linksToUnavailable } from './core/public-edition';
 import { RawEvent, ScrapeResult, DiscoveredSource } from './core/types';
+import { LUMA_COMPANIONS, planLumaCalendars, type CompanionStatus } from './luma-companions';
 import { mapPool } from './core/http';
 import {
   scrapeLumaCity,
@@ -52,6 +53,7 @@ import {
 import {
   scrapeMeetupCity,
   MeetupRequests,
+  meetupRecheckDate,
   preferPublicCalendar,
   scrapeMeetupGroupsSweep,
   enrichMeetupEvents,
@@ -285,6 +287,7 @@ export interface PipelineResult {
   /** Only public IDs. Sold-out and cancelled pages need different editorial decisions. */
   publishedReviewIds?: string[];
   flagship?: FlagshipReport;
+  lumaCompanions?: CompanionStatus[];
   totalScraped: number;
   uniqueRaw: number;
   totalNormalized: number;
@@ -614,6 +617,13 @@ async function loadDiscovered(
           ageDays: verdict.ageDays,
         });
         continue;
+      }
+      if (kind === 'meetup-group' && !options.ignoreBackoff) {
+        const recheck = meetupRecheckDate(row.handle!, row.lastError, now);
+        if (recheck) {
+          console.log('Meetup group not found: ' + row.handle + ' — recheck from ' + recheck + ' IST');
+          continue;
+        }
       }
       due.push({ kind, handle: row.handle!, label: row.name || row.handle! });
       if (kind === 'meetup-group' && preferPublicCalendar(row.handle!, row.lastError)) {
@@ -1461,8 +1471,11 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
   // run benefits from every calendar/group ever discovered.
   // Seed the verified company/community calendars before loading, so they persist
   // and get scraped even when they have nothing in the current city window.
-  const seedsLuma = wants('luma-calendars')
-    ? LUMA_SEED_CALENDARS.map(c => ({ kind: 'luma-calendar', ...c })) : [];
+  const lumaScope = wants('luma-calendars') ? 'all'
+    : opts.includeCompanyPages && wants('company-pages') ? 'companies' : undefined;
+  const lumaSeeds = lumaScope === 'all' ? LUMA_SEED_CALENDARS
+    : lumaScope === 'companies' ? LUMA_COMPANIONS.filter(row => 'company' in row) : [];
+  const seedsLuma = lumaSeeds.map(({ handle, label }) => ({ kind: 'luma-calendar', handle, label }));
   if (!opts.dryRun) await persistDiscovered(seedsLuma, storageErrors);
   const newlyDiscovered = opts.dryRun ? 0 : await persistDiscovered(collector.discovered, storageErrors);
   async function loadFeeds(id: string, kind: string): Promise<DiscoveredLoad> {
@@ -1471,11 +1484,12 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
     const handles = [...seedsLuma, ...collector.discovered].filter(row => row.kind === kind);
     return { due: [...new Map(handles.map(row => [row.handle, row])).values()], skipped: [] };
   }
-  const lumaLoad = await loadFeeds('luma-calendars', 'luma-calendar');
+  const lumaLoad = await loadFeeds(lumaScope === 'companies' ? 'company-pages' : 'luma-calendars', 'luma-calendar');
   const meetupLoad = await loadFeeds('meetup-groups', 'meetup-group');
 
+  const lumaPlan = planLumaCalendars(lumaLoad, lumaScope ?? 'all', isEnabled, COMPANY_EVENT_PAGES);
   const lumaCalendars = applyCap(
-    lumaLoad.due.filter(row => isEnabled(row.handle, `https://luma.com/calendar/${row.handle}`)),
+    lumaPlan.due,
     opts.maxLumaCalendars,
     'Luma calendars',
     collector.errors
@@ -1503,7 +1517,7 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
 
   // A seed can be scheduled even when its persisted row would have been deferred.
   const scheduledGroups = new Set(meetupSlugs);
-  backoffSkipped.push(...lumaLoad.skipped, ...meetupLoad.skipped.filter(s => !scheduledGroups.has(s.handle)));
+  backoffSkipped.push(...lumaPlan.skipped, ...meetupLoad.skipped.filter(s => !scheduledGroups.has(s.handle)));
 
   console.log(
     `Discovery: ${opts.dryRun ? 'in memory' : newlyDiscovered + ' new source(s)'}; scraping ${lumaCalendars.length} Luma calendars + ${meetupSlugs.length} Meetup groups`
@@ -1549,6 +1563,7 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
     );
     return one;
   });
+  const lumaCompanions = lumaScope ? lumaPlan.summarize(lumaCalendars, calendarResults) : undefined;
   if (lumaCalendars.length) {
     const errors = calendarResults.flatMap(result => result?.errors ?? ['Calendar read failed']);
     collector.errors.push(...errors.map(error => 'Luma calendar: ' + error));
@@ -2104,6 +2119,7 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
     pruneAttempted,
     pruneFailed,
     flagship,
+    lumaCompanions,
     totalScraped,
     uniqueRaw: uniqueRaw.length,
     totalNormalized: normalized.length,

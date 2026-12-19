@@ -38,6 +38,17 @@ function sameProviderPage(from: string, to: string) {
 
 const normalize = (s: string) => s.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
 
+const OUTGEEK_TICKET_TITLE = 'Women in Tech Bengaluru - OutGeekWomen';
+
+// The organizer and the ticket desk use different names for this occurrence.
+// Require both the immutable ticket ID and the exact start before resolving it.
+export function ticketTitle(row: Pick<TicketListing, 'sourceUrl' | 'title' | 'startDateTime'>): string {
+  if (identity(row.sourceUrl) === 'eventbrite:1330268963279' &&
+      +row.startDateTime === Date.parse('2027-06-03T18:00:00+05:30') &&
+      normalize(row.title) === 'women in tech bengaluru · outgeek women in tech') return OUTGEEK_TICKET_TITLE;
+  return row.title;
+}
+
 export function readTicketStatus(row: TicketListing, body: string, finalUrl: string): Availability | undefined {
   const id = identity(finalUrl);
   if (!id || !sameProviderPage(row.sourceUrl, finalUrl)) return;
@@ -55,7 +66,7 @@ export function readTicketStatus(row: TicketListing, body: string, finalUrl: str
     return;
   }
   const matches = rawEventsFromHtml(body, { source: row.source, baseUrl: finalUrl })
-    .filter(event => identity(event.sourceUrl) === id && normalize(event.title) === normalize(row.title) &&
+    .filter(event => identity(event.sourceUrl) === id && normalize(ticketTitle(event)) === normalize(ticketTitle(row)) &&
       !event.dateOnlyStart && +event.startDateTime === +row.startDateTime);
   if (matches.length !== 1 || matches[0].soldOut === undefined) return;
   // A single sold-out tier doesn't close a mixed ticket inventory. Only
@@ -86,7 +97,7 @@ export async function checkTicket(row: TicketListing): Promise<Availability | un
 export function reviewedNotice(row: TicketListing): Availability | undefined {
   if (!row.registrationCheckedAt && identity(row.sourceUrl) === 'eventbrite:1330268963279' &&
       +row.startDateTime === Date.parse('2027-06-03T18:00:00+05:30') &&
-      row.title === 'Women in Tech Bengaluru - OutGeekWomen') return 'closed';
+      ticketTitle(row) === OUTGEEK_TICKET_TITLE) return 'closed';
 }
 
 export function ticketChange(row: TicketListing, status?: Availability) {

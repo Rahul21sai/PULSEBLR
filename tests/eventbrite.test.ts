@@ -33,7 +33,7 @@ afterEach(() => {
 describe('Eventbrite public directories', () => {
   it('uses independent organizer schedules on a directory outage without reopening ticket sales', async () => {
     const ticket = {
-      ...event, startDate: '2027-06-03T18:00:00+05:30', endDate: '2027-06-03T20:00:00+05:30',
+      ...event, name: 'Women in Tech Bengaluru · OutGeek Women in Tech', startDate: '2027-06-03T18:00:00+05:30', endDate: '2027-06-03T20:00:00+05:30',
       url: 'https://www.eventbrite.com/e/women-in-tech-bengaluru-outgeekwomen-tickets-1330268963279',
       offers: { availability: 'https://schema.org/InStock' },
     };
@@ -53,6 +53,7 @@ describe('Eventbrite public directories', () => {
     expect(result.errors).toEqual([expect.stringContaining('HTTP 405')]);
     expect(result.events).toHaveLength(1);
     expect(result.events[0].sourceUrl).toBe(ticket.url);
+    expect(result.events[0].title).toBe('Women in Tech Bengaluru - OutGeekWomen');
     expect(result.events[0].soldOut).toBeUndefined();
   });
 

@@ -1,6 +1,7 @@
 // Public Eventbrite city and topic directories publish schema.org Event nodes.
 // Follow their pagination hints with a bounded page number on the same directory.
 
+import { ticketTitle } from '../core/ticket-status';
 import { rawOccurrenceKey } from '../core/event-match';
 import { RawEvent, ScrapeResult } from '../core/types';
 import { fetchText, HttpError } from '../core/http';
@@ -51,6 +52,7 @@ async function organizerTickets(): Promise<RawEvent[]> {
     event.rawFormat !== 'online' && isBengaluru(event) === true && !offCityReason(event)
   ).map(event => ({
     ...event,
+    title: ticketTitle(event),
     // An organizer's InStock hint cannot reopen a sales-ended ticket.
     soldOut: undefined,
   }));
