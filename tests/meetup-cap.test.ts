@@ -31,7 +31,32 @@ import {
   MEETUP_ICS_CAP,
   MEETUP_PAGE_CAP,
   meetupEventsFromGroupPage,
+  meetupRecheckDate,
 } from '@/lib/scrapers/adapters/meetup';
+
+describe('temporary backoff for verified missing Meetup groups', () => {
+  const missing = 'No readable upcoming list on public Meetup calendar';
+  const reviewed = new Date('2026-12-19T18:30:00Z');
+
+  it.each([
+    'airtribe', 'anahatam-nada-yoga-a-way-of-sound-life',
+    'wegathr-retreats-experiences-for-holistic-wellbeing', 'bangalore-self-esteem-meetup-group',
+  ])('rechecks %s at the start of Dec 27 in Bengaluru', slug => {
+    expect(meetupRecheckDate(slug, missing, new Date(+reviewed - 1))).toBeUndefined();
+    expect(meetupRecheckDate(slug, missing, reviewed)).toBe('2026-12-27');
+    const notFound = 'HTTP 404 for https://www.meetup.com/' + slug + '/events/ical/';
+    expect(meetupRecheckDate(slug, notFound, new Date('2026-12-26T18:29:59Z'))).toBe('2026-12-27');
+    expect(meetupRecheckDate(slug, missing, new Date('2026-12-26T18:30:00Z'))).toBeUndefined();
+  });
+
+  it('leaves other groups, restored calendars, transient errors and refused pages on their own schedule', () => {
+    expect(meetupRecheckDate('airtribe-bengaluru', missing, reviewed)).toBeUndefined();
+    for (const lastError of [undefined, 'HTTP 503', 'HTTP 429', 'HTTP 403 for https://www.meetup.com/airtribe/events/ical/',
+      'HTTP 404 for https://www.meetup.com/another/events/ical/', 'HTTP 404 for https://www.meetup.com/airtribe/events/123/']) {
+      expect(meetupRecheckDate('airtribe', lastError, reviewed)).toBeUndefined();
+    }
+  });
+});
 
 /** 2026-09-10T00:00:00 IST — the clock every case below is judged against. */
 const NOW = new Date('2026-09-09T18:30:00.000Z');

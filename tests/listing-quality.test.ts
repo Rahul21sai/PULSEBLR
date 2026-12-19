@@ -56,6 +56,16 @@ describe('public ticket refresh', () => {
     const title = 'Women in Tech Bengaluru - OutGeekWomen';
     const ticket = { ...row, title, sourceUrl, source: 'eventbrite', startDateTime: new Date('2027-06-03T12:30Z') };
     expect(reviewedNotice(ticket)).toBe('closed');
+    const alternate = { ...ticket, title: 'Women in Tech Bengaluru · OutGeek Women in Tech' };
+    expect(reviewedNotice(alternate)).toBe('closed');
+    expect(reviewedNotice({ ...alternate, sourceUrl: sourceUrl + '0' })).toBeUndefined();
+    expect(reviewedNotice({ ...alternate, title: 'Different event' })).toBeUndefined();
+    expect(reviewedNotice({ ...alternate, startDateTime: row.startDateTime })).toBeUndefined();
+    expect(reviewedNotice({ ...alternate, registrationCheckedAt: new Date() })).toBeUndefined();
+    const live = page(sourceUrl, 'InStock').replace(row.title, title)
+      .replace(row.startDateTime.toISOString(), ticket.startDateTime.toISOString());
+    expect(readTicketStatus(alternate, live, sourceUrl)).toBe('open');
+    expect(readTicketStatus(alternate, live.replace('InStock', 'SoldOut') + 'Sales ended Share this event', sourceUrl)).toBe('closed');
     expect(reviewedNotice({ ...ticket, startDateTime: row.startDateTime })).toBeUndefined();
     expect(reviewedNotice({ ...ticket, registrationCheckedAt: new Date() })).toBeUndefined();
     expect(ticketChange({ ...ticket, soldOut: true, registrationState: 'closed' }, 'open'))

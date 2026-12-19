@@ -25,6 +25,7 @@ import { RawEvent, ScrapeResult } from '../core/types';
 import { fetchJson, fetchText, mapPool } from '../core/http';
 import { stripHtml, truncate } from '../core/text';
 import { isBengaluru } from '../core/geo';
+import { LUMA_COMPANIONS } from '../luma-companions';
 
 const API = 'https://api.lu.ma';
 const LUMA_SOURCE = 'luma';
@@ -212,7 +213,11 @@ async function paginate(
       errors.push(`page ${page}: ${err instanceof Error ? err.message : String(err)}`);
       break;
     }
-    const batch = feed.entries || [];
+    if (!Array.isArray(feed?.entries)) {
+      errors.push('Missing calendar entries');
+      break;
+    }
+    const batch = feed.entries;
     entries.push(...batch);
     if (!feed.has_more || !feed.next_cursor || batch.length === 0) break;
     cursor = feed.next_cursor;
@@ -346,11 +351,7 @@ export async function scrapeLumaCalendar(
  * that turns out to be run from another city contributes nothing rather than noise.
  */
 export const LUMA_SEED_CALENDARS: Array<{ handle: string; label: string }> = [
-  // Publisher calendars complement the company directories, even in weeks
-  // when the community has no local edition in Luma Discover.
-  { handle: 'cal-ZqWonlv0tsvDWiZ', label: 'MongoDB User Group Bengaluru' }, // luma.com/mug-bengaluru
-  { handle: 'cal-buKm7BdGFHuSFVe', label: 'Razorpay Rize' }, // luma.com/razorpay-rize
-  { handle: 'cal-9b03CQxSp3BXjMp', label: 'Null Bangalore Events' }, // luma.com/nullblr
+  ...LUMA_COMPANIONS.map(({ handle, label }) => ({ handle, label })),
   { handle: 'cal-ReqeSF7s9AJd2sQ', label: 'AAIF Community Bengaluru' },
   // ── Deeptech / hardware hosts ──────────────────────────────────────────────
   // Hardware is this product's weakest dimension, and diag-hardware-gap.ts established
