@@ -107,7 +107,7 @@ describe('guest previews and member discovery', () => {
     expect(result.status).toBe(200);
     expect(result.headers.get('Cache-Control')).toBe('private, no-store');
     expect(find).toHaveBeenCalledWith({ $and: [
-      buildEventFilter({ techOnly: true, includeOngoing: true }, null, now), availableRegistrationFilter(now),
+      buildEventFilter({ techOnly: true, includeOngoing: true, spanning: true }, null, now), availableRegistrationFilter(now),
     ] });
     expect(query.select.mock.calls[0][0]).not.toMatch(/applyLink|sourceUrl|onlineLink/);
     expect((await result.json()).events).toEqual([{

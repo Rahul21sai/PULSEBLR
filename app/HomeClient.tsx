@@ -799,11 +799,11 @@ function MemberEventDirectory() {
       if (dayWindow) {
         params.set('from', dayWindow.from.toISOString());
         params.set('to', dayWindow.to.toISOString());
-        params.set('spanning', 'true');
       } else if (when) {
         params.set('when', when);
-        params.set('spanning', 'true');
       }
+      // Include all days of an ongoing conference, including on an unfiltered visit.
+      params.set('spanning', 'true');
       writeFilters(params, filters);
       /*
        * UNCONDITIONAL, and this is the single place that decides it. It used to read

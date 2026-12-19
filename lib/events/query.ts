@@ -476,7 +476,7 @@ export function buildEventFilter(
   const lowerBound = params.from ?? (params.includePast ? undefined : now);
 
   if (lowerBound) {
-    if (params.includeOngoing && !params.from) {
+    if (params.includeOngoing && !params.from && !params.spanning) {
       // An event that started an hour ago but runs until midnight is still
       // attendable, so "upcoming" must include in-progress events — otherwise a
       // multi-day festival vanishes on its second day.
@@ -485,7 +485,7 @@ export function buildEventFilter(
       // future" let an Eventbrite evergreen listing dated 2015→2030 sit at the top
       // of the feed forever. An event only counts as ongoing if it also STARTED
       // within the last few days.
-      const ongoingFloor = new Date(lowerBound.getTime() - SPAN_FLOOR_DAYS * 24 * 3600 * 1000);
+      const ongoingFloor = new Date(lowerBound.getTime() - 3 * 24 * 3600 * 1000);
       and.push({
         $or: [
           { startDateTime: { $gte: lowerBound } },
@@ -494,7 +494,7 @@ export function buildEventFilter(
       });
     } else if (params.spanning) {
       /**
-       * OVERLAP, for the calendar. Structurally the same shape as the `includeOngoing` branch
+       * OVERLAP, for the calendar, event browser and chat. Structurally the same shape as the `includeOngoing` branch
        * above, and for the same reason — including the floor.
        *
        * THE FLOOR IS NOT OPTIONAL. Matching purely on "ends after this day" is what let an

@@ -3,6 +3,8 @@ import { conferenceEnd, readReviewedEvents } from '@/lib/scrapers/adapters/revie
 import { NON_BENGALURU_CITY_VALUE, offCityReason } from '@/lib/scrapers/core/geo';
 import { compareSource } from '@/lib/scrapers/core/published-time';
 import { readTicketStatus, reviewedNotice, ticketChange, ticketPage } from '@/lib/scrapers/core/ticket-status';
+import sift from 'sift';
+import { buildEventFilter } from '@/lib/events/query';
 import { endTimeKnown } from '@/lib/events/time-known';
 
 const row = {
@@ -66,6 +68,14 @@ describe('public ticket refresh', () => {
 });
 
 describe('conference duration and location', () => {
+  it('includes day five in browsing and chat while retaining the shorter notification window', () => {
+    const now = new Date('2027-01-06T09:00Z');
+    const event = { startDateTime: new Date('2027-01-02T09:00Z'), endDateTime: new Date('2027-01-06T14:00Z') };
+    const matches = (spanning: boolean) => sift(buildEventFilter({ includeOngoing: true, spanning }, null, now) as unknown as Parameters<typeof sift>[0])(event);
+    expect(matches(true)).toBe(true);
+    expect(matches(false)).toBe(false);
+  });
+
   it('keeps all days including the last evening without fabricating an end clock', () => {
     const edition = { id: 'demo', title: 'Conference', organizer: 'Host', description: 'Technical conference',
       publicEventUrl: 'https://example.org/demo', date: '2027-01-20', endDate: '2027-01-22', city: 'Bengaluru' };

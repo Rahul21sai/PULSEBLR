@@ -55,7 +55,7 @@ export async function POST(request: Request) {
     const now = new Date();
     // Neither model output nor user text ever becomes part of the database query.
     const rows = await Event.find({ $and: [
-      buildEventFilter({ techOnly: true, includeOngoing: true }, null, now),
+      buildEventFilter({ techOnly: true, includeOngoing: true, spanning: true }, null, now),
       availableRegistrationFilter(now),
     ] })
       .select(searchFields).sort({ startDateTime: 1, _id: 1 }).limit(500).maxTimeMS(5000).lean();
