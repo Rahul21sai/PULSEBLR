@@ -16,6 +16,29 @@ function ids(events: EventChatEvent[], ...messages: string[]) {
 }
 
 describe('event chat', () => {
+  it('recognises developer phrasing and repeated topic aliases while retaining specific technologies', () => {
+    const list = [listing('ai'), listing('remote', { format: 'online' }),
+      listing('other', { category: ['Meetup'], area: 'Whitefield' }),
+      listing('rust', { category: ['Meetup'], area: 'Whitefield', tags: ['Rust'] })];
+    expect(ids(list, 'I want to meet other machine learning developers in person in Bengaluru. What AI events would you recommend?'))
+      .toEqual(['ai']);
+    expect(ids(list, 'Show me developer meetups near Whitefield')).toEqual(['other', 'rust']);
+    expect(ids(list, 'Show me Rust developer meetups near Whitefield')).toEqual(['rust']);
+  });
+
+  it('refines earlier filters across complete IST months with or without a year', () => {
+    const jan = '2027-01-01T00:00:00+05:30';
+    const list = [listing('dec'), listing('first', { startDateTime: jan }),
+      listing('last', { startDateTime: '2027-01-31T23:59:59+05:30' }),
+      listing('feb', { startDateTime: '2027-02-01T00:00:00+05:30' }),
+      listing('paid', { startDateTime: jan, isFree: false }), listing('online', { startDateTime: jan, format: 'online' })];
+    for (const refinement of ['Only those happening in January 2027', 'in January', 'Jan 2027']) {
+      expect(ids(list, 'Find free in-person AI events', refinement)).toEqual(['first', 'last']);
+    }
+    expect(ids(list, 'December events')).toEqual(['dec']);
+    expect(ids(list, 'January 2026')).toEqual([]);
+  });
+
   it('finds a multi-day conference on the final day and drops it the following day', () => {
     const rows = [listing('summit', { startDateTime: when(18), endDateTime: when(19) })];
     expect(ids(rows, 'Events tomorrow')).toEqual(['summit']);

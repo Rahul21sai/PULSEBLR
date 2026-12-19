@@ -20,13 +20,13 @@ export function supportsGatewayFallback(model: string): boolean {
   return !!stableClaude(model);
 }
 
-async function queryCatalogue(baseUrl: string, key: string, model: string): Promise<CatalogueCheck> {
+export async function queryCatalogue(baseUrl: string, key: string, model: string, signal?: AbortSignal): Promise<CatalogueCheck> {
   try {
     const url = new URL(baseUrl);
     if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) return {};
     url.pathname = url.pathname.replace(/\/+$/, '') + '/models';
     const response = await fetch(url.toString(), {
-      headers: { Authorization: `Bearer ${key}` }, redirect: 'error', signal: AbortSignal.timeout(15_000),
+      headers: { Authorization: `Bearer ${key}` }, redirect: 'error', signal: signal ?? AbortSignal.timeout(15_000),
     });
     const { status } = response;
     if (!response.ok) return { status };

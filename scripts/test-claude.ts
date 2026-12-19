@@ -84,6 +84,18 @@ async function main() {
   report(summary.gatewayFallback
     ? 'Claude gateway verified on a same-tier fallback. Update CLAUDE_GATEWAY_MODEL to a listed model.'
     : 'Claude gateway verified on the configured model.');
+  if (process.argv.includes('--batch')) {
+    // The same opt-in parser as the authenticated route, with a synthetic
+    // public question. No account, transcript or MongoDB access.
+    const { interpretEventQuestion } = await import('../lib/events/event-chat-ai');
+    const search = await interpretEventQuestion('Find free in-person AI events',
+      'public-diagnostic', new Date(), new AbortController().signal);
+    if (search.mode !== 'claude' || search.intent?.topic !== 'AI/ML' ||
+        search.intent.format !== 'offline' || search.intent.free !== true) {
+      report('Ask Pulse did not return the expected filters for the public sample.');
+      process.exitCode = 1;
+    } else report('Ask Pulse verified the public search filters through the Claude gateway.');
+  }
 }
 
 main().catch(() => {
