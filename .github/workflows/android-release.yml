@@ -114,7 +114,7 @@ jobs:
           printf '%s  %s\n' "$original_sha256" 'app-release-unsigned.aab' > "$identity"
 
       - name: Upload unsigned release AAB
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android-release-unsigned-aab-${{ inputs.version_code }}
           if-no-files-found: error
@@ -291,7 +291,7 @@ jobs:
           trap - EXIT
 
       - name: Upload signed release AAB intermediate
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android-release-signed-intermediate-aab-${{ inputs.version_code }}
           if-no-files-found: error
@@ -398,7 +398,7 @@ jobs:
           printf 'package=app.pulseblr.twa\nversionCode=%s\nversionName=1\nminSdk=21\ntargetSdk=36\n' "$VERSION_CODE" > "$metadata"
 
       - name: Upload final release AAB and diagnostics
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android-release-aab-${{ inputs.version_code }}
           if-no-files-found: error
