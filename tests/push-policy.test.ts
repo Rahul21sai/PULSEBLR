@@ -446,11 +446,7 @@ describe('the push send path does not borrow email consent', () => {
   it('never mentions remindersEnabled', () => {
     /*
      * Consent for push is the EXISTENCE of a `PushSubscription` row — a click plus an OS permission
-     * grant. Reusing `remindersEnabled()` gets it wrong in both directions: the flag's schema default
-     * is `true`, so it would opt in accounts never asked about notifications; and read the other way,
-     * tapping "Stop these reminders" in an EMAIL would silently kill a channel that email never
-     * mentioned. The instinct to reuse the flag is the entire risk, so it is asserted rather than
-     * documented and hoped for.
+     * grant. Email preferences cannot grant or revoke permission for that device.
      */
     const source = fs.readFileSync(path.join(REPO, 'lib/notifications/push.ts'), 'utf8');
     // Strip the comments: the header explains at length WHY the flag is not read, and the words have

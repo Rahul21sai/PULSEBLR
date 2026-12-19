@@ -24,11 +24,8 @@
  * squeamishness about reusing a flag — it is that the flag answers a different question and gets
  * BOTH directions wrong here:
  *
- *   · The schema default for `preferences.remindersEnabled` is **true**, which is exactly why
- *     `remindersEnabled()` needs the second `onboardedAt` clause. Reuse it for push and a user who
- *     completed onboarding but never granted a notification permission would be "opted in" to a
- *     channel they were never asked about — except no push could be sent anyway, because there is
- *     no subscription. So the flag is not sufficient.
+ *   · An email opt-in says nothing about permission to send a push notification. Only a
+ *     subscription on that device grants permission.
  *   · Read it the other way and it is harmful: somebody who taps "Stop these reminders" in an
  *     EMAIL, and separately went to Settings, tapped a button and granted an OS-level permission,
  *     would have their notifications silently killed by an unsubscribe from a different channel.
@@ -155,33 +152,13 @@ export interface UserPreferencesLike {
 /**
  * May this user be emailed a reminder?
  *
- * TWO CONDITIONS, AND THE SECOND ONE IS THE WHOLE POINT.
+ * Require a literal `true` on the user document and a valid `onboardedAt` timestamp.
+ * Older accounts can carry a stored `true` from the former schema default before they
+ * ever saw the choice. Conversely, Skip and Home dismissal set `onboardedAt` to dismiss
+ * the feed prompt without opting into email. Neither field alone is sufficient.
  *
- *   1. `remindersEnabled === true` — stored on the document, compared identically so a stray
- *      truthy value (the string `"false"` out of a form, say) does not read as consent.
- *   2. `onboardedAt` is set — the user has BEEN ASKED.
- *
- * Condition 2 exists because condition 1 is not sufficient here, and that is not obvious. The
- * schema declares `remindersEnabled: { type: Boolean, default: DEFAULT_PREFERENCES.remindersEnabled }`
- * and that default is **true**, with `preferences` itself carrying a factory default on `User`. So
- * every document created or re-saved after that field landed carries `remindersEnabled: true`
- * WITHOUT ANYBODY HAVING BEEN ASKED — which is exactly the silent opt-in this feature is required
- * not to do. `onboardedAt` is the one field whose documented meaning is "has been asked" (it is
- * set on a successful save AND on an explicit skip), so it is what separates a real answer from a
- * schema default.
- *
- * DELIBERATELY NOT `readPreferences()` from `lib/events/relevance.ts`, even though its own comment
- * says never to read the field directly. That function coerces a MISSING preference block into
- * `DEFAULT_PREFERENCES`, so it answers `remindersEnabled: true` for a user who has no preferences
- * at all — correct for ranking a feed (an unconfigured user should see today's feed, not an empty
- * one) and precisely wrong for consent, where absence must mean no. Ranking may assume; mailing
- * may not.
- *
- * CONSEQUENCE, STATED PLAINLY: until the onboarding flow ships and starts writing `onboardedAt`,
- * this returns false for everybody and no reminder is ever sent. That is the safe direction of
- * failure and it is visible rather than silent — `sendEventReminders` reports the count under
- * `neverAsked`, and `--dry` shows exactly what would go out. If the owner later decides the schema
- * default IS consent, delete the `onboardedAt` clause; nothing else changes.
+ * Read the stored fields directly so feed defaults cannot grant consent. The preferences
+ * endpoint clears old defaults before the first save, including an empty patch.
  */
 export function remindersEnabled(user: UserPreferencesLike | null | undefined): boolean {
   const prefs = user?.preferences;

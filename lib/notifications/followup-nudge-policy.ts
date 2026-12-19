@@ -116,11 +116,9 @@ export interface NudgePreferenceLike {
 /**
  * May this user be sent follow-up nudges, given they have a push subscription at all?
  *
- * DEFAULT ON, AND WHY THAT IS NOT THE SILENT OPT-IN `remindersEnabled()` REFUSES. That rule exists
- * because the email flag's schema default is `true` for people who were NEVER ASKED anything. Here the
- * precondition is a `PushSubscription` row, which only exists after the user tapped "Turn on
- * notifications" and granted the OS prompt — they were asked, about notifications from this app, on
- * this device. The nudge is about people THEY captured, fires at most once per event, shares the same
+ * This default applies only after someone taps "Turn on notifications" and grants OS
+ * permission on this device. Email reminders have a separate opt-in. Each nudge concerns
+ * people the user captured, fires at most once per event, shares the same
  * three-a-day budget, and the Settings copy beside that button now names it with its own switch.
  * Making it opt-in would mean the feature reaches only people who go looking for a switch they do
  * not know exists, which for a "the step people forget" feature is the same as not shipping it.

@@ -93,14 +93,14 @@ export interface UserPreferences {
  * `relevanceScore` return the same number for every event — see `RELEVANCE_BASELINE`. A user who
  * skips onboarding therefore gets today's feed exactly, not an empty one.
  *
- * Saved-event reminders are on. Receiving a recurring digest requires choosing a cadence.
+ * Saved-event reminder emails and the digest each require an explicit choice.
  */
 export const DEFAULT_PREFERENCES: UserPreferences = {
   topics: [],
   areas: [],
   format: 'any',
   evenings: [],
-  remindersEnabled: true,
+  remindersEnabled: false,
   digestFrequency: 'off',
 };
 
@@ -841,11 +841,18 @@ export function readPreferences(stored: unknown): UserPreferences {
   return preferences ?? { ...DEFAULT_PREFERENCES };
 }
 
-/** A previously unopened account may have the old weekly schema default stored on it. */
+/**
+ * Older accounts can carry reminder and weekly digest defaults before the person
+ * has made any choices. Start both GET and PUT with email off in that case.
+ * Skip and Home dismissal send an empty patch, while an explicit save can opt in.
+ */
 export function readOnboardingPreferences(
   stored: { onboardedAt?: Date | string | null } | null | undefined
 ): UserPreferences {
   const prefs = readPreferences(stored);
-  if (!stored?.onboardedAt) prefs.digestFrequency = 'off';
+  if (!stored?.onboardedAt) {
+    prefs.remindersEnabled = false;
+    prefs.digestFrequency = 'off';
+  }
   return prefs;
 }

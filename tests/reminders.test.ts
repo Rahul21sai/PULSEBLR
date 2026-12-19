@@ -55,14 +55,7 @@ describe('remindersEnabled — consent', () => {
   });
 
   it('is FALSE when the flag is true but the user has never been asked', () => {
-    /*
-     * THE DEFECT THIS EXISTS TO CATCH, and it is not hypothetical — it is the shipped schema
-     * default. `lib/models/User.ts` declares
-     *   remindersEnabled: { type: Boolean, default: DEFAULT_PREFERENCES.remindersEnabled }
-     * with that default being TRUE, and `preferences` itself has a factory default on the User
-     * schema. So every document created or re-saved after that landed carries the flag set without
-     * anybody having seen a choice. Checking the flag alone would mail all of them.
-     */
+    // Legacy documents can have the old true default before the first visit.
     expect(remindersEnabled(user({ remindersEnabled: true }))).toBe(false);
     expect(remindersEnabled(user({ remindersEnabled: true, onboardedAt: null }))).toBe(false);
   });

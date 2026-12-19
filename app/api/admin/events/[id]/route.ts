@@ -6,7 +6,7 @@ import { requireAdmin } from '@/lib/api-auth';
 import { corpusFilter } from '@/lib/admin/stats-scope';
 import { visibilityClause } from '@/lib/events/query';
 import AuditLog from '@/lib/models/AuditLog';
-import { validateEventUpdate, eventValidationError } from '@/lib/events/admin-validate';
+import { validateEventUpdate, eventValidationError, partialDateGuard } from '@/lib/events/admin-validate';
 import { diffFields, recordAudit, redactSnapshot, type AuditAction } from '@/lib/admin/audit';
 import { fetchEventImpacts } from '@/lib/admin/impact';
 import { errorLogLine, routeFailure } from '@/lib/http/errors';
@@ -106,7 +106,13 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     const before = await Event.findOne(target, projection).lean();
     if (!before) return NextResponse.json({ error: 'Event not found' }, { status: 404 });
 
-    const updated = await Event.findOneAndUpdate(target, { $set: update }, { new: true, runValidators: true });
+    const guard = partialDateGuard(update);
+    const mutation = Event.findOneAndUpdate(target, { $set: update }, { new: true, runValidators: true });
+    if (guard) mutation.where(guard.filter);
+    const updated = await mutation;
+    if (!updated && guard && await Event.exists(target)) {
+      return NextResponse.json(eventValidationError([guard.issue]), { status: 400 });
+    }
     if (!updated) return NextResponse.json({ error: 'Event not found' }, { status: 404 });
 
     const changes = diffFields(before as unknown as Record<string, unknown>, update);

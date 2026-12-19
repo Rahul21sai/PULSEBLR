@@ -35,6 +35,7 @@
 import connectDB from '../mongodb';
 import Source from '../models/Source';
 import Event from '../models/Event';
+import { MAX_FUTURE_START_DAYS, scrapedEnd } from '../events/date-range';
 import { rawOccurrenceKey } from './core/event-match';
 import { buildEventFilter } from '../events/query';
 import { linksToUnavailable } from './core/public-edition';
@@ -976,7 +977,9 @@ async function landMicrositeCandidates(
         if (!existing.description) existing.description = doc.description;
         if (!existing.venue && doc.venue) existing.venue = doc.venue;
         if (!existing.address && doc.address) existing.address = doc.address;
-        if (!existing.endDateTime && doc.endDateTime) existing.endDateTime = doc.endDateTime;
+        if (!existing.endDateTime && +existing.startDateTime === +doc.startDateTime && doc.endDateTime) {
+          existing.endDateTime = doc.endDateTime;
+        }
         /*
          * `startDateTime` is `required`, so it is never absent and therefore never gap-fillable —
          * it is deliberately not assigned at all. Note the row is addressed by `dedupHash`, which
@@ -1904,9 +1907,7 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
   // Because the feed treats an event as still-on while its END date is in the
   // future, that single row sorted to the very top of "upcoming" and stayed there.
   // These are standing adverts, not events, so they're dropped at the source.
-  const MAX_DURATION_DAYS = 30;
   const MAX_PAST_START_DAYS = 2;
-  const MAX_FUTURE_START_DAYS = 550;
   const nowMs = Date.now();
 
   const plausible = collector.events.filter(event => {
@@ -1939,15 +1940,8 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
       return false;
     }
 
-    if (event.endDateTime) {
-      const durationDays = (event.endDateTime.getTime() - start) / (24 * 3600 * 1000);
-      // A negative duration is a parse error; a month-plus "event" is a standing
-      // listing. Drop the end date rather than the event when only the end is odd,
-      // so a real event with a sloppy end time still shows up.
-      if (durationDays < 0 || durationDays > MAX_DURATION_DAYS) {
-        event.endDateTime = undefined;
-      }
-    }
+    // Preserve the listing if only its end time is unusable.
+    event.endDateTime = scrapedEnd(event.startDateTime, event.endDateTime);
     return true;
   });
 

@@ -1,0 +1,46 @@
+name: Audit event dates
+
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: Repair impossible scraped ends after checking the original listings
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/event-date-audit.yml'
+      - 'scripts/audit-event-dates.ts'
+      - 'lib/admin/event-date-audit.ts'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pulseblr-event-ingestion
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Validate every stored date and check published schedules
+        env:
+          MONGODB_URI: ${{ secrets.MONGODB_URI }}
+          # A reviewed main merge can explicitly opt into the same bounded repair as a manual run.
+          APPLY: ${{ inputs.apply == true || (github.event_name == 'push' && startsWith(github.event.head_commit.message, '[repair-event-dates] ')) }}
+        run: |
+          args=()
+          if [[ "$APPLY" == "true" ]]; then args+=(--apply); fi
+          node --import=tsx scripts/audit-event-dates.ts "${args[@]}"

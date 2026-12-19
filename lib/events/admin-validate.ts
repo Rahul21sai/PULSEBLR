@@ -26,6 +26,7 @@
  * rejections without a server, the same arrangement as `lib/tracker/validate.ts`.
  */
 import { EVENT_CATEGORIES } from '../event-types';
+import { orderedEnd } from './date-range';
 
 /** Every field an admin may edit, with how to coerce and check it. */
 const TEXT_FIELDS = [
@@ -175,18 +176,12 @@ export function validateEventUpdate(body: unknown): EventValidationResult {
     update[field] = parsed;
   }
 
-  /*
-   * END BEFORE START is the one cross-field check worth making here.
-   *
-   * Nothing in the schema forbids it, and `lib/events/query.ts` treats an event as ongoing when
-   * it has started and not yet ended — so a backwards range makes an event that can never be
-   * "now" and sorts strangely. Only checked when both values are known after coercion, which
-   * includes the case where only one of the two was submitted.
-   */
+  // A complete range can be checked before connecting. A one-sided edit must
+  // also match the stored opposite bound at write time (partialDateGuard).
   const nextStart = update.startDateTime instanceof Date ? update.startDateTime : undefined;
   const nextEnd = update.endDateTime instanceof Date ? update.endDateTime : undefined;
-  if (nextStart && nextEnd && nextEnd.getTime() < nextStart.getTime()) {
-    issues.push({ field: 'endDateTime', message: 'must be after the start time' });
+  if (nextStart && nextEnd && !orderedEnd(nextStart, nextEnd)) {
+    issues.push({ field: 'endDateTime', message: 'must not be before the start time' });
   }
 
   for (const field of BOOLEAN_FIELDS) {
@@ -279,6 +274,26 @@ export function validateEventUpdate(body: unknown): EventValidationResult {
   }
 
   return { update, issues };
+}
+
+/**
+ * Apply this predicate to the atomic update so a concurrent reschedule cannot
+ * invalidate a check made on an earlier snapshot. A null end explicitly clears it.
+ */
+export function partialDateGuard(update: EventValidationResult['update']) {
+  if (update.startDateTime instanceof Date && !('endDateTime' in update)) {
+    return {
+      filter: { $or: [{ endDateTime: null }, { endDateTime: { $gte: update.startDateTime } }] },
+      issue: { field: 'startDateTime', message: 'must not be after the stored end time' },
+    };
+  }
+  if (update.endDateTime instanceof Date && !('startDateTime' in update)) {
+    return {
+      filter: { startDateTime: { $lte: update.endDateTime } },
+      issue: { field: 'endDateTime', message: 'must not be before the stored start time' },
+    };
+  }
+  return null;
 }
 
 /** The 400 body: names every bad field, and leaks no Mongoose wording. */

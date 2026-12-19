@@ -22,6 +22,7 @@
 // query (`FEED_SELECT`, the related-events `.select`), which is how every remaining caller uses it.
 // ─────────────────────────────────────────────────────────────────────────────────────────────
 
+import { orderedEnd } from './date-range';
 import type { FeedEvent } from '../event-types';
 import { DETAIL_FIELDS } from './query';
 import { ownerVisibility, type OwnerDeleteMode, type OwnerVisibility } from './owner-edit';
@@ -81,6 +82,10 @@ export function toEventDetail(
     if (source[field] !== undefined) picked[field] = source[field];
   }
   const detail = JSON.parse(JSON.stringify(picked)) as EventDetail;
+  // Legacy or hand-entered rows can predate the schedule checks.
+  if (detail.endDateTime && !orderedEnd(detail.startDateTime, detail.endDateTime)) {
+    delete detail.endDateTime;
+  }
 
   if (viewerId && viewer.tracked) detail.tracked = true;
   if (viewerId && viewer.inTracker) detail.inTracker = true;
