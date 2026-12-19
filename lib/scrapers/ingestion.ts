@@ -226,7 +226,8 @@ function mergeInto(existing: IEvent, incoming: NormalizedEvent): boolean {
   // End-only corrections have the same dedup hash. Another listing may fill
   // a missing end only when it describes the exact same start instant.
   const priorEnd = scrapedEnd(existing.startDateTime, existing.endDateTime);
-  const reportedEnd = +incoming.startDateTime === +existing.startDateTime
+  const losesPrecision = incoming.dateOnlyStart && existing.dateOnlyStart === false;
+  const reportedEnd = !losesPrecision && +incoming.startDateTime === +existing.startDateTime
     ? scrapedEnd(existing.startDateTime, incoming.endDateTime)
     : undefined;
   const end = sameListing ? reportedEnd ?? priorEnd : priorEnd ?? reportedEnd;

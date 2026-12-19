@@ -37,6 +37,7 @@ import Source from '../models/Source';
 import Event from '../models/Event';
 import { MAX_FUTURE_START_DAYS, scrapedEnd } from '../events/date-range';
 import { rawOccurrenceKey } from './core/event-match';
+import { enrichPublishedTimes } from './core/published-time';
 import { buildEventFilter } from '../events/query';
 import { linksToUnavailable } from './core/public-edition';
 import { RawEvent, ScrapeResult, DiscoveredSource } from './core/types';
@@ -2032,6 +2033,10 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
   // ── 7. Normalize + tag ────────────────────────────────────────────────────
   console.log('Normalizing and tagging…');
   const { events: normalized, summary: tagging } = await normalizeWithReport(uniqueRaw, opts.skipLlm);
+
+  // Bound detail requests to likely tech events, after directory deduplication.
+  const enrichedTimes = await enrichPublishedTimes(normalized);
+  if (enrichedTimes) console.log(`Verified ${enrichedTimes} event schedules on ticket pages`);
 
   // ── 8. Ingest ─────────────────────────────────────────────────────────────
   if (!opts.dryRun) console.log(`Ingesting ${normalized.length} events…`);

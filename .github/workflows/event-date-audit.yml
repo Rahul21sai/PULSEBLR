@@ -7,12 +7,17 @@ on:
         description: Repair impossible scraped ends after checking the original listings
         type: boolean
         default: false
+      refresh:
+        description: Fill independently verified ticket times and correct exact Luma end times
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths:
       - '.github/workflows/event-date-audit.yml'
       - 'scripts/audit-event-dates.ts'
       - 'lib/admin/event-date-audit.ts'
+      - 'lib/scrapers/core/published-time.ts'
 
 permissions:
   contents: read
@@ -40,7 +45,13 @@ jobs:
           MONGODB_URI: ${{ secrets.MONGODB_URI }}
           # A reviewed main merge can explicitly opt into the same bounded repair as a manual run.
           APPLY: ${{ inputs.apply == true || (github.event_name == 'push' && startsWith(github.event.head_commit.message, '[repair-event-dates] ')) }}
+          REFRESH: ${{ inputs.refresh == true || (github.event_name == 'push' && startsWith(github.event.head_commit.message, '[refresh-event-times] ')) }}
         run: |
+          if [[ "$APPLY" == "true" && "$REFRESH" == "true" ]]; then
+            echo 'Choose either repair or refresh for a single run.'
+            exit 1
+          fi
           args=()
+          if [[ "$REFRESH" == "true" ]]; then args+=(--refresh); fi
           if [[ "$APPLY" == "true" ]]; then args+=(--apply); fi
           node --import=tsx scripts/audit-event-dates.ts "${args[@]}"

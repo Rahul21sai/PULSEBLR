@@ -1,6 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import sift from 'sift';
-import { compareSource, dateIssues, needsEndRepair, scrapedPublicOnly } from '@/lib/admin/event-date-audit';
+import { compareSource, enrichPublishedTimes } from '@/lib/scrapers/core/published-time';
+import { safeFetch } from '@/lib/security/safe-fetch';
+import { dateIssues, needsEndRepair, scrapedPublicOnly } from '@/lib/admin/event-date-audit';
+
+vi.mock('@/lib/security/safe-fetch', () => ({ safeFetch: vi.fn() }));
 
 const start = new Date('2027-01-09T08:30:00Z');
 const end = new Date('2027-01-09T12:30:00Z');
@@ -9,12 +13,15 @@ const row = {
   source: 'luma', sourceUrl: 'https://luma.com/example', title: 'Developer meetup',
   startDateTime: start, endDateTime: before,
 };
-function schedule(...entries: Record<string, unknown>[]) {
+function scheduleHtml(...entries: Record<string, unknown>[]) {
   const nodes = entries.map(entry => ({
     '@type': 'Event', name: row.title, startDate: '2027-01-09T14:00:00+05:30',
     endDate: '2027-01-09T18:00:00+05:30', ...entry,
   }));
-  return compareSource(row, '<script type="application/ld+json">' + JSON.stringify(nodes) + '</script>', row.sourceUrl);
+  return '<script type="application/ld+json">' + JSON.stringify(nodes) + '</script>';
+}
+function schedule(...entries: Record<string, unknown>[]) {
+  return compareSource(row, scheduleHtml(...entries), row.sourceUrl);
 }
 
 describe('production date audit', () => {
@@ -53,5 +60,71 @@ describe('production date audit', () => {
     expect(schedule({ eventStatus: 'https://schema.org/EventCancelled' }).verifiedEnd).toBeUndefined();
     expect(schedule({ endDate: before }).verifiedEnd).toBeUndefined();
     expect(schedule({ endDate: null }).verifiedEnd).toBeUndefined();
+  });
+});
+
+describe('date-only event precision', () => {
+  const sourceUrl = 'https://www.eventbrite.com/e/sample-tickets-1234567890';
+  const listing = {
+    source: 'eventbrite', sourceUrl, title: row.title,
+    startDateTime: new Date('2027-01-09T13:30:00Z'), dateOnlyStart: true,
+  };
+
+  it('restores a single timed occurrence with the same title and IST day', () => {
+    expect(compareSource(listing, scheduleHtml({ url: sourceUrl }), sourceUrl))
+      .toEqual({ status: 'preciseTime', verifiedStart: start, verifiedEnd: end });
+  });
+
+  it.each([
+    ['different title', { name: 'A different event' }],
+    ['next IST day', { startDate: '2027-01-09T19:00:00Z', endDate: '2027-01-09T21:00:00Z' }],
+    ['reversed end', { endDate: before }],
+    ['missing end', { endDate: null }],
+  ] as const)('does not infer a time for a %s', (_, change) => {
+    const html = scheduleHtml({ url: sourceUrl, ...change });
+    expect(compareSource(listing, html, sourceUrl).verifiedStart).toBeUndefined();
+  });
+
+  it('ignores a different ticket linked from the same page', () => {
+    const html = scheduleHtml({ url: sourceUrl + '9' });
+    expect(compareSource(listing, html, sourceUrl).verifiedStart).toBeUndefined();
+  });
+
+  it('does not select among multiple performances on the same IST day', () => {
+    const html = scheduleHtml({ url: sourceUrl }, {
+      url: sourceUrl, startDate: '2027-01-09T14:30:00Z', endDate: '2027-01-09T16:30:00Z',
+    });
+    expect(compareSource(listing, html, sourceUrl).verifiedStart).toBeUndefined();
+  });
+
+  it('preserves an explicit start even when it falls at the placeholder hour', () => {
+    const precise = { ...listing, dateOnlyStart: false };
+    expect(compareSource(precise, scheduleHtml({ url: sourceUrl }), sourceUrl).verifiedStart).toBeUndefined();
+  });
+
+  it('enriches eligible ticket pages only, preserving the original on a redirect or failure', async () => {
+    const ticket = { ...listing, isTechEvent: true };
+    const copy = { ...ticket };
+    const unavailable = { ...ticket };
+    const page = {
+      status: 200, contentType: 'text/html', body: scheduleHtml({ url: sourceUrl }),
+      truncated: false, finalUrl: sourceUrl,
+    };
+    vi.mocked(safeFetch).mockResolvedValueOnce(page)
+      .mockResolvedValueOnce({ ...page, finalUrl: sourceUrl + '9' })
+      .mockRejectedValueOnce(new Error('offline'));
+    expect(await enrichPublishedTimes([
+      ticket, copy, unavailable, { ...ticket, isTechEvent: false }, { ...ticket, source: 'manual' },
+    ])).toBe(1);
+    expect(safeFetch).toHaveBeenCalledTimes(3);
+    expect(ticket).toMatchObject({ startDateTime: start, endDateTime: end, dateOnlyStart: false });
+    expect(copy).toMatchObject(listing);
+    expect(unavailable).toMatchObject(listing);
+  });
+
+  it('treats different date-only anchors on the same IST day as agreement', () => {
+    const midnight = { ...listing, startDateTime: new Date('2027-01-08T18:30:00Z') };
+    const html = scheduleHtml({ url: sourceUrl, startDate: '2027-01-09', endDate: null });
+    expect(compareSource(midnight, html, sourceUrl)).toEqual({ status: 'dayAgrees' });
   });
 });
