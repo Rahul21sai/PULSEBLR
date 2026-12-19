@@ -2,7 +2,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { COMPANIES } from '@/lib/companies/registry';
 import { scrapeDistrict } from '@/lib/scrapers/adapters/district';
 import { scrapeEventbrite } from '@/lib/scrapers/adapters/eventbrite';
+import { linksToUnavailable } from '@/lib/scrapers/core/public-edition';
+import type { RawEvent } from '@/lib/scrapers/core/types';
 import {
+  enrichMeetupEvents,
   MEETUP_KEYWORDS,
   MeetupRequests,
   planMeetupKeywords,
@@ -130,6 +133,91 @@ describe('Meetup request scheduling', () => {
     const unavailable = new Set<string>();
     expect((await scrapeMeetupGroup('staaake', unavailable)).events).toEqual([]);
     expect(unavailable.has(url.slice(0, -1))).toBe(true);
+  });
+});
+
+describe('Meetup recurring event checks', () => {
+  function occurrence(id: string, day = 1): RawEvent {
+    return {
+      source: 'meetup', title: 'Monthly engineering meetup', description: 'Community meetup',
+      sourceUrl: 'https://www.meetup.com/engineering-blr/events/' + id + '/',
+      startDateTime: new Date(Date.UTC(2027, 0, day, 10)),
+      venue: 'The Hub, Bengaluru', imageUrl: 'https://example.org/meetup.jpg',
+    };
+  }
+
+  it.each([404, 410])('blocks only the missing occurrence on HTTP %i, even with a full card', async status => {
+    const old = occurrence('shvnttyjcqbcc');
+    const later = occurrence('qntfcvykcfbtb', 8);
+    const get = serve(status, '<html></html>');
+    const unavailable = new Set<string>();
+    const errors: string[] = [];
+    const copy = { ...old, sourceUrl: old.sourceUrl + '?utm_source=calendar' };
+    await enrichMeetupEvents([later, old, copy], 2, 1, unavailable, new MeetupRequests(), errors);
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(get).toHaveBeenNthCalledWith(2, later.sourceUrl, expect.anything());
+    expect(errors).toEqual([]);
+    expect(linksToUnavailable(old, unavailable)).toBe(true);
+    expect(linksToUnavailable(later, unavailable)).toBe(false);
+    expect(linksToUnavailable(copy, unavailable)).toBe(true);
+  });
+
+  it('discovers a group whose city results contain only recurring edition links', async () => {
+    const current = occurrence('qntfcvykcfbtb');
+    const event = {
+      '@type': 'Event', name: current.title, url: current.sourceUrl,
+      startDate: current.startDateTime.toISOString(), location: { name: current.venue },
+    };
+    const page = '<script type="application/ld+json">' + JSON.stringify(event) + '</script>';
+    vi.stubGlobal('fetch', async () => new Response(page));
+    const result = await scrapeMeetupCity(1, false);
+    expect(result.discovered?.map(d => d.handle)).toEqual(['engineering-blr']);
+    expect(result.events.map(e => e.sourceUrl)).toEqual([current.sourceUrl]);
+  });
+
+  it('enriches a live recurring detail and respects the soonest-first page budget', async () => {
+    const current = occurrence('qntfcvykcfbtb');
+    const next = occurrence('qntfcvykcgbzb', 8);
+    const get = serve('<html>28 attendees</html>');
+    const unavailable = new Set<string>();
+    expect(await enrichMeetupEvents([next, current], 1, 1, unavailable)).toBe(1);
+    expect(get).toHaveBeenCalledExactlyOnceWith(current.sourceUrl, expect.anything());
+    expect(current.attendeeCount).toBe(28);
+    expect(unavailable.size).toBe(0);
+  });
+
+  it.each([403, 429, 503])('does not invalidate listings on HTTP %i', async status => {
+    serve(status);
+    const unavailable = new Set<string>();
+    const errors: string[] = [];
+    await enrichMeetupEvents([occurrence('qntfcvykcfbtb')], 1, 1, unavailable, new MeetupRequests(), errors);
+    expect(unavailable.size).toBe(0);
+    expect(errors).toEqual(['Meetup detail HTTP ' + status]);
+  });
+
+  it('keeps the original listing on a network error or Retry-After response', async () => {
+    const get = vi.fn().mockRejectedValueOnce(new Error('timeout'))
+      .mockResolvedValueOnce(new Response('', { status: 404, headers: { 'Retry-After': '60' } }));
+    vi.stubGlobal('fetch', get);
+    const unavailable = new Set<string>();
+    const errors: string[] = [];
+    await enrichMeetupEvents([occurrence('qntfcvykcfbtb'), occurrence('qntfcvykcgbzb', 8)],
+      2, 1, unavailable, new MeetupRequests(), errors);
+    expect(unavailable.size).toBe(0);
+    expect(errors).toEqual(['Meetup detail unavailable', 'Meetup detail HTTP 404']);
+  });
+
+  it('only follows trusted event links, skipping calendar paths and already complete numeric cards', async () => {
+    const current = occurrence('qntfcvykcfbtb');
+    const others = [
+      current.sourceUrl.replace('www.meetup.com', 'www.meetup.com.example.org'),
+      current.sourceUrl.replace('https:', 'http:'),
+      current.sourceUrl.replace('qntfcvykcfbtb', 'ical'),
+      current.sourceUrl + 'attendees/',
+    ].map(sourceUrl => ({ ...current, sourceUrl, venue: undefined, imageUrl: undefined }));
+    const get = serve();
+    await enrichMeetupEvents([...others, occurrence('317638806')], 10);
+    expect(get).not.toHaveBeenCalled();
   });
 });
 

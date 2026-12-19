@@ -40,6 +40,7 @@ export function relatedEventsFilter(
         _id: { $ne: event._id },
         startDateTime: { $gte: now },
         isTechEvent: true,
+        supersededBy: null,
         ...(match.length ? { category: { $in: match } } : {}),
       },
     ],

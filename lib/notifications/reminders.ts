@@ -20,6 +20,7 @@
 import crypto from 'crypto';
 import type { Types } from 'mongoose';
 import connectDB from '../mongodb';
+import { notDeletedClause } from '../events/query';
 import Event from '../models/Event';
 import ReminderLog from '../models/ReminderLog';
 import TrackerEntry from '../models/TrackerEntry';
@@ -254,7 +255,7 @@ export async function sendEventReminders(
       continue;
     }
 
-    const events = (await Event.find({ _id: { $in: eventIds } })
+    const events = (await Event.find({ ...notDeletedClause(), _id: { $in: eventIds } })
       .select('title source startDateTime dateOnlyStart venue area city format applyLink')
       .lean()) as unknown as EventRow[];
 

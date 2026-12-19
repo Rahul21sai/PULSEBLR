@@ -52,12 +52,15 @@ const attributed = {
 };
 
 describe('withdrawn editions already present in the public directory', () => {
-  it('omits a confirmed duplicate even when a legacy classifier still marks it as tech', () => {
-    const listed = matches(attributedEventsMatch(NOW, true));
+  it.each([true, false])('omits a confirmed duplicate from both directory counts (techOnly=%s)', techOnly => {
+    const listed = matches(attributedEventsMatch(NOW, techOnly));
     const row = { ...base, companies: ['Example'], isTechEvent: true };
     expect(listed(row)).toBe(true);
     expect(listed({ ...row, supersededBy: null })).toBe(true);
     expect(listed({ ...row, supersededBy: 'preferred-event-id' })).toBe(false);
+    const unmatched = matches(unmatchedHostsMatch(NOW, techOnly));
+    expect(unmatched({ ...row, companies: [] })).toBe(true);
+    expect(unmatched({ ...row, companies: [], supersededBy: 'preferred-event-id' })).toBe(false);
   });
 
   it.each([true, false])('omits both GIDS dates and keeps other events (techOnly=%s)', techOnly => {

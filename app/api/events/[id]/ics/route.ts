@@ -66,6 +66,12 @@ export async function GET(
       return NextResponse.json({ error: 'Event not found' }, { status: 404 });
     }
 
+    if (event.supersededBy) {
+      return NextResponse.redirect(new URL('/api/events/' + event.supersededBy + '/ics', request.url), {
+        headers: { 'Cache-Control': 'private, no-store' },
+      });
+    }
+
     // Every content line, and every sanitiser that guards one, lives in `buildEventIcs`. See the
     // header. `new Date()` is the DTSTAMP: this is a one-shot download, not a feed with an ETag.
     const lines = buildEventIcs(

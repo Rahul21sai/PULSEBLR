@@ -1,3 +1,4 @@
+import { reviewedRejection } from './core/reviewed-listings';
 import connectDB from '../mongodb';
 import Event, { IEvent } from '../models/Event';
 import Source from '../models/Source';
@@ -290,7 +291,8 @@ function mergeInto(existing: IEvent, incoming: NormalizedEvent): boolean {
   }
 
   // Sold-out is sticky-forward: it can flip either way as tickets release.
-  if (incoming.soldOut !== undefined && incoming.soldOut !== existing.soldOut) {
+  // Availability belongs to the registration link, not to every ticket channel.
+  if (sameListing && incoming.soldOut !== undefined && incoming.soldOut !== existing.soldOut) {
     existing.soldOut = incoming.soldOut;
     changed = true;
   }
@@ -483,6 +485,10 @@ export async function ingestEvents(events: NormalizedEvent[]): Promise<Ingestion
   for (const input of events) {
     try {
       if (!Number.isFinite(input.startDateTime?.getTime())) throw new Error('Invalid event start');
+      if (reviewedRejection(input)) {
+        result.duplicates++;
+        continue;
+      }
       const event = { ...input, endDateTime: scrapedEnd(input.startDateTime, input.endDateTime) };
       const reviewed = event.source === 'company' && !!event.sourceEventId?.startsWith('reviewed:');
       let editionId = reviewed ? event.sourceEventId : reviewedEditionFor(event);
@@ -546,7 +552,7 @@ export async function ingestEvents(events: NormalizedEvent[]): Promise<Ingestion
             $lte: new Date(start + NEAR_TWIN_QUERY_WINDOW_MS),
           },
         })
-          .select('_id title startDateTime dateOnlyStart source city venue sourceUrl sourceEventId deletedAt' +
+          .select('_id title startDateTime dateOnlyStart source city venue sourceUrl sourceEventId deletedAt supersededBy' +
             (event.source === 'eventbrite' && event.dateOnlyStart ? ' description' : ''))
           .lean<Array<MatchSighting & { _id: Types.ObjectId }>>();
         const twin = pickNearTwin(event, candidates);

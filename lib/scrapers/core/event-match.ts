@@ -26,8 +26,8 @@
 // ── WHAT KEEPS IT NARROW ─────────────────────────────────────────────────────────────────────
 //
 //   · Titles must be EQUAL after normalization and year removal. Digits other than the event's
-//     own year survive, so "#107" and "#108" never meet. The narrow Eventbrite exception
-//     below also requires an identical listing description and venue.
+//     own year survive, so "#107" and "#108" never meet. The two exceptions for a leading
+//     "IC :" label require corroborating platform, venue and occurrence evidence.
 //   · The ±1 IST day window opens ONLY when at least one side is date-only. Two precise
 //     sightings must share an IST day — a nightly show, or "Dev Days" at two different venues on
 //     consecutive days (a real pair in the corpus), stays two events.
@@ -141,6 +141,7 @@ export interface MatchSighting {
   sourceEventId?: string;
   createdByUserId?: string;
   deletedAt?: Date | null;
+  supersededBy?: unknown;
 }
 
 /** The numeric AllEvents listing ID survives a title or URL-slug edit. */
@@ -174,21 +175,37 @@ function venueWithAddress(name: string, full?: string): boolean {
   return /\b(?:road|rd|street|avenue|lane|cross|main|560\d{3})\b/.test(rest);
 }
 
+const IC_LABEL = /^IC\s*:\s*/i;
+const EVENTBRITE_TICKET = /^https:\/\/(?:www\.)?eventbrite\.(?:com|in)\/e\/[^/?#]+-tickets-(\d+)\/?(?:[?#]|$)/i;
+
+// Industry Connect uses a labelled Meetup title and a plain Eventbrite title.
+// Only the two observed names of this Bengaluru campus are aliases here. A
+// room, branch or other suffix is distinct, even for a simultaneous session.
+function isIndustryConnectCrossPost(a: MatchSighting, b: MatchSighting): boolean {
+  const [meetup, ticket] = a.source === 'meetup' ? [a, b] : [b, a];
+  if (ticket.source !== 'eventbrite' || !meetupEventUid(meetup) ||
+      meetup.dateOnlyStart || ticket.dateOnlyStart || +meetup.startDateTime !== +ticket.startDateTime) return false;
+  const id = EVENTBRITE_TICKET.exec(ticket.sourceUrl ?? '')?.[1];
+  if (!id || (ticket.sourceEventId && EVENTBRITE_TICKET.exec(ticket.sourceEventId)?.[1] !== id)) return false;
+  if (!IC_LABEL.test(meetup.title) || meetup.title.replace(IC_LABEL, '') !== ticket.title) return false;
+  const title = matchTitle(ticket.title, ticket.startDateTime);
+  return title.length >= 32 && title.split(' ').length >= 5 &&
+    venueKey(meetup.venue) === 'cmrit college' && venueKey(ticket.venue) === 'cmr institute of technology';
+}
+
 // Some Eventbrite reposts prepend "IC :" and get a fresh ticket URL. Never strip
 // prefixes globally or equate two ticket IDs on just a title and a placeholder time.
 function isEventbriteRepost(a: MatchSighting, b: MatchSighting): boolean {
   if (a.source !== 'eventbrite' || b.source !== 'eventbrite' ||
       !a.dateOnlyStart || !b.dateOnlyStart || +a.startDateTime !== +b.startDateTime) return false;
-  const label = /^IC\s*:\s*/i;
-  const [tagged, plain] = label.test(a.title) ? [a, b] : [b, a];
-  if (!label.test(tagged.title) || plain.title.length < 24 ||
-      tagged.title.replace(label, '') !== plain.title) return false;
+  const [tagged, plain] = IC_LABEL.test(a.title) ? [a, b] : [b, a];
+  if (!IC_LABEL.test(tagged.title) || plain.title.length < 24 ||
+      tagged.title.replace(IC_LABEL, '') !== plain.title) return false;
   const venue = venueKey(a.venue);
   if (venue.length < 9 || venue !== venueKey(b.venue)) return false;
   const copy = a.description?.trim();
   if (!copy || copy.length < 80 || copy === plain.title || copy === tagged.title || copy !== b.description?.trim()) return false;
-  const ticket = /^https:\/\/(?:www\.)?eventbrite\.(?:com|in)\/e\/[^/?#]+-tickets-\d+\/?(?:[?#]|$)/i;
-  return [a, b].every(row => ticket.test(row.sourceEventId || row.sourceUrl || ''));
+  return [a, b].every(row => EVENTBRITE_TICKET.test(row.sourceEventId || row.sourceUrl || ''));
 }
 
 /** Are these two sightings the same event? The predicate — see the header for every rule. */
@@ -207,7 +224,7 @@ export function isNearTwin(a: MatchSighting, b: MatchSighting): boolean {
   const ta = matchTitle(a.title, a.startDateTime);
   const tb = matchTitle(b.title, b.startDateTime);
   if (!ta || !tb) return false;
-  if (ta !== tb) return isEventbriteRepost(a, b);
+  if (ta !== tb) return isEventbriteRepost(a, b) || isIndustryConnectCrossPost(a, b);
 
   const gap = istDayGap(a.startDateTime, b.startDateTime);
   const eitherDateOnly =
@@ -248,8 +265,8 @@ export function pickNearTwin<T extends MatchSighting>(
     const timeRank = bothTimed && +incoming.startDateTime === +candidate.startDateTime ? 0 :
       1 + istDayGap(incoming.startDateTime, candidate.startDateTime);
     // All live matches (ranks 0–2) outrank suppressed copies. A deleted row
-    // can still absorb a re-post, but cannot break a tie between live sessions.
-    const rank = candidate.deletedAt ? timeRank + 3 : timeRank;
+    // or a superseded alias can absorb a re-post when no live match remains.
+    const rank = candidate.deletedAt || candidate.supersededBy ? timeRank + 3 : timeRank;
     if (rank < bestRank) {
       bestRank = rank;
       best = candidate;

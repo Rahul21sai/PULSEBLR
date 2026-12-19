@@ -72,6 +72,23 @@ describe('member event access', () => {
     expect(findById).not.toHaveBeenCalled();
   });
 
+  it('redirects saved aliases to the preferred listing after checking access', async () => {
+    auth.mockResolvedValue({ user: { id: 'reader' } });
+    const preferred = '000000000000000000000002';
+    row({ ...event, supersededBy: preferred });
+    await expect(EventDetailPage({ params })).rejects.toMatchObject({
+      digest: expect.stringContaining('/events/' + preferred),
+    });
+    for (const [get, suffix] of [[detail, ''], [calendar, '/ics']] as const) {
+      const response = await get(request, { params });
+      expect(response.status).toBe(307);
+      expect(response.headers.get('location')).toBe('https://pulseblr.example/api/events/' + preferred + suffix);
+      expect(response.headers.get('cache-control')).toBe('private, no-store');
+    }
+    row({ ...event, deletedAt: new Date(), supersededBy: preferred });
+    for (const get of [detail, calendar]) expect((await get(request, { params })).status).toBe(404);
+  });
+
   it('gives link-preview crawlers generic artwork without looking up the event', async () => {
     const image = await eventImage({ params });
     expect(image.headers.get('cache-control')).toBe('private, no-store');

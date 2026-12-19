@@ -206,6 +206,7 @@ const loadEvent = cache(async (id: string): Promise<LoadedEvent | null> => {
   if (!doc) return null;
 
   if (!canViewEvent(doc, viewerId)) return null;
+  if (doc.supersededBy) redirect(`/events/${doc.supersededBy}`);
 
   const related = onePerSeries(await Event.find(relatedEventsFilter(doc, viewerId, new Date()))
     .select('title source startDateTime dateOnlyStart venue area format imageUrl category isFree price organizer')

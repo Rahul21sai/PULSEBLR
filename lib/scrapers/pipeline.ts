@@ -39,6 +39,7 @@ import { MAX_FUTURE_START_DAYS, scrapedEnd } from '../events/date-range';
 import { rawOccurrenceKey } from './core/event-match';
 import { enrichPublishedTimes } from './core/published-time';
 import { buildEventFilter } from '../events/query';
+import { reviewedRejection } from './core/reviewed-listings';
 import { linksToUnavailable } from './core/public-edition';
 import { RawEvent, ScrapeResult, DiscoveredSource } from './core/types';
 import { mapPool } from './core/http';
@@ -1927,6 +1928,12 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
     const start = event.startDateTime?.getTime?.() ?? NaN;
     if (!Number.isFinite(start)) {
       ledger.charge(event, 'missing-required-field');
+      return false;
+    }
+
+    const rejection = reviewedRejection(event);
+    if (rejection) {
+      ledger.charge(event, rejection);
       return false;
     }
 

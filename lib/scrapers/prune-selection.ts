@@ -71,6 +71,7 @@ export function staleEventFilter(now: Date) {
   return {
     startDateTime: { $lt: eventCutoff },
     lastSeenAt: { $lt: cutoff },
+    supersededBy: null, // Retain the mapping for bookmarked URLs and later replays.
     createdByUserId: { $exists: false },
     source: { $exists: true, $nin: [null, '', 'manual'] },
     $and: [

@@ -32,7 +32,7 @@ function directoryClauses(now: Date, techOnly: boolean): Match[] {
   // Directory links open Discover. Its public scope excludes cancellations and
   // other cities and keeps in-progress events. Retain the API's original default.
   if (techOnly) return [buildEventFilter({ techOnly, includeOngoing: true }, null, now)];
-  return [publicEventScope(null), { startDateTime: { $gte: now } }, { $nor: [withdrawnGids] }];
+  return [publicEventScope(null), { startDateTime: { $gte: now }, supersededBy: null }, { $nor: [withdrawnGids] }];
 }
 
 /** Events attributed to at least one registry company — the per-company counts. */

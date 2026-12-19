@@ -459,6 +459,10 @@ export function buildEventFilter(
         ],
       }],
     });
+  } else if (!params.includeDeleted) {
+    // The all-events feed also needs one row per occurrence. Keep direct tracker
+    // lookups and the moderation view able to resolve previously saved aliases.
+    filter.supersededBy = null;
   }
   // `$type: 'date'` rather than `$exists` or `$ne: null`: it matches the partial index on
   // `spotlightAt` exactly, so the query can use it, and it cannot be satisfied by a stray
@@ -570,9 +574,11 @@ export function buildEventFilter(
 export type SortKey = 'soonest' | 'newest' | 'popular' | 'relevance' | 'connections' | 'foryou';
 
 export function buildSort(sort: SortKey, hasTextSearch: boolean): Record<string, 1 | -1 | { $meta: 'textScore' }> {
+  // MongoDB may reorder ties between skip/limit requests, repeating rows across pages.
+  const soonest = { startDateTime: 1, _id: 1 } as const;
   switch (sort) {
     case 'newest':
-      return { createdAt: -1 };
+      return { createdAt: -1, _id: 1 };
     case 'foryou':
       /**
        * THE PERSONALISED RANK IS NOT COMPUTABLE HERE, AND THIS FALLBACK IS THE POINT.
@@ -589,20 +595,20 @@ export function buildSort(sort: SortKey, hasTextSearch: boolean): Record<string,
        * silent no-op that returns natural insertion order, which would look like the ranking had
        * simply stopped working. Falling back to a real ranking fails visibly-correct instead.
        */
-      return { connectionScore: -1, startDateTime: 1 };
+      return { connectionScore: -1, ...soonest };
     case 'connections':
       // The product's core question: where will I actually meet useful people?
       // Ties break by soonest so the list still reads as a schedule.
-      return { connectionScore: -1, startDateTime: 1 };
+      return { connectionScore: -1, ...soonest };
     case 'popular':
       // Nulls sort last in descending order, so events with no attendee data fall
       // below those with counts — which is the intent of a "popular" sort.
-      return { attendeeCount: -1, startDateTime: 1 };
+      return { attendeeCount: -1, ...soonest };
     case 'relevance':
-      return hasTextSearch ? { score: { $meta: 'textScore' }, startDateTime: 1 } : { startDateTime: 1 };
+      return hasTextSearch ? { score: { $meta: 'textScore' }, ...soonest } : soonest;
     case 'soonest':
     default:
-      return { startDateTime: 1 };
+      return soonest;
   }
 }
 
@@ -707,7 +713,7 @@ export const DETAIL_FIELDS = [
 export const ACCESS_FIELDS = ['visibility', 'createdByUserId', 'deletedAt'] as const;
 
 /** For `Query.select()` on every detail read: what may be sent, plus what the access check needs. */
-export const DETAIL_SELECT = [...DETAIL_FIELDS, ...ACCESS_FIELDS].join(' ');
+export const DETAIL_SELECT = [...DETAIL_FIELDS, ...ACCESS_FIELDS, 'supersededBy'].join(' ');
 
 /** `FEED_FIELDS` as an aggregation `$project` inclusion document. `_id` is included implicitly. */
 export function feedProjection(): Record<string, 1> {
