@@ -58,17 +58,28 @@ function normal(text: string) {
 const MONTH = '(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
 const DAY = '(\\d{1,2})(?:st|nd|rd|th)?';
 const NAMED_DATE = new RegExp('\\b(?:' + MONTH + ' ' + DAY + '|' + DAY + ' (?:of )?' + MONTH + ')(?: (\\d{4}))?\\b');
+const NAMED_MONTH = new RegExp('\\b' + MONTH + '(?: (\\d{4}))?\\b');
+const monthNames = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ');
 
 function exactDate(text: string, now: Date) {
   const iso = text.match(/\b(\d{4}) (\d{1,2}) (\d{1,2})\b/);
   const named = text.match(NAMED_DATE);
-  if (!iso && !named) return;
+  const today = dayKeyIST(now);
+  if (!iso && !named) {
+    const match = text.match(NAMED_MONTH);
+    if (!match || /^may (?:i|we|you)\b/.test(text)) return;
+    const month = monthNames.indexOf(match[1].slice(0, 3)) + 1;
+    // An unqualified month still in progress means the current year.
+    const year = Number(match[2] ?? today.slice(0, 4)) + Number(!match[2] && month < Number(today.slice(5, 7)));
+    const from = year + '-' + String(month).padStart(2, '0') + '-01';
+    const until = (year + Number(month === 12)) + '-' + String(month % 12 + 1).padStart(2, '0') + '-01';
+    const label = match[1][0].toUpperCase() + match[1].slice(1) + ' ' + year;
+    return { phrase: match[0], dates: resolveDayWindow(from) && { from, until, label } };
+  }
   const phrase = iso?.[0] ?? named![0];
-  const month = iso?.[2] ?? String(1 + 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ')
-    .indexOf((named![1] || named![4]).slice(0, 3)));
+  const month = iso?.[2] ?? String(1 + monthNames.indexOf((named![1] || named![4]).slice(0, 3)));
   const day = iso?.[3] ?? (named![2] || named![3]);
   const year = iso?.[1] ?? named?.[5];
-  const today = dayKeyIST(now);
   const suffix = month.padStart(2, '0') + '-' + day.padStart(2, '0');
   // A January request in December means the coming January unless a year is explicit.
   const from = (year ?? Number(today.slice(0, 4)) + Number(suffix < today.slice(5))) + '-' + suffix;
@@ -219,13 +230,18 @@ function refine(previous: Filters, text: string, now: Date): Filters {
   }
   const company = named(COMPANIES_BY_NAME);
   if (company) next.company = company;
-  const topic = TOPICS.find(item => take(item.pattern));
-  if (topic) { next.topic = topic; delete next.words; }
+  const topic = TOPICS.find(item => item.pattern.test(rest));
+  if (topic) {
+    // “Machine learning developers … AI events” names the same topic twice.
+    rest = rest.replace(new RegExp(topic.pattern, 'g'), ' ');
+    next.topic = topic;
+    delete next.words;
+  }
   const kind = KINDS.find(item => take(item.pattern));
   if (kind) next.kind = kind;
   // Keep unknown nouns as required literal words. Never drop an unfamiliar
   // topic and quietly recommend unrelated listings.
-  const words = rest.replace(/\b(?:a|an|the|this|are|is|what|s|where|which|i|can|you|we|me|some|any|all|there|show|give|find|suggest|recommend|list|looking|want|to|go|attend|anything|about|please|how|instead|only|just|for|of|on|from|by|at|near|around|in|with|and|hosted|organised|organized|best|top|coming|up|upcoming|happening|tech|technology|events?|sessions?|ones|bangalore|bengaluru|blr)\b/g, ' ')
+  const words = rest.replace(/\b(?:a|an|the|this|those|are|is|what|s|where|which|i|can|would|you|we|me|some|any|all|there|show|give|find|suggest|recommend|list|looking|want|to|go|attend|meet (?:other|fellow)|developers?|anything|about|please|how|instead|only|just|for|of|on|from|by|at|near|around|in|with|and|hosted|organised|organized|best|top|coming|up|upcoming|happening|tech|technology|events?|sessions?|ones|bangalore|bengaluru|blr)\b/g, ' ')
     .trim().split(/\s+/).filter(Boolean);
   if (words.length) next.words = words;
   return next;

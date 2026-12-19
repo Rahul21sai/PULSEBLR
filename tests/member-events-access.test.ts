@@ -162,6 +162,40 @@ describe('guest previews and member discovery', () => {
     }
   });
 
+  it('uses another stable version only when both the request and the catalogue confirm removal', async () => {
+    vi.stubEnv('CLAUDE_GATEWAY_PREFIX', 'CHAT_TEST');
+    vi.stubEnv('CHAT_TEST_API_KEY', 'fixture');
+    vi.stubEnv('CHAT_TEST_BASE_URL', 'https://gateway.example/v1');
+    vi.stubEnv('CHAT_TEST_MODEL', 'claude-sonnet-5');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const gateway = vi.fn()
+        .mockResolvedValueOnce(new Response('Model not found', { status: 400 }))
+        .mockResolvedValueOnce(Response.json({ data: [{ id: 'claude-opus-7' }, { id: 'claude-sonnet-5-5' }] }))
+        .mockResolvedValueOnce(Response.json({ choices: [{ message: { content: '{"topic":"AI/ML"}' } }] }))
+        .mockResolvedValueOnce(new Response('Private provider error', { status: 401 }))
+        .mockResolvedValueOnce(new Response('rate limit', { status: 429 }));
+      vi.stubGlobal('fetch', gateway);
+      auth.mockResolvedValue({ user: { id: 'catalogue-reader' } });
+      find.mockReturnValue({
+        select: vi.fn().mockReturnThis(), sort: vi.fn().mockReturnThis(), limit: vi.fn().mockReturnThis(),
+        maxTimeMS: vi.fn().mockReturnThis(), lean: vi.fn().mockResolvedValue([event]),
+      });
+      const search = async () => (await ask(['Find AI events'], { ai: true })).json();
+      expect((await search()).mode).toBe('claude');
+      expect(gateway.mock.calls[1][0]).toBe('https://gateway.example/v1/models');
+      expect(JSON.parse(gateway.mock.calls[2][1].body)).toMatchObject({ model: 'claude-sonnet-5-5', temperature: 1 });
+      expect((await search()).mode).toBe('fallback');
+      expect((await search()).mode).toBe('fallback');
+      expect(gateway).toHaveBeenCalledTimes(5);
+      expect(warn.mock.calls).toEqual([
+        ['[Ask Pulse] Standard search fallback (access)'], ['[Ask Pulse] Standard search fallback (limit)'],
+      ]);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   it('limits model calls while keeping standard search available, then slows excessive requests', async () => {
     auth.mockResolvedValue({ user: { id: 'budget-check' } });
     vi.stubEnv('CLAUDE_GATEWAY_PREFIX', 'CHAT_TEST');
