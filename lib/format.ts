@@ -1,3 +1,5 @@
+import { orderedEnd } from './events/date-range';
+
 // Date, time and label formatting for the UI.
 //
 // EVERYTHING here is pinned to Asia/Kolkata. PulseBLR is a Bengaluru product, so
@@ -201,7 +203,7 @@ export function isHappeningNow(start: Date | string, end?: Date | string | null,
   if (startMs > now) return false;
   // With no end time, treat a 3-hour window as "still on" — long enough to cover
   // a typical meetup, short enough that yesterday's event doesn't read as live.
-  const endMs = end ? new Date(end).getTime() : startMs + 3 * 3600 * 1000;
+  const endMs = end && orderedEnd(start, end) ? new Date(end).getTime() : startMs + 3 * 3600 * 1000;
   return endMs >= now;
 }
 
@@ -225,7 +227,7 @@ export function isHappeningNow(start: Date | string, end?: Date | string | null,
  * this takes no grace at all — the moment a start-only event has begun it stops being registrable.
  */
 export function hasEnded(start: Date | string, end?: Date | string | null, dateOnly = false, now = Date.now()): boolean {
-  const endsAt = end ?? start;
+  const endsAt = end && orderedEnd(start, end) ? end : start;
   if (!endsAt) return false;
   const ms = new Date(endsAt).getTime();
   if (!Number.isFinite(ms)) return false;

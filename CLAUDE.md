@@ -1779,6 +1779,13 @@ that are not obvious from any one file.
 > account. `readPreferences()` is deliberately not used there — coercing absent → default → true is
 > right for ranking a feed and wrong for mailing a person.
 
+> **Correction, 19 December 2026.** Five tests reproduced a silent opt-in with the former reminder
+> default. Both email choices now start off. `readOnboardingPreferences` clears the legacy defaults
+> on GET and before PUT merges a first answer. An empty patch from Skip or the home prompt records
+> `onboardedAt` for the feed while both email choices stay off. Returning users keep their saved
+> choices on an empty patch. Keep the reminder sender’s checks for both a true flag and a valid
+> timestamp. See `tests/onboarding-email.test.ts`.
+
 > **`playwright` IS A devDependency, AND THE BUNDLE IS PROVEN CLEAN.** It is launched only on a
 > GitHub runner, never on Vercel. Verified from the build rather than argued: the `render.ts` chunk is
 > **1,743 bytes** (playwright-core alone is ~10 MB), its only two mentions of the word are our own

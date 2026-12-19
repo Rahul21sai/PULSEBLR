@@ -7,7 +7,7 @@ import mongoose from 'mongoose';
 import { requireAdmin, requireUser } from '@/lib/api-auth';
 import { canViewEvent } from '@/lib/events/visibility';
 import { DETAIL_SELECT, notDeletedClause } from '@/lib/events/query';
-import { validateEventUpdate, eventValidationError } from '@/lib/events/admin-validate';
+import { validateEventUpdate, eventValidationError, partialDateGuard } from '@/lib/events/admin-validate';
 import {
   validateOwnerEdit,
   resolveOwnerEdit,
@@ -155,12 +155,17 @@ export async function PUT(
   try {
     await connectDB();
 
-    const event = await Event.findByIdAndUpdate(
+    const guard = partialDateGuard(update);
+    const mutation = Event.findByIdAndUpdate(
       id,
       { $set: update },
       { new: true, runValidators: true }
     );
-
+    if (guard) mutation.where(guard.filter);
+    const event = await mutation;
+    if (!event && guard && await Event.exists({ _id: id })) {
+      return NextResponse.json(eventValidationError([guard.issue]), { status: 400 });
+    }
     if (!event) {
       return NextResponse.json(NOT_FOUND, { status: 404 });
     }

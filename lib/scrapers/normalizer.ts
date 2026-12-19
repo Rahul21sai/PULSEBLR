@@ -8,6 +8,7 @@
 // the old behaviour and mislabelled paid events as free.
 
 import Event from '../models/Event';
+import { scrapedEnd } from '../events/date-range';
 import { RawEvent } from './core/types';
 import { allEventsListingId, meetupEventUid } from './core/event-match';
 import { resolveArea } from './core/geo';
@@ -240,7 +241,7 @@ function assemble(raw: RawEvent, tagged: TaggingResult): NormalizedEvent {
     imageUrl: raw.imageUrl,
     startDateTime: raw.startDateTime,
     dateOnlyStart: raw.dateOnlyStart,
-    endDateTime: raw.endDateTime,
+    endDateTime: raw.source === 'manual' ? raw.endDateTime : scrapedEnd(raw.startDateTime, raw.endDateTime),
     timezone: raw.timezone,
     applyLink: raw.applyLink?.trim() || raw.sourceUrl,
     registrationDeadline: raw.registrationDeadline,

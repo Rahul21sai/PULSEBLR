@@ -18,6 +18,7 @@ import {
 } from './core/event-match';
 // The ONE definition of who may see which event, shared with the feed rather than re-stated here.
 // `lib/events/query.ts` imports nothing, so this cannot create a cycle.
+import { scrapedEnd } from '../events/date-range';
 import { availableRegistrationFilter } from '../events/registration';
 import { buildEventFilter } from '../events/query';
 import { Types } from 'mongoose';
@@ -215,7 +216,22 @@ function mergeInto(existing: IEvent, incoming: NormalizedEvent): boolean {
   if (timing) {
     existing.startDateTime = timing.startDateTime;
     existing.dateOnlyStart = false;
-    if (timing.endDateTime) existing.endDateTime = timing.endDateTime;
+    existing.endDateTime = timing.endDateTime;
+    changed = true;
+  }
+
+  const sameListing = existing.source === incoming.source &&
+    (existing.sourceUrl === incoming.sourceUrl ||
+      (!!incoming.sourceEventId && existing.sourceEventId === incoming.sourceEventId));
+  // End-only corrections have the same dedup hash. Another listing may fill
+  // a missing end only when it describes the exact same start instant.
+  const priorEnd = scrapedEnd(existing.startDateTime, existing.endDateTime);
+  const reportedEnd = +incoming.startDateTime === +existing.startDateTime
+    ? scrapedEnd(existing.startDateTime, incoming.endDateTime)
+    : undefined;
+  const end = sameListing ? reportedEnd ?? priorEnd : priorEnd ?? reportedEnd;
+  if (end?.getTime() !== existing.endDateTime?.getTime()) {
+    existing.endDateTime = end;
     changed = true;
   }
 
@@ -240,7 +256,7 @@ function mergeInto(existing: IEvent, incoming: NormalizedEvent): boolean {
   }
 
   const numericFillIfEmpty: Array<keyof NormalizedEvent & keyof IEvent> = [
-    'lat', 'lng', 'endDateTime', 'registrationDeadline', 'capacity',
+    'lat', 'lng', 'registrationDeadline', 'capacity',
   ];
   for (const field of numericFillIfEmpty) {
     const next = incoming[field];
@@ -312,9 +328,6 @@ function mergeInto(existing: IEvent, incoming: NormalizedEvent): boolean {
   // Replaying a corrected reviewed edition or the publisher's own listing can
   // repair an earlier keyword pass at the same confidence. A near twin cannot
   // supply this authority, and a fallback must not erase a better model pass.
-  const sameListing = existing.source === incoming.source &&
-    (existing.sourceUrl === incoming.sourceUrl ||
-      (!!incoming.sourceEventId && existing.sourceEventId === incoming.sourceEventId));
   // Older Bevy runs mistook a configured virtual provider for attendance
   // mode. Repair the affected listing from its own published edition.
   if (sameListing && incoming.source === 'bevy' && incoming.venue &&
@@ -466,8 +479,10 @@ export async function ingestEvents(events: NormalizedEvent[]): Promise<Ingestion
     errorDetails: [],
   };
 
-  for (const event of events) {
+  for (const input of events) {
     try {
+      if (!Number.isFinite(input.startDateTime?.getTime())) throw new Error('Invalid event start');
+      const event = { ...input, endDateTime: scrapedEnd(input.startDateTime, input.endDateTime) };
       const reviewed = event.source === 'company' && !!event.sourceEventId?.startsWith('reviewed:');
       let editionId = reviewed ? event.sourceEventId : reviewedEditionFor(event);
       let existing = await Event.findOne({ ...SCRAPED_ONLY, dedupHash: event.dedupHash });
@@ -570,10 +585,10 @@ export async function ingestEvents(events: NormalizedEvent[]): Promise<Ingestion
           const sameDay = istDayGap(existing.startDateTime, event.startDateTime) === 0;
           if (!sameDay || !isDateOnlyStart(event.source, event.startDateTime, event.dateOnlyStart) ||
               existing.dateOnlyStart) {
+            if (+existing.startDateTime !== +event.startDateTime) existing.endDateTime = event.endDateTime;
             existing.startDateTime = event.startDateTime;
             existing.dateOnlyStart = event.dateOnlyStart;
           }
-          if (!sameDay || event.endDateTime) existing.endDateTime = event.endDateTime;
           if (event.venue) existing.venue = event.venue;
           if (event.applyLink) existing.applyLink = event.applyLink;
           existing.isFree = event.isFree;
@@ -588,7 +603,7 @@ export async function ingestEvents(events: NormalizedEvent[]): Promise<Ingestion
           existing.venue = event.venue;
           existing.organizer = event.organizer;
           existing.description = event.description;
-          existing.endDateTime = event.endDateTime;
+          if (+existing.startDateTime === +event.startDateTime) existing.endDateTime = event.endDateTime;
         }
 
         // A source-id match means the organiser edited the listing; the incoming
@@ -606,7 +621,8 @@ export async function ingestEvents(events: NormalizedEvent[]): Promise<Ingestion
             if (timeMoved) {
               existing.startDateTime = event.startDateTime;
               existing.dateOnlyStart = event.dateOnlyStart;
-              if (meetupUid) existing.endDateTime = event.endDateTime;
+              // A new schedule replaces the whole pair, even when the source omits the new end.
+              existing.endDateTime = event.endDateTime;
             }
             existing.dedupHash = event.dedupHash;
             existing.clusterKey = event.clusterKey;
@@ -637,7 +653,7 @@ export async function ingestEvents(events: NormalizedEvent[]): Promise<Ingestion
         continue;
       }
       result.errors++;
-      const message = `Failed to ingest "${event.title}": ${err.message || String(error)}`;
+      const message = `Failed to ingest "${input.title}": ${err.message || String(error)}`;
       result.errorDetails.push(message);
       console.error(message);
     }

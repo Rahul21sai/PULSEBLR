@@ -16,9 +16,8 @@
  * click in the app and an OS-level permission grant, which is stronger evidence than a boolean, and
  * it self-revokes when either is withdrawn, which a boolean does not.
  *
- * The flag is EMAIL's consent and gets both directions wrong here: its schema default is `true`, so
- * reusing it would opt in accounts never asked about notifications; and read the other way, tapping
- * "Stop these reminders" in an email would silently kill a channel that email never mentioned. See
+ * Email choices and push subscriptions are independent. Choosing email tells us nothing about
+ * notification permissions on a device, and unsubscribing from email must leave push intact. See
  * the header of `./reminder-policy.ts`. `tests/push-policy.test.ts` asserts this file never mentions
  * `remindersEnabled`, because the instinct to reuse it is the whole risk.
  *

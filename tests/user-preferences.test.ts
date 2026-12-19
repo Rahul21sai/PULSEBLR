@@ -251,7 +251,7 @@ describe('readPreferences — absence is the normal state', () => {
       areas: ['Koramangala'],
       format: 'offline',
       evenings: [2],
-      remindersEnabled: true,
+      remindersEnabled: false,
       digestFrequency: 'weekly',
     });
   });
@@ -275,12 +275,12 @@ describe('readPreferences — absence is the normal state', () => {
   });
 });
 
-describe('first-time digest preferences', () => {
+describe('first-time email preferences', () => {
   it('starts with email off, including for a legacy account that skips onboarding', () => {
     expect(DEFAULT_PREFERENCES.digestFrequency).toBe('off');
-    expect(DEFAULT_PREFERENCES.remindersEnabled).toBe(true);
-    const legacy = { digestFrequency: 'weekly', onboardedAt: null };
-    expect(mergePreferences(readOnboardingPreferences(legacy), {}).preferences?.digestFrequency).toBe('off');
+    expect(DEFAULT_PREFERENCES.remindersEnabled).toBe(false);
+    const legacy = { digestFrequency: 'weekly', remindersEnabled: true, onboardedAt: null };
+    expect(mergePreferences(readOnboardingPreferences(legacy), {}).preferences).toEqual(DEFAULT_PREFERENCES);
   });
 
   it('keeps an existing cadence and allows a first-time user to choose daily', () => {

@@ -61,19 +61,11 @@ function summarise(report: SendRemindersReport): void {
     for (const line of reminderOutcomeLines(report.perUser)) console.log(line);
   }
 
-  /*
-   * The one state that looks like a bug and is not. Consent requires the user to have BEEN ASKED
-   * (`preferences.onboardedAt`), and nothing writes that field yet — no onboarding screen exists.
-   * Say so plainly here, or the first person to run this concludes the sender is broken.
-   */
   if (report.usersOptedIn === 0 && report.neverAsked > 0) {
     console.log('');
     console.log(
-      `ℹ️  ${report.neverAsked} user(s) have never been asked, so nobody is opted in and nothing ` +
-        'was sent. That is deliberate: `preferences.remindersEnabled` defaults to true in the ' +
-        'schema, so the flag alone is not consent — `preferences.onboardedAt` must also be set, ' +
-        'which the onboarding flow will do once it ships. See remindersEnabled() in ' +
-        'lib/notifications/reminder-policy.ts.'
+      `No reminder emails were sent. ${report.neverAsked} user(s) have no onboarding timestamp. ` +
+        'Sending requires that timestamp and the reminder email opt-in. Skipping leaves email off.'
     );
   }
 }

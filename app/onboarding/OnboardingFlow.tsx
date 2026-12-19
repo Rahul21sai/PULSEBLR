@@ -108,7 +108,7 @@ export default function OnboardingFlow() {
             areas: p.areas ?? [],
             format: p.format ?? 'any',
             evenings: p.evenings ?? [],
-            remindersEnabled: p.remindersEnabled ?? true,
+            remindersEnabled: p.remindersEnabled === true,
             digestFrequency: p.digestFrequency ?? DEFAULT_PREFERENCES.digestFrequency,
           });
         }
@@ -345,7 +345,7 @@ export default function OnboardingFlow() {
                   />
                   <span>
                     <span className="block text-[14px] font-semibold text-[var(--ink)]">
-                      Remind me about events I save
+                      Email me about events I save
                     </span>
                     <span className="block text-[12.5px] text-[var(--ink-2)]">
                       One email before an event you put in your tracker.
@@ -421,7 +421,7 @@ export default function OnboardingFlow() {
         </div>
         {!fromSettings && (
           <p className="mx-auto mt-2 max-w-[640px] text-center text-[11.5px] text-[var(--ink-2)]">
-            You can change all of this later in{' '}
+            Skipping won’t subscribe you to emails. Manage preferences in{' '}
             <Link href="/settings" className="font-semibold text-[var(--accent)] hover:underline">
               Settings
             </Link>

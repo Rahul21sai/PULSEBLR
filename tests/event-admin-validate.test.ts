@@ -7,7 +7,8 @@
  * actually drops them, so that is asserted field by field rather than assumed.
  */
 import { describe, it, expect } from 'vitest';
-import { validateEventUpdate } from '../lib/events/admin-validate';
+import sift from 'sift';
+import { partialDateGuard, validateEventUpdate } from '../lib/events/admin-validate';
 import { EVENT_CATEGORIES } from '../lib/event-types';
 
 /** Field names present in the resulting $set. */
@@ -17,6 +18,47 @@ function keys(body: unknown): string[] {
 function issuesFor(body: unknown): string[] {
   return validateEventUpdate(body).issues.map(i => i.field).sort();
 }
+
+describe('partialDateGuard: check the other date in the write filter', () => {
+  const instant = '2027-01-09T14:00:00+05:30';
+  const earlier = new Date('2026-12-05T12:30:00Z');
+  const same = new Date('2027-01-09T08:30:00Z');
+  const later = new Date('2027-01-09T12:30:00Z');
+
+  it('rejects a moved start beyond the stored end and accepts missing or cleared ends', () => {
+    const { update } = validateEventUpdate({ startDateTime: instant, title: 'Rescheduled' });
+    const guard = partialDateGuard(update)!;
+    const matches = sift(guard.filter as Parameters<typeof sift>[0]);
+    expect(guard.issue.field).toBe('startDateTime');
+    expect(matches({ endDateTime: earlier })).toBe(false);
+    for (const row of [{}, { endDateTime: null }, { endDateTime: same }, { endDateTime: later }]) {
+      expect(matches(row)).toBe(true);
+    }
+    expect(update).toEqual({ startDateTime: same, title: 'Rescheduled' });
+  });
+
+  it('rejects an end before a concurrently moved start', () => {
+    const guard = partialDateGuard(validateEventUpdate({ endDateTime: instant }).update)!;
+    const matches = sift(guard.filter as Parameters<typeof sift>[0]);
+    expect(guard.issue.field).toBe('endDateTime');
+    expect(matches({ startDateTime: earlier })).toBe(true);
+    expect(matches({ startDateTime: same })).toBe(true);
+    expect(matches({ startDateTime: later })).toBe(false);
+  });
+
+  it('does not constrain a complete replacement, clearing the end or unrelated changes', () => {
+    for (const body of [
+      { startDateTime: instant, endDateTime: later },
+      { startDateTime: instant, endDateTime: null },
+      { endDateTime: '' },
+      { soldOut: true },
+    ]) {
+      const { update, issues } = validateEventUpdate(body);
+      expect(issues).toEqual([]);
+      expect(partialDateGuard(update)).toBeNull();
+    }
+  });
+});
 
 describe('validateEventUpdate: fields an admin must NOT be able to write', () => {
   it('drops identity fields, so an edit cannot detach an event from its cluster', () => {
