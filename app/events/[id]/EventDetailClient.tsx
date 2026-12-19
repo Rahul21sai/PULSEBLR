@@ -109,7 +109,7 @@ export default function EventActions({
       <div className={styles.statusLine}>
         <span>{isPast ? 'This event has ended' : status || noLink}</span>
         {!isPast && status && sourceHref && (
-          <a href={sourceHref} target="_blank" rel="noopener noreferrer">View source</a>
+          <a href={sourceHref} target="_blank" rel="noopener noreferrer">{status === 'Waitlist' ? 'Join waitlist' : 'View source'}</a>
         )}
       </div>
     );

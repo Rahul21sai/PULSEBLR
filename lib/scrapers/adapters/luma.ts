@@ -346,6 +346,11 @@ export async function scrapeLumaCalendar(
  * that turns out to be run from another city contributes nothing rather than noise.
  */
 export const LUMA_SEED_CALENDARS: Array<{ handle: string; label: string }> = [
+  // Publisher calendars complement the company directories, even in weeks
+  // when the community has no local edition in Luma Discover.
+  { handle: 'cal-ZqWonlv0tsvDWiZ', label: 'MongoDB User Group Bengaluru' }, // luma.com/mug-bengaluru
+  { handle: 'cal-buKm7BdGFHuSFVe', label: 'Razorpay Rize' }, // luma.com/razorpay-rize
+  { handle: 'cal-9b03CQxSp3BXjMp', label: 'Null Bangalore Events' }, // luma.com/nullblr
   { handle: 'cal-ReqeSF7s9AJd2sQ', label: 'AAIF Community Bengaluru' },
   // ── Deeptech / hardware hosts ──────────────────────────────────────────────
   // Hardware is this product's weakest dimension, and diag-hardware-gap.ts established

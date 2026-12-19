@@ -10,6 +10,7 @@ import SaveButton from '@/app/components/SaveButton';
 import { TRACKER_REMOVED_EVENT, TRACKER_SAVED_EVENT } from '@/app/components/TrackerSaveNotice';
 import type { FeedEvent } from '@/lib/event-types';
 import { dayKeyIST, fullDateIST, IST, locationLabel, priceLabel, shortDateIST, timeIST, todayKeyIST } from '@/lib/format';
+import { registrationStatus } from '@/lib/events/registration';
 import { startTimeKnown, TIME_TBA } from '@/lib/events/time-known';
 import styles from './Calendar.module.css';
 
@@ -111,7 +112,7 @@ function AgendaEvent({ event, date }: { event: FeedEvent; date: string }) {
   const time = startedEarlier ? `Since ${shortDateIST(event.startDateTime)}`
     : startTimeKnown(event) ? timeIST(event.startDateTime) : TIME_TBA;
   const details = [locationLabel(event), priceLabel(event),
-    event.soldOut ? 'Sold out' : '', event.hasFood === 'yes' ? 'Food included' : ''].filter(Boolean).join(' · ');
+    registrationStatus(event), event.hasFood === 'yes' ? 'Food included' : ''].filter(Boolean).join(' · ');
   return <li className={styles.event}>
     <Link className={styles.eventLink} href={`/events/${event._id}`}>
       <span className={styles.art} aria-hidden="true">

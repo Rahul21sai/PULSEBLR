@@ -27,7 +27,7 @@
 // ─────────────────────────────────────────────────────────────────────────────────────────────
 
 import { registrationDeadlineDate, registrationStatus } from './registration';
-import { startTimeKnown } from './time-known';
+import { startTimeKnown, endTimeKnown } from './time-known';
 import { dayKeyIST, fullDateIST, stripMarkdown } from '../format';
 import { truncate } from '../scrapers/core/text';
 
@@ -44,6 +44,7 @@ export interface SeoEvent {
   price?: number | null;
   currency?: string | null;
   soldOut?: boolean | null;
+  registrationState?: 'waitlist' | 'closed';
   registrationDeadline?: string | null;
   source?: string | null;
   dateOnlyStart?: boolean;
@@ -126,7 +127,7 @@ function buildLocation(event: SeoEvent): Record<string, unknown> {
 
 function buildOffer(event: SeoEvent, canonicalUrl: string): Record<string, unknown> {
   const status = registrationStatus(event);
-  const availability = status === 'Sold out' ? `${SCHEMA}/SoldOut` : `${SCHEMA}/InStock`;
+  const availability = status === 'Sold out' || status === 'Waitlist' ? `${SCHEMA}/SoldOut` : `${SCHEMA}/InStock`;
   const deadline = registrationDeadlineDate(event.registrationDeadline);
   // A paid ticket can have a registration link and availability without a public price.
   const price = event.isFree === true ? 0 :
@@ -170,7 +171,7 @@ export function buildEventJsonLd(event: SeoEvent, canonicalUrl: string): EventJs
   };
 
   const endDate = isoOrNull(event.endDateTime);
-  if (endDate) jsonLd.endDate = startTimeKnown(event) ? endDate : dayKeyIST(endDate);
+  if (endDate) jsonLd.endDate = startTimeKnown(event) && endTimeKnown(endDate) ? endDate : dayKeyIST(endDate);
   if (event.imageUrl) jsonLd.image = event.imageUrl;
   if (event.organizer) {
     jsonLd.organizer = { '@type': 'Organization', name: event.organizer };

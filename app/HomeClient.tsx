@@ -17,6 +17,8 @@ import { preserveWorkspacePeopleParams, readWorkspacePeopleParams } from '@/lib/
 import EventRow from './components/EventRow';
 import rowStyles from './components/EventRow.module.css';
 import SeriesRow from './components/SeriesRow';
+import { venuePending } from '@/lib/events/directions';
+import { registrationStatus } from '@/lib/events/registration';
 import { startTimeKnown } from '@/lib/events/time-known';
 import { groupSeries } from '@/lib/events/series';
 import { claimCuratedOccurrence } from '@/lib/events/curated-occurrence';
@@ -797,8 +799,10 @@ function MemberEventDirectory() {
       if (dayWindow) {
         params.set('from', dayWindow.from.toISOString());
         params.set('to', dayWindow.to.toISOString());
+        params.set('spanning', 'true');
       } else if (when) {
         params.set('when', when);
+        params.set('spanning', 'true');
       }
       writeFilters(params, filters);
       /*
@@ -1432,9 +1436,10 @@ function MemberEventDirectory() {
       startTimeKnown(event) && isHappeningNow(event.startDateTime, event.endDateTime)
     ));
     // A pin takes precedence over the ranking; if pins are absent or already live, fill from rank.
-    const featured = eligible ? take([...pinnedEvents, ...events], SPOTLIGHT_COUNT) : [];
-    const hand = eligible ? take(curatedEvents, CURATED_COUNT) : [];
-    const followed = eligible ? take(followingEvents, FOLLOWING_COUNT) : [];
+    const available = (event: FeedEvent) => !registrationStatus(event);
+    const featured = eligible ? take([...pinnedEvents, ...events].filter(event => available(event) && !venuePending(event)), SPOTLIGHT_COUNT) : [];
+    const hand = eligible ? take(curatedEvents.filter(available), CURATED_COUNT) : [];
+    const followed = eligible ? take(followingEvents.filter(available), FOLLOWING_COUNT) : [];
 
     return [live, featured, hand, followed, take(events)];
   }, [

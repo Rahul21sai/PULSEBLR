@@ -100,7 +100,10 @@ describe('guest discovery', () => {
     expect(count).toHaveBeenCalledWith(filter);
     expect(aggregate).toHaveBeenCalledOnce();
     const query = aggregate.mock.calls[0][0];
-    expect(query[0]).toEqual({ $match: filter });
+    expect(query[0].$match.$and[0]).toEqual(filter);
+    expect(query[0].$match.$and[1]).toMatchObject({ soldOut: { $ne: true }, $or: [
+      { registrationDeadline: null }, { registrationDeadline: { $gte: expect.any(Date) } },
+    ] });
     expect(query.slice(1, 4)).toEqual([
       { $set: { pinned: { $eq: [{ $type: '$spotlightAt' }, 'date'] }, discoveryRank: discoveryRankExpr() } },
       { $sort: { pinned: -1, ...discoverySort } },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { searchEventChat, type EventChatEvent } from '@/lib/events/event-chat';
+import { chatIntent, searchEventChat, type EventChatEvent } from '@/lib/events/event-chat';
 
 // Friday in Bengaluru, Thursday in UTC. Dates below are IST unless explicitly marked otherwise.
 const now = new Date('2026-12-17T19:30:00Z');
@@ -16,6 +16,32 @@ function ids(events: EventChatEvent[], ...messages: string[]) {
 }
 
 describe('event chat', () => {
+  it('finds a multi-day conference on the final day and drops it the following day', () => {
+    const rows = [listing('summit', { startDateTime: when(18), endDateTime: when(19) })];
+    expect(ids(rows, 'Events tomorrow')).toEqual(['summit']);
+    expect(ids(rows, 'Day after tomorrow')).toEqual([]);
+  });
+
+  it('validates model choices, dates and literal words before reuse', () => {
+    for (const bad of [{}, [], '$where', { topic: 'unknown' }, { words: ['invented'] },
+      { through: '2026-12-19' }, { from: '2026-02-30' }, { from: '2026-12-20', through: '2026-12-19' },
+      { format: { $ne: null } }, { area: 'Mumbai' }, { free: 'false' }, { company: 'MadeUp' }]) {
+      expect(chatIntent(bad, 'Rust meetups')).toBeNull();
+    }
+    expect(chatIntent({ words: ['rust'] }, 'Rust meetups')).toEqual({ words: ['rust'] });
+  });
+
+  it('replays AI date ranges and local follow-ups, retaining open matches only', () => {
+    const list = [listing('local'), listing('sold', { soldOut: true }),
+      listing('later', { startDateTime: when(21) }), listing('other', { area: 'Whitefield' }),
+      listing('virtual', { format: 'online', startDateTime: when(20) })];
+    const intent = { from: '2026-12-19', through: '2026-12-20', area: 'Indiranagar' };
+    expect(searchEventChat(list, ['Around Indiranagar on 19–20 Dec', 'in person'], now, [intent, null])
+      .events.map(item => item._id)).toEqual(['local']);
+    expect(searchEventChat(list, ['19–20 Dec', 'Just remote'], now, [intent, { format: 'online' }])
+      .events.map(item => item._id)).toEqual(['virtual']);
+  });
+
   it('intersects area, gathering, topic, price and weekend instead of returning partial matches', () => {
     const list = [
       listing('winner'), listing('wrong-place', { area: 'Whitefield' }),

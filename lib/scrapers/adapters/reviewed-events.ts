@@ -3,7 +3,7 @@ import reviewedEvents from '../data/reviewed-events.json';
 import { parseEventDateTime } from '../../events/manual-input';
 import { IST, todayKeyIST } from '../../format';
 import type { RawEvent, ScrapeResult } from '../core/types';
-import { isDateOnlyStart, istDayGap, matchTitle, type MatchSighting } from '../core/event-match';
+import { isDateOnlyStart, istDayGap, istDayKey, matchTitle, type MatchSighting } from '../core/event-match';
 
 export const REVIEWED_EVENTS_URL =
   'https://github.com/Rahul21sai/PULSEBLR/blob/main/lib/scrapers/data/reviewed-events.json';
@@ -59,6 +59,30 @@ for (const row of reviewedEvents) {
   }
 }
 
+/** Only extend the matching edition. Never shorten a longer schedule or
+ * replace a precise end on the same day with an all-day boundary. */
+export function conferenceEnd(event: MatchSighting & { endDateTime?: Date | null }): Date | undefined {
+  if (!event.sourceUrl || !Number.isFinite(+event.startDateTime)) return;
+  const url = event.sourceUrl.replace(/\/$/, '');
+  const first = istDayKey(event.startDateTime);
+  const matches = editionsByUrl.get(url)?.filter(edition =>
+    edition.endDateTime && sameOrganizerOccurrence(edition, event)
+  );
+  let last = matches?.length === 1 ? matches[0].endDateTime : undefined;
+  // The ticket directory and developers.events only publish day one. The
+  // organizer pages confirm the complete range for these editions alone.
+  // https://www.gitex-india.com/ and https://events.linuxfoundation.org/open-nexus-india/
+  if (first === '2027-06-02' && /^https:\/\/(?:www\.)?eventbrite\.com\/e\/[^/?#]+-tickets-2002714030577$/.test(url)) {
+    last = new Date('2027-06-04T23:59:59.999+05:30');
+  }
+  if (first === '2027-09-09' && url === 'https://events.linuxfoundation.org/open-nexus-india') {
+    last = new Date('2027-09-10T23:59:59.999+05:30');
+  }
+  if (!last || istDayKey(last) <= first) return;
+  if (event.endDateTime && Number.isFinite(+event.endDateTime) && istDayKey(event.endDateTime) >= istDayKey(last)) return;
+  return last;
+}
+
 export function reviewedEditionFor(event: MatchSighting): string | undefined {
   if (!event.sourceUrl) return;
   const matches = editionsByUrl.get(event.sourceUrl.replace(/\/$/, ''))?.filter(
@@ -89,7 +113,10 @@ function parseRow(input: unknown): { event: RawEvent; lastDay: string } {
   if (!url) throw new Error('expected a clean public organizer event URL');
   const start = istMoment(row.date, row.startTime);
   const lastDay = row.endDate ?? row.date;
-  const end = row.endTime ? istMoment(lastDay, row.endTime) : undefined;
+  // As in all-day iCalendar imports, the final day is inclusive. The last
+  // millisecond is a calendar boundary, never a published closing time.
+  const end = row.endTime ? istMoment(lastDay, row.endTime)
+    : lastDay > row.date ? parseEventDateTime(lastDay + 'T23:59:59.999+05:30') : undefined;
   if (!start || !lastDay || !istMoment(lastDay) || lastDay < row.date ||
       (row.endTime && (!end || end <= start))) throw new Error('invalid event date or time range');
 

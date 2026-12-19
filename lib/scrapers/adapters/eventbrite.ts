@@ -5,7 +5,8 @@ import { rawOccurrenceKey } from '../core/event-match';
 import { RawEvent, ScrapeResult } from '../core/types';
 import { fetchText, HttpError } from '../core/http';
 import { rawEventsFromHtml } from '../core/jsonld';
-import { isBengaluru } from '../core/geo';
+import { isBengaluru, offCityReason } from '../core/geo';
+import { scrapedEnd } from '../../events/date-range';
 
 const EVENTBRITE_SOURCE = 'eventbrite';
 // The old /india--bengaluru/all-events/ entry returned 405 on the runner.
@@ -32,6 +33,28 @@ export function eventbriteBrowseUrl(category: string, page: number): string {
 }
 
 export const EVENTBRITE_SOURCE_URL = eventbriteBrowseUrl(EVENTBRITE_CATEGORIES[0], 1);
+
+// The organizer publishes a complete Bengaluru event with its own timestamp,
+// venue city and canonical Eventbrite ticket link in schema.org. Read the
+// organizer only, never the refused directory, a mirror or an arbitrary href.
+const OUTGEEK_BENGALURU = 'https://outgeek.org/women-in-tech-bengaluru';
+const TICKET = /^https:\/\/www\.eventbrite\.com\/e\/[\w-]+-tickets-\d+\/?$/i;
+
+async function organizerTickets(): Promise<RawEvent[]> {
+  const html = await fetchText(OUTGEEK_BENGALURU, { timeoutMs: 10000, retries: 1 });
+  const events = rawEventsFromHtml(html, { baseUrl: OUTGEEK_BENGALURU, source: EVENTBRITE_SOURCE });
+  return events.filter(event =>
+    TICKET.test(event.sourceUrl) && event.applyLink === event.sourceUrl && event.sourceEventId === event.sourceUrl &&
+    !event.dateOnlyStart && event.startDateTime.getTime() > Date.now() &&
+    event.endDateTime && event.endDateTime > event.startDateTime && scrapedEnd(event.startDateTime, event.endDateTime) &&
+    !event.soldOut &&
+    event.rawFormat !== 'online' && isBengaluru(event) === true && !offCityReason(event)
+  ).map(event => ({
+    ...event,
+    // An organizer's InStock hint cannot reopen a sales-ended ticket.
+    soldOut: undefined,
+  }));
+}
 
 export async function scrapeEventbrite(maxPagesPerCategory = 6): Promise<ScrapeResult> {
   const startedAt = new Date();
@@ -63,7 +86,7 @@ export async function scrapeEventbrite(maxPagesPerCategory = 6): Promise<ScrapeR
         result.errors.push(`${category} p${page}: ${err instanceof Error ? err.message : String(err)}`);
         // A refusal on the public browse endpoint is different from the end of a category.
         // Keep any previous pages and wait until the next run before contacting the host.
-        if (err instanceof HttpError && [403, 405, 429].includes(err.status)) break categories;
+        if (err instanceof HttpError && ([403, 405, 429].includes(err.status) || err.retryAfter)) break categories;
         break;
       }
 
@@ -99,8 +122,17 @@ export async function scrapeEventbrite(maxPagesPerCategory = 6): Promise<ScrapeR
     }
   }
 
-  if (maxPagesPerCategory > 0 && !parsed && !result.errors.length) {
-    result.errors.push('No Eventbrite listings recognized across all category pages');
+  if (maxPagesPerCategory > 0 && !byUrl.size) {
+    if (!result.errors.length) result.errors.push(parsed
+      ? 'No Bengaluru listings found in Eventbrite directories'
+      : 'No Eventbrite listings recognized across all category pages');
+    // This is partial coverage. Keep the directory failure visible even
+    // when an independent organizer has a usable occurrence.
+    try {
+      for (const event of await organizerTickets()) byUrl.set(rawOccurrenceKey(event), event);
+    } catch (err) {
+      result.errors.push('OutGeek calendar failed' + (err instanceof HttpError ? ' HTTP ' + err.status : ''));
+    }
   }
   result.events = [...byUrl.values()];
   result.durationMs = Date.now() - startedAt.getTime();

@@ -3,6 +3,7 @@ import { calendarLinks, prioritizeEditions, discoverFlagships, readEdition, reso
 import { searchFlagships } from '@/lib/scrapers/flagship-search';
 import { safeFetch } from '@/lib/security/safe-fetch';
 import { resolveCompanies } from '@/lib/companies/resolve';
+import { reviewedEditionFor } from '@/lib/scrapers/adapters/reviewed-events';
 
 vi.mock('@/lib/security/safe-fetch', () => ({ safeFetch: vi.fn() }));
 vi.mock('@/lib/scrapers/flagship-search', async importOriginal => ({
@@ -25,6 +26,42 @@ const symposium = {
 const jsonld = (data: unknown) => '<script type="application/ld+json">' + JSON.stringify(data) + '</script>';
 
 describe('Bengaluru organizer discovery', () => {
+  it('retains the live MLDS clock and matches the reviewed conference even with its abbreviated title', () => {
+    const url = 'https://mlds.analyticsindiamag.com/ai-conference-bangalore-2027';
+    const [edition] = readEdition(jsonld({ ...symposium, url, name: 'MLDS 2027 Bengaluru', organizer: 'AIM Media House',
+      description: 'Agentic AI conference', startDate: '2027-03-16T09:00:00+05:30' }), url, now);
+    expect(edition.startDateTime.toISOString()).toBe('2027-03-16T03:30:00.000Z');
+    expect(reviewedEditionFor(edition)).toBe('reviewed:mlds-bengaluru-2027');
+  });
+
+  it('uses only the Bengaluru MLDS edition link, excluding speaker biographies and other stops', () => {
+    const root = 'https://mlds.analyticsindiamag.com/';
+    expect(calendarLinks('<a href="/speakers/example">Bengaluru</a><a href="/ai-conference-hyderabad-2027">Event</a>' +
+      '<a href="/ai-conference-bangalore-2027">Local edition</a>', root))
+      .toEqual([root + 'ai-conference-bangalore-2027']);
+  });
+
+  it('checks local directory editions even when public search stops and never follows sponsors or disabled links', async () => {
+    const root = 'https://events.linuxfoundation.org/';
+    const link = root + 'cloud-india/';
+    const card = (name: string, place: string) =>
+      '<div class="event"><h2 class="event-title"><a href="/' + name + '/">Cloud</a></h2>' +
+      '<p class="event-meta"><span class="country">' + place + '</span></p><a href="/sponsor/">Sponsor</a></div>';
+    vi.mocked(searchFlagships).mockResolvedValue({
+      provider: 'gdelt', attempted: 1, planned: 19, failed: 1, urls: [], retries: 0, searchErrors: ['query 1: HTTP 429'],
+    });
+    vi.mocked(safeFetch).mockImplementation(async url => ({
+      body: url === root ? card('disabled', 'Bengaluru') + card('cloud-india', 'Bangalore') + card('other', 'Delhi')
+        : jsonld({ ...symposium, url: link, organizer: 'Linux Foundation' }),
+      finalUrl: url, status: 200, truncated: false, contentType: 'text/html',
+    }));
+    const { report, result } = await discoverFlagships(now, {}, url => url.startsWith(root) && !url.includes('disabled'));
+    expect(report.directories).toEqual({ planned: 1, completed: 1, leads: 1 });
+    expect(result.events).toMatchObject([{ sourceUrl: link }]);
+    expect(result.errors[0]).toContain('HTTP 429');
+    expect(vi.mocked(safeFetch).mock.calls.map(args => args[0])).toEqual([root, link]);
+  });
+
   it('uses reviewed aliases for focused searches and never attributes a platform query to a host', () => {
     expect(resolveFocus('AWS')).toEqual({ company: 'Amazon' });
     expect(resolveFocus(undefined, 'BIEC').venue).toMatch(/International Exhibition Centre/);

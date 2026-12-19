@@ -230,6 +230,8 @@ export interface IEvent extends Document {
   priceMax?: number;
   currency?: string;
   soldOut?: boolean;
+  registrationState?: 'waitlist' | 'closed';
+  registrationCheckedAt?: Date;
   venue?: string;
   address?: string;
   area?: string;
@@ -355,6 +357,8 @@ const EventSchema = new Schema<IEvent>(
     priceMax: { type: Number, min: 0 },
     currency: { type: String, trim: true, uppercase: true },
     soldOut: { type: Boolean, default: false },
+    registrationState: { type: String, enum: ['waitlist', 'closed'] },
+    registrationCheckedAt: Date,
     venue: { type: String, trim: true },
     address: { type: String, trim: true },
     // Not an enum any more: the area list grew and a value outside it must never

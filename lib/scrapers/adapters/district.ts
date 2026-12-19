@@ -148,13 +148,13 @@ async function collectEventUrls(errors: string[]) {
 // A current conference can have neither a date nor a city in its ticket slug.
 // The Bengaluru conference page supplies both in an Event ItemList. Unlike a
 // ticket detail, it lists a multi-day conference once, not once per ticket/day.
-async function conferenceEditions(detailUrls: Set<string>): Promise<RawEvent[]> {
+async function conferenceEditions(): Promise<RawEvent[]> {
   const html = await fetchText(CONFERENCES, { timeoutMs: 20000, retries: 1 });
   const editions = rawEventsFromHtml(html, { baseUrl: CONFERENCES, source: DISTRICT_SOURCE });
   const reviewed = readReviewedEvents().events;
   return editions.filter(event => {
     if (!TICKET_PAGE.test(event.sourceUrl) || event.sourceUrl === CONFERENCES ||
-        detailUrls.has(event.sourceUrl) || !event.venue || !event.endDateTime ||
+        !event.venue || !event.endDateTime ||
         event.endDateTime <= event.startDateTime || isBengaluru(event) !== true) return false;
     // "Grace Hopper Celebration India 2027 | GHCI 27" and the organizer's
     // full title denote the same edition only if the time and venue agree.
@@ -206,10 +206,22 @@ export async function scrapeDistrict(): Promise<ScrapeResult> {
     /** Guards against the same event appearing under several JSON-LD nodes on one page. */
     const seen = new Set<string>();
 
+    // Collect the highest-value directory first. An entire sitemap of dated
+    // consumer listings may be refused, including the very first detail.
+    // If the city page itself is refused, stop before starting detail requests.
+    let conferences: RawEvent[] = [];
+    if (hasGenres) {
+      try {
+        conferences = await conferenceEditions();
+      } catch (err) {
+        if (err instanceof HttpError && ([403, 405, 429].includes(err.status) || err.retryAfter)) throw err;
+        result.errors.push('District conference listing failed: ' + (err instanceof Error ? err.message : String(err)));
+      }
+    }
     let refused: number | undefined;
     let skipped = 0;
     let failed = 0;
-    const perPage = await mapPool(targets, CONCURRENCY, async url => {
+    const readDetail = async (url: string) => {
       if (refused) {
         skipped++;
         return [];
@@ -220,18 +232,18 @@ export async function scrapeDistrict(): Promise<ScrapeResult> {
       } catch (err) {
         // Stale listings can 404 individually. Respect a host refusing further requests.
         failed++;
-        if (err instanceof HttpError && [403, 405, 429].includes(err.status)) refused = err.status;
+        if (err instanceof HttpError && ([403, 405, 429].includes(err.status) || err.retryAfter)) refused = err.status;
         return [] as RawEvent[];
       }
-    });
+    };
+    // Check the first page serially so a refusal costs just one detail request.
+    const first = targets.length ? await readDetail(targets[0]) : [];
+    const perPage = [first, ...await mapPool(targets.slice(1), CONCURRENCY, readDetail)];
     if (refused) result.errors.push('District details HTTP ' + refused + ' — skipped ' + skipped + ' pages');
-    if (!refused && hasGenres) {
-      try {
-        perPage.push(await conferenceEditions(new Set(targets)));
-      } catch (err) {
-        result.errors.push('District conference listing failed: ' + (err instanceof Error ? err.message : String(err)));
-      }
-    }
+    // Only actual detail rows can supersede directory entries. A URL in the
+    // sitemap alone says nothing about whether the ticket page was readable.
+    const detailed = new Set(perPage.flatMap(rows => rows?.map(row => row.sourceUrl) ?? []));
+    perPage.push(conferences.filter(row => !detailed.has(row.sourceUrl)));
 
     let rejectedSpan = 0;
     let rejectedEvergreen = 0;
@@ -288,7 +300,7 @@ export async function scrapeDistrict(): Promise<ScrapeResult> {
       }
     }
 
-    if (result.events.length === 0) {
+    if (result.events.length === 0 && !refused) {
       result.errors.push(
         `${targets.length} dated pages yielded no usable events ` +
           `(failed ${failed}, span ${rejectedSpan}, evergreen ${rejectedEvergreen}, non-Bengaluru ${rejectedGeo})`

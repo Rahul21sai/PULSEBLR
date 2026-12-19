@@ -22,6 +22,8 @@ const mixer = { _id: 'mixer', category: ['AI/ML', 'Open Source', 'Networking/Mee
 const rows: Doc[] = [
   { _id: 'ai-meetup', title: 'LLM evals meetup', category: ['AI/ML', 'Networking/Meetup'], isTechEvent: true, startDateTime: soon },
   { _id: 'foss', title: 'FOSS night', category: ['Open Source'], isTechEvent: true, startDateTime: soon },
+  { _id: 'out-of-town', title: 'AWS', city: 'Tumkur', category: ['AI/ML'], isTechEvent: true, startDateTime: soon },
+  { _id: 'full', title: 'ML', soldOut: true, category: ['AI/ML'], isTechEvent: true, startDateTime: soon },
   { _id: 'comedy', title: 'Nearly Nice Guy', category: ['Networking/Meetup', 'Arts/Culture'], isTechEvent: false, startDateTime: soon },
   { _id: 'boardgames', title: 'Social Boardgames Night', category: ['Networking/Meetup'], isTechEvent: false, startDateTime: soon },
   // A tech event that shares only the GATHERING category is not "similar" to an AI mixer.

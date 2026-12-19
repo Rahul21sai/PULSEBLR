@@ -68,6 +68,8 @@ export function scrapeReport(result: PipelineResult, options: PipelineOptions) {
     if (r.news) lines.push('Bing News RSS backup — ' + r.news.completed + '/' + r.news.planned +
       ' feeds read · ' + r.news.leads + ' additional leads' + (r.news.failure ? ' · ' + r.news.failure : ''));
     if (r.alternateCalendars?.length) lines.push('Alternate organizer calendars — ' + r.alternateCalendars.join(', '));
+    if (r.directories) lines.push('Backup organizer directories — ' + r.directories.completed + '/' +
+      r.directories.planned + ' read · ' + r.directories.leads + ' additional leads');
     if (r.unavailable.length) lines.push('Unavailable calendars — ' + r.unavailable.join(', '));
   }
   if (published?.length) lines.push('### Check published events in Admin',

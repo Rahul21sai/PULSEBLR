@@ -485,7 +485,7 @@ export function buildEventFilter(
       // future" let an Eventbrite evergreen listing dated 2015→2030 sit at the top
       // of the feed forever. An event only counts as ongoing if it also STARTED
       // within the last few days.
-      const ongoingFloor = new Date(lowerBound.getTime() - 3 * 24 * 3600 * 1000);
+      const ongoingFloor = new Date(lowerBound.getTime() - SPAN_FLOOR_DAYS * 24 * 3600 * 1000);
       and.push({
         $or: [
           { startDateTime: { $gte: lowerBound } },
@@ -643,7 +643,7 @@ export function buildSort(sort: SortKey, hasTextSearch: boolean): Record<string,
  */
 export const FEED_FIELDS = [
   'title', 'source', 'sourceUrl', 'slug', 'organizer', 'hostAvatarUrl', 'category', 'tags',
-  'format', 'hasFood', 'isFree', 'price', 'priceMax', 'currency', 'soldOut', 'venue', 'area',
+  'format', 'hasFood', 'isFree', 'price', 'priceMax', 'currency', 'soldOut', 'registrationState', 'venue', 'area',
   'city', 'lat', 'lng', 'onlineLink', 'imageUrl', 'startDateTime', 'dateOnlyStart', 'endDateTime', 'applyLink',
   'registrationDeadline', 'attendeeCount', 'capacity', 'isTechEvent', 'companies',
   'connectionScore', 'isTargetCompany', 'recruiterMentioned', 'seenInSources', 'spotlightAt',

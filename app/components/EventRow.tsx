@@ -15,6 +15,7 @@ import {
 import EventCover from './EventCover';
 import SaveButton from './SaveButton';
 import styles from './EventRow.module.css';
+import { venuePending } from '@/lib/events/directions';
 import { registrationStatus } from '@/lib/events/registration';
 import { displayOrganizer } from '@/lib/events/organizer-display';
 import { TIME_TBA, startTimeKnown } from '@/lib/events/time-known';
@@ -130,7 +131,7 @@ export function EventFactsLine({ event, className = '', showVenue = false, icons
   const area = event.area && event.area !== 'Other' ? event.area : null;
   let place = event.format === 'online' ? 'Online' : (area ?? locationLabel({ ...event, area: undefined }));
   if ((showVenue || event.tier === 'flagship') && event.format !== 'online') {
-    place = event.venue
+    place = !venuePending(event) && event.venue
       ? locationLabel({ ...event, area })
       : ['Venue TBA', area].filter(Boolean).join(' · ');
   }

@@ -1,21 +1,25 @@
 import type { PipelineStage } from 'mongoose';
 import connectDB from '@/lib/mongodb';
 import Event from '@/lib/models/Event';
+import type { FeedEvent } from '@/lib/event-types';
+import { venuePending } from '@/lib/events/directions';
+import { availableRegistrationFilter } from '@/lib/events/registration';
 import { buildEventFilter } from '@/lib/events/query';
 import { discoveryRankExpr, discoverySort } from '@/lib/events/discovery-order';
 import { PREVIEW_FIELDS, toPreviewEvents } from './events';
 import { GUEST_PREVIEW_LIMIT } from '@/lib/guest-preview/limits';
 
-type Pick = {
-  event: { _id: unknown; title: string; organizer?: string; startDateTime: Date };
+type PickLocation = Pick<FeedEvent, 'format' | 'venue' | 'area' | 'city'>;
+type Candidate = {
+  event: { _id: unknown; title: string; organizer?: string; startDateTime: Date } & Partial<PickLocation>;
   clusterKey?: string;
 };
 
 // Fetch a bounded surplus in one pass so cross-posts don't occupy multiple slots.
 // A Spotlight pin wins first, followed by the same ranking as the member feed.
 export async function previewPicks(filter: PipelineStage.Match['$match']) {
-  const candidates = await Event.aggregate<Pick>([
-    { $match: filter },
+  const candidates = await Event.aggregate<Candidate>([
+    { $match: { $and: [filter, availableRegistrationFilter(new Date())] } },
     { $set: { pinned: { $eq: [{ $type: '$spotlightAt' }, 'date'] }, discoveryRank: discoveryRankExpr() } },
     { $sort: { pinned: -1, ...discoverySort } },
     { $limit: GUEST_PREVIEW_LIMIT * 3 },
@@ -27,12 +31,13 @@ export async function previewPicks(filter: PipelineStage.Match['$match']) {
   ]);
   // Give each host a turn before showing another date from the same series.
   // A quiet week still gets all its distinct events, in rank order within each group.
-  const seen: Pick[] = [];
+  const seen: Candidate[] = [];
   const hosts = new Set<string>();
-  const picks: Pick[] = [];
-  const repeatHosts: Pick[] = [];
+  const picks: Candidate[] = [];
+  const repeatHosts: Candidate[] = [];
   for (const candidate of candidates) {
     const { event, clusterKey } = candidate;
+    if (venuePending(event)) continue;
     if (seen.some(pick =>
       (clusterKey && pick.clusterKey === clusterKey) ||
       (pick.event.title === event.title && +pick.event.startDateTime === +event.startDateTime)

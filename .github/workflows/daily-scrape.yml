@@ -165,3 +165,9 @@ jobs:
           else
             npm run scrape -- --render
           fi
+
+      - name: Refresh public ticket availability and conference dates
+        if: github.event_name != 'push' && !inputs.verify_claude && !inputs.dry_run && !inputs.communities_only && !inputs.company && !inputs.venue
+        env:
+          MONGODB_URI: ${{ secrets.MONGODB_URI }}
+        run: node --import=tsx scripts/reconcile-event-quality.ts --apply

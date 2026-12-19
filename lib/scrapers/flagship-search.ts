@@ -318,7 +318,9 @@ export async function searchFlagships(options: SearchOptions) {
     for (const url of page) urls.add(url);
   }
   const budget = MAX_QUERIES - attempted - retries;
-  const news = !key && options.newsFallback && searchErrors.length && budget > 0
+  // The fixed public RSS endpoint never receives a Brave header or API query.
+  // A failed subscription mustn't leave a runner with less coverage than GDELT.
+  const news = options.newsFallback && searchErrors.length && budget > 0
     ? await newsBackup(options, budget, urls) : undefined;
   return { provider, attempted, planned: queries.length, failed: searchErrors.length,
     urls: [...urls], searchErrors, retries, ...(news && { news }) };

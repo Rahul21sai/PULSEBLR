@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { eventDirectionsUrl } from '@/lib/events/directions';
+import { eventDirectionsUrl, venuePending } from '@/lib/events/directions';
 
 describe('event directions', () => {
+  it('keeps unconfirmed meeting places out of featured events', () => {
+    expect(venuePending({ format: 'offline', venue: 'To be announced, Bengaluru' })).toBe(true);
+    expect(venuePending({ format: 'offline', venue: 'Bengaluru', city: 'Bengaluru' })).toBe(true);
+    expect(venuePending({ format: 'offline', venue: 'KTPO', area: 'Whitefield' })).toBe(false);
+    expect(venuePending({ format: 'online' })).toBe(false);
+  });
+
   it('passes the venue and postal address to Maps as one encoded destination', () => {
     const href = eventDirectionsUrl({
       format: 'hybrid', venue: 'Art & Code #2', address: '41 MG Road', area: 'Ashok Nagar',

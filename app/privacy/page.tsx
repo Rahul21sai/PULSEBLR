@@ -136,9 +136,12 @@ function sections(supportEmail: string): LegalSection[] {
             organiser’s site.
           </p>
           <p>
-            When you use Ask Pulse, your browser sends up to ten recent questions from the current
-            chat to PulseBLR to search the event catalogue. We do not save your chat history or
-            send these questions to an external AI service.
+            Ask Pulse sends up to ten recent questions and their search filters to PulseBLR.
+            We do not save your chat history. Standard search runs on PulseBLR. If you turn on
+            “Use Claude for this chat”, a third-party gateway may process each new question to
+            suggest filters. We send only the current question, without account details, previous
+            messages or event records. Leave personal details out of questions. Uncheck the box,
+            reset the chat or close it to turn this off.
           </p>
           <p>
             If you create an account from a preview, we record that signup on your account. We use
@@ -236,8 +239,9 @@ function sections(supportEmail: string): LegalSection[] {
         <>
           <p>
             PulseBLR uses Google for sign-in, Vercel to host the application, MongoDB Atlas to store
-            application data, and a third-party Claude gateway for public listings and follow-up drafts
-            you request. The gateway operator processes the information sent to it. NVIDIA NIM and
+            application data, and a third-party Claude gateway for public listings, optional Ask Pulse
+            searches and follow-up drafts you request. The gateway operator processes the information
+            sent to it. NVIDIA NIM and
             the direct Anthropic API are used only as fallbacks for event classification.
             If you enable email, Google (Gmail) or Resend processes the message and delivery address,
             depending on the sender configured for the mailing. The sending mailbox may keep a copy

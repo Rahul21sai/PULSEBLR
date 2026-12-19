@@ -33,8 +33,6 @@ describe('District Bengaluru discovery', () => {
     const get = vi.fn()
       .mockResolvedValueOnce(new Response(sitemap(child, genres)))
       .mockResolvedValueOnce(new Response(sitemap(detail, conference)))
-      .mockResolvedValueOnce(new Response(page(listing,
-        { ...listing, name: 'Last year', startDate: '2025-12-01', endDate: '2025-12-02' })))
       .mockResolvedValueOnce(new Response(page(
         other, listing,
         { ...other, name: 'Remote city', location: venue('Mumbai') },
@@ -42,16 +40,18 @@ describe('District Bengaluru discovery', () => {
         { ...other, name: 'Untrusted', url: 'https://outside.example/events/pretend-buy-tickets' },
         { ...other, name: 'Grace Hopper Celebration India 2027 | GHCI 27',
           url: root + 'grace-hopper-celebration-india-ghci-2027-buy-tickets' },
-      )));
+      )))
+      .mockResolvedValueOnce(new Response(page(listing,
+        { ...listing, name: 'Last year', startDate: '2025-12-01', endDate: '2025-12-02' })));
     vi.stubGlobal('fetch', get);
     const result = await scrapeDistrict();
     expect(result.errors).toEqual([]);
     expect(result.events.map(row => row.title)).toEqual(['Compiler meetup', 'Systems Conference']);
-    expect(get.mock.calls.map(([url]) => url)).toEqual([index, child, detail,
-      root + 'conferences-in-bengaluru-book-tickets']);
+    expect(get.mock.calls.map(([url]) => url)).toEqual([index, child,
+      root + 'conferences-in-bengaluru-book-tickets', detail]);
   });
 
-  it('respects a detail refusal before requesting any additional city pages', async () => {
+  it('stops before any detail work when the conference directory refuses access', async () => {
     const get = vi.fn()
       .mockResolvedValueOnce(new Response(sitemap(child, genres)))
       .mockResolvedValueOnce(new Response(sitemap(detail)))
@@ -59,6 +59,19 @@ describe('District Bengaluru discovery', () => {
     vi.stubGlobal('fetch', get);
     expect((await scrapeDistrict()).errors[0]).toContain('HTTP 403');
     expect(get).toHaveBeenCalledTimes(3);
+  });
+
+  it('keeps verified conferences when the same page is refused as a detail and stops the pool', async () => {
+    const get = vi.fn()
+      .mockResolvedValueOnce(new Response(sitemap(child, genres)))
+      .mockResolvedValueOnce(new Response(sitemap(detail, detail.replace('compiler', 'data'))))
+      .mockResolvedValueOnce(new Response(page(listing)))
+      .mockResolvedValueOnce(new Response('', { status: 403 }));
+    vi.stubGlobal('fetch', get);
+    const result = await scrapeDistrict();
+    expect(result.events.map(row => row.sourceUrl)).toEqual([detail]);
+    expect(result.errors).toEqual([expect.stringContaining('HTTP 403 — skipped 1')]);
+    expect(get).toHaveBeenCalledTimes(4);
   });
 
   it('rejects nonexistent dates while retaining leap days', () => {

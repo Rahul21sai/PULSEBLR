@@ -27,7 +27,11 @@ import { rawEventsFromHtml, extractNextData } from '../core/jsonld';
 import { rawEventsFromIcs, findIcsLink } from '../core/ics';
 import { isBengaluru } from '../core/geo';
 import { absoluteUrl } from '../core/text';
-import { ATLASSIAN_PAGE, NULL_BANGALORE, atlassianCalendar, noLocalEditions, nullBangaloreCalendar } from './company-calendars';
+import {
+  ATLASSIAN_PAGE, AWS_EVENTS, NULL_BANGALORE, NVIDIA_FEED, REACTOR_FEEDS, ZOHO_FEED,
+  atlassianCalendar, awsCalendar, companyFeedLeads, githubTourLeads, noLocalEditions, nullBangaloreCalendar,
+} from './company-calendars';
+import { safeFetch } from '../../security/safe-fetch';
 import { featuredHasgeekEvents } from './hasgeek';
 import { GLOBAL_AI_CHAPTER, scrapeGlobalAiChapter } from './global-ai';
 
@@ -50,6 +54,7 @@ export interface UniversalOptions {
   followRssItems?: number;
   /** Known company calendars have their own source-specific markup. */
   companyCalendar?: boolean;
+  enabled?: (url: string) => boolean;
 }
 
 /** Pull event-shaped objects out of an embedded Next.js payload. */
@@ -156,7 +161,7 @@ export async function scrapeUrlUniversal(
   let html = '';
 
   try {
-    html = await fetchText(url, { timeoutMs: 25000, retries: 2 });
+    html = await fetchText(url, { timeoutMs: 25000, retries: 2, stopOnRateLimit: opts.companyCalendar });
   } catch (err) {
     result.errors.push(`fetch failed: ${err instanceof Error ? err.message : String(err)}`);
     result.durationMs = Date.now() - startedAt.getTime();
@@ -216,9 +221,17 @@ export async function scrapeUrlUniversal(
   if (collected.length === 0 && opts.companyCalendar) {
     try {
       if (url === 'https://hasgeek.com/') collected.push(...await featuredHasgeekEvents(html, result.errors));
+      else if (url === AWS_EVENTS) {
+        result.review = [];
+        collected.push(...await awsCalendar(html, result.errors, result.review, opts.enabled ?? (() => true)));
+      }
       else if (url === ATLASSIAN_PAGE) collected.push(...atlassianCalendar(html));
       else if (url === NULL_BANGALORE) collected.push(...nullBangaloreCalendar(html));
-      else if (!noLocalEditions(html)) result.errors.push('no readable local calendar on ' + result.label);
+      else if (!noLocalEditions(html)) {
+        const leads = url === 'https://github.com/resources/events' ? githubTourLeads(html) : [];
+        if (leads.length) result.review = leads.filter(opts.enabled ?? (() => true));
+        else result.errors.push('no readable local calendar on ' + result.label);
+      }
     } catch (error) {
       result.errors.push(error instanceof Error ? error.message : 'invalid company calendar');
     }
@@ -275,30 +288,49 @@ interface CompanyEventPage {
 }
 
 /** Keep the daily sweep and the read-only adapter probe on the same extraction path. */
-export function scrapeCompanyPage(page: CompanyEventPage): Promise<ScrapeResult> {
-  return page.scrape ? page.scrape() : scrapeUrlUniversal(page.url, { organizer: page.organizer, companyCalendar: true });
+export async function scrapeCompanyPage(page: CompanyEventPage, enabled: (url: string) => boolean = () => true): Promise<ScrapeResult> {
+  if (page.url === NVIDIA_FEED || page.url === ZOHO_FEED || page.url === REACTOR_FEEDS[0]) {
+    const startedAt = new Date();
+    const errors: string[] = [];
+    const links = new Set<string>();
+    for (const url of page.url === REACTOR_FEEDS[0] ? REACTOR_FEEDS : [page.url]) {
+      if (!enabled(url)) continue;
+      try {
+        const response = await safeFetch(url, { timeoutMs: 12000, accept: 'application/json', allowRedirect: () => false });
+        if (response.status !== 200) errors.push('Calendar feed HTTP ' + response.status);
+        else if (response.truncated) errors.push('Truncated calendar feed');
+        else for (const link of companyFeedLeads(url, JSON.parse(response.body))) {
+          if (enabled(link)) links.add(link);
+        }
+      } catch { errors.push('Invalid or unavailable company calendar feed'); }
+    }
+    const review = [...links];
+    return { sourceId: 'universal:' + page.url, label: page.organizer, startedAt,
+      durationMs: Date.now() - +startedAt, events: [], errors, review };
+  }
+  return page.scrape ? page.scrape() : scrapeUrlUniversal(page.url, { organizer: page.organizer, companyCalendar: true, enabled });
 }
 
 export const COMPANY_EVENT_PAGES: CompanyEventPage[] = [
   { url: GLOBAL_AI_CHAPTER, organizer: 'Global AI Bengaluru', scrape: scrapeGlobalAiChapter },
   { url: 'https://www.postman.com/events/', organizer: 'Postman' },
   { url: 'https://hasgeek.com/', organizer: 'Hasgeek' },
-  { url: 'https://aws.amazon.com/events/', organizer: 'AWS' },
+  { url: AWS_EVENTS, organizer: 'AWS' },
   { url: 'https://developers.google.com/events', organizer: 'Google Developers' },
   { url: 'https://cloud.google.com/events', organizer: 'Google Cloud' },
   { url: 'https://www.redhat.com/en/events', organizer: 'Red Hat' },
   { url: 'https://about.gitlab.com/events/', previousUrl: 'https://events.gitlab.com/', organizer: 'GitLab' },
   { url: 'https://www.docker.com/events/', organizer: 'Docker' },
-  { url: 'https://www.databricks.com/events', organizer: 'Databricks' },
+  { url: 'https://www.databricks.com/dataaisummit/worldtour', previousUrl: 'https://www.databricks.com/events', organizer: 'Databricks' },
   { url: 'https://www.confluent.io/events/', organizer: 'Confluent' },
   { url: 'https://www.mongodb.com/events', organizer: 'MongoDB' },
-  { url: 'https://www.nvidia.com/en-in/events/', organizer: 'NVIDIA' },
+  { url: NVIDIA_FEED, previousUrl: 'https://www.nvidia.com/en-in/events/', organizer: 'NVIDIA' },
   { url: ATLASSIAN_PAGE, organizer: 'Atlassian' },
   { url: 'https://github.com/resources/events', previousUrl: 'https://github.com/events', organizer: 'GitHub' },
   { url: 'https://www.elastic.co/events/', organizer: 'Elastic' },
-  { url: 'https://developer.microsoft.com/en-us/reactor/', organizer: 'Microsoft Reactor' },
+  { url: REACTOR_FEEDS[0], previousUrl: 'https://developer.microsoft.com/en-us/reactor/', organizer: 'Microsoft Reactor' },
   { url: 'https://razorpay.com/events/', organizer: 'Razorpay' },
-  { url: 'https://www.zoho.com/events/', organizer: 'Zoho' },
+  { url: ZOHO_FEED, previousUrl: 'https://www.zoho.com/events/', organizer: 'Zoho' },
   { url: 'https://www.freshworks.com/events/', organizer: 'Freshworks' },
   // Removed Swiggy's retired /careers/events (HTTP 404, 2026-12-16).
   // The null security chapter publishes upcoming local OWASP meetups separately from its archive.
