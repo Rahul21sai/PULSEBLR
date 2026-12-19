@@ -79,7 +79,7 @@ import { toLogLine } from '@/lib/security/control-chars';
  * serverless, so a caller spread across cold instances gets a multiple of the limit. It is a nuisance
  * filter that makes the ACCIDENTAL case harmless: a stuck retry loop, a double-tapped button, a page
  * left open re-firing. That is acceptable here ONLY because the route is authenticated — the cost
- * lands on an identified account rather than on a stranger's burst — and because ICA applies its own
+ * lands on an identified account rather than on a stranger's burst — and because Claude gateway applies its own
  * quota underneath, which the provider path handles as a throttle rather than as a failure. If
  * drafting ever needs a real spend ceiling, that belongs in a Mongo-backed counter, not a bigger
  * number here.

@@ -11,8 +11,8 @@ on:
   # Allow manual trigger
   workflow_dispatch:
     inputs:
-      verify_ica:
-        description: 'Verify IBM ICA on one batch of up to 15 public events (no ingestion)'
+      verify_claude:
+        description: 'Verify Claude gateway on one batch of up to 15 public events (no ingestion)'
         type: boolean
         default: false
       dry_run:
@@ -31,7 +31,7 @@ on:
         type: string
 
 concurrency:
-  group: ${{ inputs.verify_ica && 'pulseblr-ica-check' || inputs.dry_run && 'pulseblr-scraper-audit' || 'pulseblr-event-ingestion' }}
+  group: ${{ inputs.verify_claude && 'pulseblr-claude-check' || inputs.dry_run && 'pulseblr-scraper-audit' || 'pulseblr-event-ingestion' }}
   cancel-in-progress: false
 
 permissions:
@@ -58,13 +58,13 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Verify IBM ICA with a public sample batch
-        if: inputs.verify_ica
+      - name: Verify Claude gateway with a public sample batch
+        if: inputs.verify_claude
         env:
-          ICA_API_KEY: ${{ secrets.ICA_API_KEY }}
-          ICA_BASE_URL: ${{ secrets.ICA_BASE_URL }}
-          ICA_MODEL: ${{ secrets.ICA_MODEL }}
-        run: node --import=tsx scripts/test-ica.ts --batch
+          CLAUDE_GATEWAY_API_KEY: ${{ secrets[format('{0}_API_KEY', vars.CLAUDE_GATEWAY_PREFIX || 'CLAUDE_GATEWAY')] }}
+          CLAUDE_GATEWAY_BASE_URL: ${{ secrets[format('{0}_BASE_URL', vars.CLAUDE_GATEWAY_PREFIX || 'CLAUDE_GATEWAY')] }}
+          CLAUDE_GATEWAY_MODEL: ${{ secrets[format('{0}_MODEL', vars.CLAUDE_GATEWAY_PREFIX || 'CLAUDE_GATEWAY')] }}
+        run: node --import=tsx scripts/test-claude.ts --batch
 
       # ── The headless-browser FALLBACK for Meetup's 10-event ICS cap ──────────────────────────
       #
@@ -85,7 +85,7 @@ jobs:
       # failed browser install must degrade the run, not fail it. `lib/scrapers/core/render.ts`
       # remembers a launch failure once and returns no events rather than throwing.
       - name: Cache Playwright browsers
-        if: github.event_name != 'push' && !inputs.verify_ica && !inputs.dry_run && !inputs.company && !inputs.venue
+        if: github.event_name != 'push' && !inputs.verify_claude && !inputs.dry_run && !inputs.company && !inputs.venue
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
@@ -93,7 +93,7 @@ jobs:
           restore-keys: ${{ runner.os }}-playwright-
 
       - name: Install Chromium for the render fallback
-        if: github.event_name != 'push' && !inputs.verify_ica && !inputs.dry_run && !inputs.company && !inputs.venue
+        if: github.event_name != 'push' && !inputs.verify_claude && !inputs.dry_run && !inputs.company && !inputs.venue
         continue-on-error: true
         run: npx playwright install chromium
 
@@ -101,7 +101,7 @@ jobs:
       # the scraper falls back to mongodb://localhost:27017 (no server in CI) and
       # dies with a confusing ~30s connection timeout deep in the run.
       - name: Verify MONGODB_URI secret is set
-        if: ${{ !inputs.verify_ica && !inputs.dry_run }}
+        if: ${{ !inputs.verify_claude && !inputs.dry_run }}
         env:
           MONGODB_URI: ${{ secrets.MONGODB_URI }}
         run: |
@@ -114,7 +114,7 @@ jobs:
 
       # Keep the audit step separate so it never receives MongoDB or tagging credentials.
       - name: Audit public sources
-        if: inputs.dry_run && !inputs.verify_ica
+        if: inputs.dry_run && !inputs.verify_claude
         env:
           BRAVE_SEARCH_API_KEY: ${{ secrets.BRAVE_SEARCH_API_KEY }}
           COMMUNITIES_ONLY: ${{ inputs.communities_only }}
@@ -128,17 +128,17 @@ jobs:
           npm run scrape -- "${args[@]}"
 
       - name: Run scrapers
-        if: ${{ !inputs.verify_ica && !inputs.dry_run }}
+        if: ${{ !inputs.verify_claude && !inputs.dry_run }}
         env:
           MONGODB_URI: ${{ secrets.MONGODB_URI }}
-          # Optional LLM tagging — the tagger cascades ICA → NVIDIA → Anthropic →
+          # Optional LLM tagging — the tagger cascades Claude gateway → NVIDIA → direct Anthropic →
           # keyword fallback, so any unset key is simply skipped (no failure).
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
           NVIDIA_BASE_URL: ${{ secrets.NVIDIA_BASE_URL }}
           NVIDIA_MODEL: ${{ secrets.NVIDIA_MODEL }}
-          ICA_API_KEY: ${{ secrets.ICA_API_KEY }}
-          ICA_BASE_URL: ${{ secrets.ICA_BASE_URL }}
-          ICA_MODEL: ${{ secrets.ICA_MODEL }}
+          CLAUDE_GATEWAY_API_KEY: ${{ secrets[format('{0}_API_KEY', vars.CLAUDE_GATEWAY_PREFIX || 'CLAUDE_GATEWAY')] }}
+          CLAUDE_GATEWAY_BASE_URL: ${{ secrets[format('{0}_BASE_URL', vars.CLAUDE_GATEWAY_PREFIX || 'CLAUDE_GATEWAY')] }}
+          CLAUDE_GATEWAY_MODEL: ${{ secrets[format('{0}_MODEL', vars.CLAUDE_GATEWAY_PREFIX || 'CLAUDE_GATEWAY')] }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           BRAVE_SEARCH_API_KEY: ${{ secrets.BRAVE_SEARCH_API_KEY }}
           COMMUNITIES_ONLY: ${{ inputs.communities_only }}

@@ -46,6 +46,7 @@
 // event with some true fields in it.
 // ═════════════════════════════════════════════════════════════════════════════════════════════
 
+import { claudeGatewayConfig } from './claude-gateway';
 import { isRateLimited, retryAfterMs, BATCH_BACKOFF_CAP_MS } from './throttle';
 import { hasControlChars } from '@/lib/security/control-chars';
 
@@ -480,7 +481,7 @@ export function parseExtraction(raw: string, ctx: ParseContext): ExtractionParse
 // ─────────────────────────────────────────────────────────────────────────────────────────────
 // PROVIDER CALL
 //
-// ICA ONLY, DELIBERATELY. Measured 2026-09-10: NVIDIA is dead at the account level (404 for
+// CLAUDE GATEWAY ONLY, DELIBERATELY. Measured 2026-09-10: NVIDIA is dead at the account level (404 for
 // every model, including ones `GET /models` lists) and `ANTHROPIC_API_KEY` is unset, so the
 // cascade that `tagger.ts` runs would only add two rejected round trips per page. More to the
 // point, extraction is not classification: the 8B model that answers tagging in 376 ms is not a
@@ -488,7 +489,7 @@ export function parseExtraction(raw: string, ctx: ParseContext): ExtractionParse
 // appears, add it here — not a small model as a floor. There is no floor for extraction.
 //
 // THROTTLE HANDLING IS IMPORTED, NOT COPIED. `lib/llm/throttle.ts` owns the predicate because it
-// describes what ICA does — fronting Bedrock through litellm and LOSING the 429, so a throttle
+// describes what Claude gateway does — fronting Bedrock through litellm and LOSING the 429, so a throttle
 // arrives as an HTTP 400 with the cause only in the body — rather than what any caller wants. It
 // had already been written twice in one day before that module existed, and a copied predicate does
 // not stay a copy.
@@ -499,7 +500,7 @@ export function parseExtraction(raw: string, ctx: ParseContext): ExtractionParse
 //     nightly scrape, with nobody watching. The interactive cap would fail a page that would have
 //     succeeded a second later.
 //   · Four attempts, matching the tagger's, for one specific reason: two other agents share this
-//     ICA account today and throttling is the expected condition, not the exception. Fewer would
+//     Claude gateway account today and throttling is the expected condition, not the exception. Fewer would
 //     make a busy night look like an extraction failure.
 //
 // AND THE FAILURE MODE IS STRICTER THAN THE TAGGER'S. Tagging has `keywordTagging()` as its floor,
@@ -512,19 +513,19 @@ export function parseExtraction(raw: string, ctx: ParseContext): ExtractionParse
 /**
  * Attempts per throttled request.
  *
- * Four. See the note above: concurrent load on this ICA account makes a 400-shaped throttle the
+ * Four. See the note above: concurrent load on this Claude gateway account makes a 400-shaped throttle the
  * normal case rather than an anomaly, and the alternative to waiting is a page that silently
  * contributes nothing.
  */
 const RATE_LIMIT_ATTEMPTS = 4;
 
 /**
- * ICA requires `temperature: 1` on `claude-sonnet-5` and answers `{"detail":"Model not found"}`
+ * Claude gateway requires `temperature: 1` on `claude-sonnet-5` and answers `{"detail":"Model not found"}`
  * when the field is absent — the most misleading error in this stack, documented under
  * Environment in CLAUDE.md. Sent explicitly for that reason, not as a style choice. Extraction
  * would prefer 0, and cannot have it.
  */
-const ICA_TEMPERATURE = 1;
+const GATEWAY_TEMPERATURE = 1;
 
 export interface ExtractionProvider {
   name: string;
@@ -541,14 +542,9 @@ export interface ExtractionProvider {
  */
 export function extractionProvider(): ExtractionProvider | undefined {
   if (process.env.PULSEBLR_SKIP_LLM === '1') return undefined;
-  const { ICA_API_KEY, ICA_BASE_URL, ICA_MODEL } = process.env;
-  if (!ICA_API_KEY || !ICA_BASE_URL || !ICA_MODEL) return undefined;
-  return {
-    name: 'IBM ICA',
-    model: ICA_MODEL,
-    apiKey: ICA_API_KEY,
-    baseUrl: ICA_BASE_URL,
-  };
+  const { apiKey, baseUrl, model } = claudeGatewayConfig();
+  if (!apiKey || !baseUrl || !model) return undefined;
+  return { name: 'Claude gateway', model, apiKey, baseUrl };
 }
 
 /**
@@ -573,7 +569,7 @@ export async function extractEventsFromText(input: {
     return {
       events: [],
       rejected: [],
-      error: 'no extraction provider configured (ICA_API_KEY / ICA_BASE_URL / ICA_MODEL)',
+      error: 'no extraction provider configured (CLAUDE_GATEWAY_API_KEY / CLAUDE_GATEWAY_BASE_URL / CLAUDE_GATEWAY_MODEL)',
       latencyMs: 0,
     };
   }
@@ -598,7 +594,7 @@ export async function extractEventsFromText(input: {
         // recomputed upward. A truncated response is indistinguishable from a malformed one at
         // the parse layer.
         max_tokens: 4000,
-        temperature: ICA_TEMPERATURE,
+        temperature: GATEWAY_TEMPERATURE,
       }),
       signal: AbortSignal.timeout(timeoutMs),
     });

@@ -1118,7 +1118,7 @@ function DraftFollowupSheet({
                 lock
               </span>
               <p className="text-[12.5px] leading-relaxed text-[color:var(--ink-2)]">
-                Sent to the drafting model (IBM-hosted Claude) along with {firstName}&apos;s name,
+                Sent through a third-party gateway to Anthropic’s Claude along with {firstName}&apos;s name,
                 role, company and the event. Their email, phone, LinkedIn and your private tags stay
                 here. Nothing is sent anywhere until you press the button, and no message is ever sent
                 for you.

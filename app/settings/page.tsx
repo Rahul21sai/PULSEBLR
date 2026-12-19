@@ -403,7 +403,11 @@ export default function SettingsPage() {
               </div>
               <div className="flex justify-between gap-4">
                 <dt className="text-[var(--ink-2)]">Stack</dt>
-                <dd className="font-semibold text-right">Next.js 16 · MongoDB · IBM ICA</dd>
+                <dd className="font-semibold text-right">Next.js 16 · MongoDB</dd>
+              </div>
+              <div className="flex justify-between gap-4">
+                <dt className="text-[var(--ink-2)]">Event classification</dt>
+                <dd className="font-semibold text-right">Anthropic’s Claude Sonnet 5.5</dd>
               </div>
             </dl>
             <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 border-t border-[var(--rule)] pt-4">

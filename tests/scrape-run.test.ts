@@ -26,9 +26,9 @@ afterEach(() => {
 describe('scraper audit and cleanup boundaries', () => {
   it('runs reviewed rows through the pipeline with no database or provider calls', async () => {
     vi.stubEnv('PULSEBLR_SKIP_LLM', '0');
-    vi.stubEnv('ICA_API_KEY', 'fixture-key');
-    vi.stubEnv('ICA_BASE_URL', 'https://example.invalid');
-    vi.stubEnv('ICA_MODEL', 'test');
+    vi.stubEnv('CLAUDE_GATEWAY_API_KEY', 'fixture-key');
+    vi.stubEnv('CLAUDE_GATEWAY_BASE_URL', 'https://example.invalid');
+    vi.stubEnv('CLAUDE_GATEWAY_MODEL', 'test');
     const fetch = vi.fn();
     vi.stubGlobal('fetch', fetch);
     const options = { dryRun: true, onlySources: ['reviewed-events'], prune: true };
@@ -114,14 +114,20 @@ describe('scraper audit and cleanup boundaries', () => {
     };
     const steps = workflow.jobs.scrape.steps;
     const audit = steps.find(s => s.name === 'Audit public sources')!;
-    const verify = steps.find(s => s.run?.includes('test-ica.ts'))!;
+    const verify = steps.find(s => s.run?.includes('test-claude.ts'))!;
     expect(audit.run).toContain('args=(--dry-run)');
-    expect(Object.keys(audit.env!)).not.toContain('ICA_API_KEY');
+    expect(Object.keys(audit.env!)).not.toContain('CLAUDE_GATEWAY_API_KEY');
     expect(verify.run).toContain('--batch');
-    expect(Object.keys(verify.env!).sort()).toEqual(['ICA_API_KEY', 'ICA_BASE_URL', 'ICA_MODEL']);
+    expect(Object.keys(verify.env!).sort()).toEqual(['CLAUDE_GATEWAY_API_KEY', 'CLAUDE_GATEWAY_BASE_URL', 'CLAUDE_GATEWAY_MODEL']);
+    const run = steps.find(step => step.name === 'Run scrapers')!;
+    for (const field of ['API_KEY', 'BASE_URL', 'MODEL']) {
+      const value = verify.env!['CLAUDE_GATEWAY_' + field];
+      expect(value).toContain("secrets[format('{0}_" + field + "', vars.CLAUDE_GATEWAY_PREFIX || 'CLAUDE_GATEWAY')]");
+      expect(run.env!['CLAUDE_GATEWAY_' + field]).toBe(value);
+    }
     const db = steps.filter(s => s.env?.MONGODB_URI);
     expect(db.map(s => s.name)).toEqual(['Verify MONGODB_URI secret is set', 'Run scrapers']);
-    for (const step of db) expect(step.if).toContain('!inputs.verify_ica && !inputs.dry_run');
+    for (const step of db) expect(step.if).toContain('!inputs.verify_claude && !inputs.dry_run');
   });
 });
 
@@ -138,8 +144,8 @@ describe('Actions summary', () => {
     result.publishedReviewIds = [];
     result.errors.push('ignored raw detail');
     expect(scrapeReport(result, {}).warnings[0]).toContain('pipeline warnings');
-    result.tagging.providers = { 'IBM ICA': 0 };
-    result.tagging.errors = { 'IBM ICA': 'HTTP 400 (model or endpoint)' };
+    result.tagging.providers = { 'Claude gateway': 0 };
+    result.tagging.errors = { 'Claude gateway': 'HTTP 400 (model or endpoint)' };
     result.sources[0].firstError = 'HTTP 503 followed by non-public text';
     result.sources[0].errors = 1;
     result.sources[0].review = ['Test — https://example.org/public', 'https://example.org/register?token=private'];

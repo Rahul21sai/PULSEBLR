@@ -33,7 +33,7 @@ import type { AddressInfo } from 'net';
 
 // Hermetic: never read .env.local, and drop anything inherited from the shell.
 for (const key of [
-  'ICA_API_KEY', 'ICA_BASE_URL', 'ICA_MODEL',
+  'CLAUDE_GATEWAY_PREFIX', 'CLAUDE_GATEWAY_API_KEY', 'CLAUDE_GATEWAY_BASE_URL', 'CLAUDE_GATEWAY_MODEL',
   'NVIDIA_API_KEY', 'NVIDIA_BASE_URL', 'NVIDIA_MODEL',
   'ANTHROPIC_API_KEY', 'PULSEBLR_SKIP_LLM',
 ]) {
@@ -104,14 +104,14 @@ async function main() {
   }
 
   // ── A. 401 retires the provider on the first rejection ────────────────────
-  // 45 events at ICA's batch size of 15 is 3 batches, so the old code had room to
+  // 45 events at Claude gateway's batch size of 15 is 3 batches, so the old code had room to
   // spend all 3 strikes inside a single call.
-  console.log('\nA. Auth rejection (HTTP 401) — ICA, 45 events = 3 batches/call\n');
+  console.log('\nA. Auth rejection (HTTP 401) — Claude gateway, 45 events = 3 batches/call\n');
   stubStatus = 401;
   requests = 0;
-  process.env.ICA_API_KEY = 'sk-stub-not-a-real-key';
-  process.env.ICA_BASE_URL = base;
-  process.env.ICA_MODEL = 'stub-model';
+  process.env.CLAUDE_GATEWAY_API_KEY = 'sk-stub-not-a-real-key';
+  process.env.CLAUDE_GATEWAY_BASE_URL = base;
+  process.env.CLAUDE_GATEWAY_MODEL = 'stub-model';
 
   captureLogs();
   const first = await tagEvents(makeInputs(45));
@@ -125,7 +125,7 @@ async function main() {
 
   const authLine = warnings.find(w => w.includes('credentials rejected'));
   const scopeOk = Boolean(authLine?.includes('for this process'));
-  const namesVar = Boolean(authLine?.includes('ICA_API_KEY'));
+  const namesVar = Boolean(authLine?.includes('CLAUDE_GATEWAY_API_KEY'));
   if (!scopeOk) failures.push('auth disable line does not state the process scope');
   if (!namesVar) failures.push('auth disable line does not name the env var to fix');
   console.log(`  ${scopeOk ? 'PASS' : 'FAIL'}  log states its real scope`);
@@ -138,13 +138,13 @@ async function main() {
   console.log(`  ${floorHeld ? 'PASS' : 'FAIL'}  keyword floor held for all 90 results`);
 
   // ── B. Transient failures trip once, not once per call ────────────────────
-  // A different provider name, because ICA is now permanently retired in-process.
+  // A different provider name, because Claude gateway is now permanently retired in-process.
   // 45 events at NVIDIA's batch size of 5 is 9 batches, so there is ample room to
   // spend more than TRIP_AFTER requests if the breaker forgets.
   console.log('\nB. Transient failure (HTTP 500) — NVIDIA, 45 events = 9 batches/call\n');
   stubStatus = 500;
   requests = 0;
-  delete process.env.ICA_API_KEY;
+  delete process.env.CLAUDE_GATEWAY_API_KEY;
   process.env.NVIDIA_API_KEY = 'nvapi-stub';
   process.env.NVIDIA_BASE_URL = base;
   process.env.NVIDIA_MODEL = 'stub-model';

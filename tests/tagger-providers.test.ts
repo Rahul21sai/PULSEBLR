@@ -10,9 +10,9 @@ beforeEach(() => {
   // Each case starts a fresh process's worth of circuit breaker state.
   vi.resetModules();
   vi.stubEnv('PULSEBLR_SKIP_LLM', '0');
-  vi.stubEnv('ICA_API_KEY', '  private-key  ');
-  vi.stubEnv('ICA_BASE_URL', 'https://ica.example.invalid/v1/chat-models/');
-  vi.stubEnv('ICA_MODEL', '  private-model  ');
+  vi.stubEnv('CLAUDE_GATEWAY_API_KEY', '  private-key  ');
+  vi.stubEnv('CLAUDE_GATEWAY_BASE_URL', 'https://gateway.example.invalid/v1/chat-models/');
+  vi.stubEnv('CLAUDE_GATEWAY_MODEL', '  private-model  ');
   vi.stubEnv('NVIDIA_API_KEY', '');
   vi.stubEnv('ANTHROPIC_API_KEY', '');
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -27,6 +27,27 @@ afterEach(() => {
 });
 
 describe('scraper tagging provider coverage', () => {
+  it('uses a complete deployment prefix without mixing credentials or dropping a previous model', async () => {
+    const { tagEventsWithReport } = await import('../lib/llm/tagger');
+    vi.stubEnv('CLAUDE_GATEWAY_PREFIX', 'HOSTED');
+    vi.stubEnv('HOSTED_BASE_URL', 'https://hosted.example.invalid/api');
+    vi.stubEnv('HOSTED_API_KEY', 'hosted-test');
+    vi.stubEnv('HOSTED_MODEL', '');
+    const send = vi.fn<typeof fetch>(async () => completion(answer(1)));
+    vi.stubGlobal('fetch', send);
+    expect((await tagEventsWithReport([event])).summary.keywords).toBe(1);
+    expect(send).not.toHaveBeenCalled();
+
+    for (const model of ['claude-sonnet-5-5', 'claude-sonnet-5']) {
+      vi.stubEnv('HOSTED_MODEL', model);
+      expect((await tagEventsWithReport([event])).summary.providers['Claude gateway']).toBe(1);
+      const [url, options] = send.mock.calls.at(-1)!;
+      expect(url).toBe('https://hosted.example.invalid/api/chat/completions');
+      expect(options?.headers).toMatchObject({ Authorization: 'Bearer hosted-test' });
+      expect(JSON.parse(String(options?.body)).model).toBe(model);
+    }
+  });
+
   it('vetoes off-topic listings even when the model marks them as tech', async () => {
     const { tagEventsWithReport } = await import('../lib/llm/tagger');
     const batch = [
@@ -42,7 +63,7 @@ describe('scraper tagging provider coverage', () => {
     expect(results.map(result => result.isTechEvent)).toEqual([false, false, true]);
   });
 
-  it('respects a per-run keyword-only choice and sends the supported ICA request on the next call', async () => {
+  it('respects a per-run keyword-only choice and sends the supported Claude gateway request on the next call', async () => {
     const { tagEventsWithReport } = await import('../lib/llm/tagger');
     const send = vi.fn<typeof fetch>(async () => completion(answer(1)));
     vi.stubGlobal('fetch', send);
@@ -53,11 +74,11 @@ describe('scraper tagging provider coverage', () => {
     const report = await tagEventsWithReport([event]);
     expect(send).toHaveBeenCalledTimes(1);
     const [url, options] = send.mock.calls[0];
-    expect(url).toBe('https://ica.example.invalid/v1/chat-models/chat/completions');
+    expect(url).toBe('https://gateway.example.invalid/v1/chat-models/chat/completions');
     expect(options).toMatchObject({ redirect: 'error', headers: { Authorization: 'Bearer private-key' } });
     expect(JSON.parse(String(options?.body))).toMatchObject({ temperature: 1, model: 'private-model' });
     expect(report.summary).toEqual({
-      total: 1, llm: 1, keywords: 0, providers: { 'IBM ICA': 1 }, errors: {}, disabled: [],
+      total: 1, llm: 1, keywords: 0, providers: { 'Claude gateway': 1 }, errors: {}, disabled: [],
     });
   });
 
@@ -73,13 +94,13 @@ describe('scraper tagging provider coverage', () => {
     await vi.advanceTimersByTimeAsync(4001);
     const { summary } = await pending;
     expect(send).toHaveBeenCalledTimes(4);
-    expect(summary).toMatchObject({ keywords: 1, errors: { 'IBM ICA': 'HTTP 400 (rate limited)' } });
+    expect(summary).toMatchObject({ keywords: 1, errors: { 'Claude gateway': 'HTTP 400 (rate limited)' } });
   });
 
   it.each([
     ['Model not found', 'model or endpoint'],
     ['Access denied', 'credentials or access'],
-    ['Unknown icaKey', 'credentials or access'],
+    ['Unknown gatewayKey', 'credentials or access'],
     ['Bad input', 'request rejected'],
   ])('safely classifies %s without reflecting gateway input into logs or reports', async (error, reason) => {
     const { tagEventsWithReport } = await import('../lib/llm/tagger');
@@ -88,7 +109,7 @@ describe('scraper tagging provider coverage', () => {
     const { summary } = await tagEventsWithReport(inputs(60));
     expect(send).toHaveBeenCalledTimes(3);
     expect(summary).toMatchObject({
-      llm: 0, keywords: 60, disabled: ['IBM ICA'], errors: { 'IBM ICA': `HTTP 400 (${reason})` },
+      llm: 0, keywords: 60, disabled: ['Claude gateway'], errors: { 'Claude gateway': `HTTP 400 (${reason})` },
     });
     expect(JSON.stringify([summary, vi.mocked(console.warn).mock.calls, vi.mocked(console.log).mock.calls]))
       .not.toContain('private-');
@@ -101,8 +122,8 @@ describe('scraper tagging provider coverage', () => {
       .mockResolvedValueOnce(new Response('private-gateway')));
     const first = await tagEventsWithReport([event]);
     const second = await tagEventsWithReport([event]);
-    expect(first.summary.errors['IBM ICA']).toBe('provider request failed');
-    expect(second.summary.errors['IBM ICA']).toBe('invalid JSON response');
+    expect(first.summary.errors['Claude gateway']).toBe('provider request failed');
+    expect(second.summary.errors['Claude gateway']).toBe('invalid JSON response');
     expect(JSON.stringify(vi.mocked(console.warn).mock.calls)).not.toContain('private-');
   });
 
@@ -113,7 +134,7 @@ describe('scraper tagging provider coverage', () => {
     ])));
     const { results, llmTagged, summary } = await tagEventsWithReport(inputs(5));
     expect(llmTagged).toBe(2);
-    expect(summary).toMatchObject({ llm: 2, keywords: 3, providers: { 'IBM ICA': 2 } });
+    expect(summary).toMatchObject({ llm: 2, keywords: 3, providers: { 'Claude gateway': 2 } });
     expect(results[0]).toEqual(keywordTagging(event));
     expect(results[1]).toEqual(keywordTagging(event));
     expect(results[2].categories).toEqual(['Conference']);
@@ -125,11 +146,11 @@ describe('scraper tagging provider coverage', () => {
     const { tagEventsWithReport } = await import('../lib/llm/tagger');
     vi.stubGlobal('fetch', vi.fn(async () => completion([{}, { categories: ['Conference'] }, answer(4)])));
     expect((await tagEventsWithReport(inputs(3))).summary).toMatchObject({
-      llm: 0, keywords: 3, errors: { 'IBM ICA': 'invalid classification response' },
+      llm: 0, keywords: 3, errors: { 'Claude gateway': 'invalid classification response' },
     });
   });
 
-  it('re-batches for NVIDIA on the first ICA rejection and attributes coverage to the actual provider', async () => {
+  it('re-batches for NVIDIA on the first Claude gateway rejection and attributes coverage to the actual provider', async () => {
     const { tagEventsWithReport } = await import('../lib/llm/tagger');
     vi.stubEnv('NVIDIA_API_KEY', 'other-key');
     vi.stubEnv('NVIDIA_BASE_URL', 'https://nvidia.example.invalid/v1');
@@ -138,20 +159,20 @@ describe('scraper tagging provider coverage', () => {
       const prompt: string = JSON.parse(String(options?.body)).messages[1].content;
       const size = prompt.split('\n\n').length;
       sizes.push(size);
-      if (String(url).startsWith('https://ica.')) return new Response(null, { status: 401 });
+      if (String(url).startsWith('https://gateway.')) return new Response(null, { status: 401 });
       return completion(Array.from({ length: size }, (_, i) => answer(i + 1)));
     }));
     const { summary } = await tagEventsWithReport(inputs(16));
     expect(sizes).toEqual([15, 5, 5, 5, 1]);
     expect(summary).toEqual({
-      total: 16, llm: 16, keywords: 0, providers: { 'IBM ICA': 0, 'NVIDIA NIM': 16 },
-      disabled: ['IBM ICA'], errors: { 'IBM ICA': 'HTTP 401 (credentials or access)' },
+      total: 16, llm: 16, keywords: 0, providers: { 'Claude gateway': 0, 'NVIDIA NIM': 16 },
+      disabled: ['Claude gateway'], errors: { 'Claude gateway': 'HTTP 401 (credentials or access)' },
     });
   });
 });
 
-describe('retired ICA models', () => {
-  beforeEach(() => vi.stubEnv('ICA_MODEL', 'claude-sonnet-5'));
+describe('retired Claude gateway models', () => {
+  beforeEach(() => vi.stubEnv('CLAUDE_GATEWAY_MODEL', 'claude-sonnet-5'));
   const missing = () => new Response('Model not found', { status: 400 });
   const catalogue = (...ids: string[]) => Response.json({ data: ids.map(id => ({ id })) });
 
@@ -165,11 +186,11 @@ describe('retired ICA models', () => {
     vi.stubGlobal('fetch', send);
     for (let i = 0; i < 2; ++i) {
       const { summary } = await tagEventsWithReport([event]);
-      expect(summary).toMatchObject({ icaFallback: true, providers: { 'IBM ICA': 1 }, keywords: 0 });
+      expect(summary).toMatchObject({ gatewayFallback: true, providers: { 'Claude gateway': 1 }, keywords: 0 });
       expect(JSON.stringify(summary)).not.toContain('claude-');
     }
     expect(send).toHaveBeenCalledTimes(4);
-    const base = 'https://ica.example.invalid/v1/chat-models';
+    const base = 'https://gateway.example.invalid/v1/chat-models';
     expect(send.mock.calls[1]).toEqual([base + '/models', expect.objectContaining({
       headers: { Authorization: 'Bearer private-key' }, redirect: 'error',
     })]);
@@ -191,7 +212,7 @@ describe('retired ICA models', () => {
     const send = vi.fn<typeof fetch>().mockResolvedValueOnce(missing()).mockResolvedValueOnce(response());
     vi.stubGlobal('fetch', send);
     const { summary } = await tagEventsWithReport([event]);
-    expect(summary.icaFallback).toBeUndefined();
+    expect(summary.gatewayFallback).toBeUndefined();
     expect(summary.keywords).toBe(1);
     expect(send).toHaveBeenCalledTimes(2);
   });
@@ -203,7 +224,7 @@ describe('retired ICA models', () => {
       .mockResolvedValueOnce(missing());
     vi.stubGlobal('fetch', send);
     const { summary } = await tagEventsWithReport([event]);
-    expect(summary.icaFallback).toBeUndefined();
+    expect(summary.gatewayFallback).toBeUndefined();
     expect(summary.keywords).toBe(1);
     expect(send).toHaveBeenCalledTimes(3);
   });

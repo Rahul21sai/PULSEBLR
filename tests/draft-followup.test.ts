@@ -107,7 +107,7 @@ const GOOD_REPLY =
   'Here is the etcd tuning writeup I promised. Happy to walk through the compaction settings ' +
   'if that would help your team.';
 
-function icaResponse(content: string, status = 200) {
+function gatewayResponse(content: string, status = 200) {
   return new Response(JSON.stringify({ choices: [{ message: { content } }] }), {
     status,
     headers: { 'Content-Type': 'application/json' },
@@ -129,15 +129,15 @@ function stubFetch(...responses: Array<() => Response>) {
   return spy;
 }
 
-const ENV_KEYS = ['ICA_API_KEY', 'ICA_BASE_URL', 'ICA_MODEL'] as const;
+const ENV_KEYS = ['CLAUDE_GATEWAY_API_KEY', 'CLAUDE_GATEWAY_BASE_URL', 'CLAUDE_GATEWAY_MODEL'] as const;
 let savedEnv: Record<string, string | undefined> = {};
 
 beforeEach(() => {
   sent = [];
   savedEnv = Object.fromEntries(ENV_KEYS.map(k => [k, process.env[k]]));
-  process.env.ICA_API_KEY = 'test-key';
-  process.env.ICA_BASE_URL = 'https://ica.example/v1/chat-models';
-  process.env.ICA_MODEL = 'claude-sonnet-5';
+  process.env.CLAUDE_GATEWAY_API_KEY = 'test-key';
+  process.env.CLAUDE_GATEWAY_BASE_URL = 'https://gateway.example/v1/chat-models';
+  process.env.CLAUDE_GATEWAY_MODEL = 'claude-sonnet-5';
 });
 
 afterEach(() => {
@@ -219,7 +219,7 @@ describe('the field allowlist', () => {
   it('sends nothing outside the allowlist on the wire either', async () => {
     // THE DECISIVE ONE. The assertions above test a pure builder; this reads the body actually
     // handed to `fetch`, which is what would leave the machine.
-    stubFetch(() => icaResponse(GOOD_REPLY));
+    stubFetch(() => gatewayResponse(GOOD_REPLY));
     const result = await generateFollowupDraft('viewer-1', STUFFED);
 
     expect(result.ok).toBe(true);
@@ -268,7 +268,7 @@ describe('refusing to draft without a note', () => {
   it('refuses BEFORE any request is made', async () => {
     // A refusal that still posted the notes would not be a refusal. This is the assertion that makes
     // the privacy claim hold for the empty case: nothing left the machine.
-    const spy = stubFetch(() => icaResponse(GOOD_REPLY));
+    const spy = stubFetch(() => gatewayResponse(GOOD_REPLY));
     const result = await generateFollowupDraft('viewer-1', { personName: 'Dev', notes: [] });
 
     expect(result.ok).toBe(false);
@@ -281,7 +281,7 @@ describe('refusing to draft without a note', () => {
   });
 
   it('refuses without a viewer id', async () => {
-    const spy = stubFetch(() => icaResponse(GOOD_REPLY));
+    const spy = stubFetch(() => gatewayResponse(GOOD_REPLY));
     const result = await generateFollowupDraft('', STUFFED);
     expect(result.ok).toBe(false);
     expect(spy).not.toHaveBeenCalled();
@@ -294,7 +294,7 @@ describe('refusing to draft without a note', () => {
 
 describe('a generated draft is never marked as sent', () => {
   it('reports sent: false on success', async () => {
-    stubFetch(() => icaResponse(GOOD_REPLY));
+    stubFetch(() => gatewayResponse(GOOD_REPLY));
     const result = await generateFollowupDraft('viewer-1', STUFFED);
 
     expect(result.ok).toBe(true);
@@ -308,7 +308,7 @@ describe('a generated draft is never marked as sent', () => {
   });
 
   it('still reports sent: false when the draft is regenerated', async () => {
-    stubFetch(() => icaResponse(GOOD_REPLY));
+    stubFetch(() => gatewayResponse(GOOD_REPLY));
     const first = await generateFollowupDraft('viewer-1', STUFFED);
     const second = await generateFollowupDraft('viewer-1', STUFFED);
     expect(first.ok && first.sent).toBe(false);
@@ -316,7 +316,7 @@ describe('a generated draft is never marked as sent', () => {
   });
 
   it('returns the exact payload it sent, so the privacy claim is auditable', async () => {
-    stubFetch(() => icaResponse(GOOD_REPLY));
+    stubFetch(() => gatewayResponse(GOOD_REPLY));
     const result = await generateFollowupDraft('viewer-1', STUFFED);
     expect(result.ok).toBe(true);
     if (result.ok) {
@@ -398,7 +398,7 @@ describe('validating the model reply', () => {
   });
 
   it('turns an unusable reply into bad-response rather than a fabricated draft', async () => {
-    stubFetch(() => icaResponse('   '));
+    stubFetch(() => gatewayResponse('   '));
     const result = await generateFollowupDraft('viewer-1', STUFFED);
     expect(result.ok).toBe(false);
     if (!result.ok) {
@@ -409,7 +409,7 @@ describe('validating the model reply', () => {
 });
 
 /* ══════════════════════════════════════════════════════════════════════════════════════════════
-   5. THROTTLING — ICA DELIVERS A 429 AS A 400
+   5. THROTTLING — THE CLAUDE GATEWAY DELIVERS A 429 AS A 400
    ══════════════════════════════════════════════════════════════════════════════════════════════ */
 
 describe('recognising a throttle', () => {
@@ -417,7 +417,7 @@ describe('recognising a throttle', () => {
     expect(rateLimitedFrom(429, 'anything')).toBe(true);
   });
 
-  it('treats ICA’s wrapped Bedrock 429 as a throttle', () => {
+  it('treats Claude gateway’s wrapped Bedrock 429 as a throttle', () => {
     // The exact body shape measured on 2026-09-10 and recorded in CLAUDE.md.
     const body =
       '{"detail":"litellm.RateLimitError: BedrockException - {\\"message\\":\\"Too many requests, ' +
@@ -480,7 +480,7 @@ describe('the throttle loop', () => {
           headers: { 'retry-after': '1' },
         });
       }
-      return icaResponse(GOOD_REPLY);
+      return gatewayResponse(GOOD_REPLY);
     });
     vi.stubGlobal('fetch', spy);
 
@@ -510,8 +510,8 @@ describe('the throttle loop', () => {
 
 describe('when no model is configured', () => {
   it('reports unavailable and makes no request', async () => {
-    delete process.env.ICA_API_KEY;
-    const spy = stubFetch(() => icaResponse(GOOD_REPLY));
+    delete process.env.CLAUDE_GATEWAY_API_KEY;
+    const spy = stubFetch(() => gatewayResponse(GOOD_REPLY));
 
     const result = await generateFollowupDraft('viewer-1', STUFFED);
     expect(result.ok).toBe(false);
@@ -525,8 +525,8 @@ describe('when no model is configured', () => {
      * template is not a degraded draft, it is a worse product wearing the same label, and the user
      * cannot tell which one they got. So a failure result must carry no draft at all.
      */
-    delete process.env.ICA_BASE_URL;
-    stubFetch(() => icaResponse(GOOD_REPLY));
+    delete process.env.CLAUDE_GATEWAY_BASE_URL;
+    stubFetch(() => gatewayResponse(GOOD_REPLY));
     const result = await generateFollowupDraft('viewer-1', STUFFED);
     expect(result.ok).toBe(false);
     expect(result).not.toHaveProperty('draft');

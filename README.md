@@ -32,7 +32,7 @@ The tour and screenshots use fictional contact details.
 ## How PulseBLR works
 
 1. **Collect.** Scheduled GitHub Actions jobs fetch community calendars, ticketing sites and organiser pages. The scrapers normalise time, venue, ticket information and source identities.
-2. **Classify and merge.** Model tagging and the keyword fallback share checks for promotions, cancellations and unrelated listings. The ingestion pipeline compares source IDs, dates and titles, then stores events in MongoDB. Separate dates in a recurring series stay separate.
+2. **Classify and merge.** PulseBLR uses Anthropic’s Claude Sonnet 5.5 to classify public listings by topic. All tagging paths share checks for promotions, cancellations and unrelated listings. The ingestion pipeline compares source IDs, dates and titles, then stores events in MongoDB. Separate dates in a recurring series stay separate.
 3. **Discover.** Next.js renders the public directory from the shared event filter. Public results prioritise opportunities to meet people. Visitors can switch to chronological order and share a filtered URL.
 4. **Keep in touch.** Signed-in members track plans and manage private contacts. A visitor can save a published contact and choose to share their own details without creating an account.
 
@@ -95,7 +95,7 @@ EMAIL_FROM="PulseBLR <digest@example.com>"
 - **Backend**: Next.js API Routes
 - **Database**: MongoDB with Mongoose
 - **Scraping**: Playwright (Luma), RSS Parser (Meetup)
-- **AI**: Configurable model providers with keyword fallback for event tagging
+- **AI** — [Claude Sonnet 5.5](https://platform.claude.com/docs/en/models/sonnet-5-5/overview) via a configurable gateway. Event tagging can fall back to NVIDIA NIM, the direct Anthropic API, then keyword rules. Requested follow-up drafts use only the gateway.
 - **Email**: Gmail SMTP via Nodemailer or Resend
 - **Automation**: GitHub Actions for daily scraping
 - **PWA**: Service Worker, Web App Manifest

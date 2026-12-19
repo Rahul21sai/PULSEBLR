@@ -38,6 +38,7 @@
  *      npx tsx scripts/diag-demo-readiness.ts --no-net    # skip every outbound request
  */
 import './load-env';
+import { claudeGatewayConfig } from '../lib/llm/claude-gateway';
 import connectDB from '../lib/mongodb';
 import Event from '../lib/models/Event';
 import mongoose from 'mongoose';
@@ -549,11 +550,11 @@ async function checkMarquee() {
 async function checkLlm() {
   heading(5, 'LLM TIERS — does anything above the keyword floor answer?');
 
-  const ica = { key: process.env.ICA_API_KEY, base: process.env.ICA_BASE_URL, model: process.env.ICA_MODEL };
+  const gateway = claudeGatewayConfig();
   const nvidia = { key: process.env.NVIDIA_API_KEY, model: process.env.NVIDIA_MODEL };
   const anthropic = process.env.ANTHROPIC_API_KEY;
 
-  console.log(`  IBM ICA        key ${ica.key ? 'set' : 'UNSET'}   model ${ica.model ?? '—'}`);
+  console.log(`  Claude gateway        key ${gateway.apiKey ? 'set' : 'UNSET'}   model ${gateway.model ? 'set' : 'UNSET'}`);
   console.log(`  NVIDIA NIM     key ${nvidia.key ? 'set' : 'UNSET'}   model ${nvidia.model ?? '—'}`);
   console.log(`  Anthropic      key ${anthropic ? 'set' : 'UNSET'}`);
 
@@ -563,20 +564,20 @@ async function checkLlm() {
   }
 
   let live = 0;
-  if (ica.key && ica.base) {
+  if (gateway.apiKey && gateway.baseUrl) {
     try {
-      const res = await fetch(`${ica.base.replace(/\/$/, '')}/models`, {
-        headers: { Authorization: `Bearer ${ica.key}` },
+      const res = await fetch(`${gateway.baseUrl.replace(/\/$/, '')}/models`, {
+        headers: { Authorization: `Bearer ${gateway.apiKey}` },
         signal: AbortSignal.timeout(12_000),
       });
       if (res.ok) {
         live += 1;
-        console.log(`  → ICA /models     ${res.status} OK`);
+        console.log(`  → Claude gateway /models     ${res.status} OK`);
       } else {
-        console.log(`  → ICA /models     ${res.status} ${(await res.text()).slice(0, 120)}`);
+        console.log(`  → Claude gateway /models     ${res.status} ${(await res.text()).slice(0, 120)}`);
       }
     } catch (err) {
-      console.log(`  → ICA /models     ${(err as Error).name}`);
+      console.log(`  → Claude gateway /models     ${(err as Error).name}`);
     }
   }
   if (nvidia.key) {

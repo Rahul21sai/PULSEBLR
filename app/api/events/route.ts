@@ -24,7 +24,7 @@ import { connectionScore } from '@/lib/events/connection-score';
  * The KEYWORD FLOOR only — never `tagEvents()`. This is the create path for one event with a person
  * waiting on the response, so it must not depend on a provider: `keywordTagging` is regex over title
  * and description, and `lib/llm/tagger.ts` instantiates no SDK at module scope, so importing it here
- * adds no network call and cannot fail when ICA is down. See the note at the call site.
+ * adds no network call and cannot fail when Claude gateway is down. See the note at the call site.
  */
 import { keywordTagging } from '@/lib/llm/tagger';
 import { duplicateKeyFields, errorLogLine, routeFailure } from '@/lib/http/errors';
@@ -364,7 +364,7 @@ export async function POST(request: NextRequest) {
    *
    * `keywordTagging` is pure and needs no provider: `lib/llm/tagger.ts` instantiates no SDK at
    * module scope, and the floor is regex over title + description. So this adds no network call and
-   * cannot fail when ICA is down.
+   * cannot fail when Claude gateway is down.
    */
   let category = fields.category;
   let tagConfidence = 0.6;

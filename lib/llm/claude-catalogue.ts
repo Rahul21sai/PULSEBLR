@@ -16,7 +16,7 @@ function stableClaude(id: string) {
   return { id, tier: match[1], version: +match[2] * 100 + Number(match[3] ?? 0), date: Number(match[4] ?? 0) };
 }
 
-export function supportsIcaFallback(model: string): boolean {
+export function supportsGatewayFallback(model: string): boolean {
   return !!stableClaude(model);
 }
 
@@ -48,15 +48,15 @@ async function queryCatalogue(baseUrl: string, key: string, model: string): Prom
 }
 
 // Keep each account's result separate without retaining raw keys in the cache.
-export function icaConfigId(baseUrl: string, key: string, model: string): string {
+export function gatewayConfigId(baseUrl: string, key: string, model: string): string {
   return createHash('sha256').update(JSON.stringify([baseUrl, key, model])).digest('hex');
 }
 
 const checks = new Map<string, Promise<CatalogueCheck>>();
 
 /** One lookup per configuration, also shared with the read-only diagnostic. */
-export function checkIcaCatalogue(baseUrl: string, key: string, model: string): Promise<CatalogueCheck> {
-  const id = icaConfigId(baseUrl, key, model);
+export function checkGatewayCatalogue(baseUrl: string, key: string, model: string): Promise<CatalogueCheck> {
+  const id = gatewayConfigId(baseUrl, key, model);
   let check = checks.get(id);
   if (!check) {
     check = queryCatalogue(baseUrl, key, model);

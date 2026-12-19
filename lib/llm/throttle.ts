@@ -13,7 +13,7 @@
  * WHAT IS SHARED AND WHAT IS NOT, because the two callers genuinely differ and flattening that
  * would be the wrong kind of DRY:
  *
- *   · `isRateLimited` is IDENTICAL in both and always will be — it describes what IBM ICA does,
+ *   · `isRateLimited` is IDENTICAL in both and always will be — it describes what Claude gateway does,
  *     not what any caller wants. Shared outright.
  *   · The CAP is not shared. The tagger waits up to 20s because it runs on a GitHub Actions
  *     runner with hundreds of batches queued behind it; the draft path waits at most 8s because
@@ -29,7 +29,7 @@
  *
  * ── THE STATUS CODE IS NOT ENOUGH, AND THAT IS THE WHOLE POINT ───────────────────────────────
  *
- * IBM ICA fronts Bedrock through litellm and **loses the 429 on the way**, delivering a throttle
+ * Claude gateway fronts Bedrock through litellm and **loses the 429 on the way**, delivering a throttle
  * as an HTTP **400** with the real cause only in the body:
  *
  *   400 {"detail":"litellm.RateLimitError: BedrockException - {\"message\":\"Too many requests,

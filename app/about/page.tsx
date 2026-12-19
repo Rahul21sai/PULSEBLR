@@ -43,6 +43,8 @@ export default function AboutPage() {
             <h1 id="about-title">Discover events.<br />Meet people.<br /><em>Build relationships.</em></h1>
             <p>Browse Bengaluru tech meetups, workshops and conferences without signing in.
               Register with the organiser, then sign in to keep your plans in Tracker.</p>
+            <p>PulseBLR uses Anthropic’s Claude Sonnet 5.5 to classify event listings by topic so you can
+              find meetups that match your interests.</p>
             <p>At the venue, show your QR card. If you enable guest replies, the person you meet can
               save your details and send theirs to your People list without an account.</p>
             <div className={styles.actions}>

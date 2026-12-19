@@ -18,14 +18,14 @@ async function main() {
     },
   ]);
   console.log(`Tagger end-to-end: ${Date.now() - started}ms`);
-  for (const name of ['IBM ICA', 'NVIDIA NIM', 'Anthropic']) {
+  for (const name of ['Claude gateway', 'NVIDIA NIM', 'Anthropic']) {
     const count = summary.providers[name];
     const status = count === undefined ? 'not configured or disabled' : count + ' classifications';
     console.log(name + ' — ' + status + (summary.errors[name] ? ', ' + summary.errors[name] : ''));
   }
-  if (summary.icaFallback) console.warn('ICA used a same-tier fallback. Check ICA_MODEL.');
+  if (summary.gatewayFallback) console.warn('Claude gateway used a same-tier fallback. Check CLAUDE_GATEWAY_MODEL.');
   if (summary.llm !== summary.total) {
-    console.error('At least one event only received keyword tags. Use scripts/test-ica.ts to isolate ICA.');
+    console.error('At least one event only received keyword tags. Use scripts/test-claude.ts to isolate Claude gateway.');
     process.exitCode = 1;
   }
 }

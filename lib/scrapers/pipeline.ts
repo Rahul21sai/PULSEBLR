@@ -161,7 +161,7 @@ export interface PipelineOptions {
    *  1. IT NEEDS A BROWSER. Same constraint as `renderCappedGroups` and the same consequence:
    *     `app/api/scrape/route.ts` imports this module into a Vercel function that cannot run
    *     Chromium. Only `scripts/scrape.ts` on a GitHub runner may turn it on.
-   *  2. IT SPENDS A FRONTIER MODEL PER CHANGED PAGE. ICA is the only working tier and it is
+   *  2. IT SPENDS A FRONTIER MODEL PER CHANGED PAGE. Claude gateway is the only working tier and it is
    *     shared, so this is the one stage in the pipeline whose cost is not a fetch.
    *  3. IT PRODUCES WORK FOR A HUMAN. Every candidate is a row somebody has to judge in
    *     `/admin` → Submissions. A stage that fills a review queue must be turned on by the

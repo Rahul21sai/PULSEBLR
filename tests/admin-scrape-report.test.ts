@@ -27,7 +27,7 @@ it('shows the actual manual workflow choices in the admin instructions', () => {
     on: { workflow_dispatch: { inputs: Record<string, { description: string }> } };
   };
   const panel = readFileSync('app/admin/AdminDashboard.tsx', 'utf8');
-  for (const key of ['verify_ica', 'dry_run', 'communities_only']) {
+  for (const key of ['verify_claude', 'dry_run', 'communities_only']) {
     expect(panel).toContain(workflow.on.workflow_dispatch.inputs[key].description);
   }
 });

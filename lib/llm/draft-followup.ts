@@ -45,6 +45,7 @@
  * `lib/notifications/reminder-policy.ts` uses against `reminders.ts`, and the reason is the same —
  * the rules worth pinning must be pinnable without a running MongoDB.
  */
+import { claudeGatewayConfig } from './claude-gateway';
 import { shortDateIST } from '../format';
 
 /* ══════════════════════════════════════════════════════════════════════════════════════════════
@@ -451,14 +452,14 @@ export type DraftResult =
       payload?: DraftPromptPayload;
     };
 
-/** ICA's own timeout. Prose is a bigger completion than a tag batch, but a user is waiting. */
+/** Claude gateway's own timeout. Prose is a bigger completion than a tag batch, but a user is waiting. */
 const TIMEOUT_MS = 30_000;
 
 /**
- * ICA REQUIRES `temperature: 1` AND WILL LIE ABOUT WHY.
+ * THE CLAUDE GATEWAY REQUIRES `temperature: 1` AND WILL LIE ABOUT WHY.
  *
  * Measured and recorded in CLAUDE.md: omitting `temperature` returns `400 {"detail":"Model not
- * found"}`, which sends you to check `ICA_MODEL` against `GET /models`, find it present, and conclude
+ * found"}`, which sends you to check `CLAUDE_GATEWAY_MODEL` against `GET /models`, find it present, and conclude
  * the catalogue is wrong. `temperature: 0.2` returns a 400 that is at least honest — "only
  * temperature=1 is supported". So 1 is sent explicitly and from the first request, rather than
  * discovering it through a wasted call the way the tagger's `MODELS_REQUIRING_TEMP_1` has to.
@@ -494,9 +495,7 @@ export async function generateFollowupDraft(
     return { ok: false, failure: 'no-material', detail: `Material problem: ${problem}`, problem };
   }
 
-  const apiKey = process.env.ICA_API_KEY;
-  const baseUrl = process.env.ICA_BASE_URL;
-  const model = process.env.ICA_MODEL;
+  const { apiKey, baseUrl, model } = claudeGatewayConfig();
 
   const user = buildDraftPrompt(material);
   const payload: DraftPromptPayload = {
@@ -517,7 +516,7 @@ export async function generateFollowupDraft(
     return {
       ok: false,
       failure: 'unavailable',
-      detail: 'ICA_API_KEY / ICA_BASE_URL / ICA_MODEL are not all set.',
+      detail: 'CLAUDE_GATEWAY_API_KEY / CLAUDE_GATEWAY_BASE_URL / CLAUDE_GATEWAY_MODEL are not all set.',
       payload,
     };
   }
@@ -560,13 +559,13 @@ export async function generateFollowupDraft(
         return {
           ok: false,
           failure: 'unavailable',
-          detail: `ICA rate-limited after ${RATE_LIMIT_ATTEMPTS} attempts: ${body.slice(0, 200)}`,
+          detail: `Claude gateway rate-limited after ${RATE_LIMIT_ATTEMPTS} attempts: ${body.slice(0, 200)}`,
           payload,
         };
       }
       const wait = retryAfterMs(response.headers.get('retry-after'), attempt);
       console.warn(
-        `[draft-followup] ICA throttled (HTTP ${response.status}) — waiting ${wait}ms, ` +
+        `[draft-followup] Claude gateway throttled (HTTP ${response.status}) — waiting ${wait}ms, ` +
           `attempt ${attempt + 2}/${RATE_LIMIT_ATTEMPTS}`
       );
       await new Promise(resolve => setTimeout(resolve, wait));
@@ -579,14 +578,14 @@ export async function generateFollowupDraft(
        * without a new credential, 404 means the model is not on this account, and a 5xx from the
        * gateway is not something to hammer behind a button press. The tagger's circuit breaker is
        * deliberately NOT reached into: it is process state keyed by provider name, and retiring the
-       * whole ICA provider — the only working tier — because a draft failed would take tagging down
+       * whole Claude gateway provider — the only working tier — because a draft failed would take tagging down
        * with it. The per-user rate limit on the route is what bounds cost here instead.
        */
       const body = (await response.text()).slice(0, 300);
       return {
         ok: false,
         failure: 'unavailable',
-        detail: `ICA error ${response.status}: ${body}`,
+        detail: `Claude gateway error ${response.status}: ${body}`,
         payload,
       };
     }
@@ -611,7 +610,7 @@ export async function generateFollowupDraft(
     return {
       ok: false,
       failure: 'unavailable',
-      detail: /abort|timeout/i.test(message) ? `ICA timed out after ${TIMEOUT_MS}ms` : message,
+      detail: /abort|timeout/i.test(message) ? `Claude gateway timed out after ${TIMEOUT_MS}ms` : message,
       payload,
     };
   }

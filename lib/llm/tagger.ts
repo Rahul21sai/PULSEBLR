@@ -1,3 +1,4 @@
+import { claudeGatewayConfig } from './claude-gateway';
 import { EVENT_CATEGORIES } from '../models/Event';
 import {
   TECH_FLAG_CATEGORIES,
@@ -11,7 +12,7 @@ import {
   type EventTier,
 } from '../event-types';
 import { isRateLimited, retryAfterMs, BATCH_BACKOFF_CAP_MS } from './throttle';
-import { checkIcaCatalogue, icaConfigId, supportsIcaFallback } from './ica-catalogue';
+import { checkGatewayCatalogue, gatewayConfigId, supportsGatewayFallback } from './claude-catalogue';
 import { technicalSeries } from './technical-series';
 import { cancelledGidsEdition } from '../events/withdrawn-editions';
 import { looksLikeBusinessGathering, offTopicReason } from '../events/off-topic';
@@ -51,7 +52,7 @@ export interface TaggingSummary {
   errors: Record<string, string>;
   disabled: string[];
   /** At least one event was tagged by a catalogue-verified replacement. */
-  icaFallback?: boolean;
+  gatewayFallback?: boolean;
 }
 
 export interface TaggingInput {
@@ -122,7 +123,7 @@ const BATCH_SIZE = 5;
  * roughly threefold. Lenient parsing still covers a short response either way.
  */
 const PROVIDER_BATCH_SIZE: Record<string, number> = {
-  'IBM ICA': 15,
+  'Claude gateway': 15,
   Anthropic: 15,
   'NVIDIA NIM': 5,
 };
@@ -260,7 +261,7 @@ function buildBatchPrompt(inputs: TaggingInput[]): string {
     .join('\n\n');
 }
 
-// ICA needs temperature 1 on the first request (see CLAUDE.md, Environment).
+// Claude gateway needs temperature 1 on the first request (see CLAUDE.md, Environment).
 // Other OpenAI-compatible gateways may require 1 only for particular models.
 const MODELS_REQUIRING_TEMP_1 = new Set<string>();
 
@@ -272,7 +273,7 @@ class ModelUnavailable extends TaggingError {}
 function httpFailure(status: number, body = ''): TaggingError {
   let cause = '';
   if (status === 401 || status === 403 ||
-      (status === 400 && /unknown icakey|access denied|not authorized|(?:api.?key|token).{0,24}(?:expired|invalid)|invalid api.?key/i.test(body))) {
+      (status === 400 && /unknown [a-z]{0,20}key|access denied|not authorized|(?:api.?key|token).{0,24}(?:expired|invalid)|invalid api.?key/i.test(body))) {
     cause = 'credentials or access';
   } else if (status === 404 ||
              (status === 400 && !/temperature|context length|max[_ ]tokens/i.test(body) &&
@@ -332,10 +333,10 @@ const DEAD_MODELS = new Set<string>();
 /**
  * Timeout counter per model, and the threshold before we give up on it.
  *
- * Measured failure this caused: ICA's claude-sonnet-5 timed out ONCE mid-run. The
- * original code marked it dead on that first timeout; because ICA has no fallback
+ * Measured failure this caused: Claude gateway's claude-sonnet-5 timed out ONCE mid-run. The
+ * original code marked it dead on that first timeout; because Claude gateway has no fallback
  * model configured, its chain became empty and every later batch threw
- * "no usable model", which tripped the circuit breaker for ICA and then NVIDIA.
+ * "no usable model", which tripped the circuit breaker for Claude gateway and then NVIDIA.
  * A single transient blip therefore dropped 750 events to keyword tagging — a worse
  * outcome than the slow-but-working path. Genuinely dead models (glm-5.2) time out
  * every single time and still get retired quickly; transient ones now recover.
@@ -359,7 +360,7 @@ function recordTimeout(model: string, provider: string): void {
 // ─────────────────────────────────────────────────────────────────────────────
 // PROVIDER CIRCUIT BREAKER
 //
-// Why there is a breaker at all (the original measurement): with an expired ICA
+// Why there is a breaker at all (the original measurement): with an expired Claude gateway
 // key returning an instant 401 and a NVIDIA endpoint timing out at 45 s, EVERY
 // batch paid ~46 s before falling back to keywords. Across 105 batches that is 80
 // minutes of waiting to produce exactly the keyword tagging we'd have got for
@@ -453,7 +454,7 @@ const NVIDIA_FAST_MODEL = 'meta/llama-3.1-8b-instruct';
  * THROTTLE HANDLING LIVES IN `lib/llm/throttle.ts`, NOT HERE.
  *
  * It was written here first, then written a second time in `draft-followup.ts` because this file
- * did not export it — so it is now shared. The module header carries the full evidence: ICA fronts
+ * did not export it — so it is now shared. The module header carries the full evidence: Claude gateway fronts
  * Bedrock through litellm and loses the 429, delivering a throttle as an HTTP 400 with the cause
  * only in the body, and before that predicate existed the first throttled batch tripped the strike
  * counter and every later batch in the run fell to the keyword floor.
@@ -475,9 +476,9 @@ async function callOpenAICompatible(userPrompt: string, opts: ProviderConfig): P
   let lastError: Error | undefined;
 
   for (const model of chain) {
-    const modelId = provider === 'IBM ICA' ? icaConfigId(baseUrl, apiKey, model) : `${provider}:${model}`;
+    const modelId = provider === 'Claude gateway' ? gatewayConfigId(baseUrl, apiKey, model) : `${provider}:${model}`;
     if (DEAD_MODELS.has(modelId)) continue;
-    let temperature = provider === 'IBM ICA' || MODELS_REQUIRING_TEMP_1.has(modelId) ? 1 : 0.2;
+    let temperature = provider === 'Claude gateway' || MODELS_REQUIRING_TEMP_1.has(modelId) ? 1 : 0.2;
     const call = () =>
       fetch(url, {
         method: 'POST',
@@ -502,7 +503,7 @@ async function callOpenAICompatible(userPrompt: string, opts: ProviderConfig): P
           // to that plus
           //   "audience":["senior-engineers","data"],"perks":["snacks","swag"],
           //   "tier":"community"                                 ~80 chars, ~25 tok
-          // — call it 60 tokens per event. At the largest batch (15, for ICA and
+          // — call it 60 tokens per event. At the largest batch (15, for Claude gateway and
           // Anthropic) that is ~900, so 4000 is still ~4x headroom and the 200/event
           // figure above is still the conservative one. Left UNCHANGED deliberately:
           // 4000 is a value these gateways are known to accept, and raising a
@@ -517,7 +518,7 @@ async function callOpenAICompatible(userPrompt: string, opts: ProviderConfig): P
     try {
       let response = await call();
       let throttles = 0;
-      // Read each error body exactly once. ICA wraps Bedrock throttling as a
+      // Read each error body exactly once. Claude gateway wraps Bedrock throttling as a
       // 400 and the FIRST such response already needs its Retry-After honoured.
       while (!response.ok) {
         if (response.status === 401 || response.status === 403) {
@@ -742,33 +743,33 @@ function coerce(raw: unknown, fallback: TaggingResult, input: TaggingInput): Tag
 interface TaggingProvider {
   name: string;
   run: (prompt: string) => Promise<string>;
-  usedIcaFallback?: boolean;
+  usedGatewayFallback?: boolean;
 }
 
 const replacements = new Map<string, string>();
 
 // Do not switch on latency, quota, bad credentials or unparseable output.
 // A failed chat request AND confirmed catalogue absence are both required.
-function icaProvider(opts: ProviderConfig): TaggingProvider {
+function gatewayProvider(opts: ProviderConfig): TaggingProvider {
   const { baseUrl, apiKey, model } = opts;
-  const id = icaConfigId(baseUrl, apiKey, model);
+  const id = gatewayConfigId(baseUrl, apiKey, model);
   return {
-    name: 'IBM ICA',
+    name: 'Claude gateway',
     async run(prompt) {
       let replacement = replacements.get(id);
       if (!replacement) {
         try {
           return await callOpenAICompatible(prompt, opts);
         } catch (error) {
-          if (!(error instanceof ModelUnavailable) || !supportsIcaFallback(model)) throw error;
-          const check = await checkIcaCatalogue(baseUrl, apiKey, model);
+          if (!(error instanceof ModelUnavailable) || !supportsGatewayFallback(model)) throw error;
+          const check = await checkGatewayCatalogue(baseUrl, apiKey, model);
           if (check.listed !== false || !check.alternative) throw error;
           replacement = check.alternative;
           replacements.set(id, replacement);
-          console.warn('[IBM ICA] Configured model absent from catalogue. Trying a version on the same tier.');
+          console.warn('[Claude gateway] Configured model absent from catalogue. Trying a version on the same tier.');
         }
       }
-      this.usedIcaFallback = true;
+      this.usedGatewayFallback = true;
       return callOpenAICompatible(prompt, { ...opts, model: replacement });
     },
   };
@@ -781,16 +782,12 @@ function activeProviders(): TaggingProvider[] {
   // Legacy opt-out for scripts. The scraper also has a per-call skipLlm option.
   if (process.env.PULSEBLR_SKIP_LLM === '1') return providers;
 
-  const icaKey = process.env.ICA_API_KEY?.trim();
-  const icaBase = process.env.ICA_BASE_URL?.trim();
-  const icaModel = process.env.ICA_MODEL?.trim();
-  if (icaKey && icaBase && icaModel) {
-    providers.push(icaProvider({
-      apiKey: icaKey,
-      baseUrl: icaBase,
-      model: icaModel,
-      provider: 'IBM ICA',
-      credentialEnv: 'ICA_API_KEY',
+  const { apiKey, baseUrl, model } = claudeGatewayConfig();
+  if (apiKey && baseUrl && model) {
+    providers.push(gatewayProvider({
+      apiKey, baseUrl, model,
+      provider: 'Claude gateway',
+      credentialEnv: 'CLAUDE_GATEWAY_API_KEY',
     }));
   }
   if (process.env.NVIDIA_API_KEY) {
@@ -846,8 +843,8 @@ export async function tagEventsWithReport(
   let partialBatches = 0;
 
   for (let offset = 0; offset < inputs.length;) {
-    // Size each request for the provider actually serving it. When ICA fails
-    // mid-run, NVIDIA must still see at most five events, never ICA's fifteen.
+    // Size each request for the provider actually serving it. When Claude gateway fails
+    // mid-run, NVIDIA must still see at most five events, never Claude gateway's fifteen.
     const available = providers.filter(p => !isProviderDisabled(p.name));
     if (!available.length) break;
     let batchSize = 0;
@@ -874,7 +871,7 @@ export async function tagEventsWithReport(
         // Try the next provider, keeping keywords if none can classify.
         if (!applied.size) throw new TaggingError('invalid classification response');
         clearProviderStrikes(provider.name);
-        if (provider.usedIcaFallback) summary.icaFallback = true;
+        if (provider.usedGatewayFallback) summary.gatewayFallback = true;
         summary.providers[provider.name] += applied.size;
         summary.llm += applied.size;
         summary.keywords -= applied.size;
@@ -1026,7 +1023,7 @@ const FOOD_RE =
 // degrade when providers are down, it DISAPPEARS — and it disappears silently,
 // because an empty facet looks like an honest absence of data.
 //
-// That is not hypothetical here. Measured 2026-09-10 in this checkout: IBM ICA
+// That is not hypothetical here. Measured 2026-09-10 in this checkout: Claude gateway
 // returns 401 (expired developer key), NVIDIA's configured
 // meta/llama-3.1-8b-instruct returns 410 (end of life 2026-08-26) and all 80 models
 // its /models endpoint lists return 404 "not found for account", and

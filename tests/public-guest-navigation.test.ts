@@ -1,6 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import AboutPage from '@/app/about/page';
 import AppShell from '@/app/components/AppShell';
 import { canRestoreEventList } from '@/app/components/EventReturn';
 import { MemberLink } from '@/app/components/PublicNav';
@@ -26,6 +27,15 @@ describe('public navigation', () => {
     viewer.path = '/events';
     viewer.search = '';
     viewer.member = false;
+  });
+
+  it('explains event classification to signed-out visitors', ({ onTestFinished }) => {
+    vi.stubEnv('PULSEBLR_SUPPORT_EMAIL', 'support@example.test');
+    onTestFinished(() => { vi.unstubAllEnvs(); });
+    viewer.path = '/about';
+    const html = renderToStaticMarkup(createElement(AboutPage));
+    expect(html).toContain('Anthropic’s Claude Sonnet 5.5 to classify event listings');
+    expect(html).toContain('href="/events"');
   });
 
   it.each(['/events', '/events/demo', '/companies', '/digest', '/topics/ai'])(
