@@ -59,7 +59,11 @@ export default function AccountProfile({ page }: { page: '/dashboard' | '/settin
               ) : (
                 <ButtonLink href="/dashboard" tone="secondary" size="sm" icon="dashboard">Dashboard</ButtonLink>
               )}
-              <Button tone="quiet" size="sm" icon="logout" onClick={handleSignOut} disabled={pending} aria-busy={pending}>
+              <Button tone="quiet" size="sm" onClick={handleSignOut} disabled={pending} aria-busy={pending}>
+                <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none"
+                  stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M10 4H4v16h6M9 12h12m-5-5 5 5-5 5" />
+                </svg>
                 {pending ? 'Signing out…' : 'Sign out'}
               </Button>
             </div>

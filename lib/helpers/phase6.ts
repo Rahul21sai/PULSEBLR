@@ -2,6 +2,7 @@ import { Types } from 'mongoose';
 import connectDB from '../mongodb';
 import TrackerEntry from '../models/TrackerEntry';
 import Contact from '../models/Contact';
+import Folder from '../models/Folder';
 import Event from '../models/Event';
 import Person from '../models/Person';
 import { DEFAULT_TARGET_COMPANIES } from '../models/User';
@@ -115,6 +116,12 @@ export async function migratedClientIds(
   return new Set(found.map(c => c.clientId));
 }
 
+// An isolated dashboard route can load Contact before anything has registered
+// Folder. Give populate the model directly and keep every folder read owner-scoped.
+function contactFolder(userId: string) {
+  return { path: 'folderId', model: Folder, match: { userId }, select: 'name eventId implicit' };
+}
+
 export interface PendingFollowUpOptions {
   /**
    * Also include follow-ups due within the next N days.
@@ -153,7 +160,7 @@ export async function getPendingFollowUps(
     followUpAt: { $ne: null, $lte: horizon },
     followedUp: { $ne: true },
   })
-    .populate('folderId')
+    .populate(contactFolder(userId))
     .sort({ followUpAt: 1 })
     .lean();
 
@@ -323,7 +330,7 @@ export async function detectRepeatConnections(userId: string): Promise<RepeatCon
   }
 
   const [contacts, people] = await Promise.all([
-    Contact.find({ userId }).populate({ path: 'folderId', match: { userId } }).lean(),
+    Contact.find({ userId }).populate(contactFolder(userId)).lean(),
     Person.find({ userId, mergedInto: null }).select('contactKeys sourceProfileId').lean(),
   ]);
   const bridge = repeatIdentityBridge([
