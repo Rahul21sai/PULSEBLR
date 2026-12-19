@@ -290,7 +290,7 @@ export function MobileBottomNav() {
             <span aria-hidden="true" className="pocket-icon">
               <span className="material-symbols-outlined text-[20px]"
                 style={{ fontVariationSettings: `'FILL' ${active ? 1 : 0}, 'wght' ${active ? 540 : 400}` }}>
-                {profile ? 'account_circle' : link.icon}
+                {profile ? 'person' : link.icon}
               </span>
             </span>
             <span className="pocket-label">
