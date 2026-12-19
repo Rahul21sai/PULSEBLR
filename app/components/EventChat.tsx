@@ -48,6 +48,7 @@ export default function EventChat() {
   const panel = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
+  const conversation = useRef<HTMLDivElement>(null);
   const latest = useRef<HTMLDivElement>(null);
   const request = useRef<AbortController | null>(null);
   const [open, setOpen] = useState(false);
@@ -87,8 +88,11 @@ export default function EventChat() {
     request.current = null;
   }, []);
   useEffect(() => {
-    // Start at the first result, even if the full answer is taller than the panel.
-    latest.current?.scrollIntoView({ block: 'start' });
+    // Only move the conversation. Scrolling the whole dialog can push the
+    // title and close button offscreen when a reply is taller than the panel.
+    const list = conversation.current;
+    const turn = latest.current;
+    if (open && list && turn) list.scrollTop = turn.offsetTop;
   }, [open, last, pending, failure]);
 
   function reset() {
@@ -159,7 +163,7 @@ export default function EventChat() {
                 </svg>
               </button>
             </div>
-            <div className={styles.body}>
+            <div className={styles.body} ref={conversation}>
               {!last && !pending && !failure && (
                 <div className={styles.intro}>
                   <h3>What would you like to attend?</h3>
