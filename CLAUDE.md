@@ -135,7 +135,7 @@ verified. Duplicating those as unit tests would only produce slow, flaky copies.
 | `probe-bevy-tenants.ts` | Test candidate Bevy hosts for a real `/api/search/event`. Run before adding to `BEVY_HOSTS` — 36 candidates yielded only 5. Read-only. |
 | `probe-event-microsites.ts` / `probe-microsites-round2.ts` | Why per-event company microsites (aws-experience.com and friends) cannot be scraped. Read-only. |
 | `test-new-adapters.ts` | Smoke test for `devevents` and the expanded Bevy tenant list. No DB writes. |
-| `test-tagging.ts` / `test-ica.ts` | Tagger and IBM ICA credential checks in isolation. |
+| `test-tagging.ts` / `test-claude.ts` | Tagger and Claude gateway credential checks in isolation. |
 | `migrate-categories.ts` | Map stored events from the retired 32-category taxonomy onto the current 22 via `CATEGORY_MIGRATION`. `--dry`. |
 | `backfill-connection-score.ts` | Recompute `Event.connectionScore`. Run after editing the weights. |
 | `cleanup-sources.ts` | Delete stale legacy `Source` rows that no adapter can ever scrape again. |
@@ -310,13 +310,13 @@ Copy `.env.example` → `.env.local`. Required: `MONGODB_URI` (defaults to `mong
 
 **`ADMIN_EMAILS` is required to use the Settings page** — a comma-separated list of Google account emails allowed to run the scraper and edit events/sources. It fails closed: unset means every admin endpoint returns 503 with a message naming the variable, so a 503 from `/api/scrape` is a configuration problem, not a bug.
 
-LLM tagging cascades **IBM ICA → NVIDIA NIM → Anthropic → keyword heuristics**, and every tier is optional — with no key at all the pipeline still runs on keywords.
+LLM tagging cascades **Claude gateway → NVIDIA NIM → direct Anthropic → keyword heuristics**, and every tier is optional — with no key at all the pipeline still runs on keywords.
 
 > **`NVIDIA_MODEL` matters more than it looks.** Verified 2026-08-09: `z-ai/glm-5.2` and `meta/llama-3.3-70b-instruct` are both listed by `GET /models` on a valid key but never respond (>25 s timeout), while `meta/llama-3.1-8b-instruct` answers in ~376 ms. Classification is a small task, so the 8B model is the right fit. Run `scripts/check-nvidia-models.ts` before changing it. The tagger also fails over to a known-good model on its own and trips a circuit breaker after 3 consecutive provider failures (process-scoped — see §3), so a bad config degrades to keywords in seconds rather than adding ~46 s per batch.
 
-> **`{"detail":"Model not found"}` from IBM ICA usually means the TEMPERATURE is missing, not the
+> **`{"detail":"Model not found"}` from the Claude gateway usually means the TEMPERATURE is missing, not the
 > model.** This is the most expensive error message in the stack, because it sends you to the
-> wrong place: you check `ICA_MODEL` against `GET /models`, find it present and correct, and
+> wrong place: you check `CLAUDE_GATEWAY_MODEL` against `GET /models`, find it present and correct, and
 > conclude the catalogue is lying. Measured 2026-08-24 against the live endpoint with
 > `claude-sonnet-5`, varying only the request body:
 >
@@ -326,14 +326,14 @@ LLM tagging cascades **IBM ICA → NVIDIA NIM → Anthropic → keyword heuristi
 > | `temperature: 0.2` | 400, and honest about it — "only temperature=1 is supported" |
 > | `temperature: 1` | 200 |
 >
-> So the model name is a red herring: ICA rejects the *request shape* and blames the model. Send
+> So the model name is a red herring: Claude gateway rejects the *request shape* and blames the model. Send
 > `temperature: 1` explicitly on this provider. `max_tokens: 4000` is fine either way.
 >
 > **Worse, the model-level fallback cannot rescue it.** `tagger.ts` falls through to
-> `fallbackModel` on a **404** but THROWS on a **400**, so an ICA failure of this shape skips the
+> `fallbackModel` on a **404** but THROWS on a **400**, so a Claude gateway failure of this shape skips the
 > model chain entirely and drops to the next provider. The chain looks configured and is
 > unreachable on this path — which is how `check-llm.ts` can report "2/2 via LLM" while none of it
-> came from ICA. If you fix the temperature, also decide whether a 400 should fall through.
+> came from the Claude gateway. If you fix the temperature, also decide whether a 400 should fall through.
 
 > `README.md` predates the current architecture. Trust the code and this file where they disagree.
 
@@ -544,12 +544,12 @@ The category taxonomy (`EVENT_CATEGORIES`, 32 values) lives in `lib/models/Event
 > **That `--inconsistent` choice was a decision about a MODEL, not a law — re-decide it when the
 > provider changes.** The measurement above is specific to `llama-3.1-8b`: it fixes `isTechEvent`
 > well but returns FEWER categories, losing a correct Event-type tag the filter rail depends on.
-> That trade-off is a property of an 8B model. A frontier model on the ICA path may well invert
+> That trade-off is a property of an 8B model. A frontier model on the Claude gateway path may well invert
 > it, which would make `--all` strictly better and would reach the *agreed-upon* errors
 > `--inconsistent` is structurally blind to (see the next warning).
 >
 > Re-measure with `diag-retag-preview.ts` before switching — it writes nothing, and its rule is
-> that FIXED must clearly exceed BROKE with no control regressing. **Fix the ICA temperature
+> that FIXED must clearly exceed BROKE with no control regressing. **Fix the Claude gateway temperature
 > defect documented under Environment first**, or the preview silently measures NVIDIA again and
 > tells you nothing about the model you are actually asking about.
 
@@ -1722,7 +1722,7 @@ public read path depends on.
 
 ### 13. Automation
 
-`.github/workflows/daily-scrape.yml` is scheduled at 06:17 IST and `daily-digest.yml` at 08:00 IST. They run independently. GitHub can delay scheduled runs. Secrets: `MONGODB_URI`, optional `NVIDIA_API_KEY`/`NVIDIA_MODEL`/`ICA_*`/`ANTHROPIC_API_KEY`, and the email configuration in `daily-digest.yml`.
+`.github/workflows/daily-scrape.yml` is scheduled at 06:17 IST and `daily-digest.yml` at 08:00 IST. They run independently. GitHub can delay scheduled runs. Secrets: `MONGODB_URI`, optional `NVIDIA_API_KEY`/`NVIDIA_MODEL`/`CLAUDE_GATEWAY_*`/`ANTHROPIC_API_KEY`, and the email configuration in `daily-digest.yml`.
 
 ---
 
@@ -1807,19 +1807,19 @@ audit log, so the partial index on `deletedAt` is currently unqueried and says s
 
 Six more streams. Commits carry the measurements; this section is the map plus the traps.
 
-> **RESOLVED 2026-09-10 (later the same day) — ICA IS BACK, AND A SECOND BUG WAS HIDING BEHIND IT.**
-> The base URL had moved off the beta host: `api.nextgen-beta.ica.ibm.com` -> `api.servicesessentials.ibm.com/v1/chat-models`. A new key alone did not fix it and reported
-> `{"error":"Unknown icaKey"}` — the key and the base URL have to come from the SAME environment,
+> **RESOLVED 2026-09-10 (later the same day) — THE CLAUDE GATEWAY IS BACK, AND A SECOND BUG WAS HIDING BEHIND IT.**
+> The base URL had moved off the beta host: `retired beta gateway → production gateway (/v1/chat-models)`. A new key alone did not fix it and reported
+> `unrecognized gateway key` — the key and the base URL have to come from the SAME environment,
 > so check the host before concluding a key is bad. `claude-sonnet-5` is in the 22-model list and
 > `check-llm.ts` reports `Tagging: 2/2 via LLM`. NVIDIA is still dead at the account level and
-> Anthropic is still unset, so ICA is currently the ONLY working tier and there is no second net.
+> Anthropic is still unset, so the Claude gateway was then the ONLY working tier and there is no second net.
 > Read the block below as the outage record.
 
 > **EVERY LLM TIER WAS DOWN, AND THE KEYWORD FLOOR WAS PRODUCTION. Measured 2026-09-10.**
 >
 > | tier | status |
 > | --- | --- |
-> | IBM ICA | **401** `{"error":"Developer API key has expired"}` |
+> | Claude gateway | **401** `{"error":"Developer API key has expired"}` |
 > | NVIDIA NIM | **410** `meta/llama-3.1-8b-instruct` — **end of life 2026-08-26** |
 > | NVIDIA NIM | **404** on every candidate, *including models `GET /models` lists* — "Not found for account", so this is **account access**, not a stale model name |
 > | Anthropic | `ANTHROPIC_API_KEY` unset |
@@ -1834,7 +1834,7 @@ Six more streams. Commits carry the measurements; this section is the map plus t
 >
 > Three separate credentials need attention, and `NVIDIA_MODEL` alone will not fix it — no model on
 > that account answers. `check-nvidia-models.ts` exists to choose one from evidence once access is
-> restored. Note the **ICA key expiring affects other projects that depend on it**, not only this one.
+> restored. Note the **Claude gateway key expiring affects other projects that depend on it**, not only this one.
 
 | Stream | Where | The one thing to know |
 | --- | --- | --- |
@@ -1930,19 +1930,19 @@ reachable without a database write.
 
 ---
 
-### 16. What landed 2026-09-11 — the ICA-unblocked batch
+### 16. What landed 2026-09-11 — restoring the Claude gateway
 
 Three streams that had all been waiting on a frontier model, plus two defects found while merging.
 
-> **ICA'S BASE URL MOVED, AND A NEW KEY ALONE DOES NOT FIX IT.**
-> `api.nextgen-beta.ica.ibm.com` -> `api.servicesessentials.ibm.com/v1/chat-models`. A fresh key
-> against the old host answers `{"error":"Unknown icaKey"}`, which reads like a bad key and is not:
+> **THE CLAUDE GATEWAY'S BASE URL MOVED, AND A NEW KEY ALONE DOES NOT FIX IT.**
+> `retired beta gateway → production gateway (/v1/chat-models)`. A fresh key
+> against the old host answers `unrecognized gateway key`, which reads like a bad key and is not:
 > **the key and the base URL have to come from the same environment.** Check the host before
 > concluding a credential is dead. NVIDIA is still dead at the account level (every model 404s
 > "not found for account", including ones its own `/models` lists) and Anthropic is unset — so
-> **ICA is the only working tier and there is no second net.**
+> **Claude gateway is the only working tier and there is no second net.**
 
-> **ICA DELIVERS A THROTTLE AS AN HTTP 400, AND THAT SILENTLY FAKED A MEASUREMENT.** It fronts
+> **THE CLAUDE GATEWAY DELIVERS A THROTTLE AS AN HTTP 400, AND THAT SILENTLY FAKED A MEASUREMENT.** It fronts
 > Bedrock through litellm and loses the 429 on the way:
 > `400 {"detail":"litellm.RateLimitError: BedrockException - Too many requests…"}`. The tagger threw
 > on any 400 not mentioning `temperature`, so a transient throttle was handled as permanent: no
@@ -2046,7 +2046,7 @@ Three streams that had all been waiting on a frontier model, plus two defects fo
 > **ONE THROTTLE IMPLEMENTATION: `lib/llm/throttle.ts`.** It was written three times in one day —
 > the tagger's, a copy in `draft-followup.ts` (correctly refusing to reach into a file it did not
 > own), and a third about to be written for microsites. `isRateLimited` is shared outright because it
-> describes what ICA does, not what a caller wants. The **CAP is a required parameter**, because 20s
+> describes what Claude gateway does, not what a caller wants. The **CAP is a required parameter**, because 20s
 > is right for a batch on a runner with hundreds queued behind it and wrong where a person is
 > watching a spinner. `random` is injectable so jittered backoff is testable arithmetically rather
 > than statistically.

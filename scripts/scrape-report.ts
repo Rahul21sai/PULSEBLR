@@ -23,7 +23,7 @@ export function scrapeReport(result: PipelineResult, options: PipelineOptions) {
   }
   if (issues.length) warnings.push(issues.length + ' sources reported errors. See the source table.');
   if (result.errors.length && !issues.length) warnings.push(result.errors.length + ' pipeline warnings. Check the job log.');
-  if (tagging.icaFallback) warnings.push('IBM ICA used a same-tier replacement. Update ICA_MODEL.');
+  if (tagging.gatewayFallback) warnings.push('Claude gateway used a same-tier replacement. Update CLAUDE_GATEWAY_MODEL.');
   const providers = Object.entries(tagging.providers);
   if (providers.length && tagging.total && !tagging.llm) {
     warnings.push('Configured models classified zero events. Every event used keywords.');

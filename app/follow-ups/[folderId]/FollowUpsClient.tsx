@@ -173,7 +173,7 @@ export default function FollowUpsClient({ folderId }: { folderId: string }) {
                   </span>
                   <span>
                     Drafting sends your note about that person, with their name, role, company and the
-                    event, to the drafting model (IBM-hosted Claude). Their email, phone, LinkedIn and
+                    event, to Anthropic’s Claude through a third-party gateway. Their email, phone, LinkedIn and
                     your tags stay here. Nothing is sent until you tap Draft, and no message is ever
                     sent for you.
                   </span>

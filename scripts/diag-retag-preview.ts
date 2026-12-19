@@ -11,7 +11,7 @@
  * damage persists because ingestion UNIONS categories and can never remove one.
  *
  * The obvious next move is `retag-events.ts --all`. That would rewrite ~1048 documents using
- * NVIDIA's llama-3.1-8b, since the IBM ICA key has expired — a smaller model than whatever
+ * NVIDIA's llama-3.1-8b, since the Claude gateway key has expired — a smaller model than whatever
  * produced some of the current tags. Rewriting the whole corpus with an unvalidated model is
  * how you turn a 7% problem into a 30% one.
  *
@@ -134,7 +134,7 @@ async function main() {
   console.log(`\n  FIXED ${fixed}   BROKE ${broken}   still wrong ${unchanged}`);
   console.log('\n  DECISION RULE: run retag-events.ts only if FIXED clearly exceeds BROKE and no');
   console.log('  control regressed. Otherwise the model is not good enough to rewrite the corpus');
-  console.log('  with, and the right move is to restore a stronger provider first (the IBM ICA');
+  console.log('  with, and the right move is to restore a stronger provider first (the Claude gateway');
   console.log('  key has expired) rather than to re-tag 1048 documents with this one.');
 
   await mongoose.disconnect();

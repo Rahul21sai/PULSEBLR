@@ -147,9 +147,9 @@ function sections(supportEmail: string): LegalSection[] {
           </p>
           <p>
             If you ask PulseBLR to draft a follow-up, the contact details and notes needed for that
-            draft may be sent to IBM ICA: the contact&apos;s name, company, role and headline, the
-            event and date you met, and your notes about them. The feature runs only when you request
-            it; PulseBLR does not publish the draft or send it to the contact for you.
+            draft may be sent to a third-party gateway that provides access to Anthropic’s Claude.
+            This includes the contact&apos;s name, company, role and headline, the event and date you
+            met, and your notes about them. PulseBLR shows you the draft and never sends it to the contact.
           </p>
           <p>
             We process your data because you asked for the service by signing in and turning features
@@ -211,10 +211,9 @@ function sections(supportEmail: string): LegalSection[] {
           <p>
             PulseBLR collects event listings from public event sources and links back to the original
             organiser or ticket page. Public listing data is separate from your private tracker data.
-            Public event listings may be sent to IBM ICA for extraction and to IBM ICA and/or NVIDIA
-            NIM, as configured, for classification and tagging, with Anthropic as a further fallback
-            when configured. The title and description of an event you add may be classified the
-            same way.
+            Public event listings may go through the Claude gateway for extraction and tagging, with
+            NVIDIA NIM and the direct Anthropic API available as fallbacks for tagging. The title and
+            description of an event you add may be classified the same way.
           </p>
           <p>
             An event you add for yourself stays private unless you explicitly submit it for review
@@ -230,8 +229,9 @@ function sections(supportEmail: string): LegalSection[] {
         <>
           <p>
             PulseBLR uses Google for sign-in, Vercel to host the application, MongoDB Atlas to store
-            application data, and IBM ICA for follow-up drafts you request and public listing
-            processing. NVIDIA NIM may process configured public listing classification and tagging.
+            application data, and a third-party Claude gateway for public listings and follow-up drafts
+            you request. The gateway operator processes the information sent to it. NVIDIA NIM and
+            the direct Anthropic API are used only as fallbacks for event classification.
             If you enable email, Google (Gmail) or Resend processes the message and delivery address,
             depending on the sender configured for the mailing. The sending mailbox may keep a copy
             of the message. If you enable
@@ -384,7 +384,7 @@ export default function PrivacyPage() {
   return (
     <LegalShell
       route="privacy"
-      effective="15 December 2026"
+      effective="19 December 2026"
       title="Privacy policy"
       intro={
         <p>

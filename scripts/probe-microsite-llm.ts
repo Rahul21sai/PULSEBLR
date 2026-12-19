@@ -22,7 +22,7 @@
  * Run:
  *   npx tsx scripts/probe-microsite-llm.ts                 # cheap paths only, no browser, no LLM
  *   npx tsx scripts/probe-microsite-llm.ts --render        # + headless Chromium, no LLM
- *   npx tsx scripts/probe-microsite-llm.ts --render --llm  # the full cascade (costs ICA calls)
+ *   npx tsx scripts/probe-microsite-llm.ts --render --llm  # the full cascade (costs Claude gateway calls)
  *   npx tsx scripts/probe-microsite-llm.ts --render --llm --audit=./_probe
  *   npx tsx scripts/probe-microsite-llm.ts --url=https://…  # one page, repeatable
  * ─────────────────────────────────────────────────────────────────────────────────────────────

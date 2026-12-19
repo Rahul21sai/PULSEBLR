@@ -126,9 +126,9 @@ describe('first-party engineering editions', () => {
 describe('model and fallback agreement', () => {
   beforeEach(() => {
     vi.stubEnv('PULSEBLR_SKIP_LLM', '0');
-    vi.stubEnv('ICA_API_KEY', 'mock-credential');
-    vi.stubEnv('ICA_BASE_URL', 'https://example.invalid');
-    vi.stubEnv('ICA_MODEL', 'mock');
+    vi.stubEnv('CLAUDE_GATEWAY_API_KEY', 'mock-credential');
+    vi.stubEnv('CLAUDE_GATEWAY_BASE_URL', 'https://example.invalid');
+    vi.stubEnv('CLAUDE_GATEWAY_MODEL', 'mock');
     vi.stubEnv('NVIDIA_API_KEY', '');
     vi.stubEnv('ANTHROPIC_API_KEY', '');
   });
@@ -154,7 +154,7 @@ describe('model and fallback agreement', () => {
     expect(String(call.mock.calls[0][1]?.body)).not.toContain(microsoft.sourceUrl);
   });
 
-  it('counts an ICA result even when its confidence equals the old fallback heuristic', async () => {
+  it('counts a Claude gateway result even when its confidence equals the old fallback heuristic', async () => {
     const content = JSON.stringify([{ event: 1, categories: ['Conference'], confidence: 0.7 }]);
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({ choices: [{ message: { content } }] })));
     expect((await tagEventsWithReport([microsoft])).llmTagged).toBe(1);

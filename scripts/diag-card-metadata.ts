@@ -24,7 +24,7 @@
  * with LLM tags. That measurement is impossible in this environment and the reason is
  * worth recording rather than reporting as "not done":
  *
- *   IBM ICA        401  {"error":"Developer API key has expired"}
+ *   Claude gateway        401  {"error":"Developer API key has expired"}
  *   NVIDIA NIM     410  meta/llama-3.1-8b-instruct reached end of life 2026-08-26
  *   NVIDIA NIM     404  every one of the 80 models GET /models lists — "not found for
  *                       account", i.e. the key can enumerate models it cannot call

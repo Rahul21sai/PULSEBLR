@@ -20,7 +20,7 @@
  *
  * ── WHY `--inconsistent` EXISTS, AND WHY IT IS USUALLY THE RIGHT FLAG ──────────────
  * A blanket re-tag is not free. Measured with scripts/diag-retag-preview.ts on 16 targeted
- * events: the current provider (NVIDIA llama-3.1-8b, because the IBM ICA key has expired)
+ * events: the current provider (NVIDIA llama-3.1-8b, because the Claude gateway key has expired)
  * corrected 7 wrong `isTechEvent` flags and broke none — but it consistently returns FEWER
  * categories than are stored. `Databricks Campus Hackathon` came back `[Data/Analytics]`
  * where it had held `[Hackathon, AI/ML, Data/Analytics]`, so re-tagging it would delete a

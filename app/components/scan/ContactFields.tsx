@@ -170,7 +170,7 @@ export default function ContactFields({
           <input
             value={draft.company ?? ''}
             onChange={e => set('company', e.target.value)}
-            placeholder="IBM"
+            placeholder="Acme"
             autoComplete="off"
             className={FIELD_CLASS}
           />

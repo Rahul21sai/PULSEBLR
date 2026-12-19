@@ -426,7 +426,7 @@ function ScraperPanel({ stats, scrape, refreshKey }: {
           <div><dt>Community calendars</dt><dd>Select “Only verified community calendars and local groups (no pruning)” to check local chapters and keep older listings.</dd></div>
           <div><dt>Company or venue</dt><dd>Enter an organisation, hotel or convention centre to focus the search.</dd></div>
           <div><dt>Public source audit</dt><dd>Select “Audit public sources without MongoDB or model calls” to check coverage without importing events.</dd></div>
-          <div><dt>IBM ICA check</dt><dd>Select “Verify IBM ICA on one batch of up to 15 public events (no ingestion)” to test classification without importing events.</dd></div>
+          <div><dt>Claude gateway check</dt><dd>Select “Verify Claude gateway on one batch of up to 15 public events (no ingestion)” to test classification without importing events.</dd></div>
         </dl>
       </Panel>
       <div className={styles.workList}>
