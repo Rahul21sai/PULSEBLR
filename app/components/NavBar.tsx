@@ -225,7 +225,8 @@ export function DesktopNav() {
                decorative and the link carries the name. */
             <Link
               href="/dashboard"
-              aria-label={`Dashboard${session.user.name ? `, signed in as ${session.user.name}` : ''}`}
+              title="Profile and dashboard"
+              aria-label={`Dashboard and profile${session.user.name ? `, signed in as ${session.user.name}` : ''}`}
               className="flex min-h-11 min-w-11 items-center justify-center hover:opacity-80 transition-opacity"
             >
               {session.user.image ? (
@@ -275,23 +276,25 @@ export function MobileBottomNav() {
       style={{ paddingBottom: 'max(6px, env(safe-area-inset-bottom))' }}
     >
       {MOBILE_NAV_LINKS.map(link => {
-        const active = isActive(link.href);
+        const profile = link.href === '/settings';
+        const active = isActive(link.href) || (profile && isActive('/dashboard'));
         return (
           <Link
             key={link.href}
             href={link.href}
             {...(link.href === '/events' ? directory : {})}
             aria-current={active ? 'page' : undefined}
+            aria-label={profile ? 'Profile and settings' : undefined}
             className="pocket-link"
           >
             <span aria-hidden="true" className="pocket-icon">
               <span className="material-symbols-outlined text-[20px]"
                 style={{ fontVariationSettings: `'FILL' ${active ? 1 : 0}, 'wght' ${active ? 540 : 400}` }}>
-                {link.icon}
+                {profile ? 'account_circle' : link.icon}
               </span>
             </span>
             <span className="pocket-label">
-              {link.label}
+              {profile ? 'Profile' : link.label}
             </span>
           </Link>
         );

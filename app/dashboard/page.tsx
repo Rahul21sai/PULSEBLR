@@ -1,5 +1,5 @@
 'use client';
-// `Link` is gone with the hand-rolled nav below — `DesktopNav` owns the links now.
+import AccountProfile from '../components/AccountProfile';
 import { DesktopNav, MobileBottomNav } from '../components/NavBar';
 import { Banner, Button, ButtonLink } from '../components/ui';
 
@@ -310,6 +310,9 @@ export default function DashboardPage() {
         */}
         <header className="rule-b px-5 md:px-8 pt-[var(--s-8)] pb-[var(--s-4)]">
           <div className="max-w-[1200px] mx-auto">
+            <div className="mb-[var(--s-6)]">
+              <AccountProfile page="/dashboard" />
+            </div>
             <h1 className="ty-section text-[var(--ink)]">Dashboard</h1>
             <p className="ty-meta mt-[var(--s-1)]">Who you have met, and who you still owe a reply.</p>
           </div>
