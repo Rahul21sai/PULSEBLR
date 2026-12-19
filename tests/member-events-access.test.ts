@@ -8,6 +8,7 @@ import CompaniesLayout from '@/app/companies/layout';
 import DigestPage from '@/app/digest/page';
 import EventDirectory from '@/app/events/page';
 import { buildEventFilter } from '@/lib/events/query';
+import { availableRegistrationFilter } from '@/lib/events/registration';
 
 const { auth, connect, find, week, card, rows } = vi.hoisted(() => ({
   auth: vi.fn(), connect: vi.fn(), find: vi.fn(), week: vi.fn(), card: vi.fn(), rows: vi.fn(),
@@ -34,8 +35,10 @@ const event = {
   organizer: 'Tech Guild', isFree: true, venue: 'City Hall', applyLink: 'private-registration',
   sourceUrl: 'private-source', onlineLink: 'private-room', description: 'registration in description',
 };
-function ask(messages: unknown) {
-  return chat(new Request('https://example.test/api/events/chat', { method: 'POST', body: JSON.stringify({ messages }) }));
+function ask(messages: unknown, options: Record<string, unknown> = {}) {
+  return chat(new Request('https://example.test/api/events/chat', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages, ...options }),
+  }));
 }
 beforeEach(() => {
   vi.resetAllMocks();
@@ -43,7 +46,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(now);
 });
-afterEach(() => vi.useRealTimers());
+afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
 describe('guest previews and member discovery', () => {
   it('returns the fixed preview and sends deeper pages and searches to their sign-in destination before any query', async () => {
@@ -103,10 +106,82 @@ describe('guest previews and member discovery', () => {
     const result = await ask(['AI workshops', 'Only free']);
     expect(result.status).toBe(200);
     expect(result.headers.get('Cache-Control')).toBe('private, no-store');
-    expect(find).toHaveBeenCalledWith(buildEventFilter({ techOnly: true, includeOngoing: true }, null, now));
+    expect(find).toHaveBeenCalledWith({ $and: [
+      buildEventFilter({ techOnly: true, includeOngoing: true, spanning: true }, null, now), availableRegistrationFilter(now),
+    ] });
     expect(query.select.mock.calls[0][0]).not.toMatch(/applyLink|sourceUrl|onlineLink/);
     expect((await result.json()).events).toEqual([{
       _id: event._id, title: event.title, venue: event.venue, startDateTime: event.startDateTime.toISOString(), dateOnlyStart: false,
     }]);
+  });
+
+  it('only forwards a new opted-in question and never lets Claude supply event links or listings', async () => {
+    vi.stubEnv('CLAUDE_GATEWAY_PREFIX', 'CHAT_TEST');
+    vi.stubEnv('CHAT_TEST_API_KEY', 'fixture');
+    vi.stubEnv('CHAT_TEST_BASE_URL', 'https://gateway.example/v1/');
+    vi.stubEnv('CHAT_TEST_MODEL', 'test-model');
+    const gateway = vi.fn().mockResolvedValueOnce(Response.json({
+      choices: [{ message: { content: '{"topic":"AI/ML","kind":"Workshop"}' } }],
+    })).mockResolvedValueOnce(Response.json({
+      choices: [{ message: { content: '{"topic":"AI/ML","events":[{"_id":"invented"}]}' } }],
+    })).mockRejectedValueOnce(new Error('provider detail'));
+    vi.stubGlobal('fetch', gateway);
+    const input = 'Where can I get hands-on practice with machine learning?';
+    expect((await ask([input], { ai: true })).status).toBe(401);
+    auth.mockResolvedValue(member);
+    expect((await ask([input], { ai: 'yes' })).status).toBe(400);
+    expect((await ask(['AI', input], { ai: true, intents: [{ $where: 'abc' }] })).status).toBe(400);
+    expect(connect).not.toHaveBeenCalled();
+    find.mockReturnValue({
+      select: vi.fn().mockReturnThis(), sort: vi.fn().mockReturnThis(), limit: vi.fn().mockReturnThis(),
+      maxTimeMS: vi.fn().mockReturnThis(), lean: vi.fn().mockResolvedValue([event, { ...event, _id: 'two', title: 'Rust meetup' }]),
+    });
+    expect((await (await ask([input])).json()).mode).toBe('local');
+    expect((await (await ask(['myemail@example.org'], { ai: true })).json()).mode).toBe('local');
+    expect(gateway).not.toHaveBeenCalled();
+    const first = await (await ask(['Free events', input], { ai: true })).json();
+    expect(first.mode).toBe('claude');
+    expect(first.events).toEqual([expect.objectContaining({ _id: event._id })]);
+    expect(gateway).toHaveBeenCalledOnce();
+    const [url, options] = gateway.mock.calls[0];
+    expect(url).toBe('https://gateway.example/v1/chat/completions');
+    expect(options).toMatchObject({ redirect: 'error', cache: 'no-store' });
+    expect(JSON.parse(options.body)).toMatchObject({
+      model: 'test-model', temperature: 1,
+      messages: [{ role: 'system' }, { role: 'user', content: input }],
+    });
+    expect(options.body).not.toMatch(/Free events|member|City Hall|private-registration|Tech Guild|Rust meetup/);
+    const follow = await (await ask([input, 'Free only'], { ai: true, intents: [first.intent] })).json();
+    expect(follow.events).toEqual(first.events);
+    expect(gateway).toHaveBeenCalledOnce();
+    for (const reason of ['untrusted result', 'gateway failure']) {
+      const response = await (await ask(['AI workshops'], { ai: true })).json();
+      expect(response.mode, reason).toBe('fallback');
+      expect(response.events).toEqual(first.events);
+      expect(JSON.stringify(response)).not.toMatch(/invented|provider detail/);
+    }
+  });
+
+  it('limits model calls while keeping standard search available, then slows excessive requests', async () => {
+    auth.mockResolvedValue({ user: { id: 'budget-check' } });
+    vi.stubEnv('CLAUDE_GATEWAY_PREFIX', 'CHAT_TEST');
+    vi.stubEnv('CHAT_TEST_API_KEY', 'fixture');
+    vi.stubEnv('CHAT_TEST_BASE_URL', 'https://gateway.example/v1/');
+    vi.stubEnv('CHAT_TEST_MODEL', 'test-model');
+    const gateway = vi.fn().mockRejectedValue(new Error('timeout'));
+    vi.stubGlobal('fetch', gateway);
+    find.mockReturnValue({
+      select: vi.fn().mockReturnThis(), sort: vi.fn().mockReturnThis(), limit: vi.fn().mockReturnThis(),
+      maxTimeMS: vi.fn().mockReturnThis(), lean: vi.fn().mockResolvedValue([event]),
+    });
+    for (let i = 0; i < 24; i++) {
+      const result = await ask(['AI workshops'], { ai: true });
+      expect((await result.json()).events).toHaveLength(1);
+    }
+    expect(gateway).toHaveBeenCalledTimes(6);
+    const throttled = await ask(['AI workshops'], { ai: true });
+    expect(throttled.status).toBe(429);
+    expect(Number(throttled.headers.get('Retry-After'))).toBeGreaterThan(0);
+    expect(find).toHaveBeenCalledTimes(24);
   });
 });

@@ -1,9 +1,10 @@
 import { parseEventDateTime } from './manual-input';
 
-export type RegistrationStatus = 'Sold out' | 'Registration closed' | null;
+export type RegistrationStatus = 'Sold out' | 'Waitlist' | 'Registration closed' | null;
 
 interface RegistrationFields {
   soldOut?: boolean | null;
+  registrationState?: 'waitlist' | 'closed';
   registrationDeadline?: Date | string | null;
 }
 
@@ -16,7 +17,11 @@ export function registrationDeadlineDate(raw?: Date | string | null): Date | und
 }
 
 export function registrationStatus(event: RegistrationFields, now = new Date()): RegistrationStatus {
-  if (event.soldOut) return 'Sold out';
+  if (event.soldOut) {
+    if (event.registrationState === 'closed') return 'Registration closed';
+    if (event.registrationState === 'waitlist') return 'Waitlist';
+    return 'Sold out';
+  }
   const deadline = registrationDeadlineDate(event.registrationDeadline);
   return deadline && deadline < now ? 'Registration closed' : null;
 }

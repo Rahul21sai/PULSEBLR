@@ -5,14 +5,18 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { currentPageTarget, loginHref } from '@/lib/auth-callback-url';
 import type { FeedEvent } from '@/lib/event-types';
+import type { ChatIntent } from '@/lib/events/event-chat';
 import { failureLead, fetchJson, type ReadFailure } from '@/lib/fetch-result';
-import { dayLabelIST, locationLabel, timeIST } from '@/lib/format';
+import { dayKeyIST, dayLabelIST, locationLabel, shortDateIST, timeIST } from '@/lib/format';
 import Logo from './Logo';
 import { useModalDialog } from './useModalDialog';
 import styles from './EventChat.module.css';
 
 type Match = Pick<FeedEvent, '_id' | 'title' | 'startDateTime' | 'endDateTime' | 'venue' | 'area' | 'dateOnlyStart'>;
-type Answer = { reply: string; events: Match[]; suggestions: string[] };
+type Answer = {
+  reply: string; events: Match[]; suggestions: string[];
+  mode?: 'local' | 'claude' | 'fallback'; intent?: ChatIntent | null;
+};
 type Turn = { question: string; answer: Answer; id: number };
 
 const examples = ['Free AI workshops', 'Events this weekend', 'Meetups in Indiranagar'];
@@ -25,6 +29,7 @@ function isAnswer(data: Answer | null): data is Answer {
     && Array.isArray(data.events) && data.events.every(event =>
       typeof event?._id === 'string' && !!event._id && typeof event.title === 'string'
       && typeof event.startDateTime === 'string' && Number.isFinite(Date.parse(event.startDateTime))
+      && (event.endDateTime == null || (typeof event.endDateTime === 'string' && Number.isFinite(Date.parse(event.endDateTime))))
       && (event.venue == null || typeof event.venue === 'string')
       && (event.area == null || typeof event.area === 'string'));
 }
@@ -34,7 +39,9 @@ function Result({ event, onNavigate }: { event: Match; onNavigate: () => void })
     <Link href={'/events/' + encodeURIComponent(event._id)} prefetch={false} onNavigate={onNavigate}
       className={styles.result}>
       <time dateTime={event.startDateTime}>
-        {dayLabelIST(event.startDateTime)}{!event.dateOnlyStart && ' · ' + timeIST(event.startDateTime) + ' IST'}
+        {dayLabelIST(event.startDateTime)}
+        {event.endDateTime && dayKeyIST(event.endDateTime) !== dayKeyIST(event.startDateTime) && ' – ' + shortDateIST(event.endDateTime)}
+        {!event.dateOnlyStart && ' · ' + timeIST(event.startDateTime) + ' IST'}
       </time>
       <strong>{event.title}</strong>
       {(event.venue || event.area) && <span>{locationLabel(event)}</span>}
@@ -52,13 +59,14 @@ export default function EventChat() {
   const latest = useRef<HTMLDivElement>(null);
   const request = useRef<AbortController | null>(null);
   const [open, setOpen] = useState(false);
+  const [ai, setAi] = useState(false);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState('');
   const [pending, setPending] = useState('');
   const [failure, setFailure] = useState<ReadFailure | null>(null);
   const last = turns.at(-1);
   const signedOut = failure === 'signed-out';
-  const close = () => setOpen(false);
+  const close = () => { setAi(false); setOpen(false); };
 
   useModalDialog(panel, open, close);
 
@@ -98,6 +106,7 @@ export default function EventChat() {
   function reset() {
     request.current?.abort();
     request.current = null;
+    setAi(false);
     setTurns([]);
     setPending('');
     setFailure(null);
@@ -116,10 +125,14 @@ export default function EventChat() {
     setDraft('');
     setFailure(null);
     const timer = window.setTimeout(() => controller.abort(), 20000);
+    const history = turns.slice(1 - maxTurns);
     const result = await fetchJson<Answer>('/api/events/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ messages: [...turns.map(turn => turn.question), question].slice(-maxTurns) }),
+      body: JSON.stringify({
+        ai, messages: [...history.map(turn => turn.question), question],
+        intents: history.map(turn => turn.answer.intent ?? null),
+      }),
       signal: controller.signal,
     });
     window.clearTimeout(timer);
@@ -167,13 +180,16 @@ export default function EventChat() {
               {!last && !pending && !failure && (
                 <div className={styles.intro}>
                   <h3>What would you like to attend?</h3>
-                  <p>Find Bengaluru tech events by topic, date or neighbourhood. Ask a follow-up to narrow the list.</p>
+                  <p>Search open Bengaluru tech events by topic, date or neighbourhood. Try “Free only” to narrow the list.</p>
                 </div>
               )}
               <div role="log" aria-label="Event search conversation" aria-relevant="additions">
                 {turns.map(turn => (
                   <div key={turn.id} ref={turn === last && !pending && !failure ? latest : undefined} className={styles.turn}>
                     <p className={styles.question}><span className="sr-only">You asked </span>{turn.question}</p>
+                    {turn.answer.mode === 'claude' && <small className={styles.source}>Filters suggested by Claude</small>}
+                    {turn.answer.mode === 'fallback' && <small className={styles.source}>Using standard search for this question.</small>}
+                    {turn.answer.mode === 'local' && <small className={styles.source}>Standard search</small>}
                     <p>{turn.answer.reply}</p>
                     {turn.answer.events.map(event => <Result key={event._id} event={event} onNavigate={close} />)}
                   </div>
@@ -202,6 +218,14 @@ export default function EventChat() {
             </div>
             {!signedOut && (
               <form className={styles.composer} onSubmit={event => { event.preventDefault(); void ask(draft); }}>
+                <label className={styles.optIn}>
+                  <input type="checkbox" checked={ai} disabled={!!pending}
+                    onChange={event => setAi(event.target.checked)} aria-describedby={id + '-privacy'} />
+                  <span>
+                    <strong>Use Claude for this chat</strong>
+                    <span id={id + '-privacy'}>Each new question may go to a third-party AI service. Leave out personal details.</span>
+                  </span>
+                </label>
                 <div>
                   <input ref={input} value={draft} aria-label="Ask about events" autoComplete="off" enterKeyHint="send"
                     readOnly={!!pending} maxLength={maxLength} onChange={event => setDraft(event.target.value)}

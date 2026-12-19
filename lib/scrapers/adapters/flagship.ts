@@ -66,6 +66,8 @@ const alternateCalendars: Record<string, string> = {
   OutSystems: 'https://usergroups.outsystems.com/bangalore/',
   Snowflake: 'https://usergroups.snowflake.com/bengaluru/',
 };
+const MLDS = 'https://mlds.analyticsindiamag.com/';
+const LINUX_FOUNDATION = 'https://events.linuxfoundation.org/';
 
 interface Source {
   name: string;
@@ -112,6 +114,8 @@ async function readPage(source: Source, url: string) {
   const response = await safeFetch(url, {
     timeoutMs: 11000,
     allowRedirect: next => trusted(source, next.href) && (cleanSearchUrl(next.href) === next.href ||
+      (url === 'https://developers.google.com/events' &&
+       /^https:\/\/developers\.google\.com\/events\?hl=[a-z]{2,3}(?:-[\w]{2,4})?$/.test(next.href)) ||
       (url === 'https://www.salesforce.com/in/events/' &&
        next.href === 'https://www.salesforce.com/in/events/?bc=DB')),
   });
@@ -146,6 +150,28 @@ export function calendarLinks(html: string, base: string): string[] {
     if (CITY.test(url) || CITY.test(nearby)) urls.add(url);
   }
   const $ = load(html);
+  // A speaker's employer or sponsor's link can mention Bengaluru independently
+  // of the actual conference. Only use the publisher's edition links here.
+  if (base === MLDS) {
+    $('a[href]').each((_, el) => {
+      const link = cleanLink($(el).attr('href')!, base);
+      if (link && /^https:\/\/mlds\.analyticsindiamag\.com\/ai-conference-(?:bangalore|bengaluru)-20\d\d\/?$/.test(link)) {
+        urls.add(link);
+      }
+    });
+    if (!urls.size) throw new Error('Missing local MLDS directory');
+    return [...urls];
+  }
+  if (base === LINUX_FOUNDATION) {
+    const cards = $('.event .event-title a[href]');
+    if (!cards.length) throw new Error('Missing Linux Foundation calendar');
+    cards.each((_, el) => {
+      const anchor = $(el);
+      const location = anchor.closest('.event').find('.event-meta .country').text();
+      if (CITY.test(location)) add(anchor.attr('href')!, location);
+    });
+    return [...urls];
+  }
   $('a[href]').each((_, el) => {
     const anchor = $(el);
     const card = anchor.closest('article,li,tr,.card,.event,.event-card,.event-item,.event-listing,[data-event]');
@@ -186,6 +212,12 @@ export function readEdition(html: string, url: string, now: Date): RawEvent[] {
     const copy = event.title + ' ' + event.description;
     if (!TECH.test(copy) || CLOSED.test(copy)) continue;
     if (/@|https?:|www\.|\+91[\s-]*\d/i.test([copy, event.venue, event.organizer, event.address].join(' '))) continue;
+    // The edition site's JSON-LD abbreviates the conference. Use its full
+    // title for matching the reviewed listing, never for satellite sessions.
+    const year = istDayKey(event.startDateTime).slice(0, 4);
+    if (key(url) === MLDS + 'ai-conference-bangalore-' + year && event.title === 'MLDS ' + year + ' Bengaluru') {
+      event.title = 'Machine Learning Developers Summit (MLDS) Bengaluru ' + year;
+    }
     matches.set(rawOccurrenceKey(event), {
       ...event, sourceUrl: url, sourceEventId: undefined, applyLink: url,
       onlineLink: undefined, imageUrl: undefined, isFree: event.isFree ?? null,
@@ -202,6 +234,7 @@ export interface FlagshipReport {
   failed: number;
   searchErrors?: string[];
   news?: NewsCoverage;
+  directories?: { planned: number; completed: number; leads: number };
   alternateCalendars?: string[];
   retries?: number;
   calendars: number;
@@ -232,7 +265,14 @@ export async function discoverFlagships(now: Date, focus: Focus, enabled: (url: 
       const alternate = alternateCalendars[source.name];
       const read = async (url: string) => {
         const page = await readPage(source, url);
-        return prioritizeEditions(calendarLinks(page.html, page.url), now);
+        const links = prioritizeEditions(calendarLinks(page.html, page.url), now);
+        // The generic AIM directory interleaves historical posts and other cities
+        // with the official event sites. Don't spend the four reads on old posts.
+        if (page.url === 'https://aim.media/discover-events') {
+          const direct = (link: string) => Number(new URL(link).hostname.endsWith('.analyticsindiamag.com'));
+          return links.filter(link => !/[-/]hyderabad\b/i.test(link)).sort((a, b) => direct(b) - direct(a));
+        }
+        return links;
       };
       // Use the current canonical GitLab URL directly. The old host only redirects.
       const preferred = source.name === 'GitLab' && alternate && enabled(alternate) ? alternate : source.calendar!;
@@ -255,6 +295,37 @@ export async function discoverFlagships(now: Date, focus: Focus, enabled: (url: 
       if (!enabled(link) || pending.has(link)) continue;
       if (trusted(calendars[i], link) && followed++ < 4) queue(link, calendars[i]);
       else review.add(link);
+    }
+  }
+  // The broad web sweep can be throttled on shared runners. Read the two
+  // publishers' own directories independently. Neither a directory nor Bing
+  // counts toward the primary provider's successful searches.
+  let directories: FlagshipReport['directories'];
+  if (results.failed && !focus.venue) {
+    const backup: Source[] = [];
+    const aim = active.find(s => s.name === 'Analytics India Magazine');
+    if (aim && enabled(MLDS)) backup.push({ ...aim, calendar: MLDS });
+    if (!focus.company && enabled(LINUX_FOUNDATION)) backup.push({
+      name: 'Linux Foundation', calendar: LINUX_FOUNDATION, hosts: new Set(['events.linuxfoundation.org']),
+    });
+    if (backup.length) {
+      directories = { planned: backup.length, completed: 0, leads: 0 };
+      for (const source of backup) {
+        const url = source.calendar!;
+        pending.delete(url);
+        try {
+          const page = await readPage(source, url);
+          if (page.url !== url) throw new Error('Unexpected directory redirect');
+          const links = prioritizeEditions(calendarLinks(page.html, url), now);
+          directories.completed++;
+          for (const link of links) {
+            if (pending.has(link) || !enabled(link)) continue;
+            if (directories.leads < 8) queue(link, source);
+            else review.add(link);
+            directories.leads++;
+          }
+        } catch { review.add(url); }
+      }
     }
   }
   // Search result hosts outside the manually reviewed set never trigger HTTP.
@@ -280,6 +351,8 @@ export async function discoverFlagships(now: Date, focus: Focus, enabled: (url: 
     if (!rows?.length) review.add(url);
     else {
       review.delete(url);
+      // Keep the publisher's clock. reviewedEditionFor binds a matching
+      // organizer URL and local day to the existing reviewed row at ingest.
       for (const row of rows) events.set(rawOccurrenceKey(row), row);
     }
   }
@@ -290,7 +363,7 @@ export async function discoverFlagships(now: Date, focus: Focus, enabled: (url: 
   const { provider, attempted, planned, failed, searchErrors, retries } = results;
   const report: FlagshipReport = {
     provider, attempted, planned, failed, searchErrors, retries,
-    news: results.news, alternateCalendars: recovered.sort(),
+    news: results.news, directories, alternateCalendars: recovered.sort(),
     calendars: calendars.length, failedCalendars, unavailable,
     editions: editions.length, failedEditions, review: [...review].sort(),
   };
@@ -299,6 +372,7 @@ export async function discoverFlagships(now: Date, focus: Focus, enabled: (url: 
     errors.push('Incomplete public search coverage' + (searchErrors?.length ? ' (' + searchErrors.join(', ') + ')' : ''));
   }
   if (failedCalendars) errors.push(failedCalendars + ' unavailable organizer calendars');
+  if (directories && directories.completed !== directories.planned) errors.push('Incomplete backup directory coverage');
   if (failedEditions) errors.push(failedEditions + ' unavailable edition pages');
   const result: ScrapeResult = {
     sourceId: 'flagship-search', label: 'Company and venue discovery',

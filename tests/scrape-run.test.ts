@@ -126,7 +126,14 @@ describe('scraper audit and cleanup boundaries', () => {
       expect(run.env!['CLAUDE_GATEWAY_' + field]).toBe(value);
     }
     const db = steps.filter(s => s.env?.MONGODB_URI);
-    expect(db.map(s => s.name)).toEqual(['Verify MONGODB_URI secret is set', 'Run scrapers']);
+    expect(db.map(s => s.name)).toEqual([
+      'Verify MONGODB_URI secret is set', 'Run scrapers', 'Refresh public ticket availability and conference dates',
+    ]);
+    const refresh = db[2];
+    expect(refresh.run).toContain('reconcile-event-quality.ts --apply');
+    expect(Object.keys(refresh.env!)).toEqual(['MONGODB_URI']);
+    expect(refresh.if).toContain("github.event_name != 'push'");
+    expect(refresh.if).toContain('!inputs.communities_only && !inputs.company && !inputs.venue');
     for (const step of db) expect(step.if).toContain('!inputs.verify_claude && !inputs.dry_run');
   });
 });

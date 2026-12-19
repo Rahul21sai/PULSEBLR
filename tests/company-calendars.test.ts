@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fetchJson, fetchText } from '../lib/scrapers/core/http';
 import { COMPANY_EVENT_PAGES, scrapeCompanyPage } from '../lib/scrapers/adapters/universal';
+import { awsCalendar, companyFeedLeads, NVIDIA_FEED, REACTOR_FEEDS, ZOHO_FEED } from '../lib/scrapers/adapters/company-calendars';
+import { safeFetch } from '../lib/security/safe-fetch';
+
+vi.mock('../lib/security/safe-fetch', () => ({ safeFetch: vi.fn() }));
 
 vi.mock('../lib/scrapers/core/http', async importOriginal => ({
   ...await importOriginal<typeof import('../lib/scrapers/core/http')>(),
@@ -15,6 +19,66 @@ function page(organizer: string, html: string) {
 }
 
 describe('official company calendars', () => {
+  const now = new Date('2026-12-20T00:00:00Z');
+  const path = '/events/ai_conclave/';
+  const aws = { itemMetaLocation: 'Bengaluru', itemTitle: 'AI Conclave', itemMetaDate: '2027-01-21',
+    itemCTALink: path, itemPublishedDate: '2026-11-03' };
+  const awsHtml = '<script type="application/json">' + JSON.stringify({ data: { items: [
+    { fields: aws }, { fields: aws }, { fields: { ...aws, itemMetaLocation: 'Delhi', itemCTALink: '/events/delhi/' } },
+  ] } }) + '</script>';
+  const url = 'https://aws.amazon.com' + path;
+  const edition = '<div><h1 data-rg-n="HeadingText">AWS AI Conclave 2027</h1>' +
+    '<p data-rg-n="SubheadingText">January 21, 2027 | Sheraton Grand Bengaluru</p></div>' +
+    '<a href="https://apj.awsevents.com/sites/aws-event">Register now</a>';
+  const response = { body: edition, status: 200, finalUrl: url, contentType: 'text/html', truncated: false };
+
+  it('checks the AWS local card against the edition and never treats publication time as a start', async () => {
+    vi.mocked(safeFetch).mockResolvedValueOnce(response);
+    expect(await awsCalendar(awsHtml, [], [], () => true, now)).toMatchObject([{
+      title: 'AWS AI Conclave 2027', dateOnlyStart: true, venue: 'Sheraton Grand Bengaluru',
+      sourceUrl: url, startDateTime: new Date('2027-01-21T00:00:00+05:30'), isFree: null,
+    }]);
+    expect(await awsCalendar(awsHtml, [], [], () => false, now)).toEqual([]);
+    expect(safeFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('holds conflicting AWS dates and stops on a refusal', async () => {
+    const errors: string[] = [];
+    const review: string[] = [];
+    vi.mocked(safeFetch).mockResolvedValueOnce({ ...response, body: edition.replace('January 21', 'January 22') })
+      .mockResolvedValueOnce({ ...response, status: 429 });
+    expect(await awsCalendar(awsHtml, errors, review, () => true, now)).toEqual([]);
+    expect(review).toEqual([url]);
+    expect(await awsCalendar(awsHtml, errors, review, () => true, now)).toEqual([]);
+    expect(errors).toEqual(['AWS edition HTTP 429']);
+  });
+
+  it('reads both publishers’ own date formats and holds third-party listings for review', () => {
+    const event = { title: 'Cloud Summit', location: 'Bangalore, India', startDate: '01/15/27',
+      url: 'https://example.org/edition?utm_source=calendar' };
+    expect(companyFeedLeads(NVIDIA_FEED, [event, { ...event, startDate: '2023-09-26', url: 'https://example.org/old' },
+      { ...event, location: 'Delhi', url: 'https://example.org/delhi' }], now)).toEqual(['https://example.org/edition']);
+    const row = { title: event.title, eventEndDate: '15-01-2027', city: ' Bangalore', learnMoreLink: event.url };
+    expect(companyFeedLeads(ZOHO_FEED, { eventLists: [row] }, now)).toEqual(['https://example.org/edition']);
+    expect(() => companyFeedLeads(ZOHO_FEED, { eventLists: [] }, now)).toThrow();
+    expect(() => companyFeedLeads(NVIDIA_FEED, [{ ...event, startDate: '02/30/27' }], now)).toThrow();
+  });
+
+  it('checks both Reactor city spellings and deduplicates first-party local review links', async () => {
+    const item = { title: 'Cloud labs', location: 'Bangalore', startDateTimeUtc: '2030-01-10T12:00:00Z',
+      primaryRegistrationUrl: 'https://developer.microsoft.com/reactor/events/1234' };
+    for (const url of REACTOR_FEEDS) {
+      expect(companyFeedLeads(url, { items: [], totalItems: 0 })).toEqual([]);
+      expect(() => companyFeedLeads(url, { items: [], totalItems: 1 })).toThrow();
+      vi.mocked(safeFetch).mockResolvedValueOnce({ status: 200, finalUrl: url, truncated: false,
+        body: JSON.stringify({ items: [item, { ...item, location: 'Shanghai' }], totalItems: 2 }), contentType: 'application/json' });
+    }
+    const result = await scrapeCompanyPage(COMPANY_EVENT_PAGES.find(page => page.organizer === 'Microsoft Reactor')!);
+    expect(result.errors).toEqual([]);
+    expect(result.review).toEqual([item.primaryRegistrationUrl]);
+    expect(result.events).toEqual([]);
+  });
+
   it('distinguishes an overseas tour from unreadable pages and missed local events', async () => {
     const tour = '<main>Upcoming events <a href="/events/tour">London January 20, 2030</a></main>';
     expect((await page('Docker', tour)).errors).toEqual([]);

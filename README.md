@@ -35,7 +35,7 @@ The tour and screenshots use fictional contact details.
 
 1. **Collect.** Scheduled GitHub Actions jobs fetch community calendars, ticketing sites and organiser pages. The scrapers normalise time, venue, ticket information and source identities.
 2. **Classify and merge.** PulseBLR uses Anthropic’s Claude Sonnet 5.5 to classify public listings by topic. All tagging paths share checks for promotions, cancellations and unrelated listings. The ingestion pipeline compares source IDs, dates and titles, then stores events in MongoDB. Separate dates in a recurring series stay separate.
-3. **Discover.** The directory and Ask Pulse search the same shared tech listings. Ask Pulse uses rules to match English questions against event data. It sends up to ten recent questions to the PulseBLR server for each search. The server does not store chat history or send questions to an external model.
+3. **Discover.** Ask Pulse searches shared tech listings with registration still open. It sends up to ten recent questions and filters to PulseBLR without saving chat history. Standard search uses local rules. Members can opt in to send each new question to the configured Claude gateway for filter suggestions. The gateway receives no account data, earlier messages or event records. PulseBLR validates filters, selects actual listings and falls back to standard search when the model is unavailable.
 4. **Keep in touch.** Signed-in members track plans and manage private contacts. A visitor can save a published contact and choose to share their own details without creating an account.
 
 ## 🚀 Quick Start

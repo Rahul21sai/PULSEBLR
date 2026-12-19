@@ -3,7 +3,7 @@ import connectDB from '../mongodb';
 import Event, { IEvent } from '../models/Event';
 import Source from '../models/Source';
 import { NormalizedEvent } from './normalizer';
-import { reviewedEditionFor, sameOrganizerOccurrence } from './adapters/reviewed-events';
+import { conferenceEnd, reviewedEditionFor, sameOrganizerOccurrence } from './adapters/reviewed-events';
 import { resolveCompanies } from '../companies/resolve';
 import { connectionScore } from '../events/connection-score';
 import { technicalSeries } from '../llm/technical-series';
@@ -292,7 +292,10 @@ function mergeInto(existing: IEvent, incoming: NormalizedEvent): boolean {
 
   // Sold-out is sticky-forward: it can flip either way as tickets release.
   // Availability belongs to the registration link, not to every ticket channel.
-  if (sameListing && incoming.soldOut !== undefined && incoming.soldOut !== existing.soldOut) {
+  // A directory's default "available" must not reopen an event whose
+  // own ticket page is closed. A fresh detail check can still reopen it.
+  if (sameListing && incoming.soldOut !== undefined && incoming.soldOut !== existing.soldOut &&
+      !(existing.registrationCheckedAt && existing.soldOut && !incoming.soldOut)) {
     existing.soldOut = incoming.soldOut;
     changed = true;
   }
@@ -489,7 +492,7 @@ export async function ingestEvents(events: NormalizedEvent[]): Promise<Ingestion
         result.duplicates++;
         continue;
       }
-      const event = { ...input, endDateTime: scrapedEnd(input.startDateTime, input.endDateTime) };
+      const event = { ...input, endDateTime: scrapedEnd(input.startDateTime, conferenceEnd(input) ?? input.endDateTime) };
       const reviewed = event.source === 'company' && !!event.sourceEventId?.startsWith('reviewed:');
       let editionId = reviewed ? event.sourceEventId : reviewedEditionFor(event);
       let existing = await Event.findOne({ ...SCRAPED_ONLY, dedupHash: event.dedupHash });
@@ -628,6 +631,11 @@ export async function ingestEvents(events: NormalizedEvent[]): Promise<Ingestion
             if (timeMoved) {
               existing.startDateTime = event.startDateTime;
               existing.dateOnlyStart = event.dateOnlyStart;
+              if (existing.registrationCheckedAt) {
+                existing.registrationState = undefined;
+                existing.registrationCheckedAt = undefined;
+                existing.soldOut = event.soldOut ?? false;
+              }
               // A new schedule replaces the whole pair, even when the source omits the new end.
               existing.endDateTime = event.endDateTime;
             }

@@ -18,6 +18,8 @@
  * soft-deleted rows cannot surface here either — see the note on `publicEventScope`.
  */
 import { TECH_CATEGORY_NAMES } from '@/lib/event-types';
+import { availableRegistrationFilter } from './registration';
+import { NON_BENGALURU_CITY_VALUE } from '../scrapers/core/geo';
 import { publicEventScope } from './query';
 import { normalizeTitleForMatch } from '@/lib/scrapers/core/text';
 
@@ -41,6 +43,8 @@ export function relatedEventsFilter(
         startDateTime: { $gte: now },
         isTechEvent: true,
         supersededBy: null,
+        city: { $not: NON_BENGALURU_CITY_VALUE },
+        ...availableRegistrationFilter(now),
         ...(match.length ? { category: { $in: match } } : {}),
       },
     ],

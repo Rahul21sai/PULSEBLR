@@ -2,7 +2,7 @@
 import Link from 'next/link';
 
 import { FeedEvent } from '@/lib/event-types';
-import { timeIST, dayLabelIST, dayKeyIST, isHappeningNow } from '@/lib/format';
+import { timeIST, dayLabelIST, shortDateIST, dayKeyIST, isHappeningNow } from '@/lib/format';
 import CardTilt from './cards/CardTilt';
 import EventCover from './EventCover';
 import { loginHref } from '@/lib/auth-callback-url';
@@ -22,7 +22,10 @@ export default function EventGridCard({ event, preview = false }: { event: FeedE
   const action = preview ? 'Sign in to view' : 'View event';
   const timeKnown = startTimeKnown(event);
   const live = timeKnown && isHappeningNow(event.startDateTime, event.endDateTime);
-  const date = dayLabelIST(event.startDateTime);
+  const date = dayLabelIST(event.startDateTime) + (
+    event.endDateTime && dayKeyIST(event.startDateTime) !== dayKeyIST(event.endDateTime)
+      ? ' – ' + shortDateIST(event.endDateTime) : ''
+  );
   const time = timeKnown ? `${timeIST(event.startDateTime)} IST` : TIME_TBA;
 
   return (

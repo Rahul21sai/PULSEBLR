@@ -505,6 +505,8 @@ const OTHER_CITIES: Array<{ city: string; aliases: string[]; strength: 'distinct
   { city: 'Mysuru', aliases: ['mysuru', 'mysore'], strength: 'distinctive' },
   { city: 'Mangaluru', aliases: ['mangaluru', 'mangalore'], strength: 'distinctive' },
   { city: 'Hubballi', aliases: ['hubballi', 'hubli'], strength: 'distinctive' },
+  { city: 'Tumakuru', aliases: ['tumakuru', 'tumkur'], strength: 'distinctive' },
+  { city: 'Karur', aliases: ['karur', 'karudayampalayam'], strength: 'distinctive' },
   { city: 'Belagavi', aliases: ['belagavi', 'belgaum'], strength: 'distinctive' },
   // ── Abroad: measured in the corpus, plus London/Singapore/Dubai ──
   { city: 'New York', aliases: ['new york', 'nyc'], strength: 'distinctive' },

@@ -842,6 +842,8 @@ export interface MeetupSweepSummary {
 
 export interface MeetupSweepOptions {
   requests?: MeetupRequests;
+  /** The previous scheduled run could not read this group's ICS. Use one public page instead. */
+  publicCalendarFirst?: ReadonlySet<string>;
   /** Exact public pages marked closed during this run, shared with the cross-post gate. */
   unavailable?: Set<string>;
   /** Run the second pass at all. Off ⇒ pure ICS behaviour, unchanged. */
@@ -859,6 +861,13 @@ export interface MeetupSweepOptions {
   /** Cap on second passes per run. */
   maxSecondPass?: number;
   now?: Date;
+}
+
+// Only a failure of the scheduled ICS itself changes the next run's source.
+// Never re-enter on the same run, on a rate limit, or on an individual event error.
+export function preferPublicCalendar(slug: string, lastError?: string): boolean {
+  const previous = /^HTTP (?:403|404|405|410) for https:\/\/www\.meetup\.com\/([\w-]+)\/events\/ical\/$/.exec(lastError ?? '');
+  return previous?.[1] === slug;
 }
 
 /**
@@ -884,17 +893,45 @@ export async function scrapeMeetupGroupsSweep(
   const pageConcurrency = opts.pageConcurrency ?? 3;
   const maxSecondPass = opts.maxSecondPass ?? Number.POSITIVE_INFINITY;
 
-  // ── Phase A: ICS for every group ────────────────────────────────────────────────────────────
+  // ── Phase A: one scheduled request per group ───────────────────────────────────────────────
+  // Some groups publish an upcoming list but no downloadable calendar. The
+  // page is heavier than an ICS. Bound this substitution independently of
+  // the second pass and never send the renderer or another request on failure.
+  const publicGroups = new Set(slugs.filter(slug => opts.publicCalendarFirst?.has(slug)).slice(0, 12));
+  let publicRead = 0, publicEmpty = 0, publicExcluded = 0;
   const first = slugs.length ? await requests.firstCalendarAfterOutage(slugs[0], opts.unavailable) : undefined;
   const icsResults = await mapPool(first ? slugs.slice(1) : slugs, icsConcurrency, async slug => {
     if (requests.paused) return { skipped: true, events: [], icsCount: 0, errors: [requests.paused] };
+    if (publicGroups.has(slug)) {
+      const page = await scrapeMeetupGroupPage(slug, { requests, now: opts.now });
+      const own = page.events.filter(event => groupFromEvent(event.sourceUrl) === slug.toLowerCase());
+      // Multi-city groups can cross-list dozens of virtual or remote sessions.
+      // Do not infer the location of a fallback listing from its organizer.
+      const events = own.filter(event => acceptsMeetupOccurrence(slug, event) && !offCityReason(event) &&
+        isBengaluru({ ...event, text: event.title }) === true);
+      const errors: string[] = [];
+      if (page.error) errors.push(page.error);
+      else if (page.via === 'empty' || (!own.length && page.upstreamTotal !== 0)) {
+        errors.push('No readable upcoming list on public Meetup calendar');
+      } else {
+        publicRead++;
+        if (page.upstreamTotal === 0) publicEmpty++;
+        publicExcluded += page.events.length - events.length;
+      }
+      return { events, errors, icsCount: 0, page };
+    }
     return scrapeMeetupGroup(slug, opts.unavailable, requests);
   });
   if (first) icsResults.unshift(first);
+  if (publicGroups.size) {
+    console.log('Meetup public calendars: ' + publicRead + ' readable, ' + publicEmpty +
+      ' confirmed empty, ' + publicExcluded + ' out-of-scope listings excluded');
+  }
 
   const outcomes: MeetupGroupOutcome[] = slugs.map((slug, index) => {
     const one = icsResults[index];
     const events = one?.events ?? [];
+    const page = one && 'page' in one ? one.page : undefined;
     return {
       slug,
       skipped: !!one && 'skipped' in one,
@@ -904,8 +941,9 @@ export async function scrapeMeetupGroupsSweep(
       gained: 0,
       truncated: (one?.icsCount ?? 0) >= MEETUP_ICS_CAP,
       secondPass: opts.secondPass ? 'not-needed' : 'disabled',
-      hasMore: false,
-      offCountry: 0,
+      upstreamTotal: page?.upstreamTotal,
+      hasMore: page?.hasMore ?? false,
+      offCountry: page?.offCountry ?? 0,
     };
   });
 

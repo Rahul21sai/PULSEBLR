@@ -109,6 +109,16 @@ describe.each(['rail', 'bar'] as const)('%s registration control', variant => {
     }
   });
 
+  it('links a full event to its host waitlist without advertising open tickets', () => {
+    const status = registrationStatus({ soldOut: true, registrationState: 'waitlist' });
+    const html = renderToStaticMarkup(createElement(EventActions, { event, variant, status }));
+    expect(html).toContain('Join waitlist');
+    expect(html).toContain('href="' + sourceUrl + '"');
+    expect(html).not.toContain(event.applyLink);
+    expect(html).not.toContain('>Register<');
+    expect(registrationStatus({ soldOut: true, registrationState: 'closed' })).toBe('Registration closed');
+  });
+
   it.each(['Sold out', 'Registration closed'] as const)('shows %s, source and save', status => {
     const html = renderToStaticMarkup(createElement(EventActions, { event, variant, status }));
     expect(html).toContain(status);

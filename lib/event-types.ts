@@ -22,6 +22,7 @@ export interface FeedEvent {
   priceMax?: number;
   currency?: string;
   soldOut?: boolean;
+  registrationState?: 'waitlist' | 'closed';
   venue?: string;
   address?: string;
   area?: string;

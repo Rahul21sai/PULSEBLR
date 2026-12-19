@@ -31,6 +31,39 @@ afterEach(() => {
 });
 
 describe('Eventbrite public directories', () => {
+  it('uses independent organizer schedules on a directory outage without reopening ticket sales', async () => {
+    const ticket = {
+      ...event, startDate: '2027-06-03T18:00:00+05:30', endDate: '2027-06-03T20:00:00+05:30',
+      url: 'https://www.eventbrite.com/e/women-in-tech-bengaluru-outgeekwomen-tickets-1330268963279',
+      offers: { availability: 'https://schema.org/InStock' },
+    };
+    get.mockRejectedValueOnce(new HttpError(405, city)).mockResolvedValueOnce(html(
+      ticket, ticket,
+      { ...ticket, url: 'https://www.eventbrite.com.evil.invalid/e/other-tickets-1' },
+      { ...ticket, url: ticket.url + '1', offers: { availability: 'https://schema.org/SoldOut' } },
+      { ...ticket, url: ticket.url + '2', location: { name: 'Chennai' } },
+      { ...ticket, url: ticket.url + '3', offers: { url: 'https://example.com' } },
+      { ...ticket, url: ticket.url + '4', startDate: '2027-06-03' },
+      { ...ticket, url: ticket.url + '5', startDate: '2025-06-03T18:00:00+05:30' },
+    ));
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-19'));
+    const result = await scrapeEventbrite();
+    expect(get.mock.calls.map(([url]) => url)).toEqual([city, 'https://outgeek.org/women-in-tech-bengaluru']);
+    expect(result.errors).toEqual([expect.stringContaining('HTTP 405')]);
+    expect(result.events).toHaveLength(1);
+    expect(result.events[0].sourceUrl).toBe(ticket.url);
+    expect(result.events[0].soldOut).toBeUndefined();
+  });
+
+  it('keeps both failures visible if the independent calendar cannot be read', async () => {
+    get.mockRejectedValueOnce(new HttpError(403, city)).mockRejectedValueOnce(new Error('offline'));
+    const result = await run();
+    expect(result.events).toEqual([]);
+    expect(result.errors).toEqual([expect.stringContaining('HTTP 403'), 'OutGeek calendar failed']);
+    expect(get).toHaveBeenCalledTimes(2);
+  });
+
   it('uses the published city route and follows topic pagination even when the first page overlaps', async () => {
     get.mockResolvedValue(html())
       .mockResolvedValueOnce(html(event, event, { ...event, url: undefined }))

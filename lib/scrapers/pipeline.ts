@@ -52,6 +52,7 @@ import {
 import {
   scrapeMeetupCity,
   MeetupRequests,
+  preferPublicCalendar,
   scrapeMeetupGroupsSweep,
   enrichMeetupEvents,
   MEETUP_ICS_CAP,
@@ -558,6 +559,7 @@ async function persistDiscovered(discovered: DiscoveredSource[], errors: string[
 interface DiscoveredLoad {
   due: DiscoveredSource[];
   skipped: SkippedSource[];
+  publicCalendarFirst?: Set<string>;
 }
 
 async function loadDiscovered(
@@ -567,7 +569,7 @@ async function loadDiscovered(
   try {
     await connectDB();
     const rows = await Source.find({ kind, enabled: true })
-      .select('name handle lastScrapedAt lastErrorAt lastEventCount consecutiveEmptyScrapes')
+      .select('name handle lastScrapedAt lastErrorAt lastError lastEventCount consecutiveEmptyScrapes')
       .lean();
 
     type Row = {
@@ -575,6 +577,7 @@ async function loadDiscovered(
       handle?: string;
       lastScrapedAt?: Date;
       lastErrorAt?: Date;
+      lastError?: string;
       lastEventCount?: number;
       consecutiveEmptyScrapes?: number;
     };
@@ -599,6 +602,7 @@ async function loadDiscovered(
 
     const due: DiscoveredSource[] = [];
     const skipped: SkippedSource[] = [];
+    const publicCalendarFirst = new Set<string>();
     for (const row of ordered) {
       const verdict = sourceSchedule(row, now);
       if (!options.ignoreBackoff && !verdict.due) {
@@ -612,8 +616,11 @@ async function loadDiscovered(
         continue;
       }
       due.push({ kind, handle: row.handle!, label: row.name || row.handle! });
+      if (kind === 'meetup-group' && preferPublicCalendar(row.handle!, row.lastError)) {
+        publicCalendarFirst.add(row.handle!);
+      }
     }
-    return { due, skipped };
+    return { due, skipped, publicCalendarFirst };
   } catch {
     options.errors.push('Could not read discovered sources for ' + kind);
     return { due: [], skipped: [] };
@@ -1592,6 +1599,7 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
     try {
       sweep = await scrapeMeetupGroupsSweep(meetupSlugs, {
         requests: meetupRequests,
+        publicCalendarFirst: meetupLoad.publicCalendarFirst,
         unavailable,
         secondPass: opts.meetupSecondPass,
         maxSecondPass: opts.maxMeetupSecondPass,
@@ -1714,7 +1722,7 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
     const sweepStart = Date.now();
     const pages = COMPANY_EVENT_PAGES.filter(page => isEnabled(page.url) && (!page.previousUrl || isEnabled(page.previousUrl)));
     const results = await mapPool(pages, 5, page =>
-      scrapeCompanyPage(page).then(result => {
+      scrapeCompanyPage(page, available).then(result => {
         claim(
           collector,
           {
@@ -1732,12 +1740,13 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
 
     const errors = results.flatMap((result, i) =>
       (result?.errors ?? ['Company calendar read failed']).map(message => pages[i].organizer + ': ' + message));
-    const empty = results.filter(result => result && !result.events.length && !result.errors.length).length;
+    const empty = results.filter(result => result && !result.events.length && !result.errors.length && !result.review?.length).length;
+    const reviewCount = results.reduce((sum, result) => sum + (result?.review?.length ?? 0), 0);
     const yielding = results.filter(result => result?.events.length).length;
     collector.errors.push(...errors.map(error => 'Company page: ' + error));
     collector.reports.push({
       sourceId: 'company-pages',
-      label: `Company pages (${yielding}/${pages.length} yielding, ${empty} empty)`,
+      label: `Company pages (${yielding}/${pages.length} yielding, ${empty} empty, ${reviewCount} for review)`,
       events: results.reduce((sum, result) => sum + (result?.events.length ?? 0), 0),
       errors: errors.length,
       firstError: errors[0],

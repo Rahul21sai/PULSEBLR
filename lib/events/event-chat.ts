@@ -105,6 +105,75 @@ const COMPANIES_BY_NAME = COMPANIES.flatMap(company =>
   [company.name, ...(company.aliases ?? [])].map(name => [normal(name), company.name] as const)
 ).sort(([a], [b]) => b.length - a.length);
 
+// An AI turn is a patch, never a completed answer, Mongo filter or list of events.
+// Replay the same validated patch for follow-ups without re-sending chat history.
+export const chatChoices = {
+  topic: TOPICS.map(item => item.name),
+  kind: KINDS.map(item => item.name),
+  area: AREA_CHOICES,
+  format: ['online', 'offline', 'hybrid'],
+  period: ['morning', 'afternoon', 'evening'],
+  order: ['popular', 'connections', 'soonest'],
+} as const;
+export type ChatIntent = {
+  [K in keyof typeof chatChoices]?: (typeof chatChoices)[K][number] | null;
+} & {
+  free?: boolean | null;
+  flagship?: boolean | null;
+  from?: string | null;
+  through?: string;
+  company?: string | null;
+  words?: string[] | null;
+};
+
+/** Both the provider's response and replayed client turns are untrusted. */
+export function chatIntent(value: unknown, question: string): ChatIntent | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value) || !Object.keys(value).length) return null;
+  const requestWords = normal(question).split(' ');
+  const intent = value as ChatIntent;
+  for (const [key, entry] of Object.entries(value)) {
+    if (Object.hasOwn(chatChoices, key)) {
+      const choices: readonly string[] = chatChoices[key as keyof typeof chatChoices];
+      if (entry !== null && !choices.includes(entry)) return null;
+    } else if (key === 'free' || key === 'flagship') {
+      if (entry !== null && typeof entry !== 'boolean') return null;
+    } else if (key === 'company') {
+      if (entry !== null && !COMPANIES.some(item => item.name === entry)) return null;
+    } else if (key === 'words') {
+      if (entry !== null && (!Array.isArray(entry) || !entry.length || entry.length > 5 ||
+          !entry.every(word => typeof word === 'string' && word.length <= 40 && word && requestWords.includes(word)))) return null;
+    } else if (key === 'from' || key === 'through') {
+      if (entry === null && key === 'from') continue;
+      if (typeof entry !== 'string' || !resolveDayWindow(entry)) return null;
+    } else return null;
+  }
+  if (intent.through && (!intent.from || intent.through < intent.from)) return null;
+  return intent;
+}
+
+function applyIntent(previous: Filters, intent: ChatIntent): Filters {
+  const next = { ...previous };
+  for (const key of ['format', 'area', 'company', 'free', 'flagship', 'order', 'period', 'words'] as const) {
+    if (intent[key] === null) delete next[key];
+    else if (intent[key] !== undefined) Object.assign(next, { [key]: intent[key] });
+  }
+  if (intent.area && previous.format === 'online' && !intent.format) delete next.format;
+  if (intent.format === 'online') delete next.area;
+  if (intent.topic !== undefined) {
+    next.topic = TOPICS.find(item => item.name === intent.topic);
+    if (!intent.words) delete next.words;
+  }
+  if (intent.kind !== undefined) next.kind = KINDS.find(item => item.name === intent.kind);
+  if (intent.from === null) delete next.dates;
+  if (intent.from) {
+    const start = resolveDayWindow(intent.from)!;
+    const end = resolveDayWindow(intent.through ?? intent.from)!;
+    const label = fullDateIST(start.from) + (+start.from === +end.from ? '' : ' – ' + fullDateIST(end.from));
+    next.dates = { from: intent.from, until: dayKeyIST(end.to), label };
+  }
+  return next;
+}
+
 function refine(previous: Filters, text: string, now: Date): Filters {
   const next = { ...previous };
   let rest = ' ' + text + ' ';
@@ -172,7 +241,8 @@ function matches(event: EventChatEvent, filters: Filters, now: Date) {
   const { dates, format, area, company, free, period, flagship, topic, kind, words } = filters;
   if (dates) {
     const day = dayKeyIST(start < +now ? now : event.startDateTime);
-    if (day < dates.from || day >= dates.until) return false;
+    const last = event.endDateTime ? dayKeyIST(event.endDateTime) : day;
+    if (last < dates.from || day >= dates.until) return false;
   }
   if (period) {
     if (!timed) return false;
@@ -203,16 +273,23 @@ function summary(filters: Filters) {
     order === 'connections' ? 'Best for networking' : order].filter(Boolean).join(' · ');
 }
 
-/** Replay only user turns, so a new request needs neither stored chat history nor a model. */
-export function searchEventChat(events: EventChatEvent[], messages: string[], now = new Date()): Answer {
+/** Keep local and AI search on one matching, ranking and pagination path. */
+export function searchEventChat(
+  events: EventChatEvent[], messages: string[], now = new Date(), intents: (ChatIntent | null)[] = [],
+): Answer {
   let filters: Filters = {};
   let page = 0;
   let searched = false;
   let tip = '';
-  for (const message of messages) {
+  for (const [index, message] of messages.entries()) {
     const text = normal(message);
     tip = '';
-    if (/[^\x20-\x7e]/.test(text)) {
+    const intent = intents[index];
+    if (intent) {
+      filters = applyIntent(filters, intent);
+      searched = true;
+      page = 0;
+    } else if (/[^\x20-\x7e]/.test(text)) {
       tip = 'Try asking in English, for example “Free AI meetups this weekend”.';
     } else if (!text || /^(?:hi|hello|hey|help|thanks|thank you)$/.test(text)) {
       tip = 'Ask me about Bengaluru tech events by topic, area, company, format or date.';

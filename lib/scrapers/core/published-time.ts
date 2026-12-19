@@ -25,7 +25,7 @@ const canonical = (s: string) => s.normalize('NFKC').trim().replace(/\s+/g, ' ')
 function ticketId(source: string, url: string) {
   if (source === 'allevents') return allEventsListingId(url);
   if (source === 'eventbrite') return /^https:\/\/(?:www\.)?eventbrite\.(?:com|in)\/e\/[^/?#]+-tickets-(\d+)\/?(?:[?#]|$)/i.exec(url)?.[1];
-  if (source === 'meetup') return /^https:\/\/(?:www\.)?meetup\.com\/[^/?#]+\/events\/(\d+)\/?(?:[?#]|$)/i.exec(url)?.[1];
+  if (source === 'meetup') return /^https:\/\/(?:www\.)?meetup\.com\/[\w-]+\/events\/(\d+|[a-z0-9]{10,31})\/?(?:[?#]|$)/i.exec(url)?.[1];
 }
 
 // An Eventbrite or AllEvents directory can list just the day. Never pick

@@ -36,7 +36,7 @@ import styles from './EventDetail.module.css';
 import EventCover from '../../components/EventCover';
 import EventActions from './EventDetailClient';
 import AtTheEvent from './AtTheEvent';
-import { eventDirectionsUrl } from '@/lib/events/directions';
+import { eventDirectionsUrl, venuePending } from '@/lib/events/directions';
 import OwnerControls from './OwnerControls';
 import Description from './Description';
 import { loadSpeakerMatches } from './load-speaker-matches';
@@ -55,7 +55,7 @@ import {
 } from '@/lib/format';
 import { RELATED_FETCH, RELATED_SORT, onePerSeries, relatedEventsFilter } from '@/lib/events/related';
 import { displayOrganizer } from '@/lib/events/organizer-display';
-import { TIME_TBA, startTimeKnown } from '@/lib/events/time-known';
+import { TIME_TBA, startTimeKnown, endTimeKnown } from '@/lib/events/time-known';
 
 /**
  * The event page. A SERVER COMPONENT, and the conversion from a client one is the entire point.
@@ -662,7 +662,7 @@ function EventFacts({ event, isPast, status }: { event: EventDetail; isPast: boo
           <time dateTime={knownTime ? event.startDateTime : dayKeyIST(event.startDateTime)}
             className={styles.date}>
             {fullDateIST(event.startDateTime)}
-            {!knownTime && spansDays && event.endDateTime && ` – ${fullDateIST(event.endDateTime)}`}
+            {spansDays && event.endDateTime && (!knownTime || !endTimeKnown(event.endDateTime)) && ` – ${fullDateIST(event.endDateTime)}`}
           </time>
           {/* THE DURATION IS GONE, DELIBERATELY: with a start and an end both printed, "2h" is
               arithmetic the reader can do, and cutting it takes this line from two commas to one.
@@ -672,7 +672,7 @@ function EventFacts({ event, isPast, status }: { event: EventDetail; isPast: boo
             {knownTime ? (
               <>
                 {timeIST(event.startDateTime)}
-                {event.endDateTime && ` – ${spansDays ? shortDateIST(event.endDateTime) + ', ' : ''}${timeIST(event.endDateTime)}`}
+                {event.endDateTime && endTimeKnown(event.endDateTime) && ` – ${spansDays ? shortDateIST(event.endDateTime) + ', ' : ''}${timeIST(event.endDateTime)}`}
                 {` IST · ${relativeTime(event.startDateTime)}`}
               </>
             ) : (
@@ -685,7 +685,7 @@ function EventFacts({ event, isPast, status }: { event: EventDetail; isPast: boo
           {/* SERIF. The venue is a thing in the world; the date above it is the app describing that
               thing. A reader should be able to tell those apart without reading a word, which only
               works if the split is applied to the content and not just to headings. */}
-          <p className="ty-row-title break-words text-[var(--ink)]">{locationLabel(event)}</p>
+          <p className="ty-row-title break-words text-[var(--ink)]">{venuePending(event) ? ['Venue TBA', event.area].filter(Boolean).join(' · ') : locationLabel(event)}</p>
           {/*
             THE FULL POSTAL ADDRESS IS NOT PRINTED, and that is a removal rather than an oversight.
             Measured in the harness at 1440x900: `event.address` took THREE lines of the 348px

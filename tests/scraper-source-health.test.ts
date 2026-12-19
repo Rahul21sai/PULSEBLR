@@ -9,6 +9,7 @@ import {
   MEETUP_KEYWORDS,
   MeetupRequests,
   planMeetupKeywords,
+  preferPublicCalendar,
   scrapeMeetupCity,
   scrapeMeetupGroup,
   scrapeMeetupGroupPage,
@@ -31,6 +32,53 @@ function serve(...replies: Array<string | number>) {
 }
 
 describe('Meetup request scheduling', () => {
+  it('picks only a previous ICS refusal or missing feed for public calendar recovery', () => {
+    const url = 'https://www.meetup.com/blr/events/ical/';
+    for (const status of [403, 404, 405, 410]) {
+      expect(preferPublicCalendar('blr', 'HTTP ' + status + ' for ' + url)).toBe(true);
+    }
+    for (const status of [429, 503]) {
+      expect(preferPublicCalendar('blr', 'HTTP ' + status + ' for ' + url)).toBe(false);
+    }
+    expect(preferPublicCalendar('blr', 'HTTP 404 for ' + url.replace('ical', '317088992'))).toBe(false);
+    expect(preferPublicCalendar('other', 'HTTP 403 for ' + url)).toBe(false);
+    expect(preferPublicCalendar('blr')).toBe(false);
+  });
+
+  it('reads a previously failed group once, preserving confirmed empty, unreadable and refused states', async () => {
+    const item = { id: '123', title: 'Bengaluru Rust systems meetup', dateTime: '2027-03-03T09:00:00+05:30' };
+    const page = (...items: Array<typeof item & { eventUrl?: string }>) => {
+      const edges = items.map((_,i) => ({ node: { __ref: 'Event:' + i } }));
+      const state = {
+        'Group:1': { 'events({"afterDateTime":"today"})': { totalCount: items.length, edges } },
+        ...Object.fromEntries(items.map((node,i) => ['Event:' + i, node])),
+      };
+      return '<script id="__NEXT_DATA__">' + JSON.stringify({ props: { pageProps: { __APOLLO_STATE__: state } } }) + '</script>';
+    };
+    const groups = ['blr', 'quiet', 'missing', 'refused'];
+    const get = serve(page(item, { ...item, eventUrl: 'https://www.meetup.com/unrelated/events/123/' },
+      { ...item, id: '456', title: 'Mumbai Rust meetup' }),
+      page(), '<html>Group not found</html>', 403);
+    const render = vi.fn();
+    const { outcomes } = await scrapeMeetupGroupsSweep(groups, {
+      publicCalendarFirst: new Set(groups), icsConcurrency: 1, now: new Date('2026-12-19'), secondPass: true, render,
+    });
+    expect(outcomes[0].events.map(event => event.sourceUrl)).toEqual(['https://www.meetup.com/blr/events/123/']);
+    expect(outcomes[1]).toMatchObject({ events: [], errors: [], upstreamTotal: 0 });
+    expect(outcomes[2].errors[0]).toContain('No readable upcoming list');
+    expect(outcomes[3].errors[0]).toContain('HTTP 403');
+    expect(get).toHaveBeenCalledTimes(4);
+    expect(get).toHaveBeenNthCalledWith(1, 'https://www.meetup.com/blr/events/', expect.anything());
+    expect(render).not.toHaveBeenCalled();
+  });
+
+  it('never requests the web page in the same sweep as an ICS refusal', async () => {
+    const get = serve(403);
+    const { outcomes } = await scrapeMeetupGroupsSweep(['new'], { secondPass: true });
+    expect(outcomes[0].errors[0]).toContain('HTTP 403');
+    expect(get).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps daily terms while covering the long tail across successive IST dates', () => {
     const day = Date.parse('2026-12-14T18:30:00Z');
     const plans = Array.from({ length: 14 }, (_, i) => planMeetupKeywords(new Date(day + i * 86_400_000)));
@@ -229,9 +277,10 @@ describe('public listings', () => {
   });
 
   it('stops walking Eventbrite categories on a refusal', async () => {
-    const get = serve(405);
+    const get = serve(405, '<html>Empty organizer calendar</html>');
     expect((await scrapeEventbrite()).errors[0]).toContain('HTTP 405');
-    expect(get).toHaveBeenCalledTimes(1);
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(get).toHaveBeenLastCalledWith('https://outgeek.org/women-in-tech-bengaluru', expect.anything());
   });
 
   it.each([403, 405, 429])('stops at a refused District index with HTTP %i', async status => {

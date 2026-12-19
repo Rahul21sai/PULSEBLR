@@ -476,7 +476,7 @@ export function buildEventFilter(
   const lowerBound = params.from ?? (params.includePast ? undefined : now);
 
   if (lowerBound) {
-    if (params.includeOngoing && !params.from) {
+    if (params.includeOngoing && !params.from && !params.spanning) {
       // An event that started an hour ago but runs until midnight is still
       // attendable, so "upcoming" must include in-progress events — otherwise a
       // multi-day festival vanishes on its second day.
@@ -494,7 +494,7 @@ export function buildEventFilter(
       });
     } else if (params.spanning) {
       /**
-       * OVERLAP, for the calendar. Structurally the same shape as the `includeOngoing` branch
+       * OVERLAP, for the calendar, event browser and chat. Structurally the same shape as the `includeOngoing` branch
        * above, and for the same reason — including the floor.
        *
        * THE FLOOR IS NOT OPTIONAL. Matching purely on "ends after this day" is what let an
@@ -643,7 +643,7 @@ export function buildSort(sort: SortKey, hasTextSearch: boolean): Record<string,
  */
 export const FEED_FIELDS = [
   'title', 'source', 'sourceUrl', 'slug', 'organizer', 'hostAvatarUrl', 'category', 'tags',
-  'format', 'hasFood', 'isFree', 'price', 'priceMax', 'currency', 'soldOut', 'venue', 'area',
+  'format', 'hasFood', 'isFree', 'price', 'priceMax', 'currency', 'soldOut', 'registrationState', 'venue', 'area',
   'city', 'lat', 'lng', 'onlineLink', 'imageUrl', 'startDateTime', 'dateOnlyStart', 'endDateTime', 'applyLink',
   'registrationDeadline', 'attendeeCount', 'capacity', 'isTechEvent', 'companies',
   'connectionScore', 'isTargetCompany', 'recruiterMentioned', 'seenInSources', 'spotlightAt',
