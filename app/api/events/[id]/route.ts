@@ -86,6 +86,12 @@ export async function GET(
       return NextResponse.json(NOT_FOUND, { status: 404 });
     }
 
+    if (event.supersededBy) {
+      return NextResponse.redirect(new URL('/api/events/' + event.supersededBy, request.url), {
+        headers: { 'Cache-Control': 'private, no-store' },
+      });
+    }
+
     const [related, viewer] = await Promise.all([
       Event.find(relatedEventsFilter(event, viewerId, new Date()))
         .select('title source startDateTime dateOnlyStart venue area format imageUrl category isFree price organizer')

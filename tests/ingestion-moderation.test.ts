@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { reviewedListings } from '../lib/scrapers/core/reviewed-listings';
 import { ingestEvents } from '../lib/scrapers/ingestion';
 import type { NormalizedEvent } from '../lib/scrapers/normalizer';
 
@@ -24,6 +25,24 @@ describe('scraper moderation on subsequent sightings', () => {
     expect(stored.isTechEvent).toBe(false);
     expect(stored.tier).toBeUndefined();
     expect(stored.save).toHaveBeenCalledOnce();
+  });
+
+  it('stops retired listings before lookup even after the hash changes', async () => {
+    const replays = reviewedListings.map(({ retired }) => ({ ...trip, ...retired, dedupHash: 'changed' }));
+    const calls = findOne.mock.calls.length;
+    expect(await ingestEvents(replays)).toMatchObject({ duplicates: 6, errors: 0, inserted: 0 });
+    expect(findOne).toHaveBeenCalledTimes(calls);
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('does not copy sold-out status from an alternate ticket channel', async () => {
+    const stored = { ...trip, soldOut: false, save: vi.fn(), isModified: () => false };
+    findOne.mockResolvedValueOnce(stored);
+    expect(await ingestEvents([{ ...trip, source: 'eventbrite', soldOut: true }])).toMatchObject({ errors: 0 });
+    expect(stored.soldOut).toBe(false);
+    findOne.mockResolvedValueOnce(stored);
+    expect(await ingestEvents([{ ...trip, soldOut: true }])).toMatchObject({ errors: 0 });
+    expect(stored.soldOut).toBe(true);
   });
 
   it('cannot republish a confirmed duplicate on a fresh model pass', async () => {

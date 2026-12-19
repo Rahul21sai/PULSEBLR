@@ -1,10 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import connectDB from '@/lib/mongodb';
+import Event from '@/lib/models/Event';
+import TrackerEntry from '@/lib/models/TrackerEntry';
 import User from '@/lib/models/User';
+import { sendPushReminders } from '@/lib/notifications/push';
 import { sendEventReminders } from '@/lib/notifications/reminders';
 
 vi.mock('@/lib/mongodb', () => ({ default: vi.fn() }));
-vi.mock('@/lib/models/User', () => ({ default: { find: vi.fn() } }));
+vi.mock('@/lib/models/User', () => ({ default: { find: vi.fn(), findOne: vi.fn() } }));
+vi.mock('@/lib/models/Event', () => ({ default: { find: vi.fn() } }));
+vi.mock('@/lib/models/TrackerEntry', () => ({ default: { find: vi.fn() } }));
+vi.mock('@/lib/models/PushSubscription', () => ({ default: { distinct: async () => ['member'] } }));
 
 beforeEach(() => {
   vi.stubEnv('NEXTAUTH_URL', 'https://pulse.example.org');
@@ -16,6 +22,22 @@ afterEach(() => {
 });
 
 describe('subscriber reminder sender preflight', () => {
+  it.each(['email', 'push'])('excludes deleted events without dropping saved aliases from %s reminders', async channel => {
+    const member = {
+      googleId: 'member',
+      email: 'member@example.org',
+      preferences: { remindersEnabled: true, onboardedAt: '2026-12-01' },
+    };
+    const query = (rows: unknown) => ({ select: () => ({ lean: async () => rows }) }) as never;
+    vi.mocked(User.find).mockReturnValue(query([member]));
+    vi.mocked(User.findOne).mockReturnValue(query(member));
+    vi.mocked(TrackerEntry.find).mockReturnValue(query([{ eventId: 'saved' }]));
+    vi.mocked(Event.find).mockReturnValue(query([]));
+    const send = channel === 'email' ? sendEventReminders : sendPushReminders;
+    await send({ dryRun: true });
+    expect(Event.find).toHaveBeenCalledWith({ _id: { $in: ['saved'] }, deletedAt: null });
+  });
+
   it.each([undefined, 'http://localhost:3000', 'https://example.org/path'])(
     'refuses a live Gmail run with unusable unsubscribe origin %j', async origin => {
       vi.stubEnv('EMAIL_FROM', 'example@gmail.com');

@@ -65,7 +65,7 @@ describe('staleEventFilter — public scraped events only', () => {
   it('protects user, manual, pending, private, soft-deleted and unidentified events', () => {
     for (const fields of [
       { createdByUserId: 'owner', visibility: 'public' }, { source: 'manual' },
-      { visibility: 'pending' }, { visibility: 'private' }, { deletedAt: NOW }, { source: null },
+      { visibility: 'pending' }, { visibility: 'private' }, { deletedAt: NOW }, { supersededBy: 'preferred' }, { source: null },
     ]) {
       expect(matches({ ...old, ...fields })).toBe(false);
     }

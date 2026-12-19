@@ -44,6 +44,7 @@ import { collectEventNodes, extractJsonLdBlocks, rawEventsFromHtml, extractNextD
 import { rawEventsFromIcs } from '../core/ics';
 import { isBengaluru, offCityReason } from '../core/geo';
 import { CLOSED, UNKNOWN_VENUE } from '../core/public-edition';
+import { cleanSearchUrl } from '../flagship-search';
 import { stripHtml, truncate } from '../core/text';
 import { COMPANIES } from '../../companies/registry';
 import { dayKeyIST } from '../../format';
@@ -51,10 +52,14 @@ import { COMMUNITY_MEETUP_GROUPS as LOCAL_CHAPTERS } from '../community-calendar
 
 const MEETUP_SOURCE = 'meetup';
 
+// All 22 recurring slugs in the Dec 19 feed were 13 characters. Allow
+// comparable opaque IDs, but keep /events/ical/ and /events/past/ out.
+const MEETUP_DETAIL = /^https:\/\/(?:www\.)?meetup\.com\/([\w-]+)\/events\/(\d+|[a-z0-9]{10,31})\/?(?:[?#][^\s\\]*)?$/i;
+
 // AICamp and staaake syndicate listings across cities. Apply the same
 // physical-venue rule to direct seeds, keyword search and second-pass results.
 function groupFromEvent(url: string) {
-  return /^https:\/\/(?:www\.)?meetup\.com\/([\w-]+)\/events\/\d+\/?(?:[?#].*)?$/i.exec(url)?.[1]?.toLowerCase();
+  return MEETUP_DETAIL.exec(url)?.[1].toLowerCase();
 }
 
 export function acceptsMeetupOccurrence(slug: string, event: RawEvent): boolean {
@@ -226,7 +231,7 @@ function findUrl(keyword: string): string {
 function harvestGroupSlugs(html: string): string[] {
   const slugs = new Set<string>();
   // Matches both plain and JSON-escaped (\/) forms found in __NEXT_DATA__.
-  const re = /meetup\.com\\?\/([a-zA-Z0-9][a-zA-Z0-9-]{2,60})\\?\/events\\?\/(\d{6,})/g;
+  const re = /meetup\.com\\?\/([a-zA-Z0-9][a-zA-Z0-9-]{2,60})\\?\/events\\?\/(?:\d{6,}|[a-zA-Z0-9]{10,31})\b/g;
   let match: RegExpExecArray | null;
   while ((match = re.exec(html)) !== null) {
     const slug = match[1].toLowerCase();
@@ -990,8 +995,9 @@ export async function scrapeMeetupGroups(
  * JSON-LD.
  *
  * `budget` bounds the run. Events are enriched soonest-first so the ones users
- * actually see in the feed always win. Anything not enriched keeps its ICS data
- * and still ingests — enrichment upgrades events, it never gates them.
+ * actually see in the feed always win. Check recurring links even on complete
+ * cards. A temporary failure keeps the original data; a confirmed dead detail
+ * URL is excluded by the pipeline's existing unavailable-edition check.
  */
 export async function enrichMeetupEvents(
   events: RawEvent[],
@@ -1001,10 +1007,22 @@ export async function enrichMeetupEvents(
   requests = new MeetupRequests(),
   errors?: string[]
 ): Promise<number> {
+  // City hits and calendar entries often refer to the same page. One HTTP
+  // result covers every copy, leaving budget for the next distinct edition.
+  const checked = new Set<string>();
   const candidates = events
-    .filter(e => e.source === MEETUP_SOURCE && !e.venue && !e.imageUrl && groupFromEvent(e.sourceUrl))
+    .filter(e => {
+      const id = e.source === MEETUP_SOURCE && MEETUP_DETAIL.exec(e.sourceUrl)?.[2];
+      return id && ((!e.venue && !e.imageUrl) || /[a-z]/i.test(id));
+    })
     .sort((a, b) => a.startDateTime.getTime() - b.startDateTime.getTime())
-    .slice(0, budget);
+    .filter(event => {
+      const key = cleanSearchUrl(event.sourceUrl)?.replace(/\/$/, '') ?? event.sourceUrl;
+      if (checked.has(key)) return false;
+      checked.add(key);
+      return true;
+    })
+    .slice(0, Math.max(0, budget));
 
   let enriched = 0;
   await mapPool(candidates, concurrency, async event => {
@@ -1066,6 +1084,16 @@ export async function enrichMeetupEvents(
 
       if (changed) enriched++;
     } catch (err) {
+      // Match only this edition, using the same tracking rules as linksToUnavailable.
+      // A host pause, rate limit or failed request cannot establish a cancellation.
+      if (unavailable && err instanceof HttpError && !err.retryAfter &&
+          (err.status === 404 || err.status === 410)) {
+        const key = cleanSearchUrl(event.sourceUrl)?.replace(/\/$/, '');
+        if (key) {
+          unavailable.add(key);
+          return null;
+        }
+      }
       // Most groups keep their ICS rows. Mandatory venue checks on local chapters need the failure.
       errors?.push(err instanceof HttpError ? 'Meetup detail HTTP ' + err.status : 'Meetup detail unavailable');
     }

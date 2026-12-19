@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import sift from 'sift';
 import { claimCuratedOccurrence, curatedOccurrenceKey } from '@/lib/events/curated-occurrence';
-import { buildEventFilter, buildSort, visibilityClause } from '@/lib/events/query';
+import { buildEventFilter, buildSort, publicEventScope, visibilityClause } from '@/lib/events/query';
+import { discoverySort } from '@/lib/events/discovery-order';
 import { offTopicScrapedListing } from '@/lib/events/off-topic';
 import { withdrawnGids } from '@/lib/events/withdrawn-editions';
 import { NON_BENGALURU_CITY_VALUE } from '@/lib/scrapers/core/geo';
@@ -49,7 +51,28 @@ describe('curated discovery', () => {
     expect(NON_BENGALURU_CITY_VALUE.test(' Pune, Maharashtra ')).toBe(true);
     expect(NON_BENGALURU_CITY_VALUE.test('Bengaluru')).toBe(false);
     expect(NON_BENGALURU_CITY_VALUE.test('Mysore Road')).toBe(false);
-    expect(buildSort('soonest', false)).toEqual({ startDateTime: 1 });
-    expect(buildSort('newest', false)).toEqual({ createdAt: -1 });
+  });
+
+  it.each([false, true])('keeps a saved alias accessible but out of discovery (techOnly=%s)', techOnly => {
+    const now = new Date('2026-12-20T00:00:00Z');
+    const row = { ...launch, isTechEvent: true, startDateTime: new Date(launch.startDateTime) };
+    const alias = { ...row, supersededBy: 'preferred-event' };
+    const listed = sift(buildEventFilter({ techOnly }, 'owner', now));
+    expect(listed(row)).toBe(true);
+    expect(listed({ ...row, supersededBy: null })).toBe(true);
+    expect(listed(alias)).toBe(false);
+    expect(sift(publicEventScope('owner'))(alias)).toBe(true);
+  });
+
+  it('breaks every page boundary tie by event id after the selected ranking', () => {
+    const soonest = { startDateTime: 1, _id: 1 };
+    expect(buildSort('soonest', false)).toEqual(soonest);
+    expect(buildSort('newest', false)).toEqual({ createdAt: -1, _id: 1 });
+    expect(buildSort('popular', false)).toEqual({ attendeeCount: -1, ...soonest });
+    expect(buildSort('connections', false)).toEqual({ connectionScore: -1, ...soonest });
+    expect(buildSort('foryou', false)).toEqual({ connectionScore: -1, ...soonest });
+    expect(buildSort('relevance', true)).toEqual({ score: { $meta: 'textScore' }, ...soonest });
+    expect(buildSort('relevance', false)).toEqual(soonest);
+    expect(Object.keys(discoverySort).at(-1)).toBe('_id');
   });
 });

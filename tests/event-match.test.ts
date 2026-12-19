@@ -122,6 +122,39 @@ describe('published cross-posts', () => {
     expect(pickNearTwin(repost, [original])).toBe(original);
   });
 
+  const ticket: MatchSighting = {
+    ...original, sourceUrl: original.sourceEventId,
+    startDateTime: at('2026-12-20T10:30:00Z'), dateOnlyStart: false,
+  };
+  const industryConnect: MatchSighting = {
+    ...s(repost.title, '2026-12-20T10:30:00Z', 'meetup', 'Bangalore'),
+    sourceUrl: 'https://www.meetup.com/lead-like-a-product-manager/events/317772688/',
+    sourceEventId: 'event_317772688@meetup.com', venue: 'CMRIT College',
+  };
+
+  it('matches the precise Industry Connect session across numbered Meetup and Eventbrite pages', () => {
+    expect(pickNearTwin(industryConnect, [ticket])).toBe(ticket);
+    expect(pickNearTwin(ticket, [industryConnect])).toBe(industryConnect);
+    expect(isNearTwin(ticket, { ...industryConnect, sourceEventId: industryConnect.sourceUrl })).toBe(true);
+  });
+
+  it('does not infer a shared IC session from weak evidence or conflicting venues, times or IDs', () => {
+    for (const changed of [
+      { title: 'PM : ' + ticket.title }, { title: industryConnect.title + ' – part 2' },
+      { venue: 'CMRIT College, Room 2' }, { venue: 'CMRIT' }, { venue: undefined }, { city: 'Mumbai' },
+      { createdByUserId: 'member' }, { dateOnlyStart: true }, { source: 'eventbrite' },
+      { startDateTime: at('2026-12-20T10:31:00Z') }, { startDateTime: at('2026-12-21T10:30:00Z') },
+      { sourceEventId: 'event_111@meetup.com' }, { sourceUrl: 'https://meetup.com.example.org/test/events/317772688/' },
+      { sourceUrl: 'https://www.meetup.com/test/events/' },
+    ]) expect(isNearTwin(ticket, { ...industryConnect, ...changed })).toBe(false);
+    for (const changed of [
+      { venue: 'CMR Institute of Technology, Hall B' }, { venue: undefined }, { dateOnlyStart: true },
+      { source: 'meetup' }, { sourceUrl: 'https://eventbrite.com.example.org/e/5-year-bet-tickets-2006367962586' },
+      { sourceUrl: undefined }, { sourceEventId: 'https://www.eventbrite.com/e/other-tickets-123' },
+    ]) expect(isNearTwin({ ...ticket, ...changed }, industryConnect)).toBe(false);
+    expect(isNearTwin({ ...ticket, title: 'AI Summit' }, { ...industryConnect, title: 'IC : AI Summit' })).toBe(false);
+  });
+
   it('does not weaken distinct platform IDs for other listings or conflicting details', () => {
     for (const changed of [
       { title: original.title }, { title: 'PM : ' + original.title }, { sourceEventId: 'native-b' },
@@ -249,6 +282,16 @@ describe('matchTitle / isDateOnlyStart', () => {
 });
 
 describe('pickNearTwin', () => {
+  it('ranks a live sighting above superseded aliases without losing suppression or breaking ties', () => {
+    const alias = { ...GIDS_COMPANY, supersededBy: 'live-id' };
+    const live = { ...GIDS_COMPANY, supersededBy: null };
+    expect(pickNearTwin(GIDS_DEVEVENTS, [alias, live])).toBe(live);
+    expect(pickNearTwin(GIDS_DEVEVENTS, [live, alias])).toBe(live);
+    expect(pickNearTwin(GIDS_DEVEVENTS, [alias])).toBe(alias);
+    expect(pickNearTwin(GIDS_DEVEVENTS, [alias, live, { ...live }])).toBeUndefined();
+    expect(pickNearTwin(GIDS_DEVEVENTS, [alias, { ...GIDS_COMPANY, deletedAt: new Date() }])).toBeUndefined();
+  });
+
   it('prefers the live survivor, preserves suppression and refuses ambiguous live matches', () => {
     const removed = { ...GIDS_COMPANY, deletedAt: new Date('2027-01-15') };
     expect(pickNearTwin(GIDS_DEVEVENTS, [removed, GIDS_COMPANY])).toBe(GIDS_COMPANY);

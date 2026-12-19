@@ -30,6 +30,7 @@ const rows: Doc[] = [
   { _id: 'mixer', title: 'RSI Research Mixer', category: mixer.category, isTechEvent: true, startDateTime: soon },
   { _id: 'private-ai', title: 'Someone else private', category: ['AI/ML'], isTechEvent: true, startDateTime: soon, visibility: 'private', createdByUserId: 'u_other' },
   { _id: 'deleted-ai', title: 'Removed', category: ['AI/ML'], isTechEvent: true, startDateTime: soon, deletedAt: past },
+  { _id: 'alias-ai', title: 'Duplicate', category: ['AI/ML'], isTechEvent: true, startDateTime: soon, supersededBy: 'ai-meetup' },
 ];
 
 const ids = (filter: Doc) => rows.filter(matches(filter)).map(r => r._id);
@@ -48,7 +49,7 @@ describe('relatedEventsFilter', () => {
 
   it('excludes the event itself, past events, other users’ private events and deleted events', () => {
     const found = ids(relatedEventsFilter(mixer, null, NOW));
-    for (const id of ['mixer', 'past-ai', 'private-ai', 'deleted-ai']) expect(found).not.toContain(id);
+    for (const id of ['mixer', 'past-ai', 'private-ai', 'deleted-ai', 'alias-ai']) expect(found).not.toContain(id);
   });
 
   it('shows the owner their own private event as a suggestion', () => {

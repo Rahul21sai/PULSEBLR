@@ -395,17 +395,17 @@ describe('sort defaults', () => {
     // A chronological default measurably selects the worst quartile: online events post more often
     // and at shorter notice (CLAUDE.md §3). A model asking for ten events gets exactly one page, so
     // the ranking IS the answer.
-    expect(planSearchEvents(okSearch({})).sort).toEqual({ connectionScore: -1, startDateTime: 1 });
+    expect(planSearchEvents(okSearch({})).sort).toEqual({ connectionScore: -1, startDateTime: 1, _id: 1 });
   });
 
   it('switches to relevance when a multi-word query is present', () => {
     const plan = planSearchEvents(okSearch({ query: 'ai product meetup' }));
     expect(plan.hasTextSearch).toBe(true);
-    expect(plan.sort).toEqual({ score: { $meta: 'textScore' }, startDateTime: 1 });
+    expect(plan.sort).toEqual({ score: { $meta: 'textScore' }, startDateTime: 1, _id: 1 });
   });
 
   it('an explicit sort wins over both defaults', () => {
-    expect(planSearchEvents(okSearch({ sort: 'soonest' })).sort).toEqual({ startDateTime: 1 });
+    expect(planSearchEvents(okSearch({ sort: 'soonest' })).sort).toEqual({ startDateTime: 1, _id: 1 });
   });
 
   it('a single-word query uses a regex, so hasTextSearch is false and no score is projected', () => {

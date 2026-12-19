@@ -42,7 +42,7 @@ async function readPublicFeed(): Promise<Row[]> {
 async function readDatabase(db: Db): Promise<Row[]> {
   const now = new Date();
   const docs = await db.collection<MatchSighting>('events').find({
-    source: { $ne: 'manual' }, createdByUserId: { $exists: false }, deletedAt: null,
+    source: { $ne: 'manual' }, createdByUserId: { $exists: false }, deletedAt: null, supersededBy: null,
     $and: [
       { $or: [{ visibility: 'public' }, { visibility: { $exists: false } }] },
       { $or: [{ startDateTime: { $gte: now } }, { endDateTime: { $gte: now } }] },

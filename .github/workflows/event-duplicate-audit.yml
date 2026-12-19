@@ -1,12 +1,20 @@
-name: Read-only event duplicate audit
+name: Event duplicate audit
 
 on:
   workflow_dispatch:
+    inputs:
+      apply:
+        description: Apply the reviewed listing decisions before counting active pairs
+        type: boolean
+        default: false
   push:
     branches: [main, 'release/**']
     paths:
       - '.github/workflows/event-duplicate-audit.yml'
       - 'scripts/diag-event-duplicates.ts'
+      - 'scripts/review-event-listings.ts'
+      - 'lib/admin/listing-review.ts'
+      - 'lib/scrapers/core/reviewed-listings.ts'
       - 'scripts/duplicate-reference-impact.ts'
       - 'lib/admin/duplicate-audit.ts'
       - 'lib/scrapers/core/event-match.ts'
@@ -15,17 +23,29 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: pulseblr-event-ingestion
+  cancel-in-progress: false
+
 jobs:
   count:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
           cache: npm
       - run: npm ci --ignore-scripts
+      # Only a deliberate main merge or a manual opt-in can apply the reviewed list.
+      - name: Apply and verify reviewed listings
+        if: github.ref == 'refs/heads/main' && (inputs.apply == true || (github.event_name == 'push' && startsWith(github.event.head_commit.message, '[review-event-listings] ')))
+        env:
+          MONGODB_URI: ${{ secrets.MONGODB_URI }}
+        run: node --import=tsx scripts/review-event-listings.ts --apply
       - name: Count duplicate candidates and stored references
         env:
           MONGODB_URI: ${{ secrets.MONGODB_READ_ONLY_URI || secrets.MONGODB_URI }}
