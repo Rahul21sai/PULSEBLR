@@ -32,7 +32,7 @@ import {
   type JsonRpcMessage,
   type JsonRpcResponse,
 } from './protocol';
-import { PUBLIC_TOOL_DEFS, findToolDef, isPersonalTool, toolsFor } from './tool-defs';
+import { PUBLIC_TOOL_NAMES, findToolDef, toolsFor } from './tool-defs';
 import type { McpIdentity } from './identity';
 
 export const SERVER_INFO = {
@@ -51,16 +51,11 @@ export const SERVER_INSTRUCTIONS = [
   'Luma, Meetup, Eventbrite, Devfolio, developers.events, GDG/CNCF community platforms and others,',
   'then de-duplicated across sources.',
   '',
-  'Three things worth knowing before you call anything:',
-  '',
-  '1. BENGALURU ONLY, AND ENGINEERING ONLY. Non-tech events are stored but never returned here, so',
-  '   an empty result means no engineering events match — not that the city is quiet.',
-  '2. RANKED, NOT LISTED. The default order is a 0-100 "connection potential" score: in-person',
-  '   events with a real venue and a host organisation rank high, webinars and paid-course funnels',
-  '   rank near zero. If the user asked what is on soonest, pass sort="soonest" explicitly.',
-  '3. ALWAYS GIVE THE USER THE `url` FROM A RESULT. It is the canonical page for that event and the',
-  '   only reliable way for them to register; do not reconstruct a link or send them to the source',
-  '   platform instead.',
+  'Without a PulseBLR token, search_events and events_near filter the same six featured picks.',
+  'An empty preview says nothing about the rest of the calendar. trending_topics shows aggregate counts.',
+  'A token unlocks the full directory, get_event and registration links.',
+  'Share the canonical PulseBLR url from each row. Event pages require sign-in.',
+  'Results rank by connection potential by default. Use sort="soonest" for chronological order.',
   '',
   'All times are India Standard Time. Every row carries both an ISO instant and an IST label.',
 ].join('\n');
@@ -76,7 +71,7 @@ export const SERVER_INSTRUCTIONS = [
  */
 export const AUTHENTICATED_INSTRUCTIONS = [
   '',
-  'THIS CONNECTION IS AUTHENTICATED, so four more tools are available: my_people,',
+  'THIS CONNECTION IS AUTHENTICATED. Full event search, get_event and four personal tools are available: my_people,',
   'who_did_i_meet_at, my_follow_ups and my_saved_events. They read the signed-in user’s OWN records',
   'and nobody else’s.',
   '',
@@ -247,7 +242,7 @@ export async function dispatch(
     case 'tools/list':
       /**
        * THE LISTING IS IDENTITY-DEPENDENT, and this line is the one that keeps a personal tool out of
-       * an anonymous client's tool picker. No pagination either way — four or eight tools — and a
+       * an anonymous client's tool picker. No pagination either way — three or eight tools — and a
        * `nextCursor` is omitted entirely, which is how a client knows the listing is complete.
        */
       return jsonRpcResult(id, { tools: toolsFor(identity !== null) });
@@ -283,15 +278,9 @@ export async function dispatch(
        * name that is not a tool at all is a `-32602` for everybody, because refusing to say whether a
        * misspelling exists would make a typo indistinguishable from a permissions problem.
        */
-      if (identity === null && isPersonalTool(name)) {
-        return jsonRpcError(
-          id,
-          JSON_RPC_ERRORS.unauthorized,
-          `"${name}" reads this user's own saved events, people and follow-ups, so it needs a ` +
-            'PulseBLR access token. The user can mint one at /settings → Assistant access and add it ' +
-            'to this client as an "Authorization: Bearer <token>" header; /mcp has the exact config. ' +
-            `The public tools (${PUBLIC_TOOL_DEFS.map(t => t.name).join(', ')}) need no credential.`
-        );
+      if (!identity?.userId && !PUBLIC_TOOL_NAMES.includes(name)) {
+        const error = tokenRequired(name);
+        return jsonRpcError(id, error.code, error.message);
       }
 
       try {
@@ -332,6 +321,15 @@ export async function dispatch(
         `Method "${method}" is not supported. This server implements initialize, ping, tools/list and tools/call.`
       );
   }
+}
+
+export function tokenRequired(name: string) {
+  return {
+    code: JSON_RPC_ERRORS.unauthorized,
+    message: `Sign in to PulseBLR and connect an access token to use "${name}". ` +
+      'Create one at /settings → Assistant access and add an "Authorization: Bearer <token>" header. ' +
+      `See /mcp for setup. Public tools are ${PUBLIC_TOOL_NAMES.join(', ')}.`,
+  };
 }
 
 /** Build the `-32602` reply for a validated-arguments failure, naming every issue at once. */

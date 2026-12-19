@@ -48,8 +48,9 @@ function sections(supportEmail: string): LegalSection[] {
           <p>
             Google sign-in gives PulseBLR your name, email address, and profile picture, plus the
             Google account identifier needed to recognise the same account later. We do not receive
-            your Google password. You can browse events without signing in. If you choose to send your
-            details through a guest exchange or sign-up link, we store what you submit even without an account.
+            your Google password. You can preview selected events and weekly picks without signing in.
+            If you send your details through a guest exchange or sign-up link, we store what you
+            submit even without an account.
           </p>
           <p>
             When you use the product, we store the events you save or track, your feed preferences,
@@ -129,9 +130,15 @@ function sections(supportEmail: string): LegalSection[] {
             and a private calendar subscription URL.
           </p>
           <p>
-            We keep daily totals for event preview requests, guest directory views and guest clicks
-            on Register. These counts contain no visitor or event identifiers. We do not know whether
-            a click leads to a completed registration on the organiser’s site.
+            We count event preview requests and guest visits to the Events page each day. Earlier
+            totals may also include guest clicks on Register. These counts contain no visitor or event
+            identifiers. We do not know whether a click leads to a completed registration on the
+            organiser’s site.
+          </p>
+          <p>
+            When you use Ask Pulse, your browser sends up to ten recent questions from the current
+            chat to PulseBLR to search the event catalogue. We do not save your chat history or
+            send these questions to an external AI service.
           </p>
           <p>
             If you create an account from a preview, we record that signup on your account. We use

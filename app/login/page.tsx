@@ -44,10 +44,19 @@ function LoginBody() {
   const retrySource = previewSource(searchParams.get('preview')) ??
     (saveNonce && callbackUrl.split(/[?#]/, 1)[0] === '/' ? 'home' : undefined);
   const afterSignIn = saveNonce ? saveReturnHref(saveNonce, callbackUrl) : callbackUrl;
-  const listing = /^\/(?:events|companies|digest|topics)(?:[/?#]|$)/.test(callbackUrl);
-  const browseHref = saveNonce || retrySource || cardReturn || listing ? callbackUrl : '/events';
+  const detail = callbackUrl.startsWith('/events/');
+  const companies = /^\/companies(?:[/?#]|$)/.test(callbackUrl);
+  const directory = /^\/events(?:[?#]|$)/.test(callbackUrl);
+  const signInTitle = detail ? 'Sign in for event details and registration'
+    : companies ? 'Sign in to explore companies'
+    : directory ? 'Sign in to explore all events'
+    : callbackUrl === '/digest' ? 'Sign in for the full weekly digest'
+    : 'Sign in';
+  // Cancelling must always land on a public page, even when following a saved deep link.
+  const publicReturn = cardReturn || callbackUrl === '/' || /^\/(?:digest|topics)(?:[/?#]|$)/.test(callbackUrl);
+  const browseHref = publicReturn ? callbackUrl : '/events';
   const browseLabels = { calendar: 'Return to calendar', topic: 'Return to topic', home: 'View featured events' };
-  const browseLabel = cardReturn ? 'Back to the card' : retrySource ? browseLabels[retrySource] : listing ? 'Continue browsing' : saveNonce ? 'Return to event' : 'Browse all events';
+  const browseLabel = cardReturn ? 'Back to the card' : publicReturn && retrySource ? browseLabels[retrySource] : 'Browse event previews';
 
   const router = useRouter();
   const authError = searchParams.get('error');
@@ -108,7 +117,7 @@ function LoginBody() {
             {cardReturn
               ? (invitation ? 'After sign-in, you’ll return to the invitation. Review your details and accept to save each other in People.'
                 : 'After sign-in, you’ll return to the card. You can save it privately in People.')
-              : 'Save events, follow companies, plan your calendar and keep in touch with people you meet.'}
+              : 'Find events with Ask Pulse, open registration links and keep in touch with people you meet.'}
           </p>
 
           {!cardReturn && <ul className="mt-7 space-y-3.5">
@@ -147,7 +156,7 @@ function LoginBody() {
         {/* ── The action ─────────────────────────────────────────────────── */}
         <div className="rounded-[var(--r-flat)] border border-[var(--rule)] p-7 md:p-8">
           <h2 className="t-head text-[var(--ink)]">
-            {signedIn ? 'You’re already signed in' : saveNonce ? 'Sign in to save this event' : 'Sign in'}
+            {signedIn ? 'You’re already signed in' : saveNonce ? 'Sign in to save this event' : signInTitle}
           </h2>
           <p className="mt-1 text-[13.5px] leading-relaxed text-[var(--ink-2)]">
             {signedIn ? (

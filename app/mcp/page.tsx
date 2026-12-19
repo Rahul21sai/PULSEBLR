@@ -4,7 +4,7 @@ import type { Metadata } from 'next';
 import AppShell from '../components/AppShell';
 import { Card, PageHeader, SectionTitle, Well } from '../components/ui';
 import { absoluteUrl, canonicalOrigin } from '@/lib/canonical-origin';
-import { PERSONAL_TOOL_DEFS, PUBLIC_TOOL_DEFS } from '@/lib/mcp/tool-defs';
+import { MEMBER_TOOL_DEFS, PUBLIC_TOOL_DEFS } from '@/lib/mcp/tool-defs';
 import { TOKEN_PREFIX, TOKEN_TTL_DAYS } from '@/lib/mcp/identity';
 
 /**
@@ -43,10 +43,8 @@ export const revalidate = 86400;
 
 const TITLE = 'Connect PulseBLR to Claude, Cursor and Copilot';
 const DESCRIPTION =
-  'PulseBLR ships a Model Context Protocol server, so any MCP-capable assistant can search ' +
-  'Bengaluru software and hardware engineering events and link straight to them. Read-only. Public ' +
-  'search needs no account; add a personal token and your assistant can also answer "who do I know ' +
-  'at Razorpay?" from the people you have actually met.';
+  'Explore six featured Bengaluru tech events and topic trends with an MCP assistant. ' +
+  'Connect a PulseBLR token to search the full directory, see event details and look up your own contacts.';
 
 export const metadata: Metadata = {
   metadataBase: new URL(canonicalOrigin()),
@@ -177,7 +175,7 @@ export default function McpPage() {
         <Card className="mb-6">
           <SectionTitle
             title="The endpoint"
-            subtitle="Streamable HTTP. Read-only, unauthenticated, no key to manage."
+            subtitle="Read-only over Streamable HTTP. Try the preview without a token."
           />
           <Well className="font-mono text-[13px] break-all">{ENDPOINT}</Well>
           <p className="mt-3 text-[13px] leading-relaxed text-[var(--ink-2)]">
@@ -192,40 +190,32 @@ export default function McpPage() {
         <Card className="mb-6">
           <SectionTitle
             title={`${PUBLIC_TOOL_DEFS.length} public tools`}
-            subtitle="No account, no key. Bengaluru only, and software/hardware engineering only — the same scope as the feed on this site."
+            subtitle="Search the same six featured events as the website or see topic counts across Bengaluru."
           />
           <ToolList tools={PUBLIC_TOOL_DEFS} />
           <p className="mt-4 text-[13px] leading-relaxed text-[var(--ink-2)]">
-            Every result carries the canonical event page URL, so an assistant can send you straight
-            there. Results are ranked by connection potential rather than by date, which is the one
-            thing this corpus has that the source platforms do not —{' '}
-            <Link href="/" className="text-[var(--accent)] hover:underline">
-              see it on the feed
-            </Link>
-            .
+            Changing the filters narrows the featured picks. Open a result and sign in to see its
+            details and registration link.
           </p>
         </Card>
 
         <Card className="mb-6">
           <SectionTitle
-            title={`${PERSONAL_TOOL_DEFS.length} more with a token`}
-            subtitle="Your own record of the people you have met. Nobody else can offer these, because nobody else has the data."
+            title={`${MEMBER_TOOL_DEFS.length} more with a token`}
+            subtitle="Search the full directory and ask about the people you met."
           />
           <p className="mb-4 text-[13px] leading-relaxed text-[var(--ink-2)]">
-            Event listings are a commodity — several sites aggregate the same Luma and Meetup feeds.
-            What is not a commodity is <em>who you met at them</em>, because that only exists if you
-            recorded it. With a token in your client,{' '}
+            With a token in your client,{' '}
             <span className="font-semibold text-[var(--ink)]">
               &ldquo;who do I know at Razorpay?&rdquo;
             </span>{' '}
             becomes a question your assistant can actually answer.
           </p>
-          <ToolList tools={PERSONAL_TOOL_DEFS} />
+          <ToolList tools={MEMBER_TOOL_DEFS} />
           <div className="mt-4 rounded-xl bg-[var(--paper)] p-4 text-[12.5px] leading-relaxed text-[var(--ink-2)]">
             <p>
-              These are read-only and scoped to the one account that minted the token. There is no
-              argument on any of them that can name a different account, and without a token they do
-              not appear in the tool list at all.
+              Event lookups cover public listings. Your saved events, contacts and follow-ups are
+              scoped to the account that created the token.
             </p>
             <p className="mt-2">
               <Link href="/settings" className="font-semibold text-[var(--accent)] hover:underline">
@@ -288,7 +278,7 @@ export default function McpPage() {
               Authentication is a token you paste into a config file. Any client that can set a header
               works — Claude Code, Claude Desktop, Cursor, VS Code. The one thing it cannot do is the
               &ldquo;add a custom connector&rdquo; flow on claude.ai, which drives an OAuth handshake
-              and gives you nowhere to put a header. That flow still reaches the public four tools.
+              and gives you nowhere to put a header. That flow still reaches the public preview tools.
             </li>
             <li>
               <span className="font-semibold text-[var(--ink)]">Read-only, with no way to opt out of that.</span>{' '}

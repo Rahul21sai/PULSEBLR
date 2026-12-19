@@ -51,8 +51,7 @@ describe('isProtectedPath: PUBLIC pages that must never be gated', () => {
     for (const path of [
       '/',
       '/login',
-      '/companies',
-      '/events/6a8c75ac',
+      '/events',
       '/delete-account',
       '/delete-account?complete=1',
     ]) {
@@ -74,10 +73,7 @@ describe('isProtectedPath: PUBLIC pages that must never be gated', () => {
   });
 });
 
-/**
- * `/my-events` — a user's own hand-added events. PRIVATE, and one word away from the most public page
- * in the app, `/events/<id>`, which every shared link opens with no account. Both directions pinned.
- */
+// Guests see the preview, while account and event pages require sign-in.
 describe('isProtectedPath: /my-events', () => {
   it('gates /my-events, its children and its query string', () => {
     expect(isProtectedPath('/my-events')).toBe(true);
@@ -85,8 +81,10 @@ describe('isProtectedPath: /my-events', () => {
     expect(isProtectedPath('/my-events?tab=past')).toBe(true);
   });
 
-  it('does NOT gate the public event page or a same-prefix look-alike', () => {
-    expect(isProtectedPath('/events/6a8c75ac1d13c5f121502f3c')).toBe(false);
+  it('gates companies and event detail while keeping the preview public', () => {
+    expect(isProtectedPath('/events/6a8c75ac1d13c5f121502f3c')).toBe(true);
+    expect(isProtectedPath('/companies')).toBe(true);
+    expect(isProtectedPath('/companies?sector=cloud')).toBe(true);
     expect(isProtectedPath('/events')).toBe(false);
     expect(isProtectedPath('/my-events-guide')).toBe(false);
   });

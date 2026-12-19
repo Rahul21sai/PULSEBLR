@@ -1,0 +1,139 @@
+import { describe, expect, it } from 'vitest';
+import { searchEventChat, type EventChatEvent } from '@/lib/events/event-chat';
+
+// Friday in Bengaluru, Thursday in UTC. Dates below are IST unless explicitly marked otherwise.
+const now = new Date('2026-12-17T19:30:00Z');
+const when = (day: number, time = '18:30') => '2026-12-' + day + 'T' + time + ':00+05:30';
+function listing(id: string, props: Partial<EventChatEvent> = {}): EventChatEvent {
+  return {
+    _id: id, title: 'Event ' + id, startDateTime: when(19), isTechEvent: true,
+    category: ['AI/ML', 'Meetup'], area: 'Indiranagar', format: 'offline', isFree: true,
+    ...props,
+  };
+}
+function ids(events: EventChatEvent[], ...messages: string[]) {
+  return searchEventChat(events, messages, now).events.map(event => event._id);
+}
+
+describe('event chat', () => {
+  it('intersects area, gathering, topic, price and weekend instead of returning partial matches', () => {
+    const list = [
+      listing('winner'), listing('wrong-place', { area: 'Whitefield' }),
+      listing('wrong-topic', { category: ['Meetup', 'Web/Mobile'] }),
+      listing('wrong-kind', { category: ['AI/ML', 'Conference'] }),
+      listing('paid', { isFree: false }), listing('tba', { isFree: null, price: 0 }),
+      listing('wrong-day', { startDateTime: when(21) }),
+    ];
+    expect(ids(list, 'Find free AI meetups this weekend in Indiranagar')).toEqual(['winner']);
+    expect(ids(list, 'AI meetups', 'Free only', 'This weekend', 'in Indira Nagar')).toEqual(['winner']);
+  });
+
+  it('changes one preference at a time and drops the physical area for an online-only refinement', () => {
+    const list = [listing('local'), listing('virtual', { format: 'online', area: undefined }),
+      listing('paid', { format: 'online', isFree: false }),
+      listing('later', { startDateTime: when(22), format: 'online' })];
+    const first = 'Free AI meetups in Indiranagar this weekend';
+    expect(ids(list, first, 'Only online')).toEqual(['virtual']);
+    expect(ids(list, first, 'Only online', 'How about next week?')).toEqual(['later']);
+    expect(ids(list, first, 'Only online', 'Paid instead')).toEqual(['paid']);
+    expect(ids(list, first, 'Only online', 'Start over')).toHaveLength(4);
+  });
+
+  it('keeps today, tomorrow, weekdays and Monday-to-Sunday windows in IST', () => {
+    const list = [listing('today', { startDateTime: when(18) }),
+      listing('sat', { startDateTime: '2026-12-18T18:30:00Z' }),
+      listing('sun', { startDateTime: when(20, '23:59') }),
+      listing('mon', { startDateTime: when(21, '00:00') }),
+      listing('outside', { startDateTime: when(28) })];
+    expect(ids(list, 'Today')).toEqual(['today']);
+    expect(ids(list, 'This evening')).toEqual(['today']);
+    expect(ids(list, 'Day after tomorrow')).toEqual(['sun']);
+    expect(ids(list, 'Tomorrow')).toEqual(['sat']);
+    expect(ids(list, 'Saturday')).toEqual(['sat']);
+    expect(ids(list, 'This weekend')).toEqual(['sat', 'sun']);
+    expect(ids(list, 'Next week')).toEqual(['mon']);
+    expect(searchEventChat(list, ['This weekend'], new Date(when(20, '00:01'))).events).toEqual([list[2]]);
+  });
+
+  it('resolves exact dates in IST and rejects impossible dates instead of rolling them over', () => {
+    const list = [listing('eve', { startDateTime: when(21, '23:59') }),
+      listing('day', { startDateTime: '2026-12-21T18:30:00Z' }),
+      listing('jan', { startDateTime: '2027-01-02T08:00:00Z' })];
+    for (const date of ['December 22', '22 Dec', '22nd of December 2026', '2026-12-22']) {
+      expect(ids(list, 'AI meetups on ' + date)).toEqual(['day']);
+    }
+    expect(ids(list, 'Jan 2nd')).toEqual(['jan']);
+    expect(ids(list, 'January 2, 2026')).toEqual([]);
+    const invalid = searchEventChat(list, ['31 February'], now);
+    expect(invalid.events).toEqual([]);
+    expect(invalid.reply).toContain('date');
+  });
+
+  it('uses start times, excluding time-TBA cards from time-specific requests', () => {
+    const list = [listing('tba', { dateOnlyStart: true }), listing('morning', { startDateTime: when(19, '11:59') }),
+      listing('noon', { startDateTime: when(19, '12:00') }), listing('evening', { startDateTime: when(19, '17:00') })];
+    expect(ids(list, 'Tomorrow morning')).toEqual(['morning']);
+    expect(ids(list, 'Afternoon')).toEqual(['noon']);
+    expect(ids(list, 'Tomorrow evening')).toEqual(['evening']);
+  });
+
+  it('finds conference hosts by registry alias, topic and Bengaluru neighbourhood', () => {
+    const list = [
+      listing('summit', { companies: ['Amazon'], category: ['Conference', 'Cloud/DevOps'], area: 'HSR Layout', tier: 'flagship' }),
+      listing('workshop', { companies: ['Amazon'], category: ['Workshop', 'Cloud/DevOps'], area: 'HSR Layout' }),
+      listing('meetup', { organizer: 'Atlassian Community', area: undefined, venue: 'Koramangala Social' }),
+    ];
+    expect(ids(list, 'AWS conferences in HSR')).toEqual(['summit']);
+    expect(ids(list, 'Show flagship events')).toEqual(['summit']);
+    expect(ids(list, 'Meetups by Atlassian in Koramangala')).toEqual(['meetup']);
+    expect(ids(list, 'Cloud workshops')).toEqual(['workshop']);
+  });
+
+  it('keeps required literal words, including programming-language punctuation', () => {
+    const list = [listing('rust', { tags: ['Rust'] }), listing('java', { title: 'JavaScript for beginners' }),
+      listing('cpp', { title: 'C++ builders' }), listing('cs', { title: 'C# developers' })];
+    expect(ids(list, 'Rust events')).toEqual(['rust']);
+    expect(ids(list, 'Java events')).toEqual([]);
+    expect(ids(list, 'C++')).toEqual(['cpp']);
+  });
+
+  it('never recommends invalid, closed, expired or non-tech listings and keeps ongoing ones', () => {
+    const list = [
+      listing('past', { startDateTime: when(17) }), listing('full', { soldOut: true }),
+      listing('closed', { registrationDeadline: '2026-12-17' }),
+      listing('nontech', { isTechEvent: false }), listing('cancelled', { tags: ['__cancelled'] }),
+      listing('postponed', { tags: ['__postponed'] }), listing('invalid', { startDateTime: 'bad-date' }),
+      listing('ongoing', { startDateTime: when(17, '23:30'), endDateTime: when(18, '03:30') }),
+    ];
+    expect(ids(list, 'Show me events today')).toEqual(['ongoing']);
+    expect(ids(list, 'Show me events')).toEqual(['ongoing']);
+  });
+
+  it('ranks, pages through distinct results and returns the original objects without mutating them', () => {
+    const list = Array.from({ length: 6 }, (_, i) => listing(String(i), { connectionScore: i, attendeeCount: 10 - i }));
+    list.push({ ...list[0] }, { ...list[1], _id: 'duplicate-source' });
+    const first = searchEventChat(list, ['AI meetups'], now);
+    expect(first.events).toEqual([list[5], list[4], list[3], list[2]]);
+    expect(first.events[0]).toBe(list[5]);
+    expect(first.suggestions).toContain('Show more');
+    expect(ids(list, 'AI meetups', 'show more')).toEqual(['1', '0']);
+    expect(ids(list, 'AI meetups', 'show more', 'more')).toEqual([]);
+    expect(ids(list, 'Most popular AI meetups')[0]).toBe('0');
+    expect(list[0]._id).toBe('0');
+  });
+
+  it('offers a path back from no matches, unsupported requests and non-English input', () => {
+    const list = [listing('a')];
+    expect(searchEventChat(list, ['What is the weather?'], now).reply).toContain('No matches');
+    expect(ids(list, 'Book me a ticket for the AI event')).toEqual([]);
+    expect(ids(list, 'Meetups near me')).toEqual([]);
+    expect(ids(list, 'Workshops near me', 'Indiranagar')).toEqual([]);
+    expect(ids(list, 'Show more')).toEqual([]);
+    expect(ids(list, 'Not online')).toEqual([]);
+    const nonEnglish = searchEventChat(list, ['ಕಾರ್ಯಕ್ರಮಗಳು'], now);
+    expect(nonEnglish.events).toEqual([]);
+    expect(nonEnglish.reply).toContain('English');
+    expect(ids(list, 'paid', 'Start over')).toEqual(['a']);
+    expect(searchEventChat([], ['show events'], now).events).toEqual([]);
+  });
+});

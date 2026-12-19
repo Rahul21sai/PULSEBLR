@@ -5,7 +5,6 @@ import TrackerEntry from '@/lib/models/TrackerEntry';
 import Folder from '@/lib/models/Folder';
 import mongoose from 'mongoose';
 import { requireAdmin, requireUser } from '@/lib/api-auth';
-import { getCurrentUserId } from '@/lib/auth-helpers';
 import { canViewEvent } from '@/lib/events/visibility';
 import { DETAIL_SELECT, notDeletedClause } from '@/lib/events/query';
 import { validateEventUpdate, eventValidationError } from '@/lib/events/admin-validate';
@@ -50,8 +49,11 @@ export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const gate = await requireUser();
+  if ('response' in gate) return gate.response;
+  const viewerId = gate.userId;
+
   try {
-    await connectDB();
     const { id } = await params;
 
     if (!mongoose.Types.ObjectId.isValid(id)) {
@@ -66,6 +68,7 @@ export async function GET(
      * the three fields `canViewEvent` reads and treats as permissive when absent — and
      * `toEventDetail` never copies them out.
      */
+    await connectDB();
     const event = await Event.findById(id).select(DETAIL_SELECT).lean();
 
     if (!event) {
@@ -79,21 +82,17 @@ export async function GET(
      * counter, so one known id makes its neighbours enumerable. The message is identical to the
      * genuinely-missing case on purpose.
      */
-    const viewerId = await getCurrentUserId();
     if (!canViewEvent(event, viewerId)) {
       return NextResponse.json(NOT_FOUND, { status: 404 });
     }
 
-    // A shared event stays readable. Its recommendations belong to the member directory.
     const [related, viewer] = await Promise.all([
-      viewerId
-        ? Event.find(relatedEventsFilter(event, viewerId, new Date()))
-            .select('title source startDateTime dateOnlyStart venue area format imageUrl category isFree price organizer')
-            .sort(RELATED_SORT)
-            .limit(RELATED_FETCH)
-            .lean()
-            .then(rows => onePerSeries(rows))
-        : [],
+      Event.find(relatedEventsFilter(event, viewerId, new Date()))
+        .select('title source startDateTime dateOnlyStart venue area format imageUrl category isFree price organizer')
+        .sort(RELATED_SORT)
+        .limit(RELATED_FETCH)
+        .lean()
+        .then(rows => onePerSeries(rows)),
       loadViewerStates([event], viewerId),
     ]);
 

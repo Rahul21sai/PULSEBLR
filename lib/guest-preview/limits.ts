@@ -1,4 +1,4 @@
-/** The homepage shows a ranked sample. Guests can browse the full directory at /events. */
+/** Fixed preview size for signed-out visitors across discovery pages. */
 export const GUEST_PREVIEW_LIMIT = 6;
 
 /** Give both guest lists a way to retry if the request or response body stalls. */

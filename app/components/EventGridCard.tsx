@@ -5,6 +5,7 @@ import { FeedEvent } from '@/lib/event-types';
 import { timeIST, dayLabelIST, dayKeyIST, isHappeningNow } from '@/lib/format';
 import CardTilt from './cards/CardTilt';
 import EventCover from './EventCover';
+import { loginHref } from '@/lib/auth-callback-url';
 import SaveButton from './SaveButton';
 import styles from './EventRow.module.css';
 // Imported from the list row rather than copied or given its own file: which facts a card may state
@@ -15,8 +16,10 @@ import { EventFactsLine } from './EventRow';
 import { TIME_TBA, startTimeKnown } from '@/lib/events/time-known';
 
 /** On phones, keep the decision details and Save together above the poster. */
-export default function EventGridCard({ event }: { event: FeedEvent }) {
-  const href = `/events/${event._id}`;
+export default function EventGridCard({ event, preview = false }: { event: FeedEvent; preview?: boolean }) {
+  const detail = `/events/${event._id}`;
+  const href = preview ? loginHref(detail) : detail;
+  const action = preview ? 'Sign in to view' : 'View event';
   const timeKnown = startTimeKnown(event);
   const live = timeKnown && isHappeningNow(event.startDateTime, event.endDateTime);
   const date = dayLabelIST(event.startDateTime);
@@ -36,8 +39,8 @@ export default function EventGridCard({ event }: { event: FeedEvent }) {
         </h3>
         <EventFactsLine event={event} showVenue />
         <div className={`${styles.cardActions} sm:mt-auto`}>
-          <Link href={href} aria-label={`View event · ${event.title}`}>
-            View event
+          <Link href={href} aria-label={`${action} · ${event.title}`}>
+            {action}
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
               strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M4 12h16M13 5l7 7-7 7" />

@@ -9,10 +9,10 @@ const root = path.resolve(import.meta.dirname, '..');
 /** Source with comments blanked, so a comment that NAMES a forbidden call cannot trip or satisfy a rule. */
 const code = (file: string) => stripComments(readFileSync(path.join(root, file), 'utf8'));
 
-const PAGES = ['app/topics/[slug]/page.tsx', 'app/digest/page.tsx'] as const;
+const PAGES = ['app/topics/[slug]/page.tsx'] as const;
 
 describe('saved state on public editorial pages', () => {
-  it('the digest renders its public rows with viewer-specific saved state', () => {
+  it('the member digest renders rows with viewer-specific saved state', () => {
     expect(code('app/digest/page.tsx')).toMatch(/<ViewerEventRows\b/);
   });
 
@@ -26,7 +26,7 @@ describe('saved state on public editorial pages', () => {
   });
 });
 
-describe('neither public list knows its reader while it renders', () => {
+describe('public topic articles render without viewer data', () => {
   // Any of these in a page module would make its HTML depend on who asked for it.
   const SESSION_READS = [/\bgetCurrentUserId\b/, /\bauth\s*\(/, /from ['"]@\/auth['"]/, /\bcookies\s*\(/, /\bheaders\s*\(/];
 

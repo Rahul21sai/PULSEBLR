@@ -38,7 +38,7 @@ function sections(supportEmail: string): LegalSection[] {
             <Link href="/privacy" className={linkClass}>
               privacy policy
             </Link>
-            . If you do not agree, do not sign in; you can still browse events.
+            . If you do not agree, do not sign in. You can still preview selected events and weekly picks.
           </p>
         </>
       ),
@@ -249,7 +249,7 @@ export default function TermsPage() {
   return (
     <LegalShell
       route="terms"
-      effective="28 September 2026"
+      effective="19 December 2026"
       title="Terms of use"
       intro={<p>The rules for using PulseBLR, in plain language.</p>}
       sections={sections(supportEmail)}

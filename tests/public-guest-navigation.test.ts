@@ -38,16 +38,16 @@ describe('public navigation', () => {
     expect(html).toContain('href="/events"');
   });
 
-  it.each(['/events', '/events/demo', '/companies', '/digest', '/topics/ai'])(
+  it.each(['/events', '/digest', '/topics/ai'])(
     'offers signed-out readers discovery links and a separate sign-in on %s',
     path => {
       viewer.path = path;
       const html = shell();
-      for (const href of ['/events', '/companies', '/digest', '/#demo']) {
+      for (const href of ['/events', '/digest', '/#demo']) {
         expect(html).toContain('href="' + href + '"');
       }
       expect(html).toContain('href="/login?callbackUrl=' + encodeURIComponent(path) + '"');
-      expect(html).not.toMatch(/href="\/(?:tracker|people|settings|card|scan|add-event|calendar)\b/);
+      expect(html).not.toMatch(/href="\/(?:companies|tracker|people|settings|card|scan|add-event|calendar)\b/);
     }
   );
 

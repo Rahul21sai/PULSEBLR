@@ -40,11 +40,11 @@
   border-radius: .9rem;
   gap: .6rem;
   font-weight: 700;
-  border: 1px solid var(--control-border);
-  background: var(--surface);
+  color: var(--accent-ink);
+  background: var(--accent);
   min-height: 2.75rem; padding: .5rem 1rem; font-size: .9rem;
 }
-.signIn:hover { border-color: var(--accent); }
+.signIn:hover { background: var(--accent-hover); }
 .footer {
   border-top: 1px solid var(--rule);
   padding-block: 1.8rem calc(2rem + env(safe-area-inset-bottom));

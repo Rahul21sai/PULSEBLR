@@ -447,14 +447,13 @@ describe('initialize', () => {
 });
 
 describe('tools/list', () => {
-  it('an ANONYMOUS tools/list is exactly the four public tools', async () => {
+  it('an anonymous tools/list offers preview searches and aggregate counts only', async () => {
     // `dispatch` is called with no identity argument, which is how every pre-v2 call site invokes it.
     // That default must resolve to "anonymous", not to "trusted".
     const response = await dispatch(request('tools/list'), stubRunner);
     const { tools } = (response as { result: { tools: McpToolDef[] } }).result;
     expect(tools.map(t => t.name)).toEqual([
       'search_events',
-      'get_event',
       'events_near',
       'trending_topics',
     ]);
@@ -473,7 +472,7 @@ describe('tools/list', () => {
   });
 
   it('every listed tool has a definition findable by name', () => {
-    for (const name of [...PUBLIC_TOOL_NAMES, ...PERSONAL_TOOL_NAMES]) {
+    for (const name of [...PUBLIC_TOOL_NAMES, 'get_event', ...PERSONAL_TOOL_NAMES]) {
       expect(findToolDef(name)).toBeDefined();
     }
     expect(findToolDef('drop_database')).toBeUndefined();
@@ -507,12 +506,12 @@ describe('tools/list', () => {
       expect(isPersonalTool(name)).toBe(false);
     }
 
-    // Disjoint AND exhaustive: a tool that belonged to neither set would be reachable by name through
-    // `findToolDef` while `isPersonalTool` called it public, which is the gap that matters.
-    expect(ALL_TOOL_DEFS.length).toBe(PUBLIC_TOOL_NAMES.length + PERSONAL_TOOL_NAMES.length);
+    expect(PUBLIC_TOOL_NAMES).not.toContain('get_event');
+    expect(isPersonalTool('get_event')).toBe(false);
+    expect(ALL_TOOL_DEFS.map(tool => tool.name)).toEqual([...PUBLIC_TOOL_NAMES, 'get_event', ...PERSONAL_TOOL_NAMES]);
   });
 
-  it('the public four are still identity-blind: their handlers take no identity parameter', () => {
+  it('public tools still query the public corpus', () => {
     // A property of the DEFINITIONS rather than the wiring: `openWorldHint` is the declared difference
     // between "reads an open-ended external corpus" and "reads this caller's own closed records", and a
     // public tool that started returning per-user data would have to change it.
@@ -548,7 +547,7 @@ describe('tools/call', () => {
     const throwing: ToolRunner = async () => {
       throw new Error('Event validation failed: clusterKey: Path `clusterKey` is required.');
     };
-    const response = await dispatch(request('tools/call', { name: 'get_event' }), throwing);
+    const response = await dispatch(request('tools/call', { name: 'search_events' }), throwing);
     const error = (response as { error: { code: number; message: string } }).error;
     expect(error.code).toBe(JSON_RPC_ERRORS.internal);
     expect(error.message).not.toContain('clusterKey');
@@ -560,7 +559,7 @@ describe('tools/call', () => {
     const negative: ToolRunner = async (): Promise<ToolOutcome> => ({
       result: { content: [{ type: 'text', text: 'No public event with that id.' }], isError: true },
     });
-    const response = await dispatch(request('tools/call', { name: 'get_event' }), negative);
+    const response = await dispatch(request('tools/call', { name: 'search_events' }), negative);
     expect(response && 'result' in response).toBe(true);
     expect((response as { result: { isError: boolean } }).result.isError).toBe(true);
   });

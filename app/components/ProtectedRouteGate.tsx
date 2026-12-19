@@ -99,7 +99,7 @@ export default function ProtectedRouteGate({ children }: { children: React.React
             </p>
             <div className="mt-7"><DirectoryGoogleButton source="calendar" /></div>
             <Link href="/events" className="mt-5 inline-flex min-h-11 items-center font-semibold text-[var(--accent)] hover:underline">
-              Browse all events
+              Preview events
             </Link>
           </section>
         )}
@@ -136,7 +136,7 @@ export default function ProtectedRouteGate({ children }: { children: React.React
   return (
     <div className="min-h-screen bg-[var(--paper)]">
       {/* The navigation stays. This screen REPLACES the page, and without it an installed iPhone
-          app — which has no browser back button — could leave only through the "browse events"
+          app — which has no browser back button — could leave only through the "Preview events"
           link. Every tab is still one tap away, exactly as on the page the user asked for. */}
       <DesktopNav />
       <div className="mx-auto max-w-[520px] px-5 pt-24 text-center">
@@ -168,9 +168,8 @@ export default function ProtectedRouteGate({ children }: { children: React.React
         </Link>
 
         <p className="mt-5 text-[13px] text-[var(--ink-2)]">
-          or{' '}
           <Link href="/events" className="font-semibold text-[var(--accent)] hover:underline">
-            browse all events
+            Preview events
           </Link>
         </p>
       </div>

@@ -1,0 +1,275 @@
+.trigger,
+.panel {
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: .9375rem;
+  line-height: 1.5;
+}
+
+.trigger,
+.panel button,
+.panel a {
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
+}
+
+.trigger:active,
+.panel button:not(:disabled):active,
+.panel a:active { transform: scale(.978); }
+
+.trigger svg,
+.panel svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+  flex: none;
+}
+
+.trigger {
+  position: fixed;
+  z-index: 39;
+  bottom: max(1.5rem, env(safe-area-inset-bottom));
+  right: max(1.5rem, env(safe-area-inset-right));
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: .55rem;
+  min-height: 3.125rem;
+  padding: 0 1.15rem 0 .95rem;
+  border-radius: 2rem;
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: var(--lift-2);
+  font-weight: 750;
+  letter-spacing: -.02em;
+}
+
+/* The install prompt owns the same corner while it is on screen. */
+:global(body:has([role="complementary"][aria-label="Install PulseBLR"])) .trigger {
+  margin-bottom: 9rem;
+}
+
+.frame {
+  position: fixed;
+  inset: 0;
+  height: 100dvh;
+  z-index: 70;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 1.5rem;
+}
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: rgb(0 0 0 / .5);
+  cursor: default;
+}
+
+.panel {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: min(100%, 26rem);
+  height: min(100%, 39rem);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  background: var(--surface);
+  box-shadow: var(--lift-2);
+  border-radius: 1.375rem;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: .375rem;
+  min-height: 4rem;
+  padding: .5rem .75rem .5rem 1.25rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.mark { width: 1.5rem; height: 1.5rem; }
+
+.header h2 {
+  flex: 1;
+  font: 750 1.125rem/1.25 var(--font-sans);
+  letter-spacing: -.035em;
+}
+
+.reset,
+.close,
+.composer button,
+.login {
+  display: inline-grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 50%;
+}
+
+.reset,
+.login {
+  border-radius: .625rem;
+  font-size: .875rem;
+  padding-inline: .5rem;
+  font-weight: 650;
+  color: var(--accent);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0 1.25rem 1.25rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.body > * { flex: none; }
+
+.intro {
+  margin-block: auto 0;
+  padding-block: 1.5rem .5rem;
+  color: var(--ink-2);
+}
+
+.intro h3 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: clamp(1.875rem, 6vw, 2.2rem);
+  line-height: 1.07;
+  letter-spacing: -.035em;
+  text-wrap: balance;
+  color: var(--ink);
+  margin-bottom: .875rem;
+}
+
+.suggestions {
+  display: flex;
+  align-items: start;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin-top: 1rem;
+}
+
+.intro ~ .suggestions {
+  margin-bottom: auto;
+  flex-direction: column;
+}
+
+.suggestions button {
+  max-width: 100%;
+  min-height: 44px;
+  padding: .5rem .875rem;
+  text-align: left;
+  font-size: .875rem;
+  font-weight: 600;
+  color: var(--accent);
+  border: 1px solid var(--control-border);
+  border-radius: 1.5rem;
+}
+
+.turn { padding-top: 1.25rem; }
+.turn p { white-space: pre-line; }
+
+.question {
+  width: fit-content;
+  max-width: 85%;
+  margin: 0 0 1rem auto;
+  padding: .625rem .875rem;
+  background: var(--accent-soft);
+  border-radius: 1rem 1rem .25rem 1rem;
+  font-weight: 550;
+}
+
+.loading {
+  height: 4.5rem;
+  margin-top: .75rem;
+  border-radius: .875rem;
+}
+
+.result {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: .5rem;
+  row-gap: .25rem;
+  align-items: center;
+  margin-top: .625rem;
+  padding: .75rem;
+  border: 1px solid var(--rule);
+  border-radius: .875rem;
+  background: var(--paper);
+  font-size: .8125rem;
+  color: var(--ink-2);
+}
+
+.result time,
+.result span,
+.result strong { grid-column: 1; }
+.result time { font-weight: 600; }
+.result strong { font-size: .9375rem; color: var(--ink); line-height: 1.35; }
+.result svg { grid-column: 2; grid-row: 1 / span 3; color: var(--accent); }
+
+.composer {
+  padding: .875rem 1rem 1rem;
+  border-top: 1px solid var(--rule);
+}
+
+.composer > div {
+  display: flex;
+  align-items: center;
+  padding: .25rem;
+  border-radius: 2rem;
+  background: var(--paper);
+  border: 1px solid var(--control-border);
+}
+
+.composer > div:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.composer input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding-inline: .75rem;
+  font-size: 1rem;
+  outline: none;
+}
+
+.composer button { background: var(--accent); color: var(--accent-ink); }
+.composer button:disabled { background: var(--raised); color: var(--ink-2); cursor: default; }
+.composer small { display: block; text-align: right; color: var(--ink-2); margin-top: .25rem; }
+
+@media (max-width: 47.999rem) {
+  .trigger {
+    bottom: calc(var(--bottomnav-h) + .75rem);
+    right: max(.75rem, env(safe-area-inset-right));
+    width: 3.125rem;
+    padding: 0;
+  }
+  .trigger span { display: none; }
+}
+
+@media (max-width: 39.999rem) {
+  .frame { padding: max(.75rem, env(safe-area-inset-top)) 0 0; }
+  .panel { width: 100%; height: min(100%, 44rem); border-radius: 1.375rem 1.375rem 0 0; }
+  .body { padding-inline: 1rem; }
+  .composer { padding-bottom: max(.875rem, env(safe-area-inset-bottom)); }
+}
+
+@media (hover: hover) {
+  .trigger:hover,
+  .composer button:enabled:hover { background: var(--accent-hover); }
+  .reset:hover, .close:hover, .login:hover, .result:hover { background: var(--raised); }
+  .suggestions button:hover { background: var(--accent-soft); border-color: var(--accent); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .panel { animation: arrive var(--dur-med) var(--ease); }
+  @keyframes arrive { from { opacity: .5; transform: translateY(.75rem); } }
+}
