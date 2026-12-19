@@ -2,14 +2,14 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { useSession, signOut } from 'next-auth/react';
+import { useSession } from 'next-auth/react';
 import { DesktopNav, MobileBottomNav } from '../components/NavBar';
 import { ButtonLink } from '../components/ui';
 import MyCardSection from './MyCardSection';
 import CalendarFeedSection from './CalendarFeedSection';
 import PushSection from './PushSection';
 import AccountDeletionSection from './AccountDeletionSection';
-import { loginHref } from '@/lib/auth-callback-url';
+import AccountProfile from '../components/AccountProfile';
 
 /**
  * /settings — the USER's surface: their account, their digest, what the app is.
@@ -22,71 +22,6 @@ import { loginHref } from '@/lib/auth-callback-url';
  *
  * What is left is genuinely per-user, so there is nothing here to hide.
  */
-/**
- * Release this device's push subscription and wipe the service worker's caches, then sign out.
- *
- * Sign-out is the only moment the app knows the identity behind an origin-wide cache is about
- * to change. `sw.js` v3 already refuses to cache private API responses, but cached NAVIGATIONS
- * can carry server-rendered private markup, and a device shared between two Google accounts is
- * exactly the case that made this a real leak rather than a theoretical one.
- *
- * THE PUSH SUBSCRIPTION IS THE SAME PROBLEM WITH A LOUDER FAILURE, and it is why this function
- * grew a second job. A push endpoint identifies a BROWSER PROFILE, not an account — which is why
- * `PushSubscription`'s unique index is on `endpoint` alone. So when a shared phone changes hands,
- * the row still points at the previous account until the new one happens to open Settings, and
- * until then that account's saved-event reminders keep arriving on somebody else's lock screen.
- * A cache leak needs the other person to go looking; this one walks up and taps them on the
- * shoulder.
- *
- * Order matters: release the subscription while the session cookie is still valid, because
- * `DELETE /api/me/push` is behind `requireUser()` and answers 401 the moment it is gone.
- *
- * Bounded by a short timeout so a wedged worker can never trap somebody signed in.
- */
-async function signOutAfterPurgingCaches() {
-  try {
-    // Best-effort and deliberately not awaited into the failure path: if this 401s, times out or
-    // the user is offline, the row is repaired by the self-heal on next sign-in. Losing a
-    // notification is the acceptable failure; blocking sign-out is not.
-    await fetch('/api/me/push?all=true', { method: 'DELETE', cache: 'no-store' }).catch(() => {});
-    // Drop the browser-side subscription too, so the next account starts clean rather than
-    // re-POSTing an endpoint the server has just forgotten.
-    const reg = await navigator.serviceWorker?.getRegistration();
-    const existing = await reg?.pushManager?.getSubscription();
-    await existing?.unsubscribe().catch(() => {});
-  } catch {
-    // Never block sign-out on cleanup.
-  }
-
-  try {
-    const registration = await navigator.serviceWorker?.getRegistration();
-    if (registration?.active) {
-      await new Promise<void>(resolve => {
-        const done = () => {
-          navigator.serviceWorker.removeEventListener('message', onMessage);
-          resolve();
-        };
-        const onMessage = (event: MessageEvent) => {
-          if (event.data?.type === 'caches-purged') done();
-        };
-        navigator.serviceWorker.addEventListener('message', onMessage);
-        registration.active!.postMessage({ type: 'purge-caches' });
-        setTimeout(done, 1500);
-      });
-    }
-    // Also clear anything the page owns directly. The scan outbox is deliberately NOT cleared:
-    // unsynced captures are the user's own data and must survive a sign-out so they can sign
-    // back in and upload them.
-    if (typeof caches !== 'undefined') {
-      const names = await caches.keys();
-      await Promise.all(names.map(name => caches.delete(name)));
-    }
-  } catch {
-    // Never block sign-out on cleanup.
-  }
-  await signOut({ callbackUrl: '/' });
-}
-
 export default function SettingsPage() {
   const { data: session, status } = useSession();
   // `useSession()` starts as `loading` on every hard navigation, and on a phone network that
@@ -147,74 +82,15 @@ export default function SettingsPage() {
               is unlayered too and more specific. */}
           <div className="rule-b flex flex-wrap items-center justify-between gap-3 pb-[var(--s-4)]">
             <div>
-              <h1 className="ty-section text-[var(--ink)]">Settings</h1>
-              <p className="ty-meta mt-[var(--s-1)]">Your account, and how events reach you.</p>
+              <h1 className="ty-section text-[var(--ink)]">Profile &amp; settings</h1>
+              <p className="ty-meta mt-[var(--s-1)]">Manage your card, feed and reminders.</p>
             </div>
             {isAdmin && <ButtonLink href="/admin" tone="secondary" icon="shield_person">
               Admin dashboard
             </ButtonLink>}
           </div>
 
-          {/* ── Account ─────────────────────────────────────────────────── */}
-          <section className="rounded-[var(--r-flat)] border border-[var(--rule)] p-5">
-            <div className="flex items-center gap-4">
-              {session?.user?.image ? (
-                // eslint-disable-next-line @next/next/no-img-element -- Google avatar CDN
-                <img
-                  src={session.user.image}
-                  alt=""
-                  className="w-12 h-12 rounded-full object-cover shrink-0"
-                />
-              ) : (
-                <div className="w-12 h-12 rounded-full bg-[var(--paper)] flex items-center justify-center shrink-0">
-                  <span aria-hidden="true" className="material-symbols-outlined text-[var(--ink-3)] text-[26px]">person</span>
-                </div>
-              )}
-              <div className="flex-1 min-w-0">
-                {sessionLoading ? (
-                  <>
-                    <p className="text-[15px] font-semibold text-[var(--ink-2)]">Checking your account…</p>
-                    <p className="text-[13px]" aria-hidden="true">&nbsp;</p>
-                  </>
-                ) : session?.user ? (
-                  <>
-                    <p className="text-[15px] font-semibold text-[var(--ink)] truncate flex items-center gap-2">
-                      {session.user.name || 'Signed in'}
-                      {isAdmin && (
-                        <span className="shrink-0 rounded-full bg-[var(--ink)] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[var(--accent-ink)]">
-                          Admin
-                        </span>
-                      )}
-                    </p>
-                    <p className="text-[13px] text-[var(--ink-2)] truncate">{session.user.email}</p>
-                  </>
-                ) : (
-                  <>
-                    <p className="text-[15px] font-semibold text-[var(--ink)]">Not signed in</p>
-                    <p className="text-[13px] text-[var(--ink-2)]">
-                      Sign in to track events and log who you met.
-                    </p>
-                  </>
-                )}
-              </div>
-              {sessionLoading ? null : session?.user ? (
-                <button
-                  type="button"
-                  onClick={() => void signOutAfterPurgingCaches()}
-                  className="shrink-0 inline-flex items-center min-h-11 px-4 py-2 rounded-full text-[12.5px] font-semibold text-[var(--live)] bg-[var(--paper)] hover:bg-[var(--paper)] transition-colors"
-                >
-                  Sign out
-                </button>
-              ) : (
-                <Link
-                  href={loginHref('/settings')}
-                  className="shrink-0 inline-flex items-center min-h-11 px-4 py-2 rounded-full text-[12.5px] font-semibold text-[var(--accent-ink)] bg-[var(--accent)] hover:bg-[var(--accent)] transition-colors"
-                >
-                  Sign in
-                </Link>
-              )}
-            </div>
-          </section>
+          <AccountProfile page="/settings" />
 
           {/* ── Your feed ───────────────────────────────────────────────────
               A LINK TO `/onboarding`, NOT A SECOND COPY OF THE CONTROLS.
