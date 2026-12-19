@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { cache } from 'react';
 import type { Metadata } from 'next';
 import mongoose from 'mongoose';
@@ -7,6 +7,7 @@ import mongoose from 'mongoose';
 import connectDB from '@/lib/mongodb';
 import Event from '@/lib/models/Event';
 import { getCurrentUserId } from '@/lib/auth-helpers';
+import { loginHref } from '@/lib/auth-callback-url';
 import { canViewEvent } from '@/lib/events/visibility';
 import { DETAIL_SELECT } from '@/lib/events/query';
 import { toEventDetail, toFeedEvents, type EventDetail } from '@/lib/events/serialize';
@@ -16,7 +17,6 @@ import { usableLink } from '@/lib/events/placeholder';
 import {
   buildEventJsonLd,
   eventSeoDescription,
-  isIndexableEvent,
   serializeJsonLd,
   type SeoEvent,
 } from '@/lib/events/seo';
@@ -61,26 +61,16 @@ import { TIME_TBA, startTimeKnown } from '@/lib/events/time-known';
  * The event page. A SERVER COMPONENT, and the conversion from a client one is the entire point.
  *
  * ─────────────────────────────────────────────────────────────────────────────────────────────
- * WHY IT MOVED. This page was `'use client'` and fetched `/api/events/[id]` in a `useEffect`. Two
- * consequences, and the second is the expensive one:
- *
- *   · `generateMetadata` is supported ONLY in Server Components (Next's own metadata guide says so
- *     outright), so the page could not emit a title, description, canonical, OG card or JSON-LD.
- *   · The crawlers that produce a link preview — WhatsApp, LinkedIn, Slack, Twitter — and the ones
- *     that index a page run NO JavaScript. So sharing an event produced a bare URL with no preview,
- *     and Google saw an empty shell. The events surface is the acquisition half of this product and
- *     it was invisible to every acquisition channel.
+ * Members can open a shared link after signing in. Metadata and page content share the same
+ * request-scoped loader so neither can return an event or registration URL before sign-in.
  *
  * THE ACCESS CHECK IS THE SAME ONE `GET /api/events/[id]` MAKES, and it must stay that way: an
  * ObjectId is not a secret (it embeds a timestamp and a counter, so neighbours are enumerable), so
  * `canViewEvent` decides, and a refusal is ALWAYS 404 and never 403 — a 403 confirms the row exists.
  * `notFound()` is that 404.
  *
- * JSON-LD IS GATED ON THE SAME PREDICATE AS `robots`. `visibility: 'private'` and `'pending'` events
- * are reachable at this URL by their owner. Publishing structured data for one would put another
- * user's private event into a search index — strictly worse than an in-app disclosure, because an
- * index cannot be retracted. `lib/events/seo.ts` owns both decisions (`buildEventJsonLd` returns
- * null, `isIndexableEvent` drives `robots`) so they cannot drift apart here.
+ * All event pages opt out of indexing. The signed-in response still omits JSON-LD for an
+ * owner's private and pending events.
  *
  * THERE IS DELIBERATELY NO `loading.tsx` IN THIS SEGMENT, AND ADDING ONE BREAKS THE 404. Measured
  * against a dev server, same build, with and without the file:
@@ -185,7 +175,7 @@ interface LoadedEvent {
    * `getCurrentUserId()`, and so `generateMetadata` never pays for it — metadata has no speakers in
    * it, and the lookup is per-viewer, which is the opposite of what a shared preview card wants.
    */
-  viewerId: string | null;
+  viewerId: string;
 }
 
 /**
@@ -196,6 +186,8 @@ interface LoadedEvent {
  * run twice on every page view.
  */
 const loadEvent = cache(async (id: string): Promise<LoadedEvent | null> => {
+  const viewerId = await getCurrentUserId();
+  if (!viewerId) redirect(loginHref(`/events/${encodeURIComponent(id)}`));
   if (!mongoose.Types.ObjectId.isValid(id)) return null;
 
   await connectDB();
@@ -213,17 +205,13 @@ const loadEvent = cache(async (id: string): Promise<LoadedEvent | null> => {
   const doc = await Event.findById(id).select(DETAIL_SELECT).lean();
   if (!doc) return null;
 
-  const viewerId = await getCurrentUserId();
   if (!canViewEvent(doc, viewerId)) return null;
 
-  // A shared event stays readable. Its recommendations belong to the member directory.
-  const related = viewerId
-    ? onePerSeries(await Event.find(relatedEventsFilter(doc, viewerId, new Date()))
-        .select('title source startDateTime dateOnlyStart venue area format imageUrl category isFree price organizer')
-        .sort(RELATED_SORT)
-        .limit(RELATED_FETCH)
-        .lean())
-    : [];
+  const related = onePerSeries(await Event.find(relatedEventsFilter(doc, viewerId, new Date()))
+    .select('title source startDateTime dateOnlyStart venue area format imageUrl category isFree price organizer')
+    .sort(RELATED_SORT)
+    .limit(RELATED_FETCH)
+    .lean());
 
   return {
     event: toEventDetail(doc, null),
@@ -261,7 +249,6 @@ export async function generateMetadata({
   const seo = seoInput(loaded);
   const canonical = absoluteUrl(`/events/${loaded.event._id}`);
   const description = eventSeoDescription(seo);
-  const indexable = isIndexableEvent(seo);
 
   return {
     /*
@@ -305,9 +292,7 @@ export async function generateMetadata({
       title: loaded.event.title,
       description,
     },
-    // The security property, stated once and derived from one predicate. Any event carrying a
-    // `visibility` value is owner-visible and must never be indexed.
-    robots: indexable ? undefined : { index: false, follow: false },
+    robots: { index: false, follow: false },
   };
 }
 

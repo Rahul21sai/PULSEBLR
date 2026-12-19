@@ -41,9 +41,9 @@ describe('guest discovery', () => {
     expect(connect).not.toHaveBeenCalled();
   });
 
-  it.each([false, true])('serves the shared detail and scopes its recommendations, member=%s', async member => {
+  it('serves the detail and scopes its recommendations for a member', async () => {
     const id = '000000000000000000000001';
-    auth.mockResolvedValue(member ? { user: { id: 'member' } } : null);
+    auth.mockResolvedValue({ user: { id: 'member' } });
     const row = { ...event, _id: id, applyLink: 'https://example.org/register', visibility: 'public' };
     findById.mockReturnValue({ select: vi.fn().mockReturnThis(), lean: vi.fn().mockResolvedValue(row) });
     find.mockReturnValue({ select: vi.fn().mockReturnThis(), sort: vi.fn().mockReturnThis(),
@@ -57,15 +57,10 @@ describe('guest discovery', () => {
     const body = await response.json();
     expect(body.event).toMatchObject({ _id: id, applyLink: row.applyLink });
     expect(body.event.tracked).toBeFalsy();
-    if (member) {
-      expect(trackerFind).toHaveBeenCalledWith({ userId: 'member', eventId: { $in: [expect.anything()] } });
-      expect(body.event.inTracker).toBe(true);
-    } else {
-      expect(trackerFind).not.toHaveBeenCalled();
-      expect(body.event.inTracker).toBeUndefined();
-    }
-    expect(body.related.map((r: { title: string }) => r.title)).toEqual(member ? ['A member suggestion'] : []);
-    expect(find).toHaveBeenCalledTimes(member ? 1 : 0);
+    expect(trackerFind).toHaveBeenCalledWith({ userId: 'member', eventId: { $in: [expect.anything()] } });
+    expect(body.event.inTracker).toBe(true);
+    expect(body.related.map((r: { title: string }) => r.title)).toEqual(['A member suggestion']);
+    expect(find).toHaveBeenCalledOnce();
   });
 
   it('returns member-scoped filter and calendar counts after sign-in', async () => {
@@ -86,7 +81,7 @@ describe('guest discovery', () => {
   it('keeps each preview selection public, stable, projected and bounded', async () => {
     const second = { ...event, _id: 'b', title: 'Robotics Bengaluru' };
     aggregate.mockResolvedValueOnce([
-      { event, clusterKey: 'one-occurrence' },
+      { event: { ...event, applyLink: 'direct', onlineLink: 'join', sourceUrl: 'source', description: 'private' }, clusterKey: 'one-occurrence' },
       { event: { ...event, _id: 'copy', title: 'Cross-post' }, clusterKey: 'one-occurrence' },
       { event: { ...event, _id: 'same-time' } },
       { event: second },
@@ -115,6 +110,10 @@ describe('guest discovery', () => {
     expect(projection).toMatchObject({ organizer: '$organizer', price: '$price', imageUrl: '$imageUrl' });
     expect(projection).not.toHaveProperty('createdByUserId');
     expect(projection).not.toHaveProperty('clusterKey');
+    for (const key of ['applyLink', 'onlineLink', 'sourceUrl', 'description']) {
+      expect(projection).not.toHaveProperty(key);
+      expect(body.events[0]).not.toHaveProperty(key);
+    }
     expect(auth).not.toHaveBeenCalled();
     expect(metric).toHaveBeenCalledOnce();
   });

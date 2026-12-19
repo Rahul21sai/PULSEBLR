@@ -81,9 +81,8 @@ describe('source-confirmed date-only events', () => {
   });
 });
 
-vi.mock('next-auth/react', () => ({
-  useSession: () => ({ data: null, status: 'unauthenticated' }),
-}));
+const session = vi.hoisted(() => ({ status: 'authenticated' }));
+vi.mock('next-auth/react', () => ({ useSession: () => session }));
 vi.mock('@/app/components/SaveButton', () => ({ default: () => 'Save' }));
 
 describe.each(['rail', 'bar'] as const)('%s registration control', variant => {
@@ -96,6 +95,18 @@ describe.each(['rail', 'bar'] as const)('%s registration control', variant => {
     const html = renderToStaticMarkup(createElement(EventActions, { event, variant, status: null }));
     expect(html).toContain('>Register<');
     expect(html).toContain('href="' + event.applyLink + '"');
+  });
+
+  it('returns to the same event after an expired session without exposing outbound links', () => {
+    session.status = 'unauthenticated';
+    try {
+      const html = renderToStaticMarkup(createElement(EventActions, { event, variant, status: null }));
+      expect(html).toContain('href="/login?callbackUrl=%2Fevents%2Fexample"');
+      expect(html).not.toContain(sourceUrl);
+      expect(html).not.toContain('/ics');
+    } finally {
+      session.status = 'authenticated';
+    }
   });
 
   it.each(['Sold out', 'Registration closed'] as const)('shows %s, source and save', status => {

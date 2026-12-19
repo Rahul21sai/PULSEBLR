@@ -1,3 +1,7 @@
+import { loginHref } from '@/lib/auth-callback-url';
+import { redirect } from 'next/navigation';
+import { getCurrentUserId } from '@/lib/auth-helpers';
+import { GuestEventPicks } from '../components/GuestEventPreview';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 
@@ -22,7 +26,7 @@ type Props = { searchParams: Promise<DirectorySearch> };
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
   const filters = readDirectorySearch(await searchParams);
   const title = 'Browse Bengaluru tech events | PulseBLR';
-  const description = 'Search meetups, conferences and workshops by date, company, area or topic. Find a Bengaluru event and register with its organiser.';
+  const description = 'Preview Bengaluru tech events. Sign in to browse all dates, find matches with Ask Pulse and open registration links.';
   const url = absoluteUrl('/events');
   return {
     title, description, alternates: { canonical: url },
@@ -73,11 +77,15 @@ function PageLinks({ page, pages, filters }: { page: number; pages: number; filt
 
 export default async function EventDirectory({ searchParams }: Props) {
   const filters = readDirectorySearch(await searchParams);
+  const current = directoryHref(filters);
+  if (!await getCurrentUserId()) {
+    if (current !== '/events') redirect(loginHref(current));
+    return <AppShell title="Events"><GuestDirectoryView /><GuestEventPicks directory /></AppShell>;
+  }
   const results = await getDirectory(filters).catch(error => {
     console.error('Public event directory:', errorLogLine(error));
     return null;
   });
-  const current = directoryHref(filters);
   return (
     <AppShell title="Events">
       <div className={styles.directory}>
@@ -87,7 +95,6 @@ export default async function EventDirectory({ searchParams }: Props) {
         </header>
         {results ? (
           <>
-            <GuestDirectoryView />
             <DirectoryFilters key={current} filters={filters} categories={results.categories} areas={results.areas} />
             {results.events.length ? (
               <section aria-labelledby="directory-results">

@@ -1,10 +1,15 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
 
+import '../discovery.css';
 import AppShell from '../components/AppShell';
 import { MemberLink } from '../components/PublicNav';
 import { Card, PageHeader, Stat } from '../components/ui';
-// Keep the published digest public and resolve each reader’s saved state on their device.
+import EventGridCard from '../components/EventGridCard';
+import { getCurrentUserId } from '@/lib/auth-helpers';
+import { loginHref } from '@/lib/auth-callback-url';
+import { toPreviewEvents } from '@/lib/guest-preview/events';
+import { GUEST_PREVIEW_LIMIT } from '@/lib/guest-preview/limits';
 import ViewerEventRows from '../topics/ViewerEventRows';
 import RetryButton from './RetryButton';
 import { getPublicDigestWeek, type PublicDigestWeek } from '@/lib/notifications/digest';
@@ -12,47 +17,7 @@ import { WEEKLY_WINDOW_DAYS } from '@/lib/notifications/digest-schedule';
 import { shortDateIST } from '@/lib/format';
 import { absoluteUrl, canonicalOrigin } from '@/lib/canonical-origin';
 
-/**
- * `/digest` — the week ahead in Bengaluru tech, as a public page.
- *
- * ─────────────────────────────────────────────────────────────────────────────────────────────
- * IT IS THE EMAIL'S PUBLIC TWIN, and that is the whole point of it existing. Two jobs, one page:
- *
- *   1. DISTRIBUTION (spec §5, Phase 5). An indexable weekly summary is a page that changes every
- *      week, is about a real place, and is worth linking to — which is what the topic pages are for
- *      too, except this one needs no per-topic copy to justify itself.
- *   2. A LANDING PAGE FOR THE EMAIL. Every digest links here, so a reader who wants the whole week
- *      rather than five events has somewhere to go that does not need a sign-in.
- *
- * NO USER DATA REACHES IT. `getPublicDigestWeek()` calls `buildEventFilter(params, null)` with an
- * explicit `null` viewer, so the anonymous visibility clause admits `visibility: 'public'` and the
- * ~1500 documents predating the field, and nothing else; `notDeletedClause()` comes with it. Nothing
- * here reads a session, and there is deliberately no `getCurrentUserId()` in the chain — a page that
- * personalised itself would be uncacheable, unshareable and one refactor away from putting somebody's
- * private submission in Google's index.
- *
- * THE ONE PER-READER FACT ON IT ARRIVES LATER, IN THE BROWSER. Each row's Save button should say
- * whether the reader already saved that event, and it used to say "not saved" to everyone, because
- * nothing set `tracked`. It is not set here either — that would be exactly the personalisation this
- * page refuses. `ViewerEventRows` asks `GET /api/tracker` after hydration, for a signed-in reader
- * only, and the HTML every visitor receives is unchanged.
- *
- * A FAILURE MUST NOT RENDER A CONFIDENT CLAIM. "No events this week" is a factual statement about
- * Bengaluru, and printing it because a database query threw is the exact defect CLAUDE.md records for
- * the calendar — the most alarming failure reading as the most reassuring answer. So the loader
- * THROWS on a database error rather than returning an empty week, this page catches, and the two
- * outcomes render differently: an error card with a working retry, versus a genuinely quiet week that
- * says so and points at the public event directory.
- *
- * WHY `force-dynamic` RATHER THAN `revalidate`. An ISR page would be cheaper, and it would also cache
- * the ERROR render for the length of the revalidation window — which makes the retry button a lie,
- * because `router.refresh()` would be handed the same cached failure. One indexed `find` plus three
- * `countDocuments` on a page with negligible traffic is the cheaper mistake. If this ever gets enough
- * traffic to matter, the fix is to move the load behind a cache with the ERROR PATH EXCLUDED, not to
- * add `revalidate` and leave the button in place.
- * ─────────────────────────────────────────────────────────────────────────────────────────────
- */
-
+// The weekly pool is public-only. A session unlocks the longer list and saved state.
 export const dynamic = 'force-dynamic';
 
 /** How many ranked events the page lists. The counts above them describe the whole window. */
@@ -80,11 +45,13 @@ export const metadata: Metadata = {
 };
 
 export default async function DigestPage() {
+  const member = Boolean(await getCurrentUserId());
   let week: PublicDigestWeek | null = null;
   let failed = false;
 
   try {
-    week = await getPublicDigestWeek({ limit: LIST_LIMIT });
+    week = await getPublicDigestWeek({ limit: member ? LIST_LIMIT : GUEST_PREVIEW_LIMIT });
+    if (!member) week = { ...week, events: toPreviewEvents(week.events) };
   } catch (error) {
     // Logged, never rendered. The message can name a model and a schema path — the same reason the
     // API routes in this app stopped returning `details: err.message`.
@@ -115,7 +82,7 @@ export default async function DigestPage() {
             week
               ? `${shortDateIST(week.from)} — ${shortDateIST(
                   new Date(week.to.getTime() - 1)
-                )}. Browse the week’s picks without an account. Check each organiser’s registration requirements.`
+                )}. ${member ? 'Check each organiser’s registration requirements.' : 'Preview the week’s picks. Sign in for the full digest, details and registration links.'}`
               : DESCRIPTION
           }
         />
@@ -134,7 +101,7 @@ export default async function DigestPage() {
             <RetryButton />
             <p className="mt-4 text-[12.5px] text-[var(--ink-2)]">
               <Link href="/events" className="text-[var(--accent)] hover:underline">
-                Browse all upcoming events
+                Explore upcoming events
               </Link>
             </p>
           </Card>
@@ -176,15 +143,25 @@ export default async function DigestPage() {
                     : `Top ${week.events.length} picks this week`}
                 </h2>
                 <p className="mt-0.5 mb-3 text-[13px] text-[var(--ink-2)]">
-                  We give more weight to in-person events and opportunities to meet the hosts.
+                  {member ? 'We give more weight to in-person events and opportunities to meet the hosts.' : (
+                    <Link href={loginHref('/digest')} className="inline-flex min-h-11 items-center font-semibold text-[var(--accent)] hover:underline">
+                      Sign in to view all weekly picks →
+                    </Link>
+                  )}
                 </p>
-                <div className="rounded-[var(--r-flat)] border border-[var(--rule)] overflow-hidden">
-                  <ViewerEventRows events={week.events} showDate />
-                </div>
+                {member ? (
+                  <div className="rounded-[var(--r-flat)] border border-[var(--rule)] overflow-hidden">
+                    <ViewerEventRows events={week.events} showDate />
+                  </div>
+                ) : (
+                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    {week.events.map(event => <EventGridCard key={event._id} event={event} preview />)}
+                  </div>
+                )}
                 <p className="mt-3 text-sm text-[var(--ink-2)]">
                   {week.total > week.events.length && <>{week.total - week.events.length} more this week.{' '}</>}
-                  <Link href="/events" className="inline-flex min-h-11 items-center font-semibold text-[var(--accent)] hover:underline">
-                    Browse all upcoming events
+                  <Link href={member ? '/events' : loginHref('/digest')} className="inline-flex min-h-11 items-center font-semibold text-[var(--accent)] hover:underline">
+                    {member ? 'Browse all upcoming events' : 'Sign in for the full digest'}
                   </Link>
                 </p>
               </section>

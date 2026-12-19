@@ -5,6 +5,7 @@ import { useSession } from 'next-auth/react';
 import EventRow from '@/app/components/EventRow';
 import { signedInAccount } from '@/app/components/OutboxOwner';
 import { Button, ButtonLink, Skeleton } from '@/app/components/ui';
+import { loginHref } from '@/lib/auth-callback-url';
 import type { FeedEvent } from '@/lib/event-types';
 
 type Results = { events: FeedEvent[]; total: number };
@@ -37,8 +38,8 @@ export default function TopicDirectory({ kind, name }: { kind: 'category' | 'are
   }, [key, url, viewer]);
 
   if (status !== 'loading' && !viewer) {
-    return <ButtonLink className="mt-3" href={'/events?' + filter}>
-      Browse events {kind === 'area' ? 'in' : 'for'} {name}
+    return <ButtonLink className="mt-3" href={loginHref('/events?' + filter)}>
+      Sign in to browse events {kind === 'area' ? 'in' : 'for'} {name}
     </ButtonLink>;
   }
   if (!result || result.key !== key || !viewer) return <div role="status" aria-label="Loading events" className="mt-3"><Skeleton className="h-12 w-full" /></div>;

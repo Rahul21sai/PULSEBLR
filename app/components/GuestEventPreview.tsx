@@ -1,5 +1,6 @@
 'use client';
 
+import { loginHref } from '@/lib/auth-callback-url';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import type { FeedEvent } from '@/lib/event-types';
@@ -66,31 +67,6 @@ function CardDemo({ demoVCard }: { demoVCard: string }) {
 export default function GuestEventPreview({ supportEmail, demoVCard }: {
   supportEmail: string; demoVCard: string;
 }) {
-  const [preview, setPreview] = useState<Remote<Preview> | { status: 'timeout' }>({ status: 'loading' });
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    const timer = setTimeout(() => {
-      controller.abort();
-      setPreview({ status: 'timeout' });
-    }, GUEST_READ_TIMEOUT_MS);
-    async function load() {
-      const result = await fetchJson<Preview>('/api/events/preview', { signal: controller.signal });
-      clearTimeout(timer);
-      const next = toRemote(result, data => {
-        if (!Array.isArray(data.events) || !Number.isSafeInteger(data.total) || data.total < data.events.length) return;
-        return { events: data.events.slice(0, GUEST_PREVIEW_LIMIT), total: data.total };
-      });
-      if (!controller.signal.aborted && next) setPreview(next);
-    }
-    void load();
-    return () => { clearTimeout(timer); controller.abort(); };
-  }, [attempt]);
-
-  const result = preview.status === 'ready' ? preview.data : null;
-  const moreEvents = result && result.total > result.events.length;
-
   return (
     <>
       <PublicHeader />
@@ -100,53 +76,15 @@ export default function GuestEventPreview({ supportEmail, demoVCard }: {
             <h1 id="intro-heading">Bengaluru<br />tech events.<br /><em>Real connections.</em></h1>
             <p>Find meetups, workshops and conferences across Bengaluru. Save your plans and swap contact cards with the people you meet.</p>
             <div className={styles.actions}>
-              <Link className={styles.primary} href="/events">Browse events <Arrow /></Link>
-              <DirectoryGoogleButton source="home" className={styles.google} />
+              <DirectoryGoogleButton source="home" className={styles.primary} />
+              <Link className={styles.google} href="#events">Preview events <Arrow /></Link>
             </div>
+            <small className={styles.terms}>By continuing, you agree to our <Link href="/terms">Terms</Link> and acknowledge our <Link href="/privacy">Privacy Policy</Link>.</small>
           </div>
           <CardDemo demoVCard={demoVCard} />
         </section>
 
-        <section className={styles.listings} id="events" aria-labelledby="events-heading">
-          <div className={styles.sectionTitle}>
-            <h2 id="events-heading">What’s coming up</h2>
-            <Link href="/digest">This week’s digest <Arrow /></Link>
-          </div>
-          {preview.status === 'loading' && (
-            <div role="status" className={styles.grid}>
-              <span className="sr-only">Loading featured events</span>
-              {[1, 2, 3].map(n => <Skeleton key={n} className="block h-80 rounded-2xl" />)}
-            </div>
-          )}
-          {(preview.status === 'failed' || preview.status === 'timeout') && (
-            <div className={styles.notice} role="alert">
-              <div>
-                <strong>{preview.status === 'timeout' ? 'Event picks took too long to load.' : 'Couldn’t load the event picks.'}</strong>
-                {preview.status === 'failed' && <p>{failureLead(preview.failure)}</p>}
-                <Link href="/events">Browse all events <Arrow /></Link>
-              </div>
-              <button type="button" onClick={() => {
-                setPreview({ status: 'loading' });
-                setAttempt(n => n + 1);
-              }}>Try again</button>
-            </div>
-          )}
-          {result && (result.events.length > 0 ? (
-            <div className={styles.grid}>
-              {result.events.map(event => <EventGridCard key={event._id} event={event} />)}
-            </div>
-          ) : (
-            <p className={styles.notice} role="status">No upcoming tech events listed right now. Check back for new listings.</p>
-          ))}
-          {moreEvents && (
-            <div className={styles.more}>
-              <p>Find events by date, category or neighbourhood. Sign in to save your favourites.</p>
-              <Link className={styles.primary} href="/events">
-                Browse all {result.total.toLocaleString('en-IN')} events <Arrow />
-              </Link>
-            </div>
-          )}
-        </section>
+        <GuestEventPicks />
 
         <section id="how" className={styles.guide} aria-labelledby="how-heading">
           <div className={styles.sectionTitle}>
@@ -156,8 +94,8 @@ export default function GuestEventPreview({ supportEmail, demoVCard }: {
           <ol>
             <li>
               <h3>Find an event</h3>
-              <p>Explore upcoming events from the companies you like. Sign in to follow a company and save events to your tracker.</p>
-              <Link href="/companies">Explore companies <Arrow /></Link>
+              <p>Ask Pulse for free AI meetups this weekend or search by neighbourhood. Sign in to open registration links and save a plan.</p>
+              <Link href={loginHref('/events')}>Sign in to find events <Arrow /></Link>
             </li>
             <li>
               <h3>Swap cards</h3>
@@ -184,4 +122,82 @@ export default function GuestEventPreview({ supportEmail, demoVCard }: {
       <PublicFooter supportEmail={supportEmail} />
     </>
   );
+}
+
+export function GuestEventPicks({ directory = false }: { directory?: boolean }) {
+  const [preview, setPreview] = useState<Remote<Preview> | { status: 'timeout' }>({ status: 'loading' });
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      controller.abort();
+      setPreview({ status: 'timeout' });
+    }, GUEST_READ_TIMEOUT_MS);
+    async function load() {
+      const result = await fetchJson<Preview>('/api/events/preview', { signal: controller.signal });
+      clearTimeout(timer);
+      const next = toRemote(result, data => {
+        if (!Array.isArray(data.events) || !Number.isSafeInteger(data.total) || data.total < data.events.length) return;
+        return { events: data.events.slice(0, GUEST_PREVIEW_LIMIT), total: data.total };
+      });
+      if (!controller.signal.aborted && next) setPreview(next);
+    }
+    void load();
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [attempt]);
+
+  const result = preview.status === 'ready' ? preview.data : null;
+  const moreEvents = result && result.total > result.events.length;
+
+  const picks = (
+    <section className={styles.listings} id="events" aria-labelledby="events-heading">
+      <div className={styles.sectionTitle}>
+        {directory ? <h1 id="events-heading" className={styles.title}>Bengaluru tech events</h1>
+          : <h2 id="events-heading">What’s coming up</h2>}
+        <Link href="/digest">This week’s digest <Arrow /></Link>
+      </div>
+      {directory && (
+        <div className={styles.invite}>
+          <p>Preview a few picks. Sign in for the full calendar, registration links and personal recommendations from Ask Pulse.</p>
+          <Link className={styles.primary} href={loginHref('/events')}>Sign in to explore <Arrow /></Link>
+        </div>
+      )}
+      {preview.status === 'loading' && (
+        <div role="status" className={styles.grid}>
+          <span className="sr-only">Loading featured events</span>
+          {[1, 2, 3].map(n => <Skeleton key={n} className="block h-80 rounded-2xl" />)}
+        </div>
+      )}
+      {(preview.status === 'failed' || preview.status === 'timeout') && (
+        <div className={styles.notice} role="alert">
+          <div>
+            <strong>{preview.status === 'timeout' ? 'Event picks took too long to load.' : 'Couldn’t load the event picks.'}</strong>
+            {preview.status === 'failed' && <p>{failureLead(preview.failure)}</p>}
+            <Link href={loginHref('/events')}>Sign in for all events <Arrow /></Link>
+          </div>
+          <button type="button" onClick={() => {
+            setPreview({ status: 'loading' });
+            setAttempt(n => n + 1);
+          }}>Try again</button>
+        </div>
+      )}
+      {result && (result.events.length > 0 ? (
+        <div className={styles.grid}>
+          {result.events.map(event => <EventGridCard key={event._id} event={event} preview />)}
+        </div>
+      ) : (
+        <p className={styles.notice} role="status">No upcoming tech events listed right now. Check back for new listings.</p>
+      ))}
+      {moreEvents && (
+        <div className={styles.more}>
+          <p>Looking for something specific? Ask Pulse for events by topic, date or neighbourhood.</p>
+          <Link className={styles.primary} href={loginHref('/events')}>
+            Sign in for all {result.total.toLocaleString('en-IN')} events <Arrow />
+          </Link>
+        </div>
+      )}
+    </section>
+  );
+  return directory ? <div className={styles.page}>{picks}</div> : picks;
 }

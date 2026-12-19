@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import mongoose from 'mongoose';
 import connectDB from '@/lib/mongodb';
 import Event from '@/lib/models/Event';
-import { getCurrentUserId } from '@/lib/auth-helpers';
+import { requireUser } from '@/lib/api-auth';
 import { canViewEvent } from '@/lib/events/visibility';
 import { buildEventIcs } from '@/lib/calendar/ics';
 
@@ -13,17 +13,8 @@ import { buildEventIcs } from '@/lib/calendar/ics';
  * whatever calendar the user actually uses (Apple, Outlook, Google), survives
  * being forwarded, and needs no third-party URL format that can change.
  *
- * THE CACHE HEADER IS CONDITIONAL, and that is the interesting part of this route.
- *
- * A public event is shared-calendar data and `public, max-age=3600` is right for it. A user's own
- * private event is not: the body carries its title, full description, organizer, venue, address,
- * area, city and sourceUrl, and a public cache directive lets any shared or CDN cache along the path
- * keep a copy for an hour — so revoking access would not revoke the cached copy.
- *
- * CLAUDE.md §9 already records this exact distinction for the CSV export: "do not copy the ICS
- * route's `public, max-age=3600`, since that is a shared calendar and this is one person's private
- * list". A private event makes THIS route the second instance of the same mistake, which is why the
- * header is decided per-event rather than being a constant.
+ * Every download includes member-only details and links, even for an event in the preview.
+ * Check the session and event visibility on every request and keep the file out of shared caches.
  *
  * ── `escapeIcsText`, `toIcsUtc` AND `foldLine` NOW LIVE IN `lib/calendar/ics.ts`. ─────────────
  * They were defined inline here until the subscription feed needed all three, and a second copy of
@@ -54,25 +45,26 @@ export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const gate = await requireUser();
+  if ('response' in gate) return gate.response;
+
   try {
-    await connectDB();
     const { id } = await params;
 
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return NextResponse.json({ error: 'Invalid event ID' }, { status: 400 });
     }
 
+    await connectDB();
     const event = await Event.findById(id).lean();
     if (!event) {
       return NextResponse.json({ error: 'Event not found' }, { status: 404 });
     }
 
     // 404, not 403 — a 403 confirms the row exists. See lib/events/visibility.ts.
-    const viewerId = await getCurrentUserId();
-    if (!canViewEvent(event, viewerId)) {
+    if (!canViewEvent(event, gate.userId)) {
       return NextResponse.json({ error: 'Event not found' }, { status: 404 });
     }
-    const isPublic = !event.visibility || event.visibility === 'public';
 
     // Every content line, and every sanitiser that guards one, lives in `buildEventIcs`. See the
     // header. `new Date()` is the DTSTAMP: this is a one-shot download, not a feed with an ETag.
@@ -104,8 +96,7 @@ export async function GET(
       headers: {
         'Content-Type': 'text/calendar; charset=utf-8',
         'Content-Disposition': `attachment; filename="${filename}"`,
-        // See the header: a shared calendar may be cached, one person's private event may not.
-        'Cache-Control': isPublic ? 'public, max-age=3600' : 'no-store',
+        'Cache-Control': 'private, no-store',
       },
     });
   } catch (error) {

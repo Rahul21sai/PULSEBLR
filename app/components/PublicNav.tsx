@@ -32,7 +32,6 @@ export function PublicHeader() {
       </Link>
       <nav aria-label="Explore PulseBLR">
         <Link href="/events" {...directory} aria-current={events ? 'location' : undefined}>Events</Link>
-        <Link href="/companies" aria-current={pathname === '/companies' ? 'page' : undefined}>Companies</Link>
         <Link href="/digest" aria-current={pathname === '/digest' ? 'page' : undefined}>
           <span className={styles.wide}>Weekly digest</span><span className={styles.compact}>Digest</span>
         </Link>

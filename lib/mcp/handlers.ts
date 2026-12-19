@@ -1,4 +1,5 @@
-// The four tool handlers. THE ONLY module in `lib/mcp/**` that touches Mongo.
+// Event tools always use the public-visibility query plans. Member tokens unlock the full
+// directory without adding the token owner's private events to these queries.
 //
 // ─────────────────────────────────────────────────────────────────────────────────────────────
 // EVERY FILTER COMES FROM `lib/mcp/query-plan.ts`, WHICH IS THE ONLY CALLER OF `buildEventFilter`
@@ -7,21 +8,8 @@
 // leaked private-event counts as a result (CLAUDE.md §7). The plans are pure, so the exclusion is
 // asserted in `tests/mcp-tools.test.ts` rather than trusted.
 //
-// THIS MODULE STILL READS NO SESSION, AND THAT PROPERTY SURVIVED v2 INTACT. There is no
-// `getCurrentUserId()` call here, no cookie read and no `requireUser()`. `scripts/diag-api-auth.ts`
-// cites it by name when it blesses `POST /api/mcp` as public, and predicted that "the day somebody
-// adds a session read to `lib/mcp/handlers.ts` this line stops being true" — that day did not come,
-// because the authenticated half is ADDITIVE and partitioned rather than bolted onto these four:
-//
-//   · the four PUBLIC handlers below are unchanged and take no identity;
-//   · identity is resolved in `lib/mcp/auth.ts` from a bearer token, by the ROUTE, never from a cookie;
-//   · `dispatch` refuses a personal tool before any handler runs;
-//   · `runTool` below only forwards an identity to `runPersonalTool`, whose every handler takes the
-//     user id as a REQUIRED POSITIONAL parameter.
-//
-// So an anonymous `tools/list` and an anonymous `search_events` still answer 200 with public data and
-// still read no session. Keep it that way: a session read in THIS file would put a cookie-derived
-// identity behind the public tools, which is the thing that assertion is protecting.
+// The route verifies bearer tokens. This module never reads browser sessions.
+// Only personal tools receive the account ID.
 // ─────────────────────────────────────────────────────────────────────────────────────────────
 
 import Event from '../models/Event';
@@ -29,13 +17,15 @@ import connectDB from '../mongodb';
 import { canViewEvent } from '../events/visibility';
 import { MIN_TOPIC_EVENTS, topicForDimension } from '../events/topics';
 import { absoluteUrl } from '../canonical-origin';
+import { GUEST_PREVIEW_LIMIT } from '../guest-preview/limits';
+import { getGuestPicks } from '../guest-preview/picks';
 import {
   parseEventsNearArgs,
   parseGetEventArgs,
   parseSearchEventsArgs,
   parseTrendingTopicsArgs,
 } from './args';
-import { planEventsNear, planGetEvent, planSearchEvents, planTrendingTopics } from './query-plan';
+import { planEventsNear, planGetEvent, planSearchEvents, planTrendingTopics, type QueryPlan } from './query-plan';
 import {
   summariseRow,
   toMcpEventDetail,
@@ -44,7 +34,8 @@ import {
   type StoredEvent,
 } from './serialize';
 import { isPersonalHandler, runPersonalTool } from './personal-handlers';
-import { invalidArgs, toolFailure, toolResult, type ToolOutcome, type ToolRunner } from './server';
+import { invalidArgs, tokenRequired, toolFailure, toolResult, type ToolOutcome, type ToolRunner } from './server';
+import { PUBLIC_TOOL_NAMES } from './tool-defs';
 
 /**
  * The list projection. NO `description` — it runs to several KB per event in this corpus and the
@@ -107,13 +98,42 @@ const DETAIL_FIELDS = [
   'deletedAt',
 ].join(' ');
 
+// Select the website's picks *before* applying any filters. Asking about a different area or
+// keyword cannot rotate in a seventh event. Mongo applies the existing query semantics to IDs
+// only. Build the result from the preview projection, never from a full event document.
+async function guestMatches(plan: QueryPlan, extra: object): Promise<ToolOutcome> {
+  const picks = await getGuestPicks();
+  const byId = new Map(picks.slice(0, GUEST_PREVIEW_LIMIT).map(pick => [pick._id, pick]));
+  const matches = Event.find(plan.filter).where('_id').in([...byId.keys()])
+    .select('_id').sort(plan.sort).limit(GUEST_PREVIEW_LIMIT);
+  if (plan.hasTextSearch) matches.select({ score: { $meta: 'textScore' } });
+  const ids = await matches.lean<{ _id: unknown }[]>();
+  const events = ids.slice(0, plan.limit).flatMap(doc => {
+    const pick = byId.get(String(doc._id));
+    if (!pick) return [];
+    const { id, title, url, startsAt, startsAtIST, location, format, categories, price } = toMcpEventRow(pick);
+    return [{ id, title, url, startsAt, startsAtIST, location, format, categories, price }];
+  });
+  const summary = events.map(row =>
+    `${row.title}\n${row.startsAtIST} · ${row.location} · ${row.price}\n${row.url}`
+  );
+  return toolResult([
+    'Preview only. Sign in to PulseBLR for all events and registration links.',
+    ...(summary.length ? summary : ['No featured picks match these filters.']),
+  ].join('\n\n'), { ...extra, events, returned: events.length, totalMatching: ids.length, preview: true });
+}
+
 /* ────────────────────────────── search_events ────────────────────────────── */
 
-async function runSearchEvents(rawArgs: unknown): Promise<ToolOutcome> {
+async function runSearchEvents(rawArgs: unknown, member: boolean): Promise<ToolOutcome> {
   const parsed = parseSearchEventsArgs(rawArgs);
   if (!parsed.ok) return invalidArgs(parsed.issues);
 
   const plan = planSearchEvents(parsed.value);
+  if (!member) return guestMatches(plan, {
+    sort: describeSort(plan.sort),
+    filters: describeFilters({ ...parsed.value, limit: Math.min(plan.limit, GUEST_PREVIEW_LIMIT) }),
+  });
   await connectDB();
 
   const query = Event.find(plan.filter).select(LIST_FIELDS).sort(plan.sort).limit(plan.limit);
@@ -199,11 +219,12 @@ async function runGetEvent(rawArgs: unknown): Promise<ToolOutcome> {
 
 /* ────────────────────────────── events_near ────────────────────────────── */
 
-async function runEventsNear(rawArgs: unknown): Promise<ToolOutcome> {
+async function runEventsNear(rawArgs: unknown, member: boolean): Promise<ToolOutcome> {
   const parsed = parseEventsNearArgs(rawArgs);
   if (!parsed.ok) return invalidArgs(parsed.issues);
 
   const plan = planEventsNear(parsed.value);
+  if (!member) return guestMatches(plan, { areas: parsed.value.area });
   await connectDB();
 
   const [docs, totalMatching] = await Promise.all([
@@ -311,11 +332,7 @@ async function runTrendingTopics(rawArgs: unknown): Promise<ToolOutcome> {
 
 /* ────────────────────────────── wiring ────────────────────────────── */
 
-/**
- * The four PUBLIC handlers. Note the signature takes only `args` — there is no identity parameter to
- * accidentally read, so none of these can become user-scoped without a visible change here.
- */
-const PUBLIC_HANDLERS: Record<string, (args: unknown) => Promise<ToolOutcome>> = {
+const EVENT_HANDLERS: Record<string, (args: unknown, member: boolean) => Promise<ToolOutcome>> = {
   search_events: runSearchEvents,
   get_event: runGetEvent,
   events_near: runEventsNear,
@@ -329,16 +346,13 @@ const PUBLIC_HANDLERS: Record<string, (args: unknown) => Promise<ToolOutcome>> =
  * client sees listed and the tool that runs are the same set. The guards below exist so this function
  * is total rather than relying on that ordering.
  *
- * ── THE PUBLIC BRANCH DISCARDS `identity`, DELIBERATELY ──────────────────────────────────────
- * `PUBLIC_HANDLERS[name](args)` — the identity is not forwarded even when one exists. An authenticated
- * caller's `search_events` must return exactly what an anonymous one gets, because the moment a viewer
- * id reaches `buildEventFilter` through this path the anonymous-visibility assertions in
- * `tests/mcp-tools.test.ts` stop describing what production does. If per-user event ranking is ever
- * wanted here, it belongs in a NEW tool with its own plan, not as a silent widening of these four.
+ * Membership selects the preview or the full corpus. No account ID reaches an event query.
  */
 export const runTool: ToolRunner = async (name, args, identity) => {
-  const publicHandler = PUBLIC_HANDLERS[name];
-  if (publicHandler) return publicHandler(args);
+  const member = Boolean(identity?.userId);
+  if (!member && !PUBLIC_TOOL_NAMES.includes(name)) return { error: tokenRequired(name) };
+  const eventHandler = EVENT_HANDLERS[name];
+  if (eventHandler) return eventHandler(args, member);
 
   if (isPersonalHandler(name)) {
     // `identity?.userId` is `undefined` when anonymous, and `runPersonalTool` THROWS on a falsy id

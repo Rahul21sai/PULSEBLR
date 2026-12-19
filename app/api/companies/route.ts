@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { requireUser } from '@/lib/api-auth';
 import connectDB from '@/lib/mongodb';
 import Event from '@/lib/models/Event';
 import { COMPANIES, companySlug } from '@/lib/companies/registry';
@@ -26,6 +27,8 @@ const profiles = new Map(BENGALURU_COMPANIES.map(company => [company.name, compa
  * aggregation rather than ~100 regex queries.
  */
 export async function GET(request: NextRequest) {
+  const gate = await requireUser();
+  if ('response' in gate) return gate.response;
   try {
     await connectDB();
     const now = new Date();
@@ -101,7 +104,7 @@ export async function GET(request: NextRequest) {
         attributedEvents: rows.reduce((sum, r) => sum + r.upcoming, 0),
       },
       unmatchedHosts: unmatchedHosts.map(h => ({ name: h._id, events: h.n })),
-    });
+    }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (error) {
     console.error('Error fetching companies:', errorLogLine(error));
     const failure = routeFailure(error, 'Failed to fetch companies');

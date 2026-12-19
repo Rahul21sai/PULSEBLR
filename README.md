@@ -2,7 +2,7 @@
 
 Discover engineering events in Bengaluru, exchange a card at the venue, and find the people you met afterwards. PulseBLR runs on the web and includes an Android Trusted Web Activity build.
 
-[Explore PulseBLR](https://pulseblr-u9f1.vercel.app/) · [This week’s events](https://pulseblr-u9f1.vercel.app/digest) · [Browse companies](https://pulseblr-u9f1.vercel.app/companies)
+[Explore PulseBLR](https://pulseblr-u9f1.vercel.app/) · [Preview this week’s picks](https://pulseblr-u9f1.vercel.app/digest) · [Companies for members](https://pulseblr-u9f1.vercel.app/companies)
 
 [Branch review and release notes](docs/launch-review.md) · [Android build](docs/android-twa.md) · [Play submission](docs/play-store-submission.md)
 
@@ -24,7 +24,9 @@ The tour and screenshots use fictional contact details.
 
 ## Try it in a minute
 
-- **Find an event.** [Browse the full event directory](https://pulseblr-u9f1.vercel.app/events) without signing in. Search by date, topic, area or company and register with the organiser. Sign in to follow companies, save events and plan your calendar.
+- **Preview events.** Without signing in, you can see up to six upcoming picks on the [homepage](https://pulseblr-u9f1.vercel.app/) or [Events](https://pulseblr-u9f1.vercel.app/events). The [weekly digest](https://pulseblr-u9f1.vercel.app/digest) previews up to six picks for the next seven days.
+- **Find an event.** Sign in with Google to search the full directory, browse companies, read the full digest and open event details. Follow the organiser’s registration link or save the event to plan your calendar.
+- **Ask Pulse.** Once signed in, ask in English, “Find AI meetups this weekend.” Then try “Free only” or “In Indiranagar” to narrow the results. Each match links to an event in the PulseBLR catalogue.
 - **Try a card.** Flip the sample card on the homepage and scan its QR. It contains a fictional contact and sends nothing to a member.
 - **Meet someone.** Publish your own card and choose which details to share. With guest replies enabled, someone without a PulseBLR account can save your contact and send their details back to your People list.
 - **Follow up.** Keep notes on who you met, the event and when to reconnect. Choose daily or weekly event emails in Settings.
@@ -33,7 +35,7 @@ The tour and screenshots use fictional contact details.
 
 1. **Collect.** Scheduled GitHub Actions jobs fetch community calendars, ticketing sites and organiser pages. The scrapers normalise time, venue, ticket information and source identities.
 2. **Classify and merge.** PulseBLR uses Anthropic’s Claude Sonnet 5.5 to classify public listings by topic. All tagging paths share checks for promotions, cancellations and unrelated listings. The ingestion pipeline compares source IDs, dates and titles, then stores events in MongoDB. Separate dates in a recurring series stay separate.
-3. **Discover.** Next.js renders the public directory from the shared event filter. Public results prioritise opportunities to meet people. Visitors can switch to chronological order and share a filtered URL.
+3. **Discover.** The directory and Ask Pulse search the same shared tech listings. Ask Pulse uses rules to match English questions against event data. It sends up to ten recent questions to the PulseBLR server for each search. The server does not store chat history or send questions to an external model.
 4. **Keep in touch.** Signed-in members track plans and manage private contacts. A visitor can save a published contact and choose to share their own details without creating an account.
 
 ## 🚀 Quick Start

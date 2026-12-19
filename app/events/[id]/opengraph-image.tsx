@@ -2,6 +2,7 @@ import { ImageResponse } from 'next/og';
 import mongoose from 'mongoose';
 
 import connectDB from '@/lib/mongodb';
+import { getCurrentUserId } from '@/lib/auth-helpers';
 import Event from '@/lib/models/Event';
 import { isIndexableEvent } from '@/lib/events/seo';
 import { fullDateIST, timeIST } from '@/lib/format';
@@ -22,12 +23,9 @@ import { startTimeKnown } from '@/lib/events/time-known';
  *   2. Scraped covers are frequently event posters whose text is illegible at card size.
  *   3. A generated card is consistent and branded, which is the entire point of a shared link.
  *
- * WHY IT DOES NOT NAME A NON-PUBLIC EVENT. This URL is unauthenticated by construction — a crawler
- * has no cookies — and it is derivable from the event id, which is not a secret. So it applies the
- * same gate as the page's JSON-LD, through the same predicate: for anything carrying a `visibility`
- * value, the card renders the generic PulseBLR panel with no title, date or venue on it. That is
- * strictly better than an auth check here, because an auth check would still leak to anyone holding
- * the URL, and it means the private-event rule cannot be bypassed by fetching the image directly.
+ * This image is a separate HTTP request. A signed-out visitor or link-preview crawler always
+ * receives the same generic artwork. Signed-in requests still omit private and deleted events.
+ * Never cache the personalized response in front of the session check.
  *
  * A MISSING OR MALFORMED ID ALSO GETS THE GENERIC CARD, not a 404. A 404 here renders as no preview
  * at all in every messaging app, which looks like the link itself is broken.
@@ -46,6 +44,7 @@ import { startTimeKnown } from '@/lib/events/time-known';
  */
 
 export const alt = 'Event on PulseBLR';
+export const dynamic = 'force-dynamic';
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 
@@ -86,7 +85,7 @@ async function loadCardEvent(id: string): Promise<CardEvent | null> {
     .lean();
   if (!doc) return null;
 
-  // The gate. Same predicate as the page's `robots` and JSON-LD; see the header.
+  // Keep the same visibility rule as the page's JSON-LD.
   //
   // `deletedAt` TOO, which this used to miss: the select did not fetch it and `isIndexableEvent`
   // reads only `visibility`, so a soft-deleted public event — whose page 404s — kept rendering its
@@ -113,7 +112,7 @@ export default async function OpengraphImage({ params }: { params: Promise<{ id:
 
   let event: CardEvent | null = null;
   try {
-    event = await loadCardEvent(id);
+    if (await getCurrentUserId()) event = await loadCardEvent(id);
   } catch (error) {
     // A database hiccup must degrade to the generic card, never to a 500. A failed OG image is an
     // absent preview on somebody's shared link, which is the one outcome this file exists to avoid.
@@ -122,7 +121,7 @@ export default async function OpengraphImage({ params }: { params: Promise<{ id:
 
   return new ImageResponse(
     event ? <EventCard event={event} /> : <GenericCard />,
-    { ...size }
+    { ...size, headers: { 'Cache-Control': 'private, no-store' } }
   );
 }
 

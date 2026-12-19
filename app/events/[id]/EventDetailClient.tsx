@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useSession } from 'next-auth/react';
-import { reportGuestActivity } from '@/lib/guest-preview/discovery';
+import { loginHref } from '@/lib/auth-callback-url';
 import SaveButton from '../../components/SaveButton';
 import styles from '../../components/EventActions.module.css';
 import type { RegistrationStatus } from '@/lib/events/registration';
@@ -13,25 +13,13 @@ import type { EventDetail } from '@/lib/events/serialize';
  * The interactive island on an otherwise server-rendered event page.
  *
  * ─────────────────────────────────────────────────────────────────────────────────────────────
- * WHY THE PAGE HAD TO STOP BEING A CLIENT COMPONENT, and why this file is what is left.
- *
- * `/events/[id]` was `'use client'` and fetched itself in a `useEffect`. Next supports
- * `generateMetadata` ONLY in Server Components, so the page could not emit a title, a description,
- * an OG card or JSON-LD — and the crawlers that matter here (WhatsApp, LinkedIn, Slack, Twitter)
- * execute no JavaScript, so nothing the effect produced was ever visible to them. Sharing an event
- * link produced a bare URL with no preview at all.
- *
- * Converting the page is therefore not a refactor for its own sake: it is the only way the metadata
- * exists. Everything that does not need a browser moved to the server, which is all of the content.
- * What genuinely needs a client is small and lives here:
+ * The server checks membership and visibility before it provides event content. Only the
+ * interactive controls need a browser:
  *
  *   · `navigator.share` / `navigator.clipboard` — browser APIs, plus the "Link copied" state.
  *   · `SaveButton` — its own client component; it reads the session and POSTs to the tracker.
  *
- * NOT HERE, DELIBERATELY: the related-events fetch. The page reads "similar events" from Mongo in
- * the same request, with `visibilityClause` applied — a client fetch would add a round trip on every
- * page view to obtain data the server already had in hand, and would leave the section empty for
- * the crawler that is the whole point of this change.
+ * The server also scopes related events to the signed-in viewer.
  * ─────────────────────────────────────────────────────────────────────────────────────────────
  * TWO VARIANTS, ONE COMPONENT, and that is the point rather than a convenience.
  *
@@ -63,15 +51,21 @@ export default function EventActions({
 }) {
   const [copied, setCopied] = useState(false);
   const { status: sessionStatus } = useSession();
-  function countRegistrationClick() {
-    if (sessionStatus === 'unauthenticated') reportGuestActivity('registrationClicks');
-  }
   const [manualUrl, setManualUrl] = useState('');
   useEffect(() => {
     if (!copied) return;
     const timer = window.setTimeout(() => setCopied(false), 2400);
     return () => window.clearTimeout(timer);
   }, [copied]);
+
+  // The server already authorized this page. A session can expire while a member keeps it open.
+  if (sessionStatus === 'unauthenticated') {
+    return (
+      <a href={loginHref(`/events/${event._id}`)} className={`pressable ${styles.control} ${styles.primary}`}>
+        Sign in to view event
+      </a>
+    );
+  }
 
   async function share() {
     const url = window.location.href;
@@ -122,8 +116,6 @@ export default function EventActions({
   } else {
     registration = (
       <a href={registerHref} target="_blank" rel="noopener noreferrer"
-        onClick={countRegistrationClick}
-        onAuxClick={click => { if (click.button === 1) countRegistrationClick(); }}
         className={`pressable ${styles.control} ${styles.primary}`}>
         <span>Register</span>
         <span aria-hidden="true" className={`material-symbols-outlined ${styles.glyph}`}>arrow_outward</span>

@@ -9,8 +9,8 @@ document and `app/globals.css`'s four settled rules disagree, globals.css wins.*
 Lead with the event, including its organizer, local time, location and cost. A
 separate city guide or an extra stats row would push the decision off a phone.
 Use a single event pass with a perforated edge between the details and artwork.
-Let readers jump straight to another featured event by title. Keep the existing
-six-event preview for guests, with a direct link to /events. Members start in grid view and can share a
+Let readers jump straight to another featured event by title. Show the same
+guest preview on Home and /events. Members start in grid view and can share a
 schedule view with `?view=rail`.
 
 ```
@@ -37,7 +37,8 @@ navigation, reduced motion and long titles.
 Keep the featured arrows centered in their circles using SVG paths with a
 shared midpoint. Check both directions after a font change. At 1024 px the
 filter panel leaves room for two event cards. Three fit from 1200 px.
-Open a detail page from a guest preview and from a grid card. Confirm that
+Check that opening a guest preview goes through sign-in and returns to the
+selected event. Open the same detail page from a member grid card. Confirm that
 the venue, price and registration state agree across both views. Keep the
 Register and Save actions in reach when the detail page stacks on phones.
 
@@ -64,19 +65,18 @@ the Events tab and the detail page’s Back link return to the same page and
 filters. From other sources Back returns to the original list, while Events
 always opens the directory.
 
-## Guest event discovery, 15 December 2026
+## Guest event discovery, 19 December 2026
 
-Show up to six upcoming Bengaluru tech events on the landing page. Give Spotlight
-picks priority and prefer different organisers before repeating a series. Link to
-the complete public catalogue at `/events`. The directory supports text search,
-date, category, area, company, format, free and flagship filters. Use the same
-public, tech-only scope for results and filter options.
+Show up to six upcoming Bengaluru tech events on the landing page and at
+`/events`. Give Spotlight picks priority and prefer different organisers before
+repeating a series. On `/digest`, preview up to six picks for the next seven days.
+Use consistent visitor navigation across the preview and topic pages.
 
-Use consistent visitor navigation on the homepage, directory, event details,
-companies, digest and topics. Guests can browse, share, add a calendar file and
-register with the organiser. Require sign-in for the personal calendar, saving,
-following, People and profile management. Preserve the listing and selected
-filters when returning from event details or signing in to save an event.
+Require sign-in for the full directory, filters, Companies, event details,
+registration links, calendar files and the full digest. Preserve the selected
+listing or filtered URL through sign-in. Members can also use Ask Pulse to
+find events in the shared tech catalogue and narrow results with a follow-up.
+Keep the chat launcher clear of the bottom navigation on phones.
 
 ## Quick Tracker removal, 29 November 2026
 
@@ -159,7 +159,7 @@ and Filters within reach. On desktop, place the picks beside the introduction wi
 above its event details. Keep Add people immediately before My card in the shared header.
 
 Place the link to the event digest below the picks, or after the results when there are no picks.
-Signed-out visitors can read the digest there. Keep both schedule and grid views available on
+Signed-out visitors can preview the digest there. Keep both schedule and grid views available on
 phones. The week strip, filter rail and schedule use the current results. An event featured on
 a shelf appears only once in either view.
 

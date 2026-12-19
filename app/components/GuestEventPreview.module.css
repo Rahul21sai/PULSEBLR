@@ -170,3 +170,10 @@
   .actions > :is(a, button), .more .primary { width: 100%; min-height: 3rem; }
   .hero { gap: 1.6rem; }
 }
+
+.terms { display: block; color: var(--ink-2); max-width: 48ch; margin-top: 1rem; line-height: 1.55; }
+.terms a { text-decoration: underline; text-underline-offset: .18em; }
+.title { font: 700 clamp(2.35rem, 5vw, 4.5rem)/1.02 var(--font-sans); letter-spacing: -.05em; }
+.invite { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; margin-bottom: 2rem; }
+.invite p { color: var(--ink-2); max-width: 62ch; line-height: 1.6; }
+@media (max-width: 35rem) { .invite .primary { width: 100%; } }

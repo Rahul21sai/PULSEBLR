@@ -100,7 +100,7 @@ const sections: LegalSection[] = [
           Signing out removes the session cookie and clears the app&apos;s cached pages. You can also
           clear PulseBLR&apos;s site data in your browser settings at any time; if you do, any scan
           that has not uploaded yet is lost, so open Scan or your folders online first. Blocking
-          cookies entirely means you cannot sign in, but you can still browse events.
+          cookies entirely means you cannot sign in, but you can still preview selected events and weekly picks.
         </p>
       </>
     ),
@@ -113,7 +113,7 @@ export default function CookiesPage() {
   return (
     <LegalShell
       route="cookies"
-      effective="15 December 2026"
+      effective="19 December 2026"
       title="Cookies and on-device storage"
       intro={<p>Every cookie and piece of on-device storage PulseBLR uses, what it is for, and how long it lasts.</p>}
       sections={sections}

@@ -17,13 +17,8 @@
 // stale silently — nothing fails when a schema merely omits a valid value, the model just never
 // asks for it.
 //
-// ── THERE ARE TWO FAMILIES NOW, AND THIS FILE OWNS THE LINE BETWEEN THEM ─────────────────────
-// `PUBLIC_TOOL_DEFS` (below) needs no credential and is what v1 shipped. `PERSONAL_TOOL_DEFS`
-// (`personal-tool-defs.ts`) reads one user's own records and must never appear in an unauthenticated
-// `tools/list`. `toolsFor()` is the only function that decides which a caller sees, and
-// `isPersonalTool()` the only one that decides whether a call needs a credential — both derived from
-// set membership rather than from a naming convention, because `who_did_i_meet_at` already breaks the
-// convention a `my_` prefix check would rely on.
+// Anonymous callers see only the preview and aggregate tools. A verified token unlocks the
+// full event catalogue and personal tools. Only the latter query a member's own records.
 // ─────────────────────────────────────────────────────────────────────────────────────────────
 
 import {
@@ -90,15 +85,7 @@ const eventRowSchema: JsonSchema = {
     'One event. `url` is the canonical PulseBLR page — always send the user there rather than paraphrasing.',
 };
 
-/**
- * The tools ANY caller may see and use. No credential, no session, no per-user data.
- *
- * Renamed from `TOOL_DEFS` when the authenticated set arrived, deliberately rather than by keeping an
- * alias: "the tool defs" stopped being an unambiguous phrase the moment there were two families, and
- * a name that no longer says which set it means is how a `tools/list` ends up advertising a personal
- * tool to an anonymous caller. Every reader of this module now has to say which set it wants.
- */
-export const PUBLIC_TOOL_DEFS: readonly McpToolDef[] = [
+const EVENT_TOOL_DEFS: readonly McpToolDef[] = [
   {
     name: 'search_events',
     title: 'Search Bengaluru tech events',
@@ -111,10 +98,8 @@ export const PUBLIC_TOOL_DEFS: readonly McpToolDef[] = [
       'in-person events with a real venue and a company host and penalises webinars, paid-course ' +
       'funnels and certification sessions. Pass sort="soonest" if the user asked what is on next ' +
       'rather than what is worth going to.\n\n' +
-      'Scope worth stating plainly: Bengaluru only, and software/hardware engineering only — ' +
-      'concerts, treks and general business networking are excluded by design, so an empty result ' +
-      'means "no tech events match", not "nothing is happening". Every row carries the canonical ' +
-      'event URL.',
+      'Without a PulseBLR token, filters apply only to the same six featured picks as the website. ' +
+      'Connect a token to search the full calendar and see registration links.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -183,7 +168,7 @@ export const PUBLIC_TOOL_DEFS: readonly McpToolDef[] = [
     name: 'get_event',
     title: 'Get one Bengaluru event in full',
     description:
-      'Full detail for a single event: description, exact venue and address, price, capacity, ' +
+      'Requires a PulseBLR token. Get the event description, exact venue and address, price, capacity, ' +
       'registration deadline, registration link, attributed companies and the platforms it was ' +
       'found on. Takes the event `id` from a search result (a full PulseBLR event URL is also ' +
       'accepted) or a `slug`.\n\n' +
@@ -217,7 +202,8 @@ export const PUBLIC_TOOL_DEFS: readonly McpToolDef[] = [
       'Online events are excluded structurally: an area is resolved from the venue and address, so ' +
       'an event with no physical location has none. Hybrid events ARE included, because there is a ' +
       'room you can go to. Call it with no arguments once to see the list of valid areas in the ' +
-      'error message, or read the enum in this schema.',
+      'error message, or read the enum in this schema. Without a PulseBLR token, only the six ' +
+      'featured picks are searched.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -291,10 +277,15 @@ export const PUBLIC_TOOL_DEFS: readonly McpToolDef[] = [
    THE PARTITION — which tools a given caller may see
    ══════════════════════════════════════════════════════════════════════════════════════════ */
 
-export const PUBLIC_TOOL_NAMES: readonly string[] = PUBLIC_TOOL_DEFS.map(t => t.name);
+export const PUBLIC_TOOL_NAMES: readonly string[] = ['search_events', 'events_near', 'trending_topics'];
+export const PUBLIC_TOOL_DEFS = EVENT_TOOL_DEFS.filter(t => PUBLIC_TOOL_NAMES.includes(t.name));
+export const MEMBER_TOOL_DEFS = [
+  ...EVENT_TOOL_DEFS.filter(t => !PUBLIC_TOOL_NAMES.includes(t.name)),
+  ...PERSONAL_TOOL_DEFS,
+];
 
 /** Every tool that exists, in listing order: public first, then the authenticated ones. */
-export const ALL_TOOL_DEFS: readonly McpToolDef[] = [...PUBLIC_TOOL_DEFS, ...PERSONAL_TOOL_DEFS];
+export const ALL_TOOL_DEFS: readonly McpToolDef[] = [...PUBLIC_TOOL_DEFS, ...MEMBER_TOOL_DEFS];
 
 /**
  * Does this tool return data belonging to one user?
@@ -302,9 +293,8 @@ export const ALL_TOOL_DEFS: readonly McpToolDef[] = [...PUBLIC_TOOL_DEFS, ...PER
  * DERIVED FROM THE PERSONAL SET, NEVER FROM THE NAME. The obvious alternative — a
  * `name.startsWith('my_')` test — would be a rule the next tool breaks: `who_did_i_meet_at` already
  * does not start with `my_`, and a `follow_ups_owed` or `contacts_at` would not either. Membership of
- * a list is checkable; a naming convention is a hope. `tests/mcp-auth.test.ts` asserts the two sets
- * are disjoint and that their union is everything, which is what makes "personal" total rather than
- * best-effort.
+ * a list is checkable. A member-only event detail still uses the public visibility filter,
+ * whereas personal tools read account-owned records.
  */
 export function isPersonalTool(name: string): boolean {
   return PERSONAL_TOOL_NAMES.includes(name);
@@ -318,7 +308,7 @@ export function isPersonalTool(name: string): boolean {
  * by reading the wrong field off an identity object.
  *
  * FALSE IS THE SAFE DEFAULT AND IT IS THE DEFAULT. A call site that forgets the argument advertises
- * the public four, which loses a feature; the opposite default would leak the existence and schema of
+ * the preview tools. The opposite default would leak the existence and schema of
  * the personal tools to every anonymous caller and, worse, invite a client to call them. Compare
  * `buildEventFilter`, whose viewer is REQUIRED and positional precisely because ITS safe direction is
  * the one an omission does not give you — an absent viewer there would have to mean "no restriction".

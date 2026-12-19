@@ -36,6 +36,7 @@
  */
 export const PROTECTED_PATHS = [
   '/calendar',
+  '/companies',
   '/dashboard',
   '/tracker',
   '/add-event',
@@ -64,7 +65,7 @@ export const PROTECTED_PATHS = [
    * behind it is `requireUser()` (`GET /api/me/events`, `PATCH`/`DELETE /api/events/[id]`), so an
    * anonymous visitor would only ever see an empty list that 401s.
    *
-   * Safe against the prefix trap above, checked from BOTH sides: it cannot capture the public
+   * Safe against the prefix trap above, checked from BOTH sides: it cannot capture the separate
    * `/events/<id>` (`'/events/x'` does not start with `/my-events`), and no public route begins
    * with `/my-events`.
    */
@@ -84,6 +85,8 @@ export const PROTECTED_PATHS = [
 /** Does this path require a signed-in user? */
 export function isProtectedPath(pathname: string | null | undefined): boolean {
   if (!pathname) return false;
+  // Only the fixed preview at /events is public. Single events also check the server session.
+  if (/^\/events\/[^/?#]/.test(pathname)) return true;
   return PROTECTED_PATHS.some(p => pathname === p || pathname.startsWith(`${p}/`) || pathname.startsWith(`${p}?`));
 }
 

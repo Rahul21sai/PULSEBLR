@@ -3,6 +3,7 @@ import { Plus_Jakarta_Sans, Newsreader } from "next/font/google";
 import localFont from "next/font/local";
 import "./globals.css";
 import Script from "next/script";
+import EventChatLauncher from './components/EventChatLauncher';
 import { EventReturn } from './components/EventReturn';
 import Providers from "./providers";
 import ProtectedRouteGate from "./components/ProtectedRouteGate";
@@ -193,7 +194,10 @@ export default function RootLayout({
             check in proxy.ts, which had no secret to verify a token with and so could only ask
             "is a cookie present" — no security, and it locked out users whose session was
             demonstrably valid. See lib/protected-routes.ts. */}
-        <ProtectedRouteGate><EventReturn>{children}</EventReturn></ProtectedRouteGate>
+        <ProtectedRouteGate>
+          <EventReturn>{children}</EventReturn>
+          <EventChatLauncher />
+        </ProtectedRouteGate>
         {/* A SIBLING of the gate, not a child, and that matters. For a protected path with a
             settled `unauthenticated` status the gate returns a sign-in panel INSTEAD of its
             children — so nested here the prompt would be swallowed on exactly the pages a

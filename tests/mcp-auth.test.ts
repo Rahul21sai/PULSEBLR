@@ -228,7 +228,7 @@ describe('an unauthenticated tools/list never advertises a per-user tool', () =>
 
   it('identified sees both sets, public first', () => {
     const names = toolsFor(true).map(t => t.name);
-    expect(names).toEqual([...PUBLIC_TOOL_NAMES, ...PERSONAL_TOOL_NAMES]);
+    expect(names).toEqual([...PUBLIC_TOOL_NAMES, 'get_event', ...PERSONAL_TOOL_NAMES]);
     expect(names).toHaveLength(ALL_TOOL_DEFS.length);
   });
 
@@ -283,6 +283,17 @@ describe('the public half still works anonymously', () => {
     expect(result.status).toBe(200);
     expect(result.authRequired).toBeUndefined();
     expect(result.body).not.toBeNull();
+  });
+
+  it('requires sign-in before looking up a single event, even for invalid arguments', async () => {
+    const { runner, calls } = spyRunner();
+    const call = request('tools/call', { name: 'get_event', arguments: { id: 'invalid' } });
+    const response = await handleMcpPayload(call, runner);
+    expect(response).toMatchObject({ status: 401, authRequired: true });
+    expect(errorOf(response.body).message).toContain('Sign in');
+    expect(calls).toHaveLength(0);
+    expect((await handleMcpPayload(call, runner, IDENTITY)).status).toBe(200);
+    expect(calls).toHaveLength(1);
   });
 
   it('an anonymous search_events is a 200', async () => {
