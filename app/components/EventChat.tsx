@@ -63,7 +63,7 @@ export default function EventChat() {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState('');
   const [pending, setPending] = useState('');
-  const [failure, setFailure] = useState<ReadFailure | null>(null);
+  const [failure, setFailure] = useState<ReadFailure | 'claude-unavailable' | null>(null);
   const last = turns.at(-1);
   const signedOut = failure === 'signed-out';
   const close = () => { setAi(false); setOpen(false); };
@@ -114,7 +114,7 @@ export default function EventChat() {
     input.current?.focus();
   }
 
-  async function ask(value: string) {
+  async function ask(value: string, useClaude = ai) {
     const question = value.trim();
     if (!question || question.length > maxLength || request.current || signedOut) return;
     // Buttons inside the suggestion list unmount as soon as a question is sent.
@@ -127,11 +127,12 @@ export default function EventChat() {
     // Allow for authentication, database reads and transit around the 20s model budget.
     const timer = window.setTimeout(() => controller.abort(), 35_000);
     const history = turns.slice(1 - maxTurns);
-    const result = await fetchJson<Answer>('/api/events/chat', {
+    const result = await fetchJson<Answer | { mode: 'unavailable' }>('/api/events/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        ai, messages: [...history.map(turn => turn.question), question],
+        ai: useClaude, allowFallback: useClaude ? false : undefined,
+        messages: [...history.map(turn => turn.question), question],
         intents: history.map(turn => turn.answer.intent ?? null),
       }),
       signal: controller.signal,
@@ -141,8 +142,13 @@ export default function EventChat() {
     if (request.current !== controller) return;
     request.current = null;
     setPending('');
-    if (result.kind === 'ok' && isAnswer(result.data)) {
-      const turn = { id: (last?.id ?? 0) + 1, question, answer: result.data };
+    const answer = result.kind === 'ok' ? result.data : null;
+    // Older deployments may still include fallback results. Keep them out of the conversation.
+    if (answer?.mode === 'unavailable' || (useClaude && answer?.mode === 'fallback')) {
+      setDraft(value);
+      setFailure('claude-unavailable');
+    } else if (isAnswer(answer)) {
+      const turn = { id: (last?.id ?? 0) + 1, question, answer };
       setTurns([...turns, turn].slice(-maxTurns));
     } else {
       setDraft(question);
@@ -205,7 +211,21 @@ export default function EventChat() {
               )}
               {failure && (
                 <div className={styles.turn} ref={latest}>
-                  <p role="alert">{failureLead(failure)} {signedOut ? 'Sign in to ask Pulse again.' : 'Try your search again.'}</p>
+                  {failure === 'claude-unavailable' ? (
+                    <>
+                      <p role="alert">Claude couldn’t answer this question. Your draft is still here.</p>
+                      <div className={styles.suggestions}>
+                        {ai && (
+                          <button type="button" disabled={!draft.trim()} onClick={() => ask(draft)}>Retry with Claude</button>
+                        )}
+                        <button type="button" disabled={!draft.trim()} onClick={() => ask(draft, false)}>
+                          Use standard search once
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <p role="alert">{failureLead(failure)} {signedOut ? 'Sign in to ask Pulse again.' : 'Try your search again.'}</p>
+                  )}
                   {signedOut && <Link className={styles.login} href={loginHref(currentPageTarget(window.location))}>Sign in</Link>}
                 </div>
               )}

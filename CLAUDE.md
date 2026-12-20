@@ -1957,6 +1957,14 @@ On success, `configured=true` means the configured model handled the request and
 `reported=match` means the gateway returned the same identifier. The source distinguishes
 an initial choice, a cache hit and a replacement. Check the live deployment after each change.
 
+**Ask Pulse HTTP 400 recovery (2026-12-20).** One of 20 live questions returned a 400 and
+the identical question succeeded on replay. The original diagnostic cannot identify the
+upstream cause. Only retry a transient 400 or an unexplained 400 on a proven configuration,
+once within the original time and quota limits. A successful retry logs `retry=400`.
+The web chat sends `allowFallback: false` with Claude enabled. On `mode: "unavailable"`,
+keep the draft out of conversation history and let the member choose a retry or a single
+standard search. Older clients that omit the flag retain the previous fallback response.
+
 A request to list events on a date starts across all areas and event types. A follow-up like
 “only those on January 9” keeps existing filters. Verify both with an earlier area search in
 the same conversation. Greetings and quick controls intentionally run locally.

@@ -146,6 +146,7 @@ describe('guest previews and member discovery', () => {
     expect((await ask([input], { ai: true })).status).toBe(401);
     auth.mockResolvedValue(member);
     expect((await ask([input], { ai: 'yes' })).status).toBe(400);
+    expect((await ask([input], { ai: true, allowFallback: 'no' })).status).toBe(400);
     expect((await ask(['AI', input], { ai: true, intents: [{ $where: 'abc' }] })).status).toBe(400);
     expect(connect).not.toHaveBeenCalled();
     find.mockReturnValue({
@@ -227,6 +228,99 @@ describe('guest previews and member discovery', () => {
     } finally {
       warn.mockRestore();
     }
+  });
+
+  describe('Ask Pulse gateway recovery', () => {
+    const question = 'Find AI workshops';
+    const strict = async () => ask([question], { ai: true, allowFallback: false });
+    const answer = () => Response.json({
+      model: 'claude-sonnet-5', choices: [{ message: { content: '{"topic":"AI/ML"}' } }],
+    });
+    const rejected = (detail: string, wait = '0') => new Response(detail, {
+      status: 400, headers: { 'Retry-After': wait },
+    });
+
+    it('recovers an unexplained 400 on a proven model with the identical completion and deadline', async () => {
+      const gateway = setupGatewaySearch('warm-recovery').mockResolvedValueOnce(answer())
+        .mockResolvedValueOnce(rejected('private provider detail')).mockResolvedValueOnce(answer());
+      const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+      try {
+        const first = await (await strict()).json();
+        expect(first.mode).toBe('claude');
+        const recovered = await (await ask(['Free events', question], {
+          ai: true, allowFallback: false, intents: [{ free: true }],
+        })).json();
+        expect(recovered.mode).toBe('claude');
+        expect(recovered.events).toEqual([expect.objectContaining({ _id: 'one' })]);
+        expect(gateway).toHaveBeenCalledTimes(3);
+        const [, [url, original], [retryUrl, retry]] = gateway.mock.calls;
+        expect(retryUrl).toEqual(url);
+        expect(retry.body).toBe(original.body);
+        expect(retry.body).not.toContain('Free events');
+        expect(retry.signal).toBe(original.signal);
+        expect(info.mock.calls.slice(-2)).toEqual([
+          ['[Ask Pulse] Retrying completion http=400 hint=unclassified'],
+          ['[Ask Pulse] Filters validated source=cached configured=true reported=match retry=400'],
+        ]);
+      } finally {
+        info.mockRestore();
+      }
+    });
+
+    it('retries a temporarily unavailable model directly without switching versions', async () => {
+      const gateway = setupGatewaySearch('temporary-error')
+        .mockResolvedValueOnce(rejected('Model temporarily unavailable')).mockResolvedValueOnce(answer());
+      vi.stubEnv('CHAT_TEST_API_KEY', 'fixture-temporary');
+      expect((await (await strict()).json()).mode).toBe('claude');
+      expect(gateway).toHaveBeenCalledTimes(2);
+      expect(gateway.mock.calls[1][0]).toBe(gateway.mock.calls[0][0]);
+    });
+
+    it('stops at one retry and lets a member explicitly choose a local search', async () => {
+      const gateway = setupGatewaySearch('persistent-error')
+        .mockImplementation(async () => rejected('Upstream temporarily overloaded'));
+      vi.stubEnv('CHAT_TEST_API_KEY', 'fixture-cold');
+      const result = await strict();
+      expect(result.headers.get('Cache-Control')).toBe('private, no-store');
+      expect(await result.json()).toEqual({ mode: 'unavailable' });
+      expect(gateway).toHaveBeenCalledTimes(2);
+      const local = await (await ask([question], { ai: false })).json();
+      expect(local.mode).toBe('local');
+      expect(local.events).toHaveLength(1);
+      expect(gateway).toHaveBeenCalledTimes(2);
+    });
+
+    it.each([
+      ['Temperature validation failed', '0'], ['blocked by policy', '0'], ['Too many requests', '0'],
+      ['Invalid API key', '0'], ['Context length exceeded', '0'], ['Upstream timed out', '0'],
+      ['Service unavailable', '60'],
+    ])('never repeats known rejections or sleeps past the budget for %s', async (detail, wait) => {
+      const gateway = setupGatewaySearch('known-failure').mockResolvedValueOnce(answer())
+        .mockResolvedValueOnce(rejected(detail, wait));
+      await strict();
+      expect(await (await strict()).json()).toEqual({ mode: 'unavailable' });
+      expect(gateway).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not spend a retry on an unexplained cold failure or a late response', async () => {
+      const gateway = setupGatewaySearch('cold-error').mockResolvedValueOnce(rejected('Bad request'))
+        .mockImplementationOnce(async () => {
+          vi.advanceTimersByTime(16_000);
+          return rejected('Service unavailable');
+        });
+      vi.stubEnv('CHAT_TEST_API_KEY', 'fixture-new-config');
+      for (let i = 1; i <= 2; i++) {
+        expect(await (await strict()).json()).toEqual({ mode: 'unavailable' });
+        expect(gateway).toHaveBeenCalledTimes(i);
+      }
+    });
+
+    it('charges recovery attempts against the same six completion budget', async () => {
+      const gateway = setupGatewaySearch('retry-budget')
+        .mockImplementation(async () => rejected('Temporary outage'));
+      for (let i = 0; i < 4; i++) expect(await (await strict()).json()).toEqual({ mode: 'unavailable' });
+      expect(gateway).toHaveBeenCalledTimes(6);
+    });
   });
 
   it('uses another stable version only when both the request and the catalogue confirm removal', async () => {
