@@ -40,6 +40,20 @@ function ask(messages: unknown, options: Record<string, unknown> = {}) {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages, ...options }),
   }));
 }
+function setupGatewaySearch(userId: string) {
+  auth.mockResolvedValue({ user: { id: userId } });
+  find.mockReturnValue({
+    select: vi.fn().mockReturnThis(), sort: vi.fn().mockReturnThis(), limit: vi.fn().mockReturnThis(),
+    maxTimeMS: vi.fn().mockReturnThis(), lean: vi.fn().mockResolvedValue([event]),
+  });
+  vi.stubEnv('CLAUDE_GATEWAY_PREFIX', 'CHAT_TEST');
+  vi.stubEnv('CHAT_TEST_API_KEY', 'private-fixture');
+  vi.stubEnv('CHAT_TEST_BASE_URL', 'https://gateway.example/v1');
+  vi.stubEnv('CHAT_TEST_MODEL', 'claude-sonnet-5');
+  const gateway = vi.fn();
+  vi.stubGlobal('fetch', gateway);
+  return gateway;
+}
 beforeEach(() => {
   vi.resetAllMocks();
   auth.mockResolvedValue(null);
@@ -162,25 +176,66 @@ describe('guest previews and member discovery', () => {
     }
   });
 
-  it('uses another stable version only when both the request and the catalogue confirm removal', async () => {
-    vi.stubEnv('CLAUDE_GATEWAY_PREFIX', 'CHAT_TEST');
-    vi.stubEnv('CHAT_TEST_API_KEY', 'fixture');
-    vi.stubEnv('CHAT_TEST_BASE_URL', 'https://gateway.example/v1');
-    vi.stubEnv('CHAT_TEST_MODEL', 'claude-sonnet-5');
+  it('sends one bearer scheme and one completion path for dashboard-formatted settings', async () => {
+    const gateway = setupGatewaySearch('dashboard-settings').mockResolvedValueOnce(Response.json({
+      choices: [{ message: { content: '{"topic":"AI/ML"}' } }],
+    }));
+    vi.stubEnv('CHAT_TEST_API_KEY', ' "Bearer fixture"\\n');
+    vi.stubEnv('CHAT_TEST_BASE_URL', "'https://gateway.example/v1/chat-models/chat/completions/'");
+    vi.stubEnv('CHAT_TEST_MODEL', '"claude-sonnet-5-5"');
+    expect((await (await ask(['Find AI events'], { ai: true })).json()).mode).toBe('claude');
+    expect(gateway).toHaveBeenCalledOnce();
+    const [url, options] = gateway.mock.calls[0];
+    expect(url).toBe('https://gateway.example/v1/chat-models/chat/completions');
+    expect(options.headers.Authorization).toBe('Bearer fixture');
+    expect(JSON.parse(options.body).model).toBe('claude-sonnet-5-5');
+  });
+
+  it('rejects malformed credentials and endpoints before sending a question', async () => {
+    const gateway = setupGatewaySearch('invalid-settings');
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     try {
-      const gateway = vi.fn()
+      for (const [key, url] of [
+        ['Bearer Bearer private-fixture', 'https://gateway.example/v1'],
+        ['private-fixture', 'https://gateway.example/v1?key=private-fixture'],
+        ['private-fixture', 'https://private-fixture@gateway.example/v1'],
+      ]) {
+        vi.stubEnv('CHAT_TEST_API_KEY', key);
+        vi.stubEnv('CHAT_TEST_BASE_URL', url);
+        expect((await (await ask(['Find AI events'], { ai: true })).json()).mode).toBe('fallback');
+      }
+      expect(gateway).not.toHaveBeenCalled();
+      expect(warn.mock.calls).toEqual(Array(3).fill(['[Ask Pulse] Standard search fallback (configuration)']));
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('distinguishes a wrapped throttle on the legacy endpoint without logging its host', async () => {
+    const gateway = setupGatewaySearch('wrapped-limit')
+      .mockResolvedValueOnce(new Response('Too many requests', { status: 400 }));
+    vi.stubEnv('CHAT_TEST_BASE_URL', 'https://private-beta.example/v1');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      expect((await (await ask(['Find AI events'], { ai: true })).json()).mode).toBe('fallback');
+      expect(gateway).toHaveBeenCalledOnce();
+      expect(warn.mock.calls).toEqual([
+        ['[Ask Pulse] Standard search fallback (limit) stage=completion http=400 endpoint=legacy-beta'],
+      ]);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('uses another stable version only when both the request and the catalogue confirm removal', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const gateway = setupGatewaySearch('catalogue-reader')
         .mockResolvedValueOnce(new Response('Model not found', { status: 400 }))
         .mockResolvedValueOnce(Response.json({ data: [{ id: 'claude-opus-7' }, { id: 'claude-sonnet-5-5' }] }))
         .mockResolvedValueOnce(Response.json({ choices: [{ message: { content: '{"topic":"AI/ML"}' } }] }))
         .mockResolvedValueOnce(new Response('Private provider error', { status: 401 }))
         .mockResolvedValueOnce(new Response('rate limit', { status: 429 }));
-      vi.stubGlobal('fetch', gateway);
-      auth.mockResolvedValue({ user: { id: 'catalogue-reader' } });
-      find.mockReturnValue({
-        select: vi.fn().mockReturnThis(), sort: vi.fn().mockReturnThis(), limit: vi.fn().mockReturnThis(),
-        maxTimeMS: vi.fn().mockReturnThis(), lean: vi.fn().mockResolvedValue([event]),
-      });
       const search = async () => (await ask(['Find AI events'], { ai: true })).json();
       expect((await search()).mode).toBe('claude');
       expect(gateway.mock.calls[1][0]).toBe('https://gateway.example/v1/models');
@@ -189,7 +244,59 @@ describe('guest previews and member discovery', () => {
       expect((await search()).mode).toBe('fallback');
       expect(gateway).toHaveBeenCalledTimes(5);
       expect(warn.mock.calls).toEqual([
-        ['[Ask Pulse] Standard search fallback (access)'], ['[Ask Pulse] Standard search fallback (limit)'],
+        ['[Ask Pulse] Standard search fallback (access) stage=completion http=401'],
+        ['[Ask Pulse] Standard search fallback (limit) stage=completion http=429'],
+      ]);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it.each([
+    { status: 403, detail: 'Access denied', suffix: '' },
+    { status: 403, detail: 'Access denied by policy', suffix: ' hint=policy-denied' },
+    { status: 401, detail: 'Developer API key has expired', suffix: ' hint=key-expired' },
+    { status: 401, detail: 'Unrecognized gateway key', suffix: ' hint=key-unrecognized' },
+    { status: 400, detail: 'Invalid API key', suffix: ' hint=key-invalid' },
+  ])('keeps $status $detail diagnostics server-only and never retries denied access', async ({ status, detail, suffix }) => {
+    const question = 'Find AI workshops';
+    const gateway = setupGatewaySearch('private-account-' + detail).mockResolvedValueOnce(Response.json({
+      detail: detail + '\nprivate-fixture ' + question + ' ##[error] private-detail',
+    }, { status, headers: { 'x-request-id': 'private-id' } }));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const response = await ask([question], { ai: true });
+      const body = await response.json();
+      expect(response.status).toBe(200);
+      expect(body).toMatchObject({ mode: 'fallback', intent: null, events: [{ _id: event._id }] });
+      expect(JSON.stringify(body)).not.toMatch(/private-|gateway\.example|claude-sonnet|stage=|http=|hint=/);
+      expect(JSON.stringify(body)).not.toContain(detail);
+      expect(gateway).toHaveBeenCalledOnce();
+      expect(warn.mock.calls).toEqual([
+        ['[Ask Pulse] Standard search fallback (access) stage=completion http=' + status + suffix],
+      ]);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it.each([
+    { stage: 'catalogue', status: 403, calls: 2 },
+    { stage: 'replacement', status: 401, calls: 3 },
+  ])('identifies a denied $stage call without retrying it', async ({ stage, status, calls }) => {
+    const gateway = setupGatewaySearch('denied-' + stage)
+      .mockResolvedValueOnce(new Response('Model not found', { status: 404 }));
+    if (stage === 'replacement') {
+      gateway.mockResolvedValueOnce(Response.json({ data: [{ id: 'claude-sonnet-5-5' }] }));
+    }
+    gateway.mockResolvedValueOnce(new Response('Access denied', { status }));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const body = await (await ask(['Find AI events'], { ai: true })).json();
+      expect(body.mode).toBe('fallback');
+      expect(gateway).toHaveBeenCalledTimes(calls);
+      expect(warn.mock.calls).toEqual([
+        ['[Ask Pulse] Standard search fallback (access) stage=' + stage + ' http=' + status],
       ]);
     } finally {
       warn.mockRestore();

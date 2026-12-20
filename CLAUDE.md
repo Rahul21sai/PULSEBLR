@@ -1939,6 +1939,14 @@ reachable without a database write.
 
 ### 16. What landed 2026-09-11 — restoring the Claude gateway
 
+**Ask Pulse diagnostics (2026-12-20).** A successful chat HTTP response can contain standard
+search results after the gateway rejected the request. Check the response mode and the matching
+deployment's server logs. The fallback line reports the failing stage, upstream HTTP status when
+available, and fixed hints for recognized failures. Never log the provider response, prompt,
+account, endpoint, headers, model ID or credentials. An access denial ends that request.
+The dashboard accepts a raw key or one Bearer prefix. Keep the base URL, key and model together
+under the configured prefix. A successful Actions check only verifies the runner's configuration.
+
 Three streams that had all been waiting on a frontier model, plus two defects found while merging.
 
 > **THE CLAUDE GATEWAY'S BASE URL MOVED, AND A NEW KEY ALONE DOES NOT FIX IT.**

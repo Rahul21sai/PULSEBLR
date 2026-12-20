@@ -8,7 +8,7 @@
  * Usage: npx tsx scripts/test-claude.ts [--batch]
  */
 import './load-env';
-import { claudeGatewayConfig } from '../lib/llm/claude-gateway';
+import { claudeGatewayConfig, isLegacyGateway } from '../lib/llm/claude-gateway';
 import { checkGatewayCatalogue } from '../lib/llm/claude-catalogue';
 import { appendFileSync } from 'node:fs';
 
@@ -62,7 +62,7 @@ async function main() {
   if (llmTagged !== inputs.length || summary.providers['Claude gateway'] !== inputs.length) {
     const reason = summary.errors['Claude gateway'] || 'incomplete classification';
     report('Claude gateway did not classify every sample. Reason — ' + reason + '.');
-    if (/(?:^|[.-])beta(?:[.-]|$)/i.test(endpoint.hostname)) {
+    if (isLegacyGateway(endpoint)) {
       report('The legacy beta endpoint is configured. Confirm the key and base URL belong to the same environment.');
     }
     if (/HTTP (400|404|410)/.test(reason) && !/rate limited|credentials/.test(reason)) {
