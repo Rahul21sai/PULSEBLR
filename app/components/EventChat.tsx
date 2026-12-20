@@ -124,7 +124,8 @@ export default function EventChat() {
     setPending(question);
     setDraft('');
     setFailure(null);
-    const timer = window.setTimeout(() => controller.abort(), 20000);
+    // Allow for authentication, database reads and transit around the 20s model budget.
+    const timer = window.setTimeout(() => controller.abort(), 35_000);
     const history = turns.slice(1 - maxTurns);
     const result = await fetchJson<Answer>('/api/events/chat', {
       method: 'POST',
@@ -189,7 +190,7 @@ export default function EventChat() {
                     <p className={styles.question}><span className="sr-only">You asked </span>{turn.question}</p>
                     {turn.answer.mode === 'claude' && <small className={styles.source}>Filters suggested by Claude</small>}
                     {turn.answer.mode === 'fallback' && <small className={styles.source}>Using standard search for this question.</small>}
-                    {turn.answer.mode === 'local' && <small className={styles.source}>Standard search</small>}
+                    {turn.answer.mode === 'local' && <small className={styles.source}>Answered locally by PulseBLR</small>}
                     <p>{turn.answer.reply}</p>
                     {turn.answer.events.map(event => <Result key={event._id} event={event} onNavigate={close} />)}
                   </div>

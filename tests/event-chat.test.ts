@@ -39,6 +39,40 @@ describe('event chat', () => {
     expect(ids(list, 'January 2026')).toEqual([]);
   });
 
+  it('starts a date listing across areas and event kinds even after a narrower search', () => {
+    const startDateTime = '2027-01-09T12:00:00+05:30';
+    const list = [
+      listing('hack', { startDateTime, category: ['Hackathon'], area: 'HSR Layout' }),
+      listing('meet', { startDateTime, area: 'Whitefield' }),
+      listing('other-day', { startDateTime: '2027-01-10T00:00:00+05:30' }),
+    ];
+    const history = ['Meetups in Indiranagar', 'hello'];
+    for (const request of ['on the 9th jan list out evetns', 'on the 9th jan list out events',
+      'List events for January 9', 'What events are happening on 9 January 2027?']) {
+      const messages = [...history, request];
+      const stale = { area: 'Indiranagar', kind: 'Meetup' };
+      expect(ids(list, ...messages), request).toEqual(['hack', 'meet']);
+      for (const intent of [null, { from: '2027-01-09' }, { ...stale, from: '2027-01-09' }, { from: '2026-01-09' }]) {
+        const answer = searchEventChat(list, messages, now, [stale, null, intent]);
+        expect(answer.events, request).toEqual(list.slice(0, 2));
+        expect(answer.reply).not.toMatch(/Meetup|Indiranagar/);
+      }
+    }
+    expect(ids(list, 'on the 9th jan list out events', 'In Whitefield')).toEqual(['meet']);
+    expect(searchEventChat(list, ['List events on 31 Feb'], now, [{ from: '2027-01-09' }]).reply)
+      .toContain('isn’t on the calendar');
+  });
+
+  it('retains earlier filters when the date is a refinement', () => {
+    const startDateTime = '2027-01-09T12:00:00+05:30';
+    const list = [listing('match', { startDateTime }), listing('other', { startDateTime, area: 'HSR Layout' })];
+    for (const followUp of ['only those on Jan 9', 'show those events on 9 Jan', 'only show those in January 2027']) {
+      const messages = ['Meetups in Indiranagar', followUp];
+      expect(ids(list, ...messages)).toEqual(['match']);
+      expect(searchEventChat(list, messages, now, [null, { from: '2027-01-09' }]).events).toEqual([list[0]]);
+    }
+  });
+
   it('finds a multi-day conference on the final day and drops it the following day', () => {
     const rows = [listing('summit', { startDateTime: when(18), endDateTime: when(19) })];
     expect(ids(rows, 'Events tomorrow')).toEqual(['summit']);

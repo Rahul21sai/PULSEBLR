@@ -1,6 +1,6 @@
 import { dayKeyIST } from '../format';
 import { claudeGatewayConfig, isLegacyGateway } from '../llm/claude-gateway';
-import { queryCatalogue, supportsGatewayFallback } from '../llm/claude-catalogue';
+import { gatewayConfigId, queryCatalogue, supportsGatewayFallback } from '../llm/claude-catalogue';
 import { isRateLimited } from '../llm/throttle';
 import { rateLimit } from '../security/rate-limit';
 import { chatChoices, chatIntent, type ChatIntent } from './event-chat';
@@ -30,6 +30,11 @@ function instructions(now: Date) {
 }
 
 type Interpretation = { mode: 'local' | 'fallback' | 'claude'; intent: ChatIntent | null };
+
+// One gateway configuration per server instance. Only remember a working model,
+// never a question, account, result, raw credential or failed catalogue check.
+const selectionTtlMs = 60 * 60_000;
+let selection: { config: string; model: string; expires: number } | undefined;
 
 // A gateway can echo credentials, prompts or account details, including in HTML
 // error pages. Inspect only a bounded prefix. Only fixed labels leave this helper.
@@ -83,7 +88,7 @@ export async function interpretEventQuestion(
   // Never retry a failed credential, quota, timeout or malformed answer.
   if (!rateLimit('chat-ai:' + userId, { limit: 6, windowMs: 60_000 }).ok ||
       !rateLimit('chat-ai-total', { limit: 30, windowMs: 60_000 }).ok) return fallback;
-  const deadline = AbortSignal.any([signal, AbortSignal.timeout(10000)]);
+  const deadline = AbortSignal.any([signal, AbortSignal.timeout(20_000)]);
   let stage: 'completion' | 'catalogue' | 'replacement' = 'completion';
   const unavailable = (
     reason: 'access' | 'limit' | 'model' | 'request' | 'response' | 'timeout' | 'transport',
@@ -99,16 +104,19 @@ export async function interpretEventQuestion(
   };
   try {
     const root = endpoint.href.replace(/\/+$/, '');
-    const complete = (selected: string) => fetch(root + '/chat/completions', {
+    const config = gatewayConfigId(root, apiKey, model);
+    const cached = selection?.config === config && selection.expires > Date.now() ? selection : undefined;
+    let selected = cached?.model ?? model;
+    const complete = (modelId: string) => fetch(root + '/chat/completions', {
       method: 'POST', cache: 'no-store', redirect: 'error',
       signal: deadline,
       headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        model: selected, temperature: 1, max_tokens: 4000,
+        model: modelId, temperature: 1, max_tokens: 4000,
         messages: [{ role: 'system', content: instructions(now) }, { role: 'user', content: input }],
       }),
     });
-    let response = await complete(model);
+    let response = await complete(selected);
     while (!response.ok) {
       const { status } = response;
       const body = await errorPrefix(response);
@@ -120,19 +128,23 @@ export async function interpretEventQuestion(
       const missing = status === 404 || status === 410 ||
         (!/temperature|context length|max[_ ]tokens/i.test(body) &&
           /model.{0,32}(?:not found|does not exist|unavailable|not supported)|invalid model/i.test(body));
-      if (stage !== 'completion' || !missing || !supportsGatewayFallback(model)) return unavailable('request', status);
+      if (stage !== 'completion' || !missing || !supportsGatewayFallback(selected)) return unavailable('request', status);
+      if (cached && selection === cached) selection = undefined;
       // Same policy as the scraper. Only use a version the gateway confirms
       // belongs to this deployment, and only after the original disappeared.
       stage = 'catalogue';
-      const check = await queryCatalogue(root, apiKey, model, deadline);
+      const check = await queryCatalogue(root, apiKey, selected, deadline);
       if (deadline.aborted) return unavailable('timeout', check.status);
       if (check.status === 401 || check.status === 403) return unavailable('access', check.status);
       if (check.status === 429) return unavailable('limit', check.status);
       if (check.listed !== false || !check.alternative) return unavailable('model', check.status);
       stage = 'replacement';
-      response = await complete(check.alternative);
+      selected = check.alternative;
+      response = await complete(selected);
     }
-    const content = (await response.json().catch(() => null))?.choices?.[0]?.message?.content;
+    const result = await response.json().catch(() => null);
+    if (deadline.aborted) return unavailable('timeout');
+    const content = result?.choices?.[0]?.message?.content;
     if (typeof content !== 'string' || content.length > 1500) return unavailable('response', response.status);
     let intent: ChatIntent | null;
     try {
@@ -140,7 +152,16 @@ export async function interpretEventQuestion(
     } catch {
       return unavailable('response', response.status);
     }
-    return intent ? { mode: 'claude', intent } : unavailable('response', response.status);
+    if (!intent) return unavailable('response', response.status);
+    if (!cached || stage === 'replacement') {
+      selection = { config, model: selected, expires: Date.now() + selectionTtlMs };
+    }
+    // Fixed diagnostics distinguish a direct response from a catalogue retry.
+    const source = stage === 'replacement' ? 'replacement' : cached ? 'cached' : 'configured';
+    const reported = !result.model ? 'absent' : result.model === selected ? 'match' : 'different';
+    console.info('[Ask Pulse] Filters validated source=' + source +
+      ' configured=' + (selected === model) + ' reported=' + reported);
+    return { mode: 'claude', intent };
   } catch {
     return unavailable(deadline.aborted ? 'timeout' : 'transport');
   }

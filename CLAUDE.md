@@ -1947,6 +1947,20 @@ account, endpoint, headers, model ID or credentials. An access denial ends that 
 The dashboard accepts a raw key or one Bearer prefix. Keep the base URL, key and model together
 under the configured prefix. A successful Actions check only verifies the runner's configuration.
 
+**Ask Pulse model selection (2026-12-20).** The previous production build timed out during a
+replacement on its first live question. Set the gateway model directly to the supported Sonnet
+alias in `.env.example`. A warm server remembers a model for one hour after valid filters,
+scoped to the gateway URL, credential and configured model. A server restart clears that choice.
+No questions or responses are cached. All gateway calls for a question share 20 seconds.
+The route allows 30 seconds and the browser waits 35 seconds to include database and network time.
+On success, `configured=true` means the configured model handled the request and
+`reported=match` means the gateway returned the same identifier. The source distinguishes
+an initial choice, a cache hit and a replacement. Check the live deployment after each change.
+
+A request to list events on a date starts across all areas and event types. A follow-up like
+“only those on January 9” keeps existing filters. Verify both with an earlier area search in
+the same conversation. Greetings and quick controls intentionally run locally.
+
 Three streams that had all been waiting on a frontier model, plus two defects found while merging.
 
 > **THE CLAUDE GATEWAY'S BASE URL MOVED, AND A NEW KEY ALONE DOES NOT FIX IT.**

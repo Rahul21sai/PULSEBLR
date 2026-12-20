@@ -185,6 +185,15 @@ function applyIntent(previous: Filters, intent: ChatIntent): Filters {
   return next;
 }
 
+// “List events on Jan 9” starts a new search. A bare date, “those events”,
+// “only”, and any specific topic or location still refine the current search.
+function isDateListing(text: string, phrase: string | undefined) {
+  if (!phrase || !/\bevents?\b/.test(text)) return false;
+  return !text.replace(phrase, ' ')
+    .replace(/\b(?:on|the|for|of|in|all|any|please|can|you|show|me|list|find|give|what|which|are|there|events?|happening|tech|bengaluru|bangalore|blr)\b/g, '')
+    .trim();
+}
+
 function refine(previous: Filters, text: string, now: Date): Filters {
   const next = { ...previous };
   let rest = ' ' + text + ' ';
@@ -298,9 +307,20 @@ export function searchEventChat(
   let searched = false;
   let tip = '';
   for (const [index, message] of messages.entries()) {
-    const text = normal(message);
+    const text = normal(message).replace(/\blist out\b/g, 'list').replace(/\bevetns\b/g, 'events');
     tip = '';
-    const intent = intents[index];
+    const date = exactDate(text, now);
+    const phrase = date?.phrase ?? text.match(WHEN)?.[0];
+    let intent = intents[index];
+    if (isDateListing(text, phrase)) {
+      filters = {};
+      // Accept just the date range from Claude. Ignore invented filters and
+      // let the local parser handle missing dates or impossible calendar days.
+      intent = intent?.from && (!date || date.dates?.from === intent.from)
+        ? { from: intent.from, through: intent.through }
+        : null;
+      if (phrase === 'tonight') filters.period = 'evening';
+    }
     if (intent) {
       filters = applyIntent(filters, intent);
       searched = true;
@@ -324,7 +344,6 @@ export function searchEventChat(
       page = 0;
       const query = text.replace(/^(?:start over|reset|clear filters|new search|all events)\b/, '').trim();
       if (query !== text) filters = {};
-      const date = exactDate(query, now);
       if (date && !date.dates) {
         tip = 'That date isn’t on the calendar. Try a date like “22 December”.';
         continue;

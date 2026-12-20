@@ -11,6 +11,9 @@ import Event from '@/lib/models/Event';
 import connectDB from '@/lib/mongodb';
 import { rateLimit } from '@/lib/security/rate-limit';
 
+// Includes the event query (up to 5s) before the shared 20s gateway deadline.
+export const maxDuration = 30;
+
 const headers = { 'Cache-Control': 'private, no-store' };
 const searchFields = [
   '_id', 'title', 'source', 'startDateTime', 'dateOnlyStart', 'endDateTime', 'tags', 'category',
