@@ -32,6 +32,7 @@ export async function POST(request: Request) {
   const messages: unknown = body?.messages;
   if (!Array.isArray(messages) || !messages.length || messages.length > 10 ||
       (body.ai !== undefined && typeof body.ai !== 'boolean') ||
+      (body.allowFallback !== undefined && typeof body.allowFallback !== 'boolean') ||
       (body.ai && request.headers.get('content-type')?.split(';')[0].trim() !== 'application/json') ||
       !messages.every(text => typeof text === 'string' && text.trim() && text.length <= 240)) {
     return NextResponse.json({ error: 'Send up to ten questions of 1–240 characters each.' }, { status: 400, headers });
@@ -63,8 +64,10 @@ export async function POST(request: Request) {
     ] })
       .select(searchFields).sort({ startDateTime: 1, _id: 1 }).limit(500).maxTimeMS(5000).lean();
     const { mode, intent } = body.ai === true && rows.length
-      ? await interpretEventQuestion(messages[messages.length - 1], gate.userId, now, request.signal)
+      ? await interpretEventQuestion(messages[messages.length - 1], gate.userId, now, request.signal, body.allowFallback)
       : { mode: 'local', intent: null };
+    // The web chat keeps the draft for retry. Older clients still expect a search response.
+    if (mode === 'unavailable') return NextResponse.json({ mode }, { headers });
     const { reply, suggestions, events } = searchEventChat(toFeedEvents(rows), messages, now, [...intents, intent]);
     return NextResponse.json({
       reply, suggestions, mode, intent,
