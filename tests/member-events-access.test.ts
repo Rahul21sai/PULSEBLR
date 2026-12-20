@@ -9,6 +9,7 @@ import DigestPage from '@/app/digest/page';
 import EventDirectory from '@/app/events/page';
 import { buildEventFilter } from '@/lib/events/query';
 import { availableRegistrationFilter } from '@/lib/events/registration';
+import { resetRateLimits } from '@/lib/security/rate-limit';
 
 const { auth, connect, find, week, card, rows } = vi.hoisted(() => ({
   auth: vi.fn(), connect: vi.fn(), find: vi.fn(), week: vi.fn(), card: vi.fn(), rows: vi.fn(),
@@ -56,6 +57,7 @@ function setupGatewaySearch(userId: string) {
 }
 beforeEach(() => {
   vi.resetAllMocks();
+  resetRateLimits();
   auth.mockResolvedValue(null);
   vi.useFakeTimers();
   vi.setSystemTime(now);
@@ -236,6 +238,7 @@ describe('guest previews and member discovery', () => {
         .mockResolvedValueOnce(Response.json({ choices: [{ message: { content: '{"topic":"AI/ML"}' } }] }))
         .mockResolvedValueOnce(new Response('Private provider error', { status: 401 }))
         .mockResolvedValueOnce(new Response('rate limit', { status: 429 }));
+      vi.stubEnv('CHAT_TEST_API_KEY', 'catalogue-reader-fixture');
       const search = async () => (await ask(['Find AI events'], { ai: true })).json();
       expect((await search()).mode).toBe('claude');
       expect(gateway.mock.calls[1][0]).toBe('https://gateway.example/v1/models');
@@ -250,6 +253,93 @@ describe('guest previews and member discovery', () => {
     } finally {
       warn.mockRestore();
     }
+  });
+
+  describe('Ask Pulse model selection', () => {
+    const missing = () => new Response('Model not found', { status: 404 });
+    const catalogue = (id: string) => Response.json({ data: [{ id }] });
+    const answer = (content = '{"topic":"AI/ML"}', model?: string) =>
+      Response.json({ model, choices: [{ message: { content } }] });
+    const search = async () => (await (await ask(['Find AI events'], { ai: true })).json()).mode;
+    function replacement(name: string, result = answer()) {
+      const gateway = setupGatewaySearch(name);
+      vi.stubEnv('CHAT_TEST_API_KEY', 'fixture-' + name);
+      return gateway.mockResolvedValueOnce(missing()).mockResolvedValueOnce(catalogue('claude-sonnet-5-5'))
+        .mockResolvedValueOnce(result).mockImplementation(async () => answer());
+    }
+
+    it('shares one 20 second deadline and reuses a validated replacement for one hour', async () => {
+      const gateway = replacement('expiry');
+      const timeout = vi.spyOn(AbortSignal, 'timeout');
+      try {
+        expect(await search()).toBe('claude');
+        expect(timeout).toHaveBeenCalledExactlyOnceWith(20_000);
+        const signal = gateway.mock.calls[0][1].signal;
+        expect(signal).toBeInstanceOf(AbortSignal);
+        expect(gateway.mock.calls[1][1].signal).toBe(signal);
+        expect(gateway.mock.calls[2][1].signal).toBe(signal);
+      } finally {
+        timeout.mockRestore();
+      }
+      vi.advanceTimersByTime(59 * 60_000);
+      expect(await search()).toBe('claude');
+      expect(JSON.parse(gateway.mock.calls[3][1].body).model).toBe('claude-sonnet-5-5');
+      vi.advanceTimersByTime(60_001);
+      expect(await search()).toBe('claude');
+      expect(JSON.parse(gateway.mock.calls[4][1].body).model).toBe('claude-sonnet-5');
+      expect(gateway).toHaveBeenCalledTimes(5);
+    });
+
+    it.each([
+      ['API_KEY', 'another-fixture'],
+      ['BASE_URL', 'https://other.example/v1'],
+      ['MODEL', 'claude-sonnet-6'],
+    ])('isolates a successful selection when %s changes', async (field, value) => {
+      const gateway = replacement('isolation-' + field);
+      expect(await search()).toBe('claude');
+      vi.stubEnv('CHAT_TEST_' + field, value);
+      expect(await search()).toBe('claude');
+      expect(JSON.parse(gateway.mock.calls[3][1].body).model).toBe(field === 'MODEL' ? value : 'claude-sonnet-5');
+      expect(gateway).toHaveBeenCalledTimes(4);
+    });
+
+    it('does not remember a replacement that returned invalid filters', async () => {
+      const gateway = replacement('invalid', answer('{"events":["invented"]}'));
+      expect(await search()).toBe('fallback');
+      expect(await search()).toBe('claude');
+      expect(JSON.parse(gateway.mock.calls[3][1].body).model).toBe('claude-sonnet-5');
+    });
+
+    it('reports only fixed success diagnostics, including whether the provider confirmed the selected model', async () => {
+      const gateway = replacement('diagnostics', answer(undefined, 'claude-sonnet-5-5'));
+      gateway.mockResolvedValueOnce(answer(undefined, 'private-provider-model'));
+      const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+      try {
+        expect(await search()).toBe('claude');
+        expect(await search()).toBe('claude');
+        vi.stubEnv('CHAT_TEST_MODEL', 'claude-sonnet-5-5');
+        expect(await search()).toBe('claude');
+        expect(info.mock.calls).toEqual([
+          ['[Ask Pulse] Filters validated source=replacement configured=false reported=match'],
+          ['[Ask Pulse] Filters validated source=cached configured=false reported=different'],
+          ['[Ask Pulse] Filters validated source=configured configured=true reported=absent'],
+        ]);
+      } finally {
+        info.mockRestore();
+      }
+    });
+
+    it('refreshes a missing cached model and uses its validated successor directly', async () => {
+      const gateway = replacement('stale');
+      expect(await search()).toBe('claude');
+      gateway.mockResolvedValueOnce(missing()).mockResolvedValueOnce(catalogue('claude-sonnet-6'));
+      expect(await search()).toBe('claude');
+      expect(JSON.parse(gateway.mock.calls[3][1].body).model).toBe('claude-sonnet-5-5');
+      expect(gateway.mock.calls[4][0]).toBe('https://gateway.example/v1/models');
+      expect(await search()).toBe('claude');
+      expect(JSON.parse(gateway.mock.calls[6][1].body).model).toBe('claude-sonnet-6');
+      expect(gateway).toHaveBeenCalledTimes(7);
+    });
   });
 
   it.each([
