@@ -18,7 +18,7 @@ const headers = { 'Cache-Control': 'private, no-store' };
 const searchFields = [
   '_id', 'title', 'source', 'startDateTime', 'dateOnlyStart', 'endDateTime', 'tags', 'category',
   'isTechEvent', 'registrationDeadline', 'soldOut', 'companies', 'organizer', 'connectionScore',
-  'attendeeCount', 'area', 'address', 'venue', 'city', 'lat', 'lng', 'format', 'isFree', 'tier',
+  'attendeeCount', 'area', 'address', 'venue', 'city', 'lat', 'lng', 'format', 'isFree', 'hasFood', 'tier',
 ].join(' ');
 
 export async function POST(request: Request) {

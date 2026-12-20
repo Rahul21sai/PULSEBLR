@@ -7,6 +7,7 @@ import { AREA_CHOICES, DAY_LABELS } from './relevance';
 import { resolveDayWindow } from './query';
 import { registrationStatus } from './registration';
 import { startTimeKnown } from './time-known';
+import { parseChatTime } from './event-chat-time';
 
 export type EventChatEvent = Pick<FeedEvent, '_id' | 'title' | 'startDateTime'> & Partial<FeedEvent>;
 type Answer = { reply: string; events: EventChatEvent[]; suggestions: string[] };
@@ -15,10 +16,12 @@ type Category = { name: string; pattern: RegExp };
 type Filters = {
   dates?: Window;
   period?: 'morning' | 'afternoon' | 'evening';
+  start?: { after?: number; before?: number };
   format?: FeedEvent['format'];
   area?: string;
   company?: string;
   free?: boolean;
+  food?: boolean;
   flagship?: boolean;
   topic?: Category;
   kind?: Category;
@@ -130,6 +133,7 @@ export type ChatIntent = {
   [K in keyof typeof chatChoices]?: (typeof chatChoices)[K][number] | null;
 } & {
   free?: boolean | null;
+  food?: boolean | null;
   flagship?: boolean | null;
   from?: string | null;
   through?: string;
@@ -146,7 +150,7 @@ export function chatIntent(value: unknown, question: string): ChatIntent | null 
     if (Object.hasOwn(chatChoices, key)) {
       const choices: readonly string[] = chatChoices[key as keyof typeof chatChoices];
       if (entry !== null && !choices.includes(entry)) return null;
-    } else if (key === 'free' || key === 'flagship') {
+    } else if (key === 'free' || key === 'food' || key === 'flagship') {
       if (entry !== null && typeof entry !== 'boolean') return null;
     } else if (key === 'company') {
       if (entry !== null && !COMPANIES.some(item => item.name === entry)) return null;
@@ -164,7 +168,7 @@ export function chatIntent(value: unknown, question: string): ChatIntent | null 
 
 function applyIntent(previous: Filters, intent: ChatIntent): Filters {
   const next = { ...previous };
-  for (const key of ['format', 'area', 'company', 'free', 'flagship', 'order', 'period', 'words'] as const) {
+  for (const key of ['format', 'area', 'company', 'free', 'food', 'flagship', 'order', 'period', 'words'] as const) {
     if (intent[key] === null) delete next[key];
     else if (intent[key] !== undefined) Object.assign(next, { [key]: intent[key] });
   }
@@ -194,6 +198,29 @@ function isDateListing(text: string, phrase: string | undefined) {
     .trim();
 }
 
+// Read explicit constraints from the original question on every replay. Even
+// older model responses may contain a rough period or literal amenity words.
+function explicitFilters(message: string) {
+  const { rest, ...time } = parseChatTime(message);
+  let text = normal(rest).replace(/\blist out\b/g, 'list').replace(/\bevetns\b/g, 'events');
+  let food: boolean | null | undefined;
+  const meal = /\b(?:any food status|no food preference|(?:without|no) food|(?:include[sd]?|provides?|serve[sd]?|with|including|offering) (?:free )?food(?! tech\b)(?: included| provided)?|(?:marked )?food (?:is )?(?:included|provided|served))\b/;
+  text = text.replace(meal, phrase => {
+    food = /status|preference/.test(phrase) ? null : !/^(?:without|no) /.test(phrase);
+    return ' ';
+  });
+  const sort = /\b(?:(?:sort(?:ed)?|order(?:ed)?) by (?:start time|time|date|earliest|soonest|popularity|connections)|(?:earliest|soonest)(?: first)?|(?:in )?chronological order|chronologically|most (?:popular|attended)(?: first)?|best for (?:networking|connections))\b/;
+  let order: Filters['order'];
+  text = text.replace(sort, phrase => {
+    order = /popular|attended/.test(phrase) ? 'popular' : /networking|connections/.test(phrase) ? 'connections' : 'soonest';
+    return ' ';
+  }).replace(/\s+/g, ' ').trim();
+  const specific = time.after !== undefined || time.before !== undefined;
+  const explicit = specific || time.clear || food !== undefined || order;
+  if (!text && explicit) text = 'events';
+  return { text, time, specific, food, order, explicit };
+}
+
 function refine(previous: Filters, text: string, now: Date): Filters {
   const next = { ...previous };
   let rest = ' ' + text + ' ';
@@ -209,7 +236,7 @@ function refine(previous: Filters, text: string, now: Date): Filters {
   }
 
   if (take(/\b(?:anywhere|all areas|any area|citywide)\b/)) delete next.area;
-  if (take(/\b(?:any date|all dates|anytime)\b/)) { delete next.dates; delete next.period; }
+  if (take(/\b(?:any date|all dates|anytime)\b/)) { delete next.dates; delete next.period; delete next.start; }
   if (take(/\b(?:any price|all prices|include paid)\b/)) delete next.free;
   if (take(/\b(?:any format|all formats)\b/)) delete next.format;
   if (take(/\b(?:any topic|all topics)\b/)) { delete next.topic; delete next.words; }
@@ -263,18 +290,22 @@ function matches(event: EventChatEvent, filters: Filters, now: Date) {
   const timed = startTimeKnown(event);
   if (event.endDateTime && !Number.isFinite(Date.parse(event.endDateTime))) return false;
   if (hasEnded(event.startDateTime, event.endDateTime, !timed, +now)) return false;
-  const { dates, format, area, company, free, period, flagship, topic, kind, words } = filters;
+  const { dates, format, area, company, free, food, period, flagship, topic, kind, words } = filters;
   if (dates) {
     const day = dayKeyIST(start < +now ? now : event.startDateTime);
     const last = event.endDateTime ? dayKeyIST(event.endDateTime) : day;
     if (last < dates.from || day >= dates.until) return false;
   }
-  if (period) {
+  if (period || filters.start) {
     if (!timed) return false;
-    const hour = Number(timeIST(event.startDateTime).slice(0, 2)) % 24;
-    if ((hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening') !== period) return false;
+    const [hours, minutes] = timeIST(event.startDateTime).split(':').map(Number);
+    const hour = hours % 24;
+    const minute = hour * 60 + minutes;
+    if (filters.start && (minute < (filters.start.after ?? 0) || minute >= (filters.start.before ?? 1440))) return false;
+    if (period && (hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening') !== period) return false;
   }
   if (free !== undefined && event.isFree !== free) return false;
+  if (food !== undefined && event.hasFood !== (food ? 'yes' : 'no')) return false;
   if (format && event.format !== format) return false;
   if (flagship && event.tier !== 'flagship') return false;
   if (area && normal(event.area || resolveArea(event) || '') !== normal(area)) return false;
@@ -291,10 +322,19 @@ function matches(event: EventChatEvent, filters: Filters, now: Date) {
   return true;
 }
 
+function startLabel({ after, before }: NonNullable<Filters['start']>) {
+  const clock = (n: number) => String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0');
+  if (after !== undefined && before === after + 1) return 'Starts at ' + clock(after) + ' IST';
+  return [after !== undefined && 'at or after ' + clock(after), before !== undefined && 'before ' + clock(before)]
+    .filter(Boolean).join(' and ') + ' IST';
+}
+
 function summary(filters: Filters) {
   const { free, format, topic, kind, area, company, dates, period, flagship, words, order } = filters;
   return [free === undefined ? '' : free ? 'Free' : 'Paid', format === 'offline' ? 'In person' : format,
+    filters.food === undefined ? '' : filters.food ? 'Food included' : 'No food provided',
     flagship && 'Flagship', topic?.name, kind?.name, words?.join(' '), company, area, dates?.label, period,
+    filters.start && startLabel(filters.start),
     order === 'connections' ? 'Best for networking' : order].filter(Boolean).join(' · ');
 }
 
@@ -307,11 +347,16 @@ export function searchEventChat(
   let searched = false;
   let tip = '';
   for (const [index, message] of messages.entries()) {
-    const text = normal(message).replace(/\blist out\b/g, 'list').replace(/\bevetns\b/g, 'events');
+    const { text, time, specific, food, order, explicit } = explicitFilters(message);
     tip = '';
     const date = exactDate(text, now);
     const phrase = date?.phrase ?? text.match(WHEN)?.[0];
     let intent = intents[index];
+    if (intent?.words && explicit) {
+      const remaining = new Set(text.split(' '));
+      const words = intent.words.filter(word => remaining.has(word));
+      intent = { ...intent, words: words.length ? words : undefined };
+    }
     if (isDateListing(text, phrase)) {
       filters = {};
       // Accept just the date range from Claude. Ignore invented filters and
@@ -348,10 +393,21 @@ export function searchEventChat(
         tip = 'That date isn’t on the calendar. Try a date like “22 December”.';
         continue;
       }
-      filters = refine(filters, date ? query.replace(date.phrase, '') : query, now);
+      const keywords = query.replace(/\b(?:that same date|the same day|same day|same budget|is fine|actually)\b/g, ' ');
+      filters = refine(filters, date ? keywords.replace(date.phrase, '') : keywords, now);
       if (date?.dates) filters.dates = date.dates;
       searched = true;
     }
+    if (specific || time.clear) {
+      delete filters.period;
+      if (specific) filters.start = time;
+      else delete filters.start;
+    } else if (filters.period || intent?.period === null) {
+      delete filters.start;
+    }
+    if (food === null) delete filters.food;
+    else if (food !== undefined) filters.food = food;
+    if (order) filters.order = order;
   }
   if (tip || !messages.length) return { reply: tip || 'What kind of event are you looking for?', events: [], suggestions: [...STARTERS] };
 

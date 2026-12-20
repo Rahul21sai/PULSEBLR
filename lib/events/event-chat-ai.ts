@@ -21,10 +21,12 @@ function instructions(now: Date) {
     'Include only explicitly requested changes. Omit unchanged keys. Use null only to clear an explicit restriction.',
     'For unrelated questions, impossible dates, unsupported requests or unclear intent return {}.',
     'Allowed single-choice keys and exact values ' + JSON.stringify(chatChoices),
-    'Other allowed keys: free (boolean), flagship (boolean), company (canonical name explicitly requested),',
+    'Other allowed keys: free (boolean), food (boolean for food provided), flagship (boolean), company (canonical name explicitly requested),',
     'from (YYYY-MM-DD), through (optional inclusive end date, requires from),',
     'words (up to five required lowercase words copied verbatim from the question for specific unknown topics).',
     'Do not discard an unfamiliar topic. Do not use words for generic filler or concepts covered by other keys.',
+    'For a specific start clock time or any start time, return period:null. The app applies exact times in IST. Do not put times in words.',
+    'Food included or provided means food:true. It does not imply free admission. Sorting by start time means order:"soonest".',
     'Example "Anything on machine learning where I can meet people after work?" returns {"topic":"AI/ML","order":"connections","period":"evening"}.',
   ].join('\n');
 }
