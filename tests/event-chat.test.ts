@@ -16,6 +16,38 @@ function ids(events: EventChatEvent[], ...messages: string[]) {
 }
 
 describe('event chat', () => {
+  it('honours date-list sorting without dropping scope on explicit refinements', () => {
+    const list = [listing('early', { startDateTime: when(19, '09:00'), area: 'Whitefield' }),
+      listing('late', { connectionScore: 99 })];
+    expect(ids(list, 'Meetups in Indiranagar', 'List all events on Dec 19, sorted by start time'))
+      .toEqual(['early', 'late']);
+    expect(ids(list, 'Meetups in Indiranagar', 'Only those events on Dec 19, earliest first')).toEqual(['late']);
+    expect(ids(list, 'Rust meetups', 'List all events on Dec 19 sorted by connections')).toEqual(['late', 'early']);
+  });
+
+  it('compares known IST starts at minute precision and replaces or clears a cutoff', () => {
+    const list = [listing('one', { startDateTime: '2026-12-19T08:30:00Z' }),
+      listing('two', { startDateTime: when(19, '14:01') }),
+      listing('tba', { dateOnlyStart: true })];
+    expect(ids(list, 'At or after 2 pm')).toEqual(['one', 'two']);
+    expect(ids(list, 'After 2 pm')).toEqual(['two']);
+    expect(ids(list, 'Before 14:01')).toEqual(['one']);
+    expect(ids(list, 'After 2 pm', 'At 14:00')).toEqual(['one']);
+    expect(ids(list, 'After 2 pm', 'Afternoon')).toEqual(['one', 'two']);
+    expect(ids(list, 'Before 14:01', 'Any start time')).toHaveLength(3);
+  });
+
+  it('uses confirmed food information independently of ticket price or title', () => {
+    const list = [listing('meal', { hasFood: 'yes', isFree: false }),
+      listing('none', { hasFood: 'no' }), listing('unknown', { hasFood: 'unknown', title: 'Food included' }),
+      listing('missing')];
+    expect(ids(list, 'Events with food included')).toEqual(['meal']);
+    expect(ids(list, 'Free events with food')).toEqual([]);
+    expect(ids(list, 'Food included', 'No food preference')).toHaveLength(4);
+    expect(chatIntent({ food: 'yes' }, 'with food')).toBeNull();
+    expect(searchEventChat(list, ['Meals provided'], now, [{ food: true }]).events).toEqual([list[0]]);
+  });
+
   it('recognises developer phrasing and repeated topic aliases while retaining specific technologies', () => {
     const list = [listing('ai'), listing('remote', { format: 'online' }),
       listing('other', { category: ['Meetup'], area: 'Whitefield' }),
